@@ -105,6 +105,10 @@ function head(ctx, lk, hx0, hy) {
     else poly(ctx, [[hx0 + 4.5, hy + 7.5], [hx0 + 8, hy + 7.5], [hx0 + 6, hy + 11]], bc, { lw: 0.8 });
   }
   hatDraw(ctx, lk, hx0, hy, R);
+  if (lk.looseHair) {
+    poly(ctx, [[hx0 - 10, hy - 7], [hx0 - 13, hy - 10], [hx0 - 6, hy - 11], [hx0 - 9, hy - 16], [hx0 - 1, hy - 13], [hx0 + 3, hy - 15], [hx0 + 9, hy - 8], [hx0 + 5, hy - 10], [hx0 + 1, hy - 6]], hair, { lw: 0.7 });
+    stroke(ctx, [[hx0 - 8, hy - 10], [hx0 - 4, hy - 12], [hx0 + 4, hy - 9]], sh(hair, 0.3), 0.8, true);
+  }
 }
 function hatDraw(ctx, lk, hx0, hy, R) {
   const c = lk.hatC || '#1b1713', acc = lk.acc || '#b8372b';
@@ -135,7 +139,11 @@ function hatDraw(ctx, lk, hx0, hy, R) {
       blob(ctx, [[hx0, hy - 25], [hx0 - 4, hy - 35], [hx0 - 12, hy - 36], [hx0 - 6, hy - 27]], acc, { lw: 0.9 });
       ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(hx0 - 1, hy - 26); ctx.quadraticCurveTo(hx0 - 6, hy - 33, hx0 - 10, hy - 34); ctx.stroke();
       break;
-    case 'band': rr(ctx, hx0 - 9.5, hy - 8, 20, 3.4, 1.5, c, { lw: 1 }); blob(ctx, [[hx0 - 9, hy - 7], [hx0 - 15, hy - 3], [hx0 - 14, hy + 1], [hx0 - 9, hy - 5]], c, { lw: 0.9 }); ell(ctx, hx0 - 2, hy - 14, 3.2, 3, HAIR, { lw: 1 }); break;
+    case 'band':
+      rr(ctx, hx0 - 9.5, hy - 8, 20, 3.4, 1.5, c, { lw: 1 });
+      blob(ctx, [[hx0 - 9, hy - 7], [hx0 - 15, hy - 3], [hx0 - 14, hy + 1], [hx0 - 9, hy - 5]], c, { lw: 0.9 });
+      if (!lk.looseHair) ell(ctx, hx0 - 2, hy - 14, 3.2, 3, HAIR, { lw: 1 });
+      break;
     case 'topknot': ell(ctx, hx0 - 2, hy - 13.5, 3.6, 3.6, lk.hair || HAIR, { lw: 1 }); stroke(ctx, [[hx0 - 6, hy - 14], [hx0 + 2, hy - 14]], '#d8a73a', 1); break;
     case 'scholar': // 儒巾
       poly(ctx, [[hx0 - 9, hy - 6], [hx0 + 9, hy - 6], [hx0 + 8, hy - 18], [hx0 + 2, hy - 21], [hx0 - 8, hy - 17]], c, { lw: 1.1 });
@@ -200,6 +208,13 @@ function weaponFront(ctx, lk, hx, hy, lunge) {
       stroke(ctx, [[hx + 2, hy + 1], [hx + 8, hy + 2.4], [hx + 13, hy + 1]], '#3c221a', 1.2, true);
       line(ctx, [[hx, hy - 1], [hx + 8, hy - 11]], '#d7b77c', 1.6);
       break;
+    case 'hammer':
+      line(ctx, [[hx - 5, hy + 12], [hx + 12, hy - 13]], '#73503b', 2.9);
+      ctx.save(); ctx.translate(hx + 13, hy - 14); ctx.rotate(-0.46);
+      rr(ctx, -8, -4, 16, 8, 1.5, '#78858d', { lw: 1.1 });
+      stroke(ctx, [[-6, -2], [5, -2]], '#b6c9cb', 1.3);
+      ctx.restore();
+      break;
     case 'sword': line(ctx, [[hx, hy], [hx + 16, hy - 15]], '#e4e8ec', 1.6); line(ctx, [[hx - 2, hy + 2], [hx + 2, hy - 2]], '#3a2a22', 2.2); rr(ctx, hx - 1.5, hy - 3, 4, 4, 1, '#d8a73a', { lw: 0.7 }); break;
     case 'broad': poly(ctx, [[hx, hy - 2], [hx + 18, hy - 20], [hx + 22, hy - 17], [hx + 4, hy + 1]], '#e4e8ec', { lw: 1 }); line(ctx, [[hx - 3, hy + 3], [hx + 1, hy - 1]], '#5a2a1a', 2.4); rr(ctx, hx - 1, hy - 4, 5, 5, 1, '#d8a73a', { lw: 0.7 }); break;
     case 'fan': paint(ctx, () => { ctx.moveTo(hx, hy); ctx.arc(hx, hy, 12, -1.9, -0.5); ctx.closePath(); }, lk.fanC || '#f4ead4', { bb: [hx, hy - 12, 12, 12], lw: 1 }); for (let i = 0; i < 5; i++) { const a = -1.9 + i * 0.35; stroke(ctx, [[hx, hy], [hx + Math.cos(a) * 12, hy + Math.sin(a) * 12]], sh(lk.fanC || '#f4ead4', -0.3), 0.5); } ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(hx + 6, hy - 7, 2, 0, TAU); ctx.fill(); break;
@@ -220,7 +235,145 @@ function weaponFront(ctx, lk, hx, hy, lunge) {
 }
 
 // ---------- 身體 ----------
+function axisHead(ctx, lk, x, y, turn, back) {
+  const skin = lk.skin || '#edc69f', hair = lk.hair || '#251d20';
+  const bald = lk.hat === 'bald';
+  if (lk.longHair || lk.braid) {
+    blob(ctx, [[x - 8, y - 8], [x + 8, y - 8], [x + 10, y + 16], [x + 4, y + 23], [x - 10, y + 18]], hair, { lw: 0.9 });
+    for (let i = -1; i <= 1; i++) stroke(ctx, [[x + i * 4, y + 1], [x + i * 4 - 1, y + 13], [x + i * 4 + 2, y + 20]], sh(hair, 0.26), 0.75, true);
+  }
+  ell(ctx, x, y, 10 - turn * 1.2, 10.7, back && !bald ? hair : skin, { lw: 0.9 });
+  if (back) {
+    if (!bald) stroke(ctx, [[x - 6, y + 4], [x, y + 9], [x + 6, y + 4]], sh(hair, 0.35), 0.9, true);
+    if (lk.hat === 'band') stroke(ctx, [[x - 8, y - 4], [x, y - 2], [x + 8, y - 4]], lk.hatC || '#c4ac82', 2, true);
+  } else {
+    if (!bald) {
+      poly(ctx, [[x - 9, y + 1], [x - 9, y - 7], [x - 4, y - 11], [x + 4, y - 11], [x + 9, y - 7], [x + 8, y - 2], [x + 2, y - 6], [x - 3, y - 4]], hair, { lw: 0.65 });
+      stroke(ctx, [[x - 7, y - 6], [x - 3, y - 9], [x + 3, y - 9]], sh(hair, 0.28), 0.9, true);
+    }
+    const gaze = turn * 3;
+    for (const sign of [-1, 1]) {
+      const eyeX = x + gaze + sign * (3.8 - turn * 1.05);
+      stroke(ctx, [[eyeX - 1.9, y - 1.25], [eyeX, y - 1.9], [eyeX + 1.9, y - 1]], '#30201e', 1.1, true);
+      ell(ctx, eyeX + 0.2 * turn, y - 0.4, 0.85, 1.3, '#392927', { noLine: true });
+    }
+    stroke(ctx, [[x + gaze, y + 1.2], [x + gaze + 0.8, y + 3.4], [x + gaze - 0.3, y + 3.5]], sh(skin, -0.28), 0.65);
+    stroke(ctx, [[x + gaze - 1.8, y + 6], [x + gaze, y + 6.4], [x + gaze + 1.7, y + 5.9]], '#944c44', 0.75, true);
+    if (lk.beard) {
+      const depth = lk.longBeard ? 17 : lk.fullBeard ? 12 : 9;
+      blob(ctx, [[x - 7, y + 2], [x - 2, y + 7], [x + 3, y + 7], [x + 7, y + 2], [x + 5, y + 9], [x + gaze, y + depth], [x - 5, y + 10]], lk.beard, { lw: 0.8 });
+    }
+  }
+  if (lk.hat !== 'band' || !back) {
+    // 單用帽形，背面移除帽繩同面罩。
+    if (!(back && lk.hat === 'mask')) hatDraw(ctx, back ? { ...lk, strap: null } : lk, x, y, 10);
+  }
+  if (lk.looseHair && !back) {
+    poly(ctx, [[x - 10, y - 7], [x - 13, y - 10], [x - 8, y - 11], [x - 9, y - 15], [x - 2, y - 13], [x + 1, y - 16], [x + 8, y - 10], [x + 9, y - 7], [x + 3, y - 9], [x - 2, y - 5]], hair, { lw: 0.6 });
+    stroke(ctx, [[x - 9, y - 9], [x - 4, y - 12], [x + 3, y - 9]], sh(hair, 0.3), 1, true);
+  }
+  if (back && turn) {
+    ell(ctx, x + 7.7, y + 1, 2.2, 3.1, sh(skin, -0.09), { lw: 0.65 });
+    if (lk.hat === 'band') stroke(ctx, [[x + 6, y - 4], [x + 9, y - 5]], lk.hatC, 1.25);
+  }
+  if (lk.braid) {
+    const side = back ? 1 : -1;
+    const path = [[x + side * 7, y + 3], [x + side * 10, y + 13], [x + side * 7, y + 24]];
+    line(ctx, path, hair, 3.2);
+    stroke(ctx, [[x + side * 10, y + 12], [x + side * 7.5, y + 13]], '#be9259', 1.1);
+  }
+}
+
+function axisPack(ctx, lk, x, y, back) {
+  if (lk.pack) {
+    rr(ctx, x - 11, y - 9, 22, 19, 2, '#986b40', { lw: 1 });
+    rr(ctx, x - 10, y - 15, 20, 9, 3, '#c1a573', { lw: 0.9 });
+    for (const dx of [-6, 6]) stroke(ctx, [[x + dx, y - 14], [x + dx, y + 9]], '#5f3f2d', 1.35);
+  }
+  if (lk.quiver) {
+    line(ctx, [[x - 6, y + 10], [x + 3, y - 8]], '#906142', 6);
+    for (let i = 0; i < 3; i++) stroke(ctx, [[x + i * 2, y - 6], [x + i * 2 + 4, y - 17 - i]], '#d5c6a5', 1.1);
+    if (back) stroke(ctx, [[x - 10, y - 9], [x + 8, y + 8]], '#503c31', 1.6);
+  }
+}
+
+function drawAxisPerson(ctx, lk, fr, lunge, opt) {
+  const { view, mounted = false } = opt;
+  const back = view >= 3, diagonal = view === 1 || view === 3;
+  const yaw = diagonal ? 0.84 : 0;
+  const stride = Math.sin(fr * Math.PI / 2);
+  const bob = mounted ? 0 : Math.abs(stride) * -1.1;
+  const robe = lk.robe, skin = lk.skin || '#edc69f', edge = lk.trim || lk.cuff || lk.acc || '#bd9660';
+  const outfit = lk.outfit, skirt = outfit === 'woman';
+  const armour = outfit === 'general' || outfit === 'armor';
+  const center = yaw * (lunge ? 9 : 4), top = -42 + bob, waist = -26 + bob;
+  const lower = (skirt ? -1 : ['dopo', 'monk', 'durumagi'].includes(outfit) ? -7 : -14) + bob;
+  const shoulder = (armour ? 16 : 12.5) - yaw * 2;
+  const pants = lk.pants || '#d6c8a9', shoe = lk.shoe || '#322a2a';
+
+  if (!mounted) for (const side of [-1, 1]) {
+    const step = stride * side * (back ? -1 : 1), x = side * 5.7 + yaw * step * 3;
+    const floor = -Math.max(0, step) * 4 + step * 2 + side * yaw * 2.1;
+    if (!skirt) poly(ctx, [[x - 4, lower - 2], [x + 4, lower - 2], [x + 3, floor - 2], [x - 3, floor - 2]], side < 0 && diagonal ? sh(pants, -0.19) : pants, { lw: 0.85 });
+    ell(ctx, x + (diagonal ? 1.6 : 0), floor - 0.9, 4.5, 2.6, shoe, { lw: 0.8 });
+  }
+
+  if (!back) axisPack(ctx, lk, center - 10, top + 8, false);
+  if (lk.cape) blob(ctx, [[center - 12, top + 3], [center + 9, top + 3], [center + 15, lower], [center - 13 + stride * 4, lower + 5]], lk.cape, { lw: 0.95 });
+
+  const arm = side => {
+    const swing = mounted ? 0 : stride * side * 3.4;
+    const reach = lunge && side === 1 ? (back ? -10 : 6) : 0;
+    const x = center + side * (shoulder + (side > 0 ? 1.5 + (lunge ? 4.5 : 0) : -yaw * 2));
+    const y = waist + 5 + swing + reach;
+    const sleeve = side < 0 && diagonal ? sh(lk.sleeve || robe, -0.19) : lk.sleeve || robe;
+    blob(ctx, [[center + side * (shoulder - 5), top], [x + side * 1.5, top + 4], [x + side * 3, y - 1], [x - side * 3, y + 1], [center + side * 5, top + 11]], sleeve, { lw: 0.95 });
+    stroke(ctx, [[x - side * 2.5, y - 1.2], [x + side * 2.7, y - 2]], edge, 1.25);
+    ell(ctx, x, y + 1.5, 2.8, 2.8, skin, { lw: 0.7 });
+    return [x, y];
+  };
+
+  arm(-1);
+  const hemColor = skirt ? lk.robe2 || sh(robe, -0.3) : robe;
+  const hemWidth = skirt ? 18 : armour ? 14 : 12;
+  blob(ctx, [[center - shoulder, top], [center + shoulder, top], [center + 9, waist], [center + hemWidth, lower], [center, lower + 1], [center - hemWidth, lower], [center - 10, waist]], hemColor, { lw: 1 });
+  if (diagonal) {
+    blob(ctx, [[center - shoulder, top + 3], [center - 5, top + 6], [center - 3, lower], [center - 8, lower], [center - 12, waist]], sh(hemColor, -0.18), { noLine: true });
+  }
+  if (skirt) {
+    blob(ctx, [[center - shoulder, top], [center + shoulder, top], [center + 10, waist], [center - 10, waist]], robe, { lw: 0.9 });
+    for (let i = -2; i <= 2; i++) stroke(ctx, [[center + i * 3, waist + 1], [center + i * 5.7, lower]], sh(hemColor, i % 2 ? -0.22 : 0.22), 1.1);
+  }
+  if (armour) {
+    const metal = lk.armor || sh(robe, 0.24);
+    for (let row = 0; row < 4; row++) {
+      const y = top + 5 + row * 3.8;
+      poly(ctx, [[center - 12, y], [center + 10, y + yaw], [center + 9, y + 3.2], [center - 11, y + 2.8]], sh(metal, row % 2 ? -0.09 : 0.08), { lw: 0.5 });
+      for (let i = -1; i <= 1; i++) ell(ctx, center + i * 6, y + 1.6, 0.65, 0.6, sh(metal, 0.48), { noLine: true });
+    }
+  } else if (!back) {
+    stroke(ctx, [[center - 6, top + 1], [center, top + 9], [center + 7, top + 2]], lk.collar || '#f0e2c6', 2.6);
+    stroke(ctx, [[center, top + 9], [center + 7, waist - 1]], lk.goreum || edge, 2);
+    if (lk.vest) for (const side of [-1, 1]) poly(ctx, [[center + side * 5, top + 1], [center + side * 10, top], [center + side * 9, waist - 1], [center + side * 5, waist]], lk.vest, { lw: 0.65 });
+  } else {
+    stroke(ctx, [[center - 9, top + 5], [center, top + 9], [center + 9, top + 5]], sh(robe, -0.24), 1.1, true);
+  }
+  stroke(ctx, [[center - 10, waist], [center, waist + 1], [center + 10, waist]], lk.belt || lk.band || '#654739', 2.35, true);
+  if (!skirt) stroke(ctx, [[center - 8, lower - 2], [center, lower - 1], [center + 8, lower - 2]], edge, 0.9, true);
+  if (back) axisPack(ctx, lk, center, top + 13, true);
+  const [hx, hy] = arm(1);
+  if (['spear', 'staff', 'scythe', 'woldo'].includes(lk.wpn)) {
+    ctx.save();
+    ctx.translate(hx + 2, hy);
+    ctx.rotate(back ? -0.16 : 0.22);
+    weaponBack(ctx, lk, lunge);
+    ctx.restore();
+  } else weaponFront(ctx, lk, hx + 1, hy, lunge);
+  axisHead(ctx, lk, center + yaw * 4.7, top - 9.5 - yaw, yaw, back);
+}
+
 export function drawPerson(ctx, lk, fr, lunge, opt = {}) {
+  if (opt.view != null && opt.view !== 2) { drawAxisPerson(ctx, lk, fr, lunge, opt); return; }
   const ph = fr / 4 * TAU, s = Math.sin(ph), bob = opt.mounted ? 0 : -Math.abs(Math.cos(ph)) * 1.1;
   const out = lk.outfit || 'jeogori', robe = lk.robe, robe2 = lk.robe2 || sh(robe, -0.3), skin = lk.skin || '#f1c9a0';
   const pants = lk.pants || '#e8dcc0', shoe = lk.shoe || '#2a2420';
@@ -297,7 +450,7 @@ export function drawPerson(ctx, lk, fr, lunge, opt = {}) {
   } else if (out === 'armor' || out === 'general') rr(ctx, -4, -39, 9, 3, 1, lk.collar || '#f4ead4', { lw: 0.7 });
   // 頭
   rr(ctx, -2.5, -41, 6, 5, 2, sh(skin, -0.06), { lw: 0.9 });
-  ctx.save(); ctx.translate(1, -50.5); ctx.scale(0.92, 0.94);
+  ctx.save(); ctx.translate(1, -50.5); ctx.scale(0.87, 0.91);
   head(ctx, lk, 0, 0);
   ctx.restore();
   // 前手（拎兵器）
@@ -315,7 +468,7 @@ export function drawPerson(ctx, lk, fr, lunge, opt = {}) {
 }
 
 // ---------- 多臂明王 ----------
-export function drawDeity(ctx, lk, fr, lunge) {
+export function drawDeity(ctx, lk, fr, lunge, opt = {}) {
   ctx.save(); ctx.scale(1.38, 1.38);
   if (lk.arms) { // 背後多臂（扇形）
     const n = lk.arms, skin = lk.skin || '#f1c9a0';
@@ -330,7 +483,7 @@ export function drawDeity(ctx, lk, fr, lunge) {
       else line(ctx, [[x, y], [x + 1, y - 10]], '#e4e8ec', 1.2);
     }
   }
-  drawPerson(ctx, { ...lk, outfit: lk.outfit || 'general' }, fr, lunge);
+  drawPerson(ctx, { ...lk, outfit: lk.outfit || 'general' }, fr, lunge, opt);
   ctx.restore();
 }
 
@@ -360,7 +513,16 @@ export function drawHorse(ctx, col, fr, opt = {}) {
   // 韁
   stroke(ctx, [[32, -42], [14, -46]], '#3a2a1a', 0.9);
 }
-export function drawRider(ctx, lk, fr, lunge) {
+export function drawRider(ctx, lk, fr, lunge, opt = {}) {
+  if (opt.view != null && opt.view !== 2) {
+    const back = opt.view >= 3, yaw = (opt.view === 1 || opt.view === 3) ? 0.7 : 0;
+    if (back) drawAxisBeast(ctx, { kind: 'horse', robe: lk.horse || '#8b5c3f', mane: lk.mane || '#342d29' }, fr, opt.view);
+    ctx.save(); ctx.translate(-yaw * 5, back ? -29 : -27);
+    drawPerson(ctx, lk, fr, lunge, { mounted: true, view: opt.view });
+    ctx.restore();
+    if (!back) drawAxisBeast(ctx, { kind: 'horse', robe: lk.horse || '#8b5c3f', mane: lk.mane || '#342d29' }, fr, opt.view);
+    return;
+  }
   drawHorse(ctx, lk.horse || '#7a5232', fr, { saddle: lk.saddle || '#7a1e1a', mane: lk.mane });
   ctx.save(); ctx.translate(-1, -26);
   // 騎乘腳（側）
@@ -370,7 +532,35 @@ export function drawRider(ctx, lk, fr, lunge) {
 }
 
 // ---------- 四足獸 v2 ----------
-export function drawBeast(ctx, lk, fr) {
+function drawAxisBeast(ctx, lk, fr, view) {
+  const back = view >= 3, yaw = (view === 1 || view === 3) ? 0.65 : 0;
+  const stride = Math.sin(fr * Math.PI / 2);
+  const c = lk.robe, light = lk.robe2 || sh(c, 0.24);
+  const horse = lk.kind === 'horse', long = horse || lk.kind === 'deer';
+  const dx = yaw * 14, top = long ? -28 : -17;
+  const size = lk.kind === 'bear' || lk.kind === 'tiger' ? 1.18 : 1;
+  for (const side of [-1, 1]) {
+    const x = side * 7 * size + dx * 0.45, y = -Math.max(0, stride * side) * 4;
+    rr(ctx, x - 2.7, top + 6, 5.4, y - top - 7, 1.8, sh(c, -0.14), { lw: 0.75 });
+    ell(ctx, x + yaw, y - 0.7, 3.4, 1.8, horse ? '#2f2426' : c, { lw: 0.65 });
+  }
+  ell(ctx, -dx * 0.42, top + 7, 14 * size, long ? 13 : 10, c, { lw: 1 });
+  if (back) {
+    line(ctx, [[-2, top + 1], [3 + yaw * 6, top + 12], [2 + stride * 4, -6]], lk.mane || sh(c, -0.4), long ? 3.4 : 2.4);
+    if (!yaw) return;
+  }
+  const x = dx, y = top - (long ? 9 : 4), ear = horse ? 8 : 6;
+  if (long) ell(ctx, x - 3, y + 7, 7.3, 13, c, { lw: 0.85 }, -yaw);
+  for (const side of [-1, 1]) poly(ctx, [[x + side * 4, y - 3], [x + side * (6 + ear * 0.3), y - ear - 5], [x + side * 8, y - 3]], c, { lw: 0.7 });
+  ell(ctx, x, y, long ? 7.5 : 9 * size, long ? 9 : 7.8, c, { lw: 1 });
+  if (back) return;
+  ell(ctx, x + yaw * 3, y + 5, 4.8, 3.6, light, { lw: 0.7 });
+  for (const side of [-1, 1]) ell(ctx, x + side * 3.4 + yaw, y - 1.6, 1.05, 1, '#302126', { noLine: true });
+  if (lk.antler || lk.horn) for (const side of [-1, 1]) line(ctx, [[x + side * 4, y - 5], [x + side * 9, y - 14], [x + side * 13, y - 20]], '#b79965', 1.4);
+}
+
+export function drawBeast(ctx, lk, fr, lunge, opt = {}) {
+  if (opt.view != null && opt.view !== 2) { drawAxisBeast(ctx, lk, fr, opt.view); return; }
   const ph = fr / 4 * TAU, s = Math.sin(ph), c = lk.robe, c2 = lk.robe2 || sh(c, 0.45), L = lk.len || 1, kind = lk.kind || 'wolf';
   const legH = kind === 'deer' ? 16 : kind === 'bear' || kind === 'boar' ? 9 : 12;
   const bodyY = -legH - 8;
@@ -416,7 +606,24 @@ export function drawBeast(ctx, lk, fr) {
 }
 
 // ---------- 車輛 ----------
-export function drawCart(ctx, lk, fr, lunge) {
+export function drawCart(ctx, lk, fr, lunge, opt = {}) {
+  if (opt.view === 0 || opt.view === 4) {
+    const back = opt.view === 4, metal = lk.trim || '#b8955f';
+    for (const dx of [-23, 23]) rr(ctx, dx - 5, -19, 10, 18, 3, '#4c352c', { lw: 1 });
+    ctx.save(); ctx.translate(0, -16); ctx.scale(0.73, 0.73);
+    drawPerson(ctx, { outfit: 'general', robe: lk.shell ? '#93493b' : '#9f6844', armor: metal, hat: 'helmet', hatC: metal, beard: lk.shell ? '#292425' : '#e9ded0', fullBeard: true, wpn: 'none' }, fr, lunge, { mounted: true, view: opt.view });
+    ctx.restore();
+    rr(ctx, -23, -31, 46, 22, 6, lk.robe, { lw: 1.4 });
+    rr(ctx, -23, -17, 46, 7, 2, lk.robe2, { lw: 1 });
+    for (let i = -2; i <= 2; i++) ell(ctx, i * 7, -26, 2.5, 2.5, lk.shell ? metal : '#372e36', { lw: 0.75 });
+    if (!back) ell(ctx, 0, -18, 7, 5, lk.shell ? '#c9a365' : lk.acc, { lw: 1 });
+    return;
+  }
+  if (opt.view === 1 || opt.view === 3) {
+    ctx.scale(0.77, 1);
+    ctx.transform(1, opt.view === 3 ? -0.23 : 0.23, 0, 1, 0, 0);
+    if (opt.view === 3) ctx.translate(0, -9);
+  }
   const t = fr / 4 * TAU;
   const wheel = (x, y, r) => { ell(ctx, x, y, r, r, '#5a3a22', { lw: 1.3 }); ell(ctx, x, y, r * 0.35, r * 0.35, '#3a2418', { lw: 0.9 }); ctx.save(); ctx.translate(x, y); ctx.rotate(t); ctx.strokeStyle = OC; ctx.lineWidth = 1; for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(-r * 0.85, 0); ctx.lineTo(r * 0.85, 0); ctx.stroke(); } ctx.restore(); };
   if (lk.shell) { // 龜甲車：龜船式甲板 + 龍頭

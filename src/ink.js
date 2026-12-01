@@ -1,5 +1,7 @@
 // 水墨 × 厚塗光影（A+C）繪圖模組：角色、怪物、地面、特效
 // 全部係原創造型，用 Canvas 即時畫，再 cache 做 sprite。
+import { spriteView } from './direction.js';
+
 export const TAU = Math.PI * 2;
 const OC = '#17110c', OW = 1.9;
 const RES = 2; // sprite cache 解像度倍數
@@ -44,20 +46,36 @@ const BOX = { human: [150, 190, 75, 165], rider: [200, 210, 95, 185], quad: [180
 
 // ---------- sprite cache ----------
 const CACHE = new Map();
-export function sprite(lk, fr, lunge) {
-  const key = lk.key + '|' + fr + (lunge ? 'L' : '');
-  let c = CACHE.get(key); if (c) return c;
-  const [w, h, ox, oy] = BOX[lk.body] || BOX.human, sc = (lk.scale || 1);
+const MAX_SPRITE_PIXELS = 14_000_000;
+let spritePixels = 0;
+export function sprite(lk, fr, lunge, view = 2) {
+  const key = lk.key + '|' + view + '|' + fr + (lunge ? 'L' : '');
+  let c = CACHE.get(key);
+  if (c) {
+    CACHE.delete(key); CACHE.set(key, c);
+    return c;
+  }
+  const [w, h, ox, oy] = BOX[lk.body] || BOX.human, sc = lk.scale || 1;
   c = document.createElement('canvas'); c.width = Math.ceil(w * sc * RES); c.height = Math.ceil(h * sc * RES);
   const x = c.getContext('2d'); x.scale(RES * sc, RES * sc); x.translate(ox, oy);
-  (BODY[lk.body] || drawPerson)(x, lk, fr, lunge);
+  if (!['human', 'rider', 'quad', 'deity', 'cart'].includes(lk.body) && view !== 2) {
+    // 蛇、龍及飛行生物用斜向俯視投影，腳點保持原位。
+    x.transform(view === 0 || view === 4 ? 0.59 : 0.82, view < 2 ? 0.19 : -0.19, 0, 1, 0, 0);
+  }
+  (BODY[lk.body] || drawPerson)(x, lk, fr, lunge, { view });
   c.ox = ox * sc; c.oy = oy * sc; c.dw = w * sc; c.dh = h * sc;
-  CACHE.set(key, c); if (CACHE.size > 900) CACHE.delete(CACHE.keys().next().value);
+  CACHE.set(key, c); spritePixels += c.width * c.height;
+  while (spritePixels > MAX_SPRITE_PIXELS && CACHE.size > 1) {
+    const [oldKey, old] = CACHE.entries().next().value;
+    spritePixels -= old.width * old.height;
+    CACHE.delete(oldKey);
+  }
   return c;
 }
 export function drawSprite(ctx, lk, x, y, face, fr, o = {}) {
-  const c = sprite(lk, fr, o.lunge);
-  ctx.save(); ctx.translate(x, y); if (face < 0) ctx.scale(-1, 1);
+  const { view, flip } = spriteView(o.dir, face);
+  const c = sprite(lk, fr, o.lunge, view);
+  ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
   if (o.alpha != null) ctx.globalAlpha = o.alpha;
   ctx.drawImage(c, -c.ox, -c.oy, c.dw, c.dh);
   if (o.flash) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, o.flash * 6) * 0.7; ctx.drawImage(c, -c.ox, -c.oy, c.dw, c.dh); }
@@ -120,12 +138,12 @@ export const MERC_LOOK = {
   guV05: { body: 'deity', outfit: 'dopo', robe: '#e8f0e8', belt: '#3a7a6a', hat: 'gat', hatC: '#1d1a17', acc: '#62f0c8', wpn: 'fan', fanC: '#d8f0e8', cape: '#3a7a6a', expr: 'calm' },
   guT86: { body: 'deity', outfit: 'general', robe: '#3a3a7a', armor: '#d8a73a', hat: 'crown', hatC: '#d8a73a', acc: '#c8d8ff', wpn: 'staff', skin: '#7a9ac8', halo: '#c8d8ff', arms: 4, third: 1, expr: 'fierce', hair: '#2a2a5a' },
   guV29: { body: 'deity', outfit: 'general', robe: '#2a2a5a', armor: '#ffd36a', hat: 'crown', hatC: '#ffd36a', acc: '#ffffff', wpn: 'staff', skin: '#8ab0e0', halo: '#e0e8ff', arms: 6, third: 1, expr: 'fierce', hair: '#1a1a4a', scale: 1.1 },
-  guC00: { body: 'human', outfit: 'durumagi', robe: '#e5dbbd', pants: '#a4a69a', hat: 'band', hatC: '#ede2c7', wpn: 'sling', goreum: '#33445a', vest: '#a97746', longHair: 1, expr: 'calm' },
-  guC01: { body: 'human', outfit: 'woman', fem: 1, robe: '#d98480', robe2: '#912d4e', hat: 'binyeo', pin: '#c2a75a', acc: '#3d8472', wpn: 'nunchaku', hair: '#5a3629', braid: 1, skin: '#f6d6b6', goreum: '#8f2145', band: '#e6ad68', cuff: '#80a56c' },
+  guC00: { body: 'human', outfit: 'durumagi', robe: '#e5dbbd', pants: '#a4a69a', hat: 'band', hatC: '#ede2c7', wpn: 'sling', goreum: '#33445a', vest: '#a97746', longHair: 1, looseHair: 1, cuff: '#436176', belt: '#684636', expr: 'calm' },
+  guC01: { body: 'human', outfit: 'woman', fem: 1, robe: '#d89286', robe2: '#933a55', hat: 'binyeo', pin: '#c2a75a', acc: '#3d8472', wpn: 'nunchaku', hair: '#5a3629', braid: 1, skin: '#f6d6b6', goreum: '#8f2145', band: '#e6ad68', cuff: '#80a56c' },
   guC02: { body: 'human', outfit: 'jeogori', robe: '#567344', pants: '#463746', hat: 'gat', wpn: 'bow', quiver: 1, cape: '#a65f3c', belt: '#58392b', cuff: '#e2b775', expr: 'stern' },
   guC03: { body: 'human', outfit: 'woman', fem: 1, robe: '#68a29a', robe2: '#a52a36', hat: 'jokduri', hatC: '#453253', acc: '#e7b95c', wpn: 'abacus', skin: '#f6d6b6', goreum: '#9c4134', band: '#f3d378', trim: '#edaf4d' },
   guB10: { body: 'human', outfit: 'general', robe: '#486f64', armor: '#d4a557', hat: 'general', hatC: '#193e45', wpn: 'bow', quiver: 1, cape: '#aa4033', acc: '#f4bd56', trim: '#e2bf79', bowC: '#e2ad50', expr: 'stern' },
-  guB11: { body: 'human', outfit: 'woman', fem: 1, robe: '#4d6580', robe2: '#365f6f', hat: 'band', hatC: '#bf513e', acc: '#e9aa4f', wpn: 'gun', skin: '#f6d6b6', cape: '#993e43', cuff: '#d6a558', trim: '#cfa762', expr: 'stern' },
+  guB11: { body: 'human', outfit: 'woman', fem: 1, robe: '#4d6580', robe2: '#365f6f', hat: 'band', hatC: '#bf513e', acc: '#e9aa4f', wpn: 'gun', braid: 1, hair: '#5a3629', skin: '#f6d6b6', cape: '#993e43', cuff: '#d6a558', trim: '#cfa762', expr: 'stern' },
 };
 export function mercLook(id) {
   const lk = MERC_LOOK[id] || { body: 'human', robe: '#8a8f98', hat: 'topknot', wpn: 'sword' };
@@ -136,7 +154,7 @@ export function mercLook(id) {
 // ---------- 怪物外觀：由名推斷體型（原創畫法） ----------
 const MON_RULES = [
   [/海馬/, { body: 'seahorse' }],
-  [/鹿/, { body: 'quad', kind: 'deer', antler: 1, spots: 1 }], [/虎|豹|貓/, { body: 'quad', kind: 'tiger', stripes: 1, len: 1.15 }], [/狐/, { body: 'quad', kind: 'fox' }], [/狼|犬|狗/, { body: 'quad', kind: 'wolf' }],
+  [/狸貓/, { body: 'quad', kind: 'fox', len: 0.85 }], [/鹿/, { body: 'quad', kind: 'deer', antler: 1, spots: 1 }], [/虎|豹|貓/, { body: 'quad', kind: 'tiger', stripes: 1, len: 1.15 }], [/狐/, { body: 'quad', kind: 'fox' }], [/狼|犬|狗/, { body: 'quad', kind: 'wolf' }],
   [/熊/, { body: 'quad', kind: 'bear', len: 1.2, scale: 1.2 }], [/豬/, { body: 'quad', kind: 'boar', len: 1.1 }], [/牛|犀|象/, { body: 'quad', kind: 'bear', horn: 1, len: 1.2, scale: 1.15 }], [/馬/, { body: 'quad', kind: 'deer', mane: '#2a1f18', len: 1.25 }],
   [/蛾|蝶|蜂|蚊|蟲|蟬|螳/, { body: 'moth' }], [/鳥|鷹|鴉|雀|鶴|鷲/, { body: 'bird' }], [/蛇|蟒|蛟/, { body: 'snake' }], [/龍/, { body: 'dragon' }],
   [/龜|鱉/, { body: 'turtle' }], [/鬼|魂|靈|怨|妖|屍/, { body: 'ghost' }], [/石|岩|巨人|山神/, { body: 'golem' }], [/魚|蟹|海/, { body: 'seahorse' }],
@@ -151,6 +169,9 @@ export function monLook(mon, elite) {
   const h = strHash(mon.zh), col = MON_PAL[Math.floor(h * MON_PAL.length)];
   lk = { ...base, robe: col, robe2: sh(col, 0.35), key: 'e' + k };
   if (lk.body === 'human') Object.assign(lk, { outfit: /兵|士|將|武/.test(mon.zh) ? 'armor' : /僧|巫|術/.test(mon.zh) ? 'dopo' : 'bandit', vest: sh(col, -0.35), pants: sh(col, -0.25), wrapC: sh(col, -0.4), hat: ['mask', 'topknot', 'hood', 'band'][Math.floor(h * 97) % 4], hatC: sh(col, -0.3), wpn: ['knife', 'sword', 'spear', 'bow'][Math.floor(h * 31) % 4], acc: '#9aa3ad', robe: col, expr: 'fierce' });
+  if (mon.id === 'gmM18') Object.assign(lk, { wpn: 'bow', quiver: 1, robe: '#626c49', hat: 'band', hatC: '#a27a47' });
+  if (mon.id === 'gmM08') Object.assign(lk, { wpn: 'hammer', outfit: 'armor', hat: 'band', hatC: '#aa5a51', robe: '#695147', armor: '#8b7d69' });
+  if (mon.id === 'gmM96' || mon.id === 'gmM97') Object.assign(lk, { outfit: 'woman', fem: 1, hat: 'jokduri', wpn: 'fan', robe: '#a08b9f', robe2: '#794757', acc: '#c68c76' });
   if (/白/.test(mon.zh)) lk.robe = '#ece6da'; if (/黑/.test(mon.zh)) lk.robe = '#3a3530'; if (/火|炎|赤|紅/.test(mon.zh)) lk.robe = '#b8452e'; if (/冰|雪|寒/.test(mon.zh)) lk.robe = '#bcd8e8'; if (/毒|綠/.test(mon.zh)) lk.robe = '#6a8a4a'; if (/金|黃/.test(mon.zh)) lk.robe = '#d8b050';
   lk.scale = (lk.scale || 1) * (elite ? 1.3 : 1);
   MON_CACHE.set(k, lk); return lk;
@@ -239,7 +260,7 @@ export function inkPortrait(id, size = 64, full = false) {
   const lk = mercLook(id), c = document.createElement('canvas'); c.width = c.height = size * 2;
   const x = c.getContext('2d');
   const g = x.createRadialGradient(size, size * 0.8, 4, size, size, size * 1.4); g.addColorStop(0, '#f4ead4'); g.addColorStop(1, '#cdbf9e'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
-  const s = sprite(lk, 0, false), fh = spriteHeight(lk);
+  const s = sprite(lk, 0, false, 1), fh = spriteHeight(lk);
   // 取上半身：由頭頂到身高 62%
   const top = s.oy - fh - 6;
   const crop = full ? fh + 12 : fh * (lk.body === 'cart' ? 1.04 : 0.62) + 6;

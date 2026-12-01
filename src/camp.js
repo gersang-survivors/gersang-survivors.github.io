@@ -5,7 +5,7 @@ import { portrait } from './render.js';
 import { inkPortrait } from './ink.js';
 import { setOverlay, overlay, startRun, fmtTime, enterTownView } from './main.js';
 import { NPCS } from './town.js';
-import { CHAPTERS } from './story.js';
+import { CHAPTERS, QUEST_WIKI, STORY_VERSION, goalText } from './story.js';
 import { kitOf } from './kits.js';
 
 const SAVE_KEY = 'gersang-survivors-save-v3';
@@ -13,7 +13,16 @@ const EXP = GS.exp;
 const expAt = lv => EXP[Math.max(0, lv - 1)][1];
 
 export let save = migrate(load());
-function migrate(s) { if (s) { s.city ||= '漢陽'; s.visited ||= ['漢陽']; s.cargo ||= {}; s.day ||= 1; s.storyCleared ??= 0; } return s; }
+function migrate(s) {
+  if (!s) return s;
+  s.city ||= '漢陽'; s.visited ||= ['漢陽']; s.cargo ||= {}; s.day ||= 1;
+  if (s.storyVersion !== STORY_VERSION) {
+    if (s.storyCleared) s.legacyStoryCleared = s.storyCleared;
+    s.storyCleared = 0;
+    s.storyVersion = STORY_VERSION;
+  }
+  return s;
+}
 function load() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || null; } catch { return null; } }
 export function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
 export const hasSave = () => !!save;
@@ -161,11 +170,13 @@ function tabStory() {
     <div class="chapter-place">第 ${current.i + 1} 章 ・ ${current.location}</div>
     <h2>${current.title}</h2>
     <p>${current.briefing}</p>
-    <p><b>任務</b>　生存 ${fmtTime(current.seconds)}，${current.objective}</p>
+    <p><b>委託人</b>　${current.npc}</p>
+    <ul class="story-goals">${current.objectives.map(goal => `<li>${goalText(goal)} × ${goal.count}</li>`).join('')}</ul>
+    <p class="muted">${current.refs.map((id, i) => `<a href="${QUEST_WIKI}#${id}" target="_blank" rel="noopener">原作任務${current.refs.length > 1 ? ' ' + (i + 1) : ''}</a>`).join(' ・ ')}</p>
     <p class="muted">首通獎勵 ${money(current.reward)} 兩</p>
     <button class="btn" data-act="story" data-chapter="${current.i}">出發去${current.location}</button>
-  </article>` : `<article class="chapter"><h2>失蹤商隊・全章完成</h2><p>${CHAPTERS.at(-1).result}</p></article>`;
-  return `${next}${history ? `<h3>已完成章節</h3><ol class="chapter-history">${history}</ol>` : ''}`;
+  </article>` : `<article class="chapter"><h2>千年湖・全章完成</h2><p>${CHAPTERS.at(-1).result}</p></article>`;
+  return `${next}${save.legacyStoryCleared && !save.storyCleared ? '<p class="muted">失蹤藥車篇進度已保留，朝鮮及千年湖主線由第一章開始。已獲得嘅獎勵照舊。</p>' : ''}${history ? `<h3>已完成章節</h3><ol class="chapter-history">${history}</ol>` : ''}`;
 }
 
 function tabGo() {

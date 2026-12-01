@@ -1,62 +1,65 @@
-// 主線劇情為 Survivors 原創，地點及敵人取自遊戲現有資料。
+// 巨商全能百科原作任務嘅 NPC、敵人同先後關係，配合 Survivors 場景改編。
 import { GS } from './rules.js';
+
+export const STORY_VERSION = 2;
+export const QUEST_WIKI = 'https://gersang-wiki.github.io/';
 
 const scripts = [
   {
-    title: '失蹤嘅藥車', location: '漢陽城外', zone: '朝鮮地圖', terrain: 'plain', seconds: 105, reward: 650,
-    briefing: '漢陽訓練所等緊一車藥材。車隊喺出城後失蹤，地上只剩散落嘅藥包同山賊箭矢。沿住痕跡搵車。',
-    waves: [['小山賊', '弓手山賊'], ['山賊', '弓手山賊', '毒蛾']],
-    turn: '毒蛾飛出草叢，山賊由兩邊包抄。',
-    boss: '夜叉', objective: '擊退夜叉，搵返藥車。',
-    result: '車夫獲救。佢認得劫匪留下嘅黑印，亦見到一隊人將貨拖上大觀嶺。',
+    title: '戰鬥的基本', npc: '教官・韓逸', refs: ['gq50002'], location: '新手軍營外圍', zone: '朝鮮地圖', terrain: 'forest',
+    briefing: '第一次帶隊，韓逸叫你到軍營外圍練習。移動避開怪群，傭兵會自動出招。',
+    reg: ['gmM25'], goals: [['kill', 'gmM25', 12]], reward: 650,
+    result: '韓逸收到練兵報告，派你到村外接手山賊嘅討伐。',
   },
   {
-    title: '山道黑印', location: '大觀嶺', zone: '大觀嶺', terrain: 'forest', seconds: 135, reward: 900,
-    briefing: '沿住車轍上山。鐵鎚山賊把守山道，林中妖物行進嘅方向同佢哋手上嘅煙火一致。',
-    waves: [['鐵鎚山賊', '老虎'], ['樹妖', '鐵鎚山賊', '九尾狐']],
-    turn: '山賊點着煙火，山林入面嘅妖物湧上山道。',
-    boss: '瘟神', objective: '擊倒瘟神，搜查山賊哨站。',
-    result: '哨站藏住一張有黑印嘅交收單。下一批貨準備喺黑色商團野營地點收。',
+    title: '消滅山賊', npc: '教官・韓逸', refs: ['gq50007'], location: '朝鮮村外', zone: '朝鮮地圖', terrain: 'plain',
+    briefing: '小山賊喺村外放哨，負責堵截村民嘅係後面嗰班山賊。直接搵佢哋交手。',
+    reg: ['gmM07', 'gmM06'], goals: [['kill', 'gmM07', 15]], reward: 900,
+    result: '村外嘅山賊散去，盧恩追查到大觀嶺仲有兩隊共犯。',
   },
   {
-    title: '商團密帳', location: '黑色商團野營地', zone: '黑色商團野營地', terrain: 'forest', seconds: 155, reward: 1250,
-    briefing: '你循住交收單追到野營地。追蹤者巡視外圍，商團幹部正忙住將名冊同貨單一併燒毀。',
-    waves: [['追蹤者', '姑獲鳥'], ['三門', '親衛隊(釀)', '追蹤者']],
-    turn: '營地鐘聲響起，親衛隊封住通往帳房嘅路。',
-    boss: '五門', objective: '擊敗五門，奪取密帳。',
-    result: '帳冊記低武寧王陵嘅搬運日期，貨物寫住「祭器」。隊伍趕喺搬運之前入陵調查。',
+    title: '共犯', npc: '教官・盧恩', refs: ['gq50011'], location: '大觀嶺山道', zone: '大觀嶺', terrain: 'forest',
+    briefing: '弓手山賊同鐵鎚山賊互相掩護。沿兩邊山路巡查，兩隊都要清理。',
+    reg: ['gmM18', 'gmM08'], goals: [['kill', 'gmM18', 12], ['kill', 'gmM08', 12]], reward: 1250,
+    result: '大觀嶺嘅共犯已散。離開軍營後，隊伍去千年湖向妙賢打聽當地傳聞。',
   },
   {
-    title: '陵下貨單', location: '武寧王陵', zone: '武寧王陵', terrain: 'cave', seconds: 170, reward: 1700,
-    briefing: '盜墓者撬開墓門後匆忙撤走。地上有同野營地一樣嘅繩結，石門後傳嚟兵刃聲。',
-    waves: [['盜墓者', '武官之魂'], ['武官之魂', '盜墓者', '神劍之魂']],
-    turn: '墓道石門沉下，持劍嘅亡魂守住內室。',
-    boss: '混沌', objective: '擊退混沌，查清祭器去向。',
-    result: '殘破嘅運輸標籤指向介馬莊園。有人正喺嗰度試用從王陵偷走嘅祭器。',
+    title: '千年湖的試驗', npc: '妙賢', refs: ['gq53001', 'gq53002'], location: '千年湖入口', zone: '千年湖', terrain: 'sea',
+    briefing: '妙賢想你先證明能夠穿過湖邊。赤賊守住岸邊，巫女出沒喺去土窟嘅路上。',
+    reg: ['gmM95', 'gmM96'], goals: [['kill', 'gmM95', 10], ['kill', 'gmM96', 10]], reward: 1550,
+    result: '妙賢准你入土窟。紫雲妃正等人去查阿魯塔嘅封印。',
   },
   {
-    title: '莊園嘅祭器', location: '介馬莊園', zone: '介馬莊園', terrain: 'plain', seconds: 185, reward: 2200,
-    briefing: '刀斧手守住莊園，青銅雷鳥喺屋頂盤旋。祭器每響一次，院內妖靈就向同一處聚集。',
-    waves: [['黑色商團刀斧手', '青銅雷鳥'], ['妖靈樹', '青銅雷鳥', '黑色商團刀斧手']],
-    turn: '祭器開始震動，院內古樹向隊伍伸出枝條。',
-    boss: '黑魂魔', objective: '消滅黑魂魔，截斷祭器嘅力量。',
-    result: '莊園貨單揭露最後一次交接嘅位置。剩低嘅祭器已搬到黑色商團營地。',
+    title: '阿魯塔的封印', npc: '紫雲妃', refs: ['gq53003', 'gq53004'], location: '千年湖土窟', zone: '千年湖', terrain: 'cave',
+    briefing: '先對付守喺土窟嘅司令武女，再執返封印用嘅石。千年石由巫女掉落，赤色精氣石由司令武女掉落。',
+    reg: ['gmM96', 'gmM97'], goals: [['kill', 'gmM97', 10], ['collect', 'gi889', 5, 'gmM96'], ['collect', 'gi2206', 2, 'gmM97']], reward: 1950,
+    result: '紫雲妃收齊兩種石，請你搵妃下郎查問可以對付阿魯塔嘅兵器。',
   },
   {
-    title: '黑旗落幕', location: '黑色商團營地', zone: '黑色商團營地', terrain: 'snow', seconds: 210, reward: 3200,
-    briefing: '營地四周結霜，商團用祭器引動冰雪神。外圍練獸場同內營術士擋住通往祭壇嘅路。',
-    waves: [['黑暗獵犬', '野獸操練師', '人面石鳥'], ['幽靈術士', '中毒的三門', '冰雪神']],
-    turn: '內營術士行出營帳，向祭壇注入寒氣。',
-    boss: '冰雪神真', objective: '擊敗冰雪神真，奪回最後一件祭器。',
-    result: '祭器送返王陵，失蹤貨隊嘅案亦正式結束。漢陽重新開放城門，商隊可以安全出發。',
+    title: '重鑄的神劍', npc: '妃下郎', refs: ['gq53009'], location: '武寧王陵', zone: '武寧王陵', terrain: 'cave',
+    briefing: '妃下郎要你到王陵對付武官之魂同神劍之魂。先過呢關，先有資格向阿魯塔挑戰。',
+    reg: ['gmM39', 'gmM40'], goals: [['kill', 'gmM39', 14], ['kill', 'gmM40', 14]], reward: 2350,
+    result: '妃下郎收到消息，派你返千年湖最高峰迎戰阿魯塔。',
+  },
+  {
+    title: '決戰・阿魯塔', npc: '妃下郎', refs: ['gq53010'], location: '千年湖最高峰', zone: '千年湖', terrain: 'forest',
+    briefing: '登上最高峰後，阿魯塔會親自迎戰。留意佢開招嘅方向，沿外圍移動反擊。',
+    reg: ['gmM96', 'gmM97'], goals: [['boss', 'gmM98', 1]], reward: 3200,
+    result: '阿魯塔已被擊敗。妃下郎請你將結果帶返湖邊，向妙賢交代。',
   },
 ];
 
+const monsters = new Map(GS.zones.flatMap(zone => [...zone.reg, ...zone.boss].map(mon => [mon.id, mon])));
+monsters.set('gmM25', { id: 'gmM25', zh: '狸貓', hp: 16, atk: 1.5, exp: 7, move: '地面', drops: [] });
+
 export const CHAPTERS = scripts.map((script, i) => {
   const zoneIdx = GS.zones.findIndex(z => z.zh === script.zone);
-  const base = GS.zones[zoneIdx];
-  const waves = script.waves.map(names => names.map(name => base.reg.find(m => m.zh === name)));
-  const boss = base.boss.find(m => m.zh === script.boss);
-  const reg = [...new Set(waves.flat())];
-  return { ...script, i, zoneIdx, waves, encounter: { ...base, zh: script.location, reg, boss: [boss] } };
+  const objectives = script.goals.map(([type, id, count, source]) => ({
+    type, id, count, source, name: type === 'collect' ? GS.items[id]?.zh || { gi889: '千年石', gi2206: '赤色精氣石' }[id] : monsters.get(id).zh,
+  }));
+  const bosses = objectives.filter(g => g.type === 'boss').map(g => monsters.get(g.id));
+  const encounter = { ...GS.zones[zoneIdx], zh: script.location, reg: script.reg.map(id => monsters.get(id)), boss: bosses };
+  return { ...script, i, zoneIdx, objectives, encounter };
 });
+
+export const goalText = goal => `${goal.type === 'collect' ? '拾取' : '擊退'}${goal.name}`;

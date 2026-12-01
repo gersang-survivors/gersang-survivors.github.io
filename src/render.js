@@ -358,7 +358,7 @@ function schedulePortraitRefresh() {
 let portraitData = () => null;
 export function setPortraitData(fn) { portraitData = fn; }
 // 8 方向次序（順時針由正面開始）：下、左下、左、左上、上、右上、右、右下
-export function dirIndex(vx, vy) { const deg = Math.atan2(vy, vx) * 180 / Math.PI; return ((Math.round((deg - 90) / 45) % 8) + 8) % 8; }
+export { dirIndex } from './direction.js';
 // returns {img, flip} or null
 export function localFrame(rot, idl, moving, dir, t, face) {
   if (!LOCAL.on) return null;

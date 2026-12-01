@@ -1,9 +1,16 @@
 // 每隻傭兵獨有嘅戰鬥方式（按「全傭兵特色設計表」）
 // A = 戰鬥 API（由 main.js 提供）；u = 單位；L = 局內等級 1–5
 import { TAU } from './ink.js';
+import { dirIndex } from './direction.js';
 
 const ang = (u, t) => Math.atan2(t.y - u.y, t.x - u.x);
 const lvM = L => 1 + 0.3 * (L - 1);
+
+function faceAttack(u, a, duration) {
+  if (u.reserve) return;
+  u.attackDir = dirIndex(Math.cos(a), Math.sin(a));
+  u.lunge = duration;
+}
 
 // ---------- 共用動作 ----------
 export function shoot(A, u, t, o = {}) {
@@ -11,8 +18,7 @@ export function shoot(A, u, t, o = {}) {
   const y = u.y - (o.h ?? 22);
   const n = o.n || 1, sp = o.spread ?? 0.14;
   const base = o.a ?? Math.atan2(t.y - (t.r ?? 14) - y, dx);
-  if (!u.reserve && Math.abs(dx) > 1) u.face = Math.sign(dx);
-  if (!u.reserve && Math.hypot(dx, dy) > 1) u.lunge = Math.max(u.lunge, 0.14);
+  if (Math.hypot(dx, dy) > 1) faceAttack(u, Math.atan2(dy, dx), 0.16);
   for (let i = 0; i < n; i++) {
     const a = base + (i - (n - 1) / 2) * sp + (o.inacc ? (Math.random() - 0.5) * o.inacc : 0), v = o.spd || 560;
     A.proj({ x: u.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: o.life || 0.9, kind: o.kind || 'arrow', col: o.col, dmg: A.dmg(u, o.m || 1), pierce: o.pierce || 1,
@@ -26,17 +32,18 @@ export function strike(A, u, x, y, r, m, o = {}) {
 }
 export function field(A, u, x, y, r, life, m, o = {}) { A.field({ x, y, r, life, dps: A.dmg(u, m), kind: o.kind || 'fire', col: o.col, slow: o.slow, stop: o.stop, pull: o.pull, follow: o.follow, atkSlow: o.atkSlow, pulse: o.pulse, src: u, tick: o.pulse || 0 }); }
 export function arc(A, u, t, r, w, m, o = {}) {
-  const a = ang(u, t); u.face = Math.cos(a) < 0 ? -1 : 1; u.lunge = 0.18;
+  const a = ang(u, t); faceAttack(u, a, 0.18);
   A.fx({ k: o.fx || 'slash', x: u.x, y: u.y - 16, a, r, w, col: o.col || '#ffe0a0', life: 0.25 });
   for (const e of A.inR(u.x, u.y, r + 10)) { let d = Math.atan2(e.y - u.y, e.x - u.x) - a; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < w) A.hit(e, A.dmg(u, m), e.x - u.x, e.y - u.y, o.knock ?? 8, u); }
 }
 export function spin(A, u, r, m, o = {}) {
+  faceAttack(u, (u.dir + 2) * Math.PI / 4, 0.22);
   A.fx({ k: 'spin', x: u.x, y: u.y - 14, r, col: o.col || '#ffe0a0', life: 0.3 });
   for (const e of A.inR(u.x, u.y, r)) A.hit(e, A.dmg(u, m), e.x - u.x, e.y - u.y, o.knock ?? 10, u);
 }
 export function beam(A, u, a, len, w, m, o = {}) {
   A.fx({ k: o.fx || 'beam', x: u.x, y: u.y - 20, a, len, w, col: o.col || '#ffe8b0', life: 0.35 });
-  if (!u.reserve && o.fx === 'thrust') { u.face = Math.cos(a) < 0 ? -1 : 1; u.lunge = 0.18; }
+  faceAttack(u, a, o.fx === 'qiArrow' ? 0.24 : 0.18);
   const cx = Math.cos(a), cy = Math.sin(a);
   for (const e of A.all()) { const dx = e.x - u.x, dy = e.y - u.y, along = dx * cx + dy * cy, perp = Math.abs(-dx * cy + dy * cx); if (along > 0 && along < len && perp < w + e.r) { A.hit(e, A.dmg(u, m), cx, cy, o.knock ?? 4, u); if (o.stopT) e.stop = Math.max(e.stop, o.stopT); if (o.slowT) e.slow = Math.max(e.slow, o.slowT); } }
 }
@@ -83,12 +90,12 @@ def('guB11', { move: 'hero', name: '瞄準射擊・勝利的信物・失明', ac
   [L => 1.6 - L * 0.1, (A, u, L) => {
     const t = A.strongest(u.x, u.y, 420); if (!t) return false;
     const delay = 0.22;
+    faceAttack(u, ang(u, t), delay);
     A.fx({ k: 'aim', u, target: t, life: delay });
     A.later(delay, () => {
       if (u.down || u.id !== 'guB11' || t.dead || t.charm > 0 || Math.hypot(t.x - u.x, t.y - u.y) > 460) return;
       const a = Math.atan2(t.y - t.r - (u.y - 27), t.x - u.x);
-      u.face = t.x < u.x ? -1 : 1;
-      u.lunge = 0.18;
+      faceAttack(u, ang(u, t), 0.2);
       A.fx({ k: 'gunshot', x: u.x, y: u.y - 27, x2: t.x, y2: t.y - t.r, a, life: 0.25 });
       A.hit(t, A.dmg(u, 4), Math.cos(a), Math.sin(a), 14, u);
     });
@@ -116,7 +123,7 @@ def('guU08', { move: 'follow', name: '麻痺術', acts: [[L => 3.6 - L * 0.3, (A
 def('guU01', { move: 'front', name: '擋怪', taunt: 150, hpM: 3, dr: 0.3, acts: [[L => 1.1, (A, u, L) => { const t = A.near(u.x, u.y, 70); if (!t) return false; beam(A, u, ang(u, t), 82, 10, 0.8, { fx: 'thrust', knock: 14 }); }]] });
 def('guU30', { move: 'follow', name: '射箭・氣功神砲', acts: [
   [L => 0.7, (A, u, L) => { const t = A.near(u.x, u.y, 340); if (!t) return false; shoot(A, u, t, { n: 2, spread: 0.08 }); }],
-  [L => 7 - L * 0.6, (A, u, L) => { const t = A.near(u.x, u.y, 500); if (!t) return false; u.face = t.x < u.x ? -1 : 1; u.lunge = 0.24; beam(A, u, ang(u, t), 900, 16 + L * 3, 4, { fx: 'qiArrow', col: '#ffd36a' }); A.text(u, '氣功神砲'); }]] });
+  [L => 7 - L * 0.6, (A, u, L) => { const t = A.near(u.x, u.y, 500); if (!t) return false; beam(A, u, ang(u, t), 900, 16 + L * 3, 4, { fx: 'qiArrow', col: '#ffd36a' }); A.text(u, '氣功神砲'); }]] });
 def('guU95', { move: 'follow', name: '飛針・滿天花雨', acts: [
   [L => 0.8, (A, u, L) => { const t = A.near(u.x, u.y, 280); if (!t) return false; shoot(A, u, t, { kind: 'needle', n: 4, spread: 0.14, spd: 540, m: 0.5, life: 0.6 }); }],
   [L => 6 - L * 0.5, (A, u, L) => { for (let i = 0; i < 6 + L * 2; i++) A.later(i * 0.06, () => { const x = A.hero.x + (Math.random() - 0.5) * 520, y = A.hero.y + (Math.random() - 0.5) * 380; A.fx({ k: 'needlerain', x, y, life: 0.3 }); strike(A, u, x, y, 40, 0.9, { fx: 'none', knock: 0 }); }); A.text(u, '滿天花雨'); }]] });
@@ -137,8 +144,7 @@ def('guU33', { move: 'front', name: '擋怪・煉獄術・激勵', taunt: 150, h
 function fireDance(A, u, L, upgraded) {
   const t = dense(A, u, upgraded ? 560 : 520); if (!t) return false;
   const r = upgraded ? 140 + L * 12 : 100 + L * 10;
-  u.face = t.x < u.x ? -1 : 1;
-  u.lunge = 0.2;
+  faceAttack(u, ang(u, t), 0.2);
   field(A, u, t.x, t.y, r, 2.6, upgraded ? 1.75 : 1.28, { kind: 'fireDance', pulse: 0.2 });
   A.text(u, '強羌水越來');
 }
@@ -157,7 +163,7 @@ function airVolley(A, u) {
 function radialThunder(A, u, L, upgraded) {
   const t = dense(A, u, upgraded ? 460 : 420); if (!t) return false;
   const { x, y } = t, r = upgraded ? 122 + L * 8 : 82 + L * 8;
-  u.face = x < u.x ? -1 : 1;
+  faceAttack(u, ang(u, t), 0.25);
   A.fx({ k: 'thunderSeal', x, y, r, life: 0.32 });
   A.later(0.23, () => {
     strike(A, u, x, y, r, upgraded ? 2 : 1.65, { fx: 'radialThunder', life: 0.46, col: upgraded ? '#9ca8ff' : '#b8c7ff', knock: 2 });

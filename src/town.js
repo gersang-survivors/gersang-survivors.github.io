@@ -3,7 +3,7 @@ import { dirIndex, LOCAL } from './render.js';
 import { M, mercName, CITIES } from './rules.js';
 
 export const NPCS = [
-  { key: 'story', name: '主線書吏', bld: '主線公所', x: 700, y: 300, line: '商隊失蹤案有進展，嚟睇下下一步去邊。' },
+  { key: 'story', name: '主線書吏', bld: '主線公所', x: 700, y: 300, line: '睇下教官同千年湖有咩委託。' },
   { key: 'go', name: '驛站仲介人', bld: '驛站', x: 1020, y: 640, look: { robe: '#5a3a2a', hat: 'gat', weapon: 'none', beard: true }, line: '要去邊度行商？路上山賊妖獸多，記得帶齊傭兵。' },
   { key: 'mercs', name: '傭兵營房', bld: '營房', x: 380, y: 300, look: { robe: '#3a4a6a', hat: 'helmet', weapon: 'spear', armor: '#4a5a6a' }, line: '傭兵嘅裝備、技能、轉職都喺度安排。' },
   { key: 'hire', name: '訓練所教官', bld: '訓練所', x: 1020, y: 300, look: { robe: '#6a3a1a', hat: 'headband', weapon: 'sword', armor: '#7a4a2a' }, line: '朝鮮訓練所，想招募邊位傭兵？' },
@@ -14,11 +14,11 @@ export const NPCS = [
 const BOUNDS = { x0: 120, y0: 120, x1: 1280, y1: 860 };
 const SMALL = ['story', 'go', 'market', 'mercs', 'hire'];
 export const activeNpcs = () => (CITIES[town.city]?.big ? NPCS : NPCS.filter(n => SMALL.includes(n.key)));
-export const town = { on: false, city: '漢陽', x: 700, y: 470, face: 1, moving: false, anim: 0, near: null, followers: [], t: 0 };
+export const town = { on: false, city: '漢陽', x: 700, y: 470, face: 1, dir: 0, moving: false, anim: 0, near: null, followers: [], t: 0 };
 
 export function enterTown(party) {
-  Object.assign(town, { on: true, x: 700, y: 470, near: null, t: 0 });
-  town.followers = party.slice(0, 4).map((id, i) => ({ id, x: 700 - 30 * (i + 1), y: 470 + 10 * i, face: 1, anim: 0 }));
+  Object.assign(town, { on: true, x: 700, y: 470, dir: 0, near: null, t: 0 });
+  town.followers = party.slice(0, 4).map((id, i) => ({ id, x: 700 - 30 * (i + 1), y: 470 + 10 * i, face: 1, dir: 0, anim: 0 }));
 }
 
 export function updateTown(dt, mx, my) {
@@ -140,13 +140,13 @@ export function drawTown(ctx, W, H, blit, label, shadow, drawLocal, ink) {
     ents.push([n.y - 60, () => hanok(ctx, n.x, n.y - 40, 160, n.bld)]);
     ents.push([n.y, () => {
       inkShadow(ctx, n.x, n.y, 14);
-      drawSprite(ctx, NPC_LOOK[n.key], n.x, n.y, 1, Math.floor(town.t * 1.5 + n.x) % 2 ? 0 : 2);
+      drawSprite(ctx, NPC_LOOK[n.key], n.x, n.y, 1, Math.floor(town.t * 1.5 + n.x) % 2 ? 0 : 2, { dir: 0 });
       label(n.name, n.x, n.y + 20, town.near === n ? '#a8261c' : '#17110c', 13);
       if (town.near === n) { ctx.fillStyle = '#a8261c'; ctx.beginPath(); ctx.moveTo(n.x - 8, n.y - 92); ctx.lineTo(n.x + 8, n.y - 92); ctx.lineTo(n.x, n.y - 80); ctx.fill(); }
     }]);
   }
-  for (const f of town.followers) { const m = M(f.id); if (m) ents.push([f.y, () => { inkShadow(ctx, f.x, f.y, 14); if (!drawLocal(m.rot, m.idl, f.moving, f.dir, f.face, f.x, f.y)) drawSprite(ctx, mercLook(f.id), f.x, f.y, f.face, f.moving ? Math.floor(f.anim * 3) % 4 : 0); }]); }
-  ents.push([town.y, () => { const hero = town.heroId; if (!hero) return; const m = M(hero); inkShadow(ctx, town.x, town.y, 14); if (!drawLocal(m.rot, m.idl, town.moving, town.dir, town.face, town.x, town.y)) drawSprite(ctx, mercLook(hero), town.x, town.y, town.face, town.moving ? Math.floor(town.anim * 3) % 4 : 0); label(mercName(hero), town.x, town.y + 20, '#2e5f8e', 13); }]);
+  for (const f of town.followers) { const m = M(f.id); if (m) ents.push([f.y, () => { inkShadow(ctx, f.x, f.y, 14); if (!drawLocal(m.rot, m.idl, f.moving, f.dir, f.face, f.x, f.y)) drawSprite(ctx, mercLook(f.id), f.x, f.y, f.face, f.moving ? Math.floor(f.anim * 6) % 8 / 2 : 0, { dir: f.dir }); }]); }
+  ents.push([town.y, () => { const hero = town.heroId; if (!hero) return; const m = M(hero); inkShadow(ctx, town.x, town.y, 14); if (!drawLocal(m.rot, m.idl, town.moving, town.dir, town.face, town.x, town.y)) drawSprite(ctx, mercLook(hero), town.x, town.y, town.face, town.moving ? Math.floor(town.anim * 6) % 8 / 2 : 0, { dir: town.dir }); label(mercName(hero), town.x, town.y + 20, '#2e5f8e', 13); }]);
   ents.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
   ctx.restore();
   drawInkPost(ctx, W, H, town.t);
