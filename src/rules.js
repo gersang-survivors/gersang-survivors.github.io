@@ -123,7 +123,8 @@ export function canEquip(unit, itemId) {
 // ---------- hiring ----------
 export const HIRABLE = Object.entries(GS.mercs).filter(([id, m]) => m.hire && !m.hero && !m.from.length && m.cost > 0 && /^guU/.test(id)).map(([id]) => id);
 export const hireCost = id => Math.round(M(id).cost / 20);
-export const partySize = heroLv => Math.min(8, 2 + Math.floor(heroLv / 8));
+// 原作入戰 12 隻（包括主角）：5 隻上場 + 7 隻後援
+export const partySize = () => 11;
 // monster mercs that can be tamed when their monster appears
 export const TAMEABLE = Object.fromEntries(Object.entries(GS.mercs).filter(([id, m]) => /^guM/.test(id) && m.cost > 0).map(([id, m]) => [m.zh, id]));
 

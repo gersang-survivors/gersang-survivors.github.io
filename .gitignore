@@ -3,3 +3,4 @@ assets-local/*
 !assets-local/README.md
 !assets-local/sprites.example.json
 .DS_Store
+__pycache__/

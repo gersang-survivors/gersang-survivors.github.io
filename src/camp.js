@@ -5,7 +5,7 @@ import { portrait } from './render.js';
 import { setOverlay, overlay, startRun, fmtTime, enterTownView } from './main.js';
 import { NPCS } from './town.js';
 
-const SAVE_KEY = 'gersang-survivors-save-v2';
+const SAVE_KEY = 'gersang-survivors-save-v3';
 const EXP = GS.exp;
 const expAt = lv => EXP[Math.max(0, lv - 1)][1];
 
