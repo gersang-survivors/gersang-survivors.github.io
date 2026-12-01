@@ -54,7 +54,7 @@ export function chain(A, u, t, hops, m, o = {}) {
 }
 export function bolt(A, u, x, y, r, m, o = {}) { A.fx({ k: 'strike', x, y, r, col: o.col || '#c8d8ff', life: 0.3 }); strike(A, u, x, y, r, m, { fx: 'none', knock: 2, stopT: o.stopT, shake: o.shake }); }
 const dense = (A, u, R) => A.densest(u.x, u.y, R);
-const skillRange = u => (M(u.id)?.sk.find(skill => skill.id === FIELD_ORDERS[u.id]?.skill)?.r || 13) * 28;
+const skillRange = u => (M(u.id)?.sk.find(skill => skill.id === MANA_SKILLS[u.id]?.skill)?.r || 13) * 28;
 const scaledSkillDamage = (u, coefficient) => (u.attackPower + u.rec.lv) * coefficient * 0.35 * u.mul;
 
 // ---------- 傭兵定義 ----------
@@ -126,16 +126,16 @@ def('guU08', { move: 'follow', name: '麻痺術', acts: [[L => 3.6 - L * 0.3, (A
 def('guU01', { move: 'front', name: '擋怪', taunt: 150, hpM: 3, dr: 0.3, acts: [[L => 1.1, (A, u, L) => { const t = A.near(u.x, u.y, 70); if (!t) return false; beam(A, u, ang(u, t), 82, 10, 0.8, { fx: 'thrust', knock: 14 }); }]] });
 def('guU30', { move: 'follow', name: '射箭・氣功神砲', acts: [
   [L => 0.7, (A, u, L) => { const t = A.near(u.x, u.y, 340); if (!t) return false; shoot(A, u, t, { n: 2, spread: 0.08 }); }],
-  [L => 7 - L * 0.6, (A, u, L, target) => {
+  [L => 7 - L * 0.6, (A, u, L) => {
     const range = skillRange(u);
-    const t = target || A.near(u.x, u.y, range); if (!t) return false;
+    const t = A.near(u.x, u.y, range); if (!t) return false;
     beam(A, u, ang(u, t), range, 16 + L * 3, 4, { fx: 'qiArrow', col: '#ffd36a', damage: scaledSkillDamage(u, 15), knock: 0 });
     A.text(u, '氣功神砲');
   }]] });
 def('guU95', { move: 'follow', name: '飛針・滿天花雨', acts: [
   [L => 0.8, (A, u, L) => { const t = A.near(u.x, u.y, 280); if (!t) return false; shoot(A, u, t, { kind: 'needle', n: 4, spread: 0.14, spd: 540, m: 0.5, life: 0.6 }); }],
-  [L => 6 - L * 0.5, (A, u, L, target) => {
-    const t = target || dense(A, u, skillRange(u)); if (!t) return false;
+  [L => 6 - L * 0.5, (A, u, L) => {
+    const t = dense(A, u, skillRange(u)); if (!t) return false;
     const { x, y } = t, radius = 96 + L * 8;
     const damage = scaledSkillDamage(u, 10) / 3;
     faceAttack(u, ang(u, t), 0.2);
@@ -161,8 +161,8 @@ def('guU33', { move: 'front', name: '擋怪・煉獄術・激勵', taunt: 150, h
   [L => 1.0, (A, u, L) => { const t = A.near(u.x, u.y, 80); if (!t) return false; beam(A, u, ang(u, t), 94, 13, 0.9, { fx: 'thrust', knock: 14 }); }],
   [L => 7 - L * 0.5, (A, u, L) => { const t = dense(A, u, 340); if (!t) return false; field(A, u, t.x, t.y, 90 + L * 10, 4, 1.1, { kind: 'fire' }); A.text(u, '煉獄術'); }],
   [L => 12, (A, u, L) => { A.buff('taken', 0.15, 6); A.fx({ k: 'ring', x: A.hero.x, y: A.hero.y, r: 120, col: '#ffd36a', life: 0.6 }); A.text(u, '激勵'); }]] });
-function fireDance(A, u, L, upgraded, target) {
-  const t = target || dense(A, u, upgraded ? 560 : skillRange(u)); if (!t) return false;
+function fireDance(A, u, L, upgraded) {
+  const t = dense(A, u, upgraded ? 560 : skillRange(u)); if (!t) return false;
   const r = upgraded ? 140 + L * 12 : 100 + L * 10;
   faceAttack(u, ang(u, t), 0.2);
   field(A, u, t.x, t.y, r, 2.6, upgraded ? 1.75 : 1.28, { kind: 'fireDance', pulse: 0.2 });
@@ -180,8 +180,8 @@ function airVolley(A, u) {
   }
   A.text(u, '空中彈');
 }
-function radialThunder(A, u, L, upgraded, target) {
-  const t = target || dense(A, u, upgraded ? 460 : skillRange(u)); if (!t) return false;
+function radialThunder(A, u, L, upgraded) {
+  const t = dense(A, u, upgraded ? 460 : skillRange(u)); if (!t) return false;
   const { x, y } = t, r = upgraded ? 122 + L * 8 : 82 + L * 8;
   faceAttack(u, ang(u, t), 0.25);
   A.fx({ k: 'thunderSeal', x, y, r, life: 0.32 });
@@ -190,8 +190,8 @@ function radialThunder(A, u, L, upgraded, target) {
     A.text(u, upgraded ? '強化狂雷' : '狂雷');
   });
 }
-def('guU102', { move: 'slow', name: '龜甲車・強羌水越來', hpM: 2.4, dr: 0.4, acts: [[L => 3.2 - L * 0.25, (A, u, L, target) => fireDance(A, u, L, false, target)]] });
-def('guU103', { move: 'slow', name: '雷戰車・狂雷', hpM: 1.8, dr: 0.2, acts: [[L => 1.8 - L * 0.12, (A, u, L, target) => radialThunder(A, u, L, false, target)]] });
+def('guU102', { move: 'slow', name: '龜甲車・強羌水越來', hpM: 2.4, dr: 0.4, acts: [[L => 3.2 - L * 0.25, (A, u, L) => fireDance(A, u, L, false)]] });
+def('guU103', { move: 'slow', name: '雷戰車・狂雷', hpM: 1.8, dr: 0.2, acts: [[L => 1.8 - L * 0.12, (A, u, L) => radialThunder(A, u, L, false)]] });
 def('guT1', { move: 'front', name: '鐵壁・沉默', taunt: 170, hpM: 3.5, dr: 0.35, counter: 1, acts: [
   [L => 1.0, (A, u, L) => { const t = A.near(u.x, u.y, 80); if (!t) return false; arc(A, u, t, 72, 0.9, 1.1); }],
   [L => 9 - L * 0.6, (A, u, L) => { u.shield = 2.5 + L * 0.3; A.text(u, '鐵壁'); }],
@@ -265,13 +265,12 @@ def('archer', { move: 'follow', name: '弓手', summon: 1, acts: [[L => 0.8, (A,
 def('horsearcher', { move: 'orbit', orbitR: 130, orbitSpd: 1.8, name: '弓騎兵', summon: 1, acts: [[L => 0.7, (A, u, L) => { const t = A.near(u.x, u.y, 320); if (!t) return false; shoot(A, u, t, { m: 0.7 }); }]] });
 export const SUMMON_LOOK = { soul: 'guU01', foxclone: 'guM12', tengu: null, scythe: 'guE35', archer: 'guU02', horsearcher: 'guU05' };
 
-export const FIELD_ORDERS = {
+export const MANA_SKILLS = {
   guU30: { skill: 'gs52', act: 1, cost: 50 },
   guU95: { skill: 'gs73', act: 1, cost: 100 },
   guU102: { skill: 'gs77', act: 0, cost: 200 },
   guU103: { skill: 'gs78', act: 0, cost: 200 },
 };
-export { skillRange };
 
 const GENERIC = { move: 'follow', name: '攻擊', acts: [[L => 1.0, (A, u, L) => { const t = A.near(u.x, u.y, 280); if (!t) return false; shoot(A, u, t, {}); }]] };
 export function kitOf(id) { return K[id] || GENERIC; }

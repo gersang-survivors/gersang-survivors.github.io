@@ -210,7 +210,7 @@ function tabExpeditions() {
   </button>`; }).join('');
   return `<p class="muted">按任務次序出征。首通獎勵會補足下一關所需等級，完成目標後要喺撤離點集合先可以帶走戰利品。</p>
     <button class="chip" data-act="practice">技能試場</button>
-    <p class="muted">點上場傭兵頭像或按 Q 自動揀目標，電腦可用右鍵指定落點。試場會回復法力，練習進度唔會寫入存檔。</p>
+    <p class="muted">傭兵會自動揀目標出招。頭像下方藍條顯示法力。試場法力回復較快，練習進度唔會寫入存檔。</p>
     <h3>主線出征</h3><div class="zones one">${cards(false)}</div>
     <h3>支線出征</h3><div class="zones one">${cards(true)}</div>`;
 }

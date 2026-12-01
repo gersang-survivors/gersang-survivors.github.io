@@ -3,7 +3,7 @@ import { loadLocalPack, SCALE, detectLocalArt, localFrame, dirIndex, setPortrait
 import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js';
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, drawHalo, glow, inkPortrait } from './ink.js';
-import { FIELD_ORDERS, kitOf, lvM, skillRange, SUMMON_LOOK } from './kits.js';
+import { MANA_SKILLS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
 import { drawSkillField, drawSkillFx } from './skill-art.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
 import { drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
@@ -37,7 +37,6 @@ addEventListener('keydown', e => {
   if (game && (e.key === 'Escape' || e.key.toLowerCase() === 'p')) togglePause();
   if (game && game.mode === 'levelup' && ['1', '2', '3'].includes(e.key)) pickChoice(+e.key - 1);
   if (game && game.mode === 'play' && /^[4-9]$|^0$/.test(e.key)) { const i = e.key === '0' ? 6 : +e.key - 4; if (game.reserve[i]) swapIn(i); }
-  if (game?.fieldMap && game.mode === 'play' && !e.repeat && e.key.toLowerCase() === 'q') issueFieldOrder();
   if (!game && town.on && town.near && overlay.style.display !== 'flex' && ['e', 'enter', ' '].includes(e.key.toLowerCase())) openCamp(town.near.key);
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -51,11 +50,6 @@ cv.addEventListener('touchmove', e => {
 const endTouch = e => { for (const t of e.changedTouches) if (t.identifier === stick.id) { stick.active = false; stick.dx = stick.dy = 0; } };
 cv.addEventListener('touchend', endTouch); cv.addEventListener('touchcancel', endTouch);
 cv.addEventListener('mousedown', e => { if (e.button === 0) hudTap(e.clientX, e.clientY); });
-cv.addEventListener('contextmenu', e => {
-  if (!game?.fieldMap || game.mode !== 'play') return;
-  e.preventDefault();
-  issueFieldOrder(null, { x: game.hero.x + (e.clientX - W / 2) / Z, y: game.hero.y + (e.clientY - H / 2) / Z - 10 });
-});
 
 // ---------------- helpers ----------------
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -120,7 +114,7 @@ const FIELD_MAX = 4, RESERVE_MAX = 7;
 function makeUnit(rec, role) {
   const kit = kitOf(rec.id), st = combatStats(rec), isHero = role === 'hero';
   const hpM = (kit.hpM || 1) * (isHero ? 1 : 1.6);
-  const cost = FIELD_ORDERS[rec.id]?.cost || 0, maxMp = cost ? Math.max(cost * 2, st.intelligence * 4) : 0;
+  const cost = MANA_SKILLS[rec.id]?.cost || 0, maxMp = cost ? Math.max(cost * 2, st.intelligence * 4) : 0;
   const u = { rec, id: rec.id, kit, role, lv: 1, base: st.dmg, maxHp: Math.round(st.hp * hpM), hp: 0, x: rand(-40, 40), y: rand(-40, 40), face: 1, dir: 0, anim: rand(0, 4), moving: false,
     attackPower: st.attackPower, maxMp, mp: maxMp,
     timers: kit.acts.map(() => rand(0.3, 1.2)), lunge: 0, shield: 0, down: false, reviveT: 0, reserve: role === 'reserve', mul: 1, ac: st.ac, slot: 0, ang: rand(0, TAU) };
@@ -138,7 +132,7 @@ export function startRun(zoneIdx, dest, chapter = null, practice = false) {
   const heroRec = save.roster.find(r => r.uid === 0);
   const hero = makeUnit(heroRec, 'hero'); hero.x = hero.y = 0; hero.speed = 150; hero.inv = 0;
   const recs = practice
-    ? Object.keys(FIELD_ORDERS).map((id, i) => ({ id, uid: -i - 1, lv: 40, equip: {} }))
+    ? Object.keys(MANA_SKILLS).map((id, i) => ({ id, uid: -i - 1, lv: 40, equip: {} }))
     : save.party.map(uid => save.roster.find(r => r.uid === uid)).filter(Boolean);
   const fightersFirst = recs.slice().sort((a, b) => (kitOf(a.id).porter ? 1 : 0) - (kitOf(b.id).porter ? 1 : 0));
   const field = fightersFirst.slice(0, FIELD_MAX).map(r => makeUnit(r, 'field'));
@@ -154,7 +148,7 @@ export function startRun(zoneIdx, dest, chapter = null, practice = false) {
     peddler: null, nextPeddler: 150, won: false, lootMsgT: 0, shake: 0, swapCd: 0, recruited: [],
   };
   game.mods = computeMods();
-  setOverlay(''); banner(practice ? '技能試場 ・ 點傭兵頭像出招' : chapter ? chapter.location + ' ・ ' + chapter.title : zone.zh);
+  setOverlay(''); banner(practice ? '技能試場 ・ 傭兵自動出招' : chapter ? chapter.location + ' ・ ' + chapter.title : zone.zh);
 }
 
 export function startSkillPractice() {
@@ -261,39 +255,31 @@ function spawnEnemy(mon, isBoss, final) {
 
 // ---------------- 單位更新 ----------------
 function slotPos(i) { const P = [[-80, -40], [80, -36], [-74, 46], [78, 52]]; return P[i] || [0, 60]; }
-const fieldOrderUnits = () => game.field.filter(u => !u.down && FIELD_ORDERS[u.id]);
-function issueFieldOrder(selected, target) {
-  const units = selected ? [selected] : fieldOrderUnits();
-  for (const unit of units) {
-    const order = FIELD_ORDERS[unit.id];
-    if (unit.down || unit.timers[order.act] > 0 || unit.mp < order.cost) continue;
-    if (target && (d2(unit, target) > skillRange(unit) ** 2 || d2(unit, target) < 1)) continue;
-    const [cooldown, cast] = unit.kit.acts[order.act];
-    if (cast(A, unit, unit.lv, target) === false) continue;
-    unit.mp -= order.cost;
-    unit.timers[order.act] = cooldown(unit.lv);
-    unit.castAt = game.t;
-    return;
-  }
-  banner(!units.length ? '上場隊伍冇可指揮技能'
-    : units.every(unit => unit.mp < FIELD_ORDERS[unit.id].cost) ? '法力不足'
-    : '技能冷卻中，或者範圍內冇目標');
-}
-
 function updateUnit(u, dt) {
   const g = game, h = g.hero, k = u.kit;
   if (u.down) return;
   u.lunge = Math.max(0, u.lunge - dt); u.shield = Math.max(0, u.shield - dt);
   const spdM = g.mods.spd * (u.reserve ? 0.4 : 1);
-  if (g.practice && u.maxMp) u.mp = Math.min(u.maxMp, u.mp + dt * 45);
+  const manaSkill = MANA_SKILLS[u.id];
+  if (manaSkill && u.maxMp) {
+    const recharge = g.practice ? Math.max(45, u.maxMp * 0.05) : u.maxMp * 0.05;
+    u.mp = Math.min(u.maxMp, u.mp + dt * recharge);
+  }
   if (u.reserve) { u.x = h.x; u.y = h.y; u.mul = 0.3; }
   for (let i = 0; i < k.acts.length; i++) {
     u.timers[i] -= dt * spdM;
-    if (g.fieldMap && FIELD_ORDERS[u.id]?.act === i) {
-      u.timers[i] = Math.max(0, u.timers[i]);
+    if (u.timers[i] > 0) continue;
+    const cost = manaSkill?.act === i ? manaSkill.cost : 0;
+    const [cd, cast] = k.acts[i];
+    if ((cost && u.mp < cost) || cast(A, u, u.lv) === false) {
+      u.timers[i] = 0.3;
       continue;
     }
-    if (u.timers[i] <= 0) { const [cd, fn] = k.acts[i]; const r = fn(A, u, u.lv); u.timers[i] = r === false ? 0.3 : Math.max(0.12, cd(u.lv)); }
+    u.timers[i] = Math.max(0.12, cd(u.lv));
+    if (cost) {
+      u.mp -= cost;
+      u.castAt = g.t;
+    }
   }
   if (u.reserve || u.role === 'hero') return;
   if (u.dash) {
@@ -896,16 +882,6 @@ function drawHud() {
     const count = Math.min(goal.count, g.questTally[goal.id] || 0);
     lines.push(goalText(goal) + ' ' + count + '/' + goal.count);
   }
-  if (g.fieldMap) {
-    const orders = fieldOrderUnits();
-    if (orders.length) {
-      const ready = orders.find(u => u.mp >= FIELD_ORDERS[u.id].cost && u.timers[FIELD_ORDERS[u.id].act] <= 0);
-      const selected = ready || orders[0];
-      const order = FIELD_ORDERS[selected.id];
-      const name = M(selected.id).sk.find(skill => skill.id === order.skill)?.n || '指揮技能';
-      lines.push(`Q・${name} ${Math.floor(selected.mp)}/${selected.maxMp} MP${ready ? ' ・ 就緒' : ''}`);
-    }
-  }
   if (!g.chapter && Object.keys(save.cargo).length) lines.push(`貨物 ${Math.round(g.cargoHp * 100)}%`);
   if (g.form) lines.push(`陣型 ${FORMS[g.form.i].n} Lv${g.form.lv}`); if (g.spirit != null) lines.push(`精靈 ${SPIRITS[g.spirit].zh}`);
   for (const c of activeCombos()) lines.push(`合擊技 ${c.n}`);
@@ -922,10 +898,9 @@ function drawHud() {
     panel(x, y, S, S, 6);
     if (u) { const im = portImg(u.id); if (im.complete && im.naturalWidth) ctx.drawImage(im, x + 2, y + 2, S - 4, S - 4); bar(x + S / 2, y + S - 6, S - 8, u.hp / u.maxHp, u === p ? HPC : '#3a8a5a');
       ctx.fillStyle = '#a8261c'; ctx.fillRect(x + S - 16, y - 6, 18, 14); ctx.fillStyle = '#f4ead4'; ctx.font = `bold 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(u.lv, x + S - 7, y + 5); }
-    if (g.fieldMap && u?.maxMp && FIELD_ORDERS[u.id]) {
+    if (u?.maxMp) {
       ctx.fillStyle = '#161d31'; ctx.fillRect(x + 3, y + S - 3, S - 6, 2);
       ctx.fillStyle = '#77aafd'; ctx.fillRect(x + 3, y + S - 3, (S - 6) * u.mp / u.maxMp, 2);
-      hudRects.push({ x, y, w: S, h: S, fn: () => issueFieldOrder(u) });
     }
     x += S + gap;
   }
@@ -942,12 +917,6 @@ function drawHud() {
   }
   if (g.swapCd > 0) { ctx.fillStyle = 'rgba(23,17,12,.8)'; ctx.font = `bold 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(`換人冷卻 ${g.swapCd.toFixed(1)}s`, W / 2, y2 - 4); }
   panel(W - 46, 14, 34, 34, 6); ctx.fillStyle = TXT; ctx.fillRect(W - 35, 23, 4, 16); ctx.fillRect(W - 27, 23, 4, 16); hudRects.push({ x: W - 46, y: 14, w: 34, h: 34, fn: togglePause });
-  if (g.fieldMap && fieldOrderUnits().length) {
-    panel(W - 62, 58, 50, 32, 6);
-    ctx.fillStyle = TXT; ctx.textAlign = 'center'; ctx.font = `bold 14px ${FONT_NUM}`;
-    ctx.fillText('出招 Q', W - 37, 79);
-    hudRects.push({ x: W - 62, y: 58, w: 50, h: 32, fn: issueFieldOrder });
-  }
   if (bannerT > 0) { ctx.globalAlpha = clamp(bannerT, 0, 1); ctx.font = `800 24px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(236,226,203,.95)'; ctx.strokeText(bannerText, W / 2, H * 0.26); ctx.fillStyle = '#a8261c'; ctx.fillText(bannerText, W / 2, H * 0.26); ctx.globalAlpha = 1; }
 }
 function drawStick() {
