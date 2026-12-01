@@ -3,10 +3,11 @@ import { CITIES, ROUTES, routesFrom, otherEnd, GOODS, buyPrice, sellPrice2, carr
 import { GS, M, mercName, itemName, HEROES, SLOTS, SLOT_NAME, combatStats, styleOf, STYLE_NAME, skillEffect, jobTargets, FUSION_RECIPES, itemPrice, sellPrice, canEquip, HIRABLE, hireCost, partySize, levelFromExp, expProgress, MAX_LV } from './rules.js';
 import { portrait } from './render.js';
 import { inkPortrait } from './ink.js';
-import { setOverlay, overlay, startRun, fmtTime, enterTownView } from './main.js';
+import { setOverlay, overlay, startRun, startSkillPractice, fmtTime, enterTownView } from './main.js';
 import { NPCS } from './town.js';
 import { CHAPTERS, QUEST_WIKI, STORY_VERSION, goalText } from './story.js';
 import { kitOf } from './kits.js';
+import { EXPEDITIONS, expeditionLock, migrateExpeditions } from './expeditions.js';
 
 const SAVE_KEY = 'gersang-survivors-save-v3';
 const EXP = GS.exp;
@@ -16,6 +17,8 @@ export let save = migrate(load());
 function migrate(s) {
   if (!s) return s;
   s.city ||= '漢陽'; s.visited ||= ['漢陽']; s.cargo ||= {}; s.day ||= 1;
+  s.expeditions = migrateExpeditions(s.expeditions || {}, s.expeditionVersion);
+  s.expeditionVersion = 2;
   if (s.storyVersion !== STORY_VERSION) {
     if (s.storyCleared) s.legacyStoryCleared = s.storyCleared;
     s.storyCleared = 0;
@@ -43,7 +46,7 @@ export function openNewGame() {
     save = migrate({ v: 2, nextUid: 1, roster: [], party: [], silver: 500, items: {}, cleared: 0, runs: 0 });
     save.roster.push(refreshLv({ uid: 0, id: b.dataset.id, exp: 0, equip: {} }));
     const archer = newRec('guU02', M('guU02').lv); save.party.push(archer.uid);
-    persist(); enterTownView();
+    persist(); enterTownView(); openCamp('expeditions');
   });
 }
 
@@ -51,12 +54,20 @@ export function openNewGame() {
 export function applyRunResult(g, win) {
   const levelUps = [];
   const gain = (rec, exp) => { const from = rec.lv; rec.exp += exp; refreshLv(rec); if (rec.lv > from) levelUps.push({ name: mercName(rec.id), from, to: rec.lv }); };
-  gain(heroRec(), g.exp);
+  const expeditionCleared = win && g.chapter?.expedition && !save.expeditions[g.chapter.key];
+  const hero = heroRec();
+  const unlockExp = expeditionCleared && g.chapter.nextLevel ? expAt(g.chapter.nextLevel) - hero.exp : 0;
+  const heroExp = Math.max(g.exp, unlockExp);
+  gain(hero, heroExp);
   for (const uid of save.party) { const r = save.roster.find(x => x.uid === uid); if (r) gain(r, g.fielded.includes(uid) ? g.exp : g.exp * 0.5); }
-  let silver = g.silver;
-  const storyAdvanced = win && g.chapter?.i === save.storyCleared;
+  const lostExpeditionLoot = Boolean(g.chapter?.expedition && !win);
+  let silver = lostExpeditionLoot ? 0 : g.silver;
+  const storyAdvanced = win && !g.chapter?.expedition && g.chapter?.i === save.storyCleared;
   if (storyAdvanced) {
     save.storyCleared++;
+    silver += g.chapter.reward;
+  } else if (expeditionCleared) {
+    save.expeditions[g.chapter.key] = true;
     silver += g.chapter.reward;
   } else if (win && !g.chapter) silver += Math.round(100 * Math.pow(2, g.zoneIdx));
   save.silver += silver;
@@ -66,14 +77,16 @@ export function applyRunResult(g, win) {
   let arrived = null;
   if (win && g.dest) { save.city = g.dest; if (!save.visited.includes(g.dest)) save.visited.push(g.dest); arrived = g.dest; }
   if (!g.chapter) save.day++;
-  for (const [i, n] of Object.entries(g.loot)) save.items[i] = (save.items[i] || 0) + n;
-  for (const id of g.tamed) newRec(id, M(id).lv || 1);
+  if (!lostExpeditionLoot) {
+    for (const [i, n] of Object.entries(g.loot)) save.items[i] = (save.items[i] || 0) + n;
+    for (const id of g.tamed) newRec(id, M(id).lv || 1);
+  }
   save.runs++; persist();
-  return { silver, levelUps, storyAdvanced, unlocked: arrived ? `抵達 ${arrived}` : null, lost };
+  return { silver, heroExp, levelUps, storyAdvanced, expeditionCleared, lostExpeditionLoot, unlocked: arrived ? `抵達 ${arrived}` : null, lost };
 }
 
 // ---------------- camp ----------------
-let tab = 'story', selUid = 0;
+let tab = 'expeditions', selUid = 0;
 export function openCamp(t) {
   if (t) tab = t;
   const h = heroRec();
@@ -81,8 +94,8 @@ export function openCamp(t) {
   setOverlay(`<div class="panel camp ink"><div class="camphead"><img class="pt sm" data-pid="${h.id}" src="${portrait(h.id, M(h.id))}"><div><b>${mercName(h.id)}</b> Lv ${h.lv}</div><div class="gold">銀兩 ${money(save.silver)}</div><button class="btn small close" id="leaveNpc">離開</button></div>
     <div class="npcline"><b>${npc.name}</b>：「${npc.line}」</div>
     <nav class="town-nav" aria-label="城鎮功能">
-      ${[['story', '主線任務'], ['go', '商路'], ['hire', '招募'], ['mercs', '隊伍']].map(([key, label]) => `<button class="chip ${tab === key ? 'ok' : ''}" data-act="tab" data-tab="${key}" ${tab === key ? 'aria-current="page"' : ''}>${label}</button>`).join('')}
-    </nav><div class="tabbody">${({ story: tabStory, go: tabGo, mercs: tabMercs, fuse: tabFuse, hire: tabHire, market: tabMarket, store: tabStore })[tab]()}</div></div>`);
+      ${[['expeditions', '出征'], ['hire', '招募'], ['mercs', '隊伍'], ['story', '舊主線'], ['go', '商路']].map(([key, label]) => `<button class="chip ${tab === key ? 'ok' : ''}" data-act="tab" data-tab="${key}" ${tab === key ? 'aria-current="page"' : ''}>${label}</button>`).join('')}
+    </nav><div class="tabbody">${({ story: tabStory, expeditions: tabExpeditions, go: tabGo, mercs: tabMercs, fuse: tabFuse, hire: tabHire, market: tabMarket, store: tabStore })[tab]()}</div></div>`);
   document.getElementById('leaveNpc').onclick = () => setOverlay('');
   bind();
 }
@@ -91,9 +104,14 @@ function bind() {
 }
 const ACT = {
   tab: d => openCamp(d.tab),
+  practice: startSkillPractice,
   story: d => {
     const chapter = CHAPTERS[+d.chapter];
     if (chapter && chapter.i <= save.storyCleared) startRun(chapter.zoneIdx, null, chapter);
+  },
+  expedition: d => {
+    const mission = EXPEDITIONS.find(entry => entry.key === d.expedition);
+    if (mission && !expeditionLock(mission, save.expeditions, heroRec().lv)) startRun(mission.zoneIdx, null, mission);
   },
   route: d => { const r = routesFrom(save.city).find(route => route.i === +d.r); if (r) startRun(r.zone, otherEnd(r, save.city)); },
   gbuy: d => { const n = +d.n, cost = buyPrice(d.item) * n; if (save.silver < cost) return; const cap = carryCap(partyRecs()) - cargoWeight(save.cargo); if (GOODS[d.item].w * n > cap) return;
@@ -177,6 +195,24 @@ function tabStory() {
     <button class="btn" data-act="story" data-chapter="${current.i}">出發去${current.location}</button>
   </article>` : `<article class="chapter"><h2>千年湖・全章完成</h2><p>${CHAPTERS.at(-1).result}</p></article>`;
   return `${next}${save.legacyStoryCleared && !save.storyCleared ? '<p class="muted">失蹤藥車篇進度已保留，朝鮮及千年湖主線由第一章開始。已獲得嘅獎勵照舊。</p>' : ''}${history ? `<h3>已完成章節</h3><ol class="chapter-history">${history}</ol>` : ''}`;
+}
+
+function tabExpeditions() {
+  const heroLevel = heroRec().lv;
+  const cards = side => EXPEDITIONS.filter(mission => mission.side === side).map(mission => {
+    const locked = expeditionLock(mission, save.expeditions, heroLevel);
+    return `<button class="zone" data-act="expedition" data-expedition="${mission.key}" ${locked ? 'disabled' : ''}>
+    <img class="expedition-map" data-map-preview="${mission.map}" alt="" hidden>
+    <div class="ct">${mission.title}</div>
+    <div class="cs">Lv ${mission.lv} ・ ${mission.location}</div>
+    <div class="cd">${mission.briefing}</div>
+    <div class="cs">${locked || (save.expeditions[mission.key] ? '已完成 ・ 重玩' : `首通 ${money(mission.reward)} 兩`)}</div>
+  </button>`; }).join('');
+  return `<p class="muted">按任務次序出征。首通獎勵會補足下一關所需等級，完成目標後要喺撤離點集合先可以帶走戰利品。</p>
+    <button class="chip" data-act="practice">技能試場</button>
+    <p class="muted">點上場傭兵頭像或按 Q 自動揀目標，電腦可用右鍵指定落點。試場會回復法力，練習進度唔會寫入存檔。</p>
+    <h3>主線出征</h3><div class="zones one">${cards(false)}</div>
+    <h3>支線出征</h3><div class="zones one">${cards(true)}</div>`;
 }
 
 function tabGo() {

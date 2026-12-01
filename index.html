@@ -94,7 +94,7 @@
   .small { font-size: 11px; }
   .card.hero .pt { width: 102px; height: 102px; border-radius: 6px; }
   .btn[disabled] { opacity: .45; cursor: default; }
-  #townui { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: none; gap: 8px; z-index: 5; }
+  #townui { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: none; width: max-content; max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center; gap: 8px; z-index: 5; }
   #townui button { white-space: nowrap; font-family: inherit; font-size: 15px; font-weight: bold; padding: 9px 12px; border-radius: 6px; border: 2px solid #e0b060; background: #8a2a1a; color: #fff; cursor: pointer; }
   #townui button.primary { background: #a8261c; }
   @media (max-width: 480px) {
@@ -102,6 +102,7 @@
     #townui button { padding: 8px 6px; font-size: 13px; }
   }
   .town-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .expedition-map { float: right; width: min(112px, 26vw); height: 70px; object-fit: contain; margin-left: 10px; }
   .chapter { padding: 18px; border: 1px solid #88694b; background: rgba(255,250,238,.65); line-height: 1.65; }
   .chapter h2 { margin: 4px 0 10px; }
   .story-goals { padding-inline-start: 1.4em; }

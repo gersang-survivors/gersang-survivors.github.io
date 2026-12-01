@@ -3,10 +3,12 @@ import { loadLocalPack, SCALE, detectLocalArt, localFrame, dirIndex, setPortrait
 import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js';
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, drawHalo, glow, inkPortrait } from './ink.js';
-import { kitOf, lvM, SUMMON_LOOK } from './kits.js';
+import { FIELD_ORDERS, kitOf, lvM, skillRange, SUMMON_LOOK } from './kits.js';
 import { drawSkillField, drawSkillFx } from './skill-art.js';
-import { CHAPTERS, goalText } from './story.js';
-const INK = { drawInkGround, drawInkPost, drawSprite, mercLook, inkTheme, inkShadow };
+import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
+import { drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
+import { createField, drawField as drawExpeditionField, EXPEDITIONS, expeditionBossReady, fieldEffect, keepInField, updateExtraction, updateField } from './expeditions.js';
+const INK = { drawInkGround, drawInkPost, drawSprite, mercLook, inkTheme, inkShadow, drawOriginalTerrain, drawOriginalUnit, drawOriginalBuilding, spriteHeight };
 
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
@@ -14,7 +16,19 @@ export const overlay = document.getElementById('overlay');
 let W = 0, H = 0, DPR = 1, Z = 1;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px'; Z = Math.max(0.78, Math.min(1.15, Math.min(W, H) / 560)); }
 addEventListener('resize', resize); resize();
-export function setOverlay(html) { overlay.innerHTML = html; overlay.style.display = html ? 'flex' : 'none'; overlay.scrollTop = 0; }
+export function setOverlay(html) {
+  overlay.innerHTML = html;
+  overlay.style.display = html ? 'flex' : 'none';
+  overlay.scrollTop = 0;
+  for (const img of overlay.querySelectorAll('img[data-pid]')) {
+    loadOriginalPortrait(img.dataset.pid).then(url => { if (url && img.isConnected) img.src = url; });
+  }
+  for (const img of overlay.querySelectorAll('img[data-map-preview]')) {
+    loadOriginalMapPreview(img.dataset.mapPreview).then(url => {
+      if (url && img.isConnected) { img.src = url; img.hidden = false; }
+    });
+  }
+}
 
 // ---------------- input ----------------
 const keys = new Set();
@@ -23,6 +37,7 @@ addEventListener('keydown', e => {
   if (game && (e.key === 'Escape' || e.key.toLowerCase() === 'p')) togglePause();
   if (game && game.mode === 'levelup' && ['1', '2', '3'].includes(e.key)) pickChoice(+e.key - 1);
   if (game && game.mode === 'play' && /^[4-9]$|^0$/.test(e.key)) { const i = e.key === '0' ? 6 : +e.key - 4; if (game.reserve[i]) swapIn(i); }
+  if (game?.fieldMap && game.mode === 'play' && !e.repeat && e.key.toLowerCase() === 'q') issueFieldOrder();
   if (!game && town.on && town.near && overlay.style.display !== 'flex' && ['e', 'enter', ' '].includes(e.key.toLowerCase())) openCamp(town.near.key);
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -35,7 +50,12 @@ cv.addEventListener('touchmove', e => {
 }, { passive: false });
 const endTouch = e => { for (const t of e.changedTouches) if (t.identifier === stick.id) { stick.active = false; stick.dx = stick.dy = 0; } };
 cv.addEventListener('touchend', endTouch); cv.addEventListener('touchcancel', endTouch);
-cv.addEventListener('mousedown', e => hudTap(e.clientX, e.clientY));
+cv.addEventListener('mousedown', e => { if (e.button === 0) hudTap(e.clientX, e.clientY); });
+cv.addEventListener('contextmenu', e => {
+  if (!game?.fieldMap || game.mode !== 'play') return;
+  e.preventDefault();
+  issueFieldOrder(null, { x: game.hero.x + (e.clientX - W / 2) / Z, y: game.hero.y + (e.clientY - H / 2) / Z - 10 });
+});
 
 // ---------------- helpers ----------------
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -84,8 +104,9 @@ export function enterTownView() {
 }
 const tui = document.getElementById('townui');
 function townUI() {
-  tui.innerHTML = `<button id="tuStory" class="primary">主線任務</button><button id="tuHire">招募</button><button id="tuMercs">隊伍</button><button id="tuGo">商路</button><button id="tuTalk">對話</button>`;
+  tui.innerHTML = `<button id="tuExpeditions" class="primary">出征</button><button id="tuHire">招募</button><button id="tuMercs">隊伍</button><button id="tuStory">舊主線</button><button id="tuGo">商路</button><button id="tuTalk">對話</button>`;
   document.getElementById('tuStory').onclick = () => openCamp('story');
+  document.getElementById('tuExpeditions').onclick = () => openCamp('expeditions');
   document.getElementById('tuHire').onclick = () => openCamp('hire');
   document.getElementById('tuTalk').onclick = () => town.near && openCamp(town.near.key);
   document.getElementById('tuMercs').onclick = () => openCamp('mercs');
@@ -99,7 +120,9 @@ const FIELD_MAX = 4, RESERVE_MAX = 7;
 function makeUnit(rec, role) {
   const kit = kitOf(rec.id), st = combatStats(rec), isHero = role === 'hero';
   const hpM = (kit.hpM || 1) * (isHero ? 1 : 1.6);
+  const cost = FIELD_ORDERS[rec.id]?.cost || 0, maxMp = cost ? Math.max(cost * 2, st.intelligence * 4) : 0;
   const u = { rec, id: rec.id, kit, role, lv: 1, base: st.dmg, maxHp: Math.round(st.hp * hpM), hp: 0, x: rand(-40, 40), y: rand(-40, 40), face: 1, dir: 0, anim: rand(0, 4), moving: false,
+    attackPower: st.attackPower, maxMp, mp: maxMp,
     timers: kit.acts.map(() => rand(0.3, 1.2)), lunge: 0, shield: 0, down: false, reviveT: 0, reserve: role === 'reserve', mul: 1, ac: st.ac, slot: 0, ang: rand(0, TAU) };
   u.hp = u.maxHp; return u;
 }
@@ -109,18 +132,21 @@ function setKit(u, id) {
   u.timers = u.kit.acts.map(() => 0.5);
 }
 
-export function startRun(zoneIdx, dest, chapter = null) {
+export function startRun(zoneIdx, dest, chapter = null, practice = false) {
   town.on = false;
   const zone = chapter ? chapter.encounter : GS.zones[zoneIdx];
   const heroRec = save.roster.find(r => r.uid === 0);
   const hero = makeUnit(heroRec, 'hero'); hero.x = hero.y = 0; hero.speed = 150; hero.inv = 0;
-  const recs = save.party.map(uid => save.roster.find(r => r.uid === uid)).filter(Boolean);
+  const recs = practice
+    ? Object.keys(FIELD_ORDERS).map((id, i) => ({ id, uid: -i - 1, lv: 40, equip: {} }))
+    : save.party.map(uid => save.roster.find(r => r.uid === uid)).filter(Boolean);
   const fightersFirst = recs.slice().sort((a, b) => (kitOf(a.id).porter ? 1 : 0) - (kitOf(b.id).porter ? 1 : 0));
   const field = fightersFirst.slice(0, FIELD_MAX).map(r => makeUnit(r, 'field'));
   const reserve = fightersFirst.slice(FIELD_MAX, FIELD_MAX + RESERVE_MAX).map(r => makeUnit(r, 'reserve'));
   field.forEach((u, i) => u.slot = i);
+  if (field.some(u => u.maxMp)) preloadOriginalSkillArt();
   game = {
-    mode: 'play', zoneIdx, zone, chapter, theme: inkTheme(zone.zh, chapter?.terrain), duration: RUN_SECONDS, t: 0, level: 1, xp: 0, xpNext: 5, pendingLevels: 0, kills: 0,
+    mode: 'play', zoneIdx, zone, chapter, practice, fieldMap: createField(chapter), theme: inkTheme(zone.zh, chapter?.terrain), duration: RUN_SECONDS, t: 0, level: 1, xp: 0, xpNext: 5, pendingLevels: 0, kills: 0,
     dest, cargoHp: 1, silver: 0, exp: 0, loot: {}, tamed: [], fielded: field.map(u => u.rec.uid),
     form: null, spirit: null, comboT: {}, chests: [], nextElite: 60, regenT: 0, mods: null, buffs: { dmg: [], taken: [] },
     hero, player: hero, field, reserve, questTally: {}, questDrops: [], temps: [], enemies: [], projs: [], eprojs: [], gems: [], coins: [], fx: [], texts: [], fields: [], hazards: [], later: [], orbiters: [], lobs: [],
@@ -128,7 +154,12 @@ export function startRun(zoneIdx, dest, chapter = null) {
     peddler: null, nextPeddler: 150, won: false, lootMsgT: 0, shake: 0, swapCd: 0, recruited: [],
   };
   game.mods = computeMods();
-  setOverlay(''); banner(chapter ? chapter.location + ' ・ ' + chapter.title : zone.zh);
+  setOverlay(''); banner(practice ? '技能試場 ・ 點傭兵頭像出招' : chapter ? chapter.location + ' ・ ' + chapter.title : zone.zh);
+}
+
+export function startSkillPractice() {
+  const mission = EXPEDITIONS.find(entry => entry.key === 'training');
+  startRun(mission.zoneIdx, null, mission, true);
 }
 
 // ---------------- 戰鬥 API（俾 kits.js 用） ----------------
@@ -186,7 +217,10 @@ function killEnemy(e, src) {
     for (const goal of g.chapter.objectives) {
       if (goal.source !== mon.id || g.questTally[mon.id] % 2 !== 0) continue;
       const onGround = g.questDrops.filter(drop => drop.id === goal.id).length;
-      if ((g.questTally[goal.id] || 0) + onGround < goal.count) g.questDrops.push({ id: goal.id, x: e.x, y: e.y });
+      if ((g.questTally[goal.id] || 0) + onGround < goal.count) {
+        const drop = { id: goal.id, x: e.x, y: e.y };
+        g.questDrops.push(g.fieldMap ? keepInField(drop) : drop);
+      }
     }
   }
   const earnedExp = g.chapter ? Math.min(mon.exp, e.boss ? 130 + g.chapter.i * 125 : 12 + g.chapter.i * 9) : mon.exp;
@@ -227,14 +261,38 @@ function spawnEnemy(mon, isBoss, final) {
 
 // ---------------- 單位更新 ----------------
 function slotPos(i) { const P = [[-80, -40], [80, -36], [-74, 46], [78, 52]]; return P[i] || [0, 60]; }
+const fieldOrderUnits = () => game.field.filter(u => !u.down && FIELD_ORDERS[u.id]);
+function issueFieldOrder(selected, target) {
+  const units = selected ? [selected] : fieldOrderUnits();
+  for (const unit of units) {
+    const order = FIELD_ORDERS[unit.id];
+    if (unit.down || unit.timers[order.act] > 0 || unit.mp < order.cost) continue;
+    if (target && (d2(unit, target) > skillRange(unit) ** 2 || d2(unit, target) < 1)) continue;
+    const [cooldown, cast] = unit.kit.acts[order.act];
+    if (cast(A, unit, unit.lv, target) === false) continue;
+    unit.mp -= order.cost;
+    unit.timers[order.act] = cooldown(unit.lv);
+    unit.castAt = game.t;
+    return;
+  }
+  banner(!units.length ? '上場隊伍冇可指揮技能'
+    : units.every(unit => unit.mp < FIELD_ORDERS[unit.id].cost) ? '法力不足'
+    : '技能冷卻中，或者範圍內冇目標');
+}
+
 function updateUnit(u, dt) {
   const g = game, h = g.hero, k = u.kit;
   if (u.down) return;
   u.lunge = Math.max(0, u.lunge - dt); u.shield = Math.max(0, u.shield - dt);
   const spdM = g.mods.spd * (u.reserve ? 0.4 : 1);
+  if (g.practice && u.maxMp) u.mp = Math.min(u.maxMp, u.mp + dt * 45);
   if (u.reserve) { u.x = h.x; u.y = h.y; u.mul = 0.3; }
   for (let i = 0; i < k.acts.length; i++) {
     u.timers[i] -= dt * spdM;
+    if (g.fieldMap && FIELD_ORDERS[u.id]?.act === i) {
+      u.timers[i] = Math.max(0, u.timers[i]);
+      continue;
+    }
     if (u.timers[i] <= 0) { const [cd, fn] = k.acts[i]; const r = fn(A, u, u.lv); u.timers[i] = r === false ? 0.3 : Math.max(0.12, cd(u.lv)); }
   }
   if (u.reserve || u.role === 'hero') return;
@@ -262,8 +320,13 @@ function damageUnit(u, dmg) {
   if (u.shield > 0) { if (u.kit.counter) { for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + rand(0, 1); const x = u.x + Math.cos(a) * 60, y = u.y + Math.sin(a) * 45; g.fx.push({ k: 'strike', x, y, r: 45, col: '#c8d8ff', life: 0.3, max: 0.3 }); for (const e of inR(x, y, 45)) hitEnemy(e, unitDmg(u, 1.2), 0, 0, 0, u); } } return; }
   if (u.kit.shell && !g.hero.moving) dmg *= 0.1;
   dmg *= (1 - (u.kit.dr || 0)) * g.mods.taken * 100 / (100 + u.ac * 2);
+  if (u.role === 'hero' && g.fieldMap) dmg *= fieldEffect(g.fieldMap, u, g.t).taken;
   u.hp -= dmg; u.hurt = 0.15;
-  if (u.role === 'hero') { if (!g.chapter) g.cargoHp = Math.max(0.3, g.cargoHp - dmg / u.maxHp * 0.15); if (u.hp <= 0) endRun(false); return; }
+  if (u.role === 'hero') {
+    if (!g.chapter) g.cargoHp = Math.max(0.3, g.cargoHp - dmg / u.maxHp * 0.15);
+    if (u.hp <= 0) endRun(false);
+    return;
+  }
   if (u.hp <= 0) downUnit(u);
 }
 function downUnit(u) {
@@ -301,22 +364,31 @@ export function update(dt) {
   if (stick.active) { mx = stick.dx; my = stick.dy; }
   if (g.autoMove) { mx = Math.cos(g.t * 0.4); my = Math.sin(g.t * 0.55) * 0.6; }
   const ml = Math.hypot(mx, my); p.moving = ml > 0.1;
-  if (p.moving) { p.dir = dirIndex(mx, my); const s = p.speed * g.mods.move * Math.min(1, ml) / ml; p.x += mx * s * dt; p.y += my * s * dt; p.anim += dt * 6; if (Math.abs(mx) > 0.1) p.face = mx < 0 ? -1 : 1; }
+  const terrainSpeed = g.fieldMap ? fieldEffect(g.fieldMap, p, g.t).speed : 1;
+  if (p.moving) { p.dir = dirIndex(mx, my); const s = p.speed * g.mods.move * terrainSpeed * Math.min(1, ml) / ml; p.x += mx * s * dt; p.y += my * s * dt; p.anim += dt * 6; if (Math.abs(mx) > 0.1) p.face = mx < 0 ? -1 : 1; }
+  if (g.fieldMap) {
+    g.questTally[g.fieldMap.surveyId] = updateField(g.fieldMap, p, dt);
+    const { damage } = fieldEffect(g.fieldMap, p, g.t);
+    if (damage) damageUnit(p, damage * dt);
+    if (g.mode === 'over') return;
+  }
   p.inv = Math.max(0, p.inv - dt);
 
   const prog = Math.min(1, g.t / g.duration), chapter = g.chapter, reg = g.zone.reg;
-  if (!g.finalDone) {
-    g.spawnAcc += dt * (chapter ? 1.15 + chapter.i * 0.18 + Math.min(g.t / 100, 1.3) : 2.2 + g.t / 60 * 0.8);
+  const extracting = g.fieldMap?.exit.active;
+  if (!g.finalDone || extracting) {
+    g.spawnAcc += dt * (extracting ? 2.2 : chapter ? 1.15 + chapter.i * 0.18 + Math.min(g.t / 100, 1.3) : 2.2 + g.t / 60 * 0.8);
     const c = prog * (reg.length - 1);
     const pool = reg.map((m, i) => [m, chapter ? (i === 0 ? 1.45 : 1) : Math.exp(-((i - c) ** 2) / 2) + 0.05]);
-    while (g.spawnAcc >= 1 && g.enemies.length < (chapter ? 65 : 220)) {
+    while (g.spawnAcc >= 1 && g.enemies.length < (extracting ? 36 : chapter ? 65 : 220)) {
       g.spawnAcc -= 1;
       spawnEnemy(pickWeighted(pool), false, false);
     }
   }
   const bosses = g.zone.boss;
   if (!chapter && !g.midDone && g.t >= MID_BOSS_AT) { g.midDone = true; g.boss = spawnEnemy(bosses[0], true, false); banner(bosses[0].zh + ' 出現！'); }
-  if (!g.finalDone && bosses.length && g.t >= (chapter ? 12 : g.duration)) {
+  const bossReady = g.fieldMap ? expeditionBossReady(chapter, g.questTally) : g.t >= (chapter ? 12 : g.duration);
+  if (!g.finalDone && bosses.length && bossReady) {
     g.finalDone = true;
     const fb = bosses[bosses.length - 1];
     g.boss = spawnEnemy(fb, true, true);
@@ -355,9 +427,10 @@ export function update(dt) {
     let dx = tgt.x - e.x, dy = tgt.y - e.y; const l = Math.hypot(dx, dy) || 1;
     if (e.fear > 0) { dx = -dx; dy = -dy; }
     const sp = e.stop > 0 ? 0 : e.speed * (e.slow > 0 ? 0.45 : 1) * (1 - g.mods.slow) * (pulled ? 0.4 : 1);
-    if (l > e.r + 14 || e.fear > 0) { e.x += dx / l * sp * dt; e.y += dy / l * sp * dt; e.anim += dt * 5; }
+    e.moving = sp > 0 && (l > e.r + 14 || e.fear > 0);
+    if (e.moving) { e.x += dx / l * sp * dt; e.y += dy / l * sp * dt; e.anim += dt * 5; }
     e.face = dx < 0 ? -1 : 1; e.dir = dirIndex(dx, dy);
-    if (l < e.r + 16 && e.stop <= 0 && e.fear <= 0 && e.atkCd <= 0) { e.atkCd = 0.7; if (tgt === p) { if (p.inv <= 0 && attackLands(e)) { damageUnit(p, e.dmg); p.inv = 0.45; g.fx.push({ k: 'hurt', life: 0.2, max: 0.2 }); if (g.mode !== 'play') return; } } else if (attackLands(e)) damageUnit(tgt, e.dmg); }
+    if (l < e.r + 16 && e.stop <= 0 && e.fear <= 0 && e.atkCd <= 0) { e.atkCd = 0.7; e.attackAt = g.t; e.attackDir = e.dir; if (tgt === p) { if (p.inv <= 0 && attackLands(e)) { damageUnit(p, e.dmg); p.inv = 0.45; g.fx.push({ k: 'hurt', life: 0.2, max: 0.2 }); if (g.mode !== 'play') return; } } else if (attackLands(e)) damageUnit(tgt, e.dmg); }
     if ((e.boss || e.elite) && e.stop <= 0) { e.special -= dt / (e.atkSlow || 1); if (e.special <= 0) { e.special = e.boss ? 5 : 7; if (e.silence > 0) g.texts.push({ x: e.x, y: e.y - e.r * 3, v: '被沉默', life: 0.8, skill: true }); else bossSpecial(e); } }
     if (l > 1500 && !e.boss) { const a = rand(0, TAU), R = Math.hypot(W, H) / Z / 2 + 50; e.x = p.x + Math.cos(a) * R; e.y = p.y + Math.sin(a) * R; }
   }
@@ -415,8 +488,12 @@ export function update(dt) {
   }
   g.gems = g.gems.filter(o => !o.got); g.coins = g.coins.filter(o => !o.got);
   g.questDrops = g.questDrops.filter(o => !o.got);
-  if (chapter && g.mode === 'play' && chapter.objectives.every(goal => (g.questTally[goal.id] || 0) >= goal.count)) {
-    g.won = true; endRun(true); return;
+  if (chapter && !g.practice && g.mode === 'play') {
+    const status = g.fieldMap
+      ? updateExtraction(g.fieldMap, chapter, g.questTally, p, dt)
+      : chapter.objectives.every(goal => (g.questTally[goal.id] || 0) >= goal.count) ? 'complete' : 'objectives';
+    if (status === 'opened') banner('任務完成！返撤離點帶走戰利品');
+    if (status === 'complete') { g.won = true; endRun(true); return; }
   }
   if (g.gems.length > 400) { const extra = g.gems.splice(0, g.gems.length - 300); g.gems.push({ x: extra[0].x, y: extra[0].y, v: extra.reduce((s, x) => s + x.v, 0), big: true }); }
   for (const f of g.fx) f.life -= dt; g.fx = g.fx.filter(f => f.life > 0);
@@ -427,6 +504,7 @@ export function update(dt) {
 const attackLands = e => e.blind <= 0 || Math.random() < 0.55;
 function bossSpecial(e) {
   const g = game, n = e.boss ? 14 : 8, base = rand(0, TAU);
+  e.castAt = g.t;
   g.fx.push({ k: 'ring', x: e.x, y: e.y, r: e.r * 2.5, col: '#e65a3a', life: 0.5, max: 0.5 });
   for (let i = 0; i < n; i++) { if (!attackLands(e)) continue; const a = base + i / n * TAU; g.eprojs.push({ x: e.x, y: e.y - e.r, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, life: 3, dmg: e.dmg * 0.8 }); }
   g.hazards.push({ x: e.x, y: e.y, r: e.boss ? 90 : 60, life: 8, dmg: e.dmg * 0.5 });
@@ -458,7 +536,7 @@ function periodic(dt) {
     else if (c.n === '堅固之盾') A.buff('taken', 0.3, 8);
   }
 }
-function gainXp(v) { const g = game; g.xp += v; while (g.xp >= g.xpNext) { g.xp -= g.xpNext; g.level++; g.pendingLevels++; g.xpNext = Math.floor(5 + g.level * 3 + Math.pow(g.level, 1.35)); } }
+function gainXp(v) { const g = game; if (g.practice) return; g.xp += v; while (g.xp >= g.xpNext) { g.xp -= g.xpNext; g.level++; g.pendingLevels++; g.xpNext = Math.floor(5 + g.level * 3 + Math.pow(g.level, 1.35)); } }
 
 // ---------------- 升級選擇 ----------------
 const jobOf = id => (M(id)?.to || []).find(t => t.k === '轉職' && M(t.id));
@@ -491,7 +569,7 @@ function buildChoices(chest) {
     if (u.lv < 5) c.push([upCard(u), u.role === 'hero' ? 4 : u.reserve ? 1.5 : 4]);
     else { const jc = jobCard(u); if (jc) c.push([jc, chest ? 10 : 6]); }
   }
-  if (g.field.length + g.reserve.length < FIELD_MAX + RESERVE_MAX) for (const id of recruitPool()) c.push([recruitCard(id), 0.6]);
+  if (!g.fieldMap && g.field.length + g.reserve.length < FIELD_MAX + RESERVE_MAX) for (const id of recruitPool()) c.push([recruitCard(id), 0.6]);
   for (const fc of formCards()) c.push([fc, g.form ? 1.5 : 0.25]);
   for (const sc of spiritCards()) c.push([sc, 0.25]);
   const out = []; let guard = 0;
@@ -501,7 +579,7 @@ function buildChoices(chest) {
 }
 function openLevelUp() { game.mode = 'levelup'; game.chest = false; game.choices = buildChoices(false); renderLevelUp(); }
 function openChest() { game.mode = 'levelup'; game.chest = true; game.choices = buildChoices(true); renderLevelUp(); }
-function cardImg(id) { return id && GS.mercs[id] ? `<img class="cimg" src="${inkPortrait(id, 48)}">` : ''; }
+function cardImg(id) { return id && GS.mercs[id] ? `<img class="cimg" data-pid="${id}" src="${inkPortrait(id, 48)}">` : ''; }
 function renderLevelUp() {
   setOverlay(`<div class="panel ink"><h2>${game.chest ? '寶箱！' : '升級！'}</h2><div class="cards">${game.choices.map((v, i) => `<button class="card ${v.tag || ''}" data-i="${i}"><div class="key">${i + 1}</div>${cardImg(v.look)}<div class="ct">${v.title}</div><div class="cs">${v.sub}</div><div class="cd">${v.desc}</div></button>`).join('')}</div>
     ${game.rerolls > 0 && !game.chest ? `<button class="btn small" id="reroll">重抽（剩 ${game.rerolls}）</button>` : ''}</div>`);
@@ -540,32 +618,44 @@ function banner(t) { bannerText = t; bannerT = 2.5; }
 function togglePause() {
   if (game.mode === 'play') {
     game.mode = 'pause';
-    setOverlay(`<div class="panel ink"><h2>暫停</h2><p>${game.zone.zh} ・ ${fmtTime(game.t)}</p><button class="btn" id="resume">繼續</button><button class="btn small" id="quit">撤退（保留經驗同戰利品）</button></div>`);
+    setOverlay(`<div class="panel ink"><h2>暫停</h2><p>${game.zone.zh} ・ ${fmtTime(game.t)}</p><button class="btn" id="resume">繼續</button><button class="btn small" id="quit">${game.fieldMap ? '放棄出征（只保留經驗）' : '撤退（保留經驗同戰利品）'}</button></div>`);
     document.getElementById('resume').onclick = togglePause; document.getElementById('quit').onclick = () => endRun(false);
   } else if (game.mode === 'pause') { game.mode = 'play'; setOverlay(''); }
 }
 export function endRun(win) {
   if (game.mode === 'over') return;
   game.mode = 'over';
+  if (game.practice) {
+    game = null;
+    enterTownView();
+    openCamp('expeditions');
+    return;
+  }
   game.fielded = game.fielded.filter(uid => uid >= 0);
   const chapter = game.chapter;
   const res = applyRunResult(game, win);
-  const next = chapter && CHAPTERS[save.storyCleared];
+  const next = res.expeditionCleared
+    ? EXPEDITIONS.find(entry => !entry.side && entry.prerequisite === chapter.key)
+    : res.storyAdvanced && CHAPTERS[save.storyCleared];
   const lootList = Object.entries(game.loot).map(([i, n]) => `${itemName(i)} ×${n}`).join('、') || '（冇）';
   setOverlay(`<div class="panel ink"><h2>${win ? (chapter ? `${chapter.title}・完成` : `${game.zone.zh} 平定！`) : '撤退'}</h2>
     <p>存活 ${fmtTime(game.t)} ・ 擊殺 ${game.kills}</p>
-    <p>經驗 <b>${Math.round(game.exp).toLocaleString()}</b> ・ 銀兩 <b class="gold">${res.silver.toLocaleString()} 兩</b>${res.storyAdvanced ? '（含首通獎勵）' : win && !chapter ? '（含平定獎勵）' : ''}</p>
+    <p>主角經驗 <b>${Math.round(res.heroExp).toLocaleString()}</b> ・ 銀兩 <b class="gold">${res.silver.toLocaleString()} 兩</b>${res.storyAdvanced || res.expeditionCleared ? '（含首通獎勵）' : win && !chapter ? '（含平定獎勵）' : ''}</p>
     ${res.levelUps.length ? `<p>${res.levelUps.map(x => `${x.name} Lv ${x.from} → <b>${x.to}</b>`).join('<br>')}</p>` : ''}
     ${game.tamed.length ? `<p class="gold">收服：${game.tamed.map(mercName).join('、')}</p>` : ''}
     ${res.unlocked ? `<p class="gold">${res.unlocked}</p>` : ''}${res.lost.length ? `<p class="bad">貨物損失：${res.lost.join('、')}</p>` : ''}
-    ${win && chapter ? `<p>${chapter.result}</p>${next && res.storyAdvanced ? `<p class="gold">下一站：${next.location}・${next.title}</p>` : ''}` : ''}
-    <p class="muted">戰利品：${lootList}</p>
-    ${chapter ? `<button class="btn" id="storyResult">${win ? '查看主線任務' : '再試一次'}</button>` : ''}
+    ${win && chapter?.result ? `<p>${chapter.result}</p>` : ''}
+    ${next ? `<p class="gold">下一站 ・ ${next.location} ・ ${next.title}</p>` : ''}
+    <p class="muted">${res.lostExpeditionLoot ? '未完成撤離，戰利品同本場銀兩留喺場內。' : `戰利品：${lootList}`}</p>
+    ${win && chapter?.expedition ? `<p class="muted">${chapter.refs?.map((id, index) =>
+      `<a href="${QUEST_WIKI}#${id}" target="_blank" rel="noopener">原作任務${chapter.refs.length > 1 ? ' ' + (index + 1) : ''}</a> ・ `).join('') || ''}<a href="${QUEST_WIKI}#${chapter.place}" target="_blank" rel="noopener">原作地圖</a></p>` : ''}
+    ${chapter ? `<button class="btn" id="storyResult">${win ? (chapter.expedition ? '返回出征名單' : '查看主線任務') : '再試一次'}</button>` : ''}
     <button class="btn ${chapter ? 'small' : ''}" id="tocamp">入城</button></div>`);
   const storyResult = document.getElementById('storyResult');
   if (storyResult) storyResult.onclick = () => {
     if (!win) { startRun(chapter.zoneIdx, null, chapter); return; }
-    game = null; enterTownView(); openCamp('story');
+    game = null; enterTownView(); openCamp(chapter.expedition ? 'expeditions' : 'story');
+    if (chapter.expedition) overlay.querySelector(`[data-expedition="${next?.key || chapter.key}"]`)?.focus();
   };
   document.getElementById('tocamp').onclick = () => { game = null; enterTownView(); };
 }
@@ -585,6 +675,7 @@ function drawUnitSprite(u, alpha) {
   const id = u.lookId !== undefined ? u.lookId : u.id;
   if (!id) { inkShadow(ctx, u.x, u.y, 12); drawSprite(ctx, { body: 'bird', robe: '#c8302c', key: 'tengu' }, u.x, u.y, u.face, frameOf(u), { alpha, dir }); return; }
   const m = M(id), lk = lookOf(id);
+  if (drawOriginalUnit(ctx, id, u, game.t, alpha, spriteHeight(lk))) return;
   inkShadow(ctx, u.x, u.y, lk.body === 'cart' || lk.body === 'golem' || lk.body === 'deity' ? 26 : 15);
   if (lk.halo || u.kit.myeongwang) drawHalo(ctx, u.x, u.y - spriteHeight(lk) * 0.82, 26, lk.halo || '#ff9a4a', game.t, 0);
   if (u.kit.legend) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, u.x, u.y - 40, 60, 'rgba(255,210,120,.35)'); ctx.restore(); }
@@ -600,8 +691,14 @@ function draw() {
   const sk = g.shake > 0 ? g.shake * 14 : 0;
   const camX = p.x - vw / 2 + rand(-sk, sk), camY = p.y - vh / 2 - 10 + rand(-sk, sk);
   ctx.setTransform(DPR * Z, 0, 0, DPR * Z, 0, 0);
-  drawInkGround(ctx, g.theme, camX, camY, vw, vh, g.t);
+  const originalGround = g.fieldMap && drawOriginalTerrain(ctx, g.chapter.map, camX, camY, vw, vh);
+  if (!originalGround) drawInkGround(ctx, g.theme, camX, camY, vw, vh, g.t);
   ctx.translate(-camX, -camY);
+  if (originalGround) {
+    drawOriginalScenery(ctx, g.chapter.map);
+    drawOriginalTerrainPatches(ctx, g.chapter.map, g.fieldMap.patches);
+  }
+  if (g.fieldMap) drawExpeditionField(ctx, g.fieldMap, g.t);
   const inView = (x, y, m = 120) => x > camX - m && x < camX + vw + m && y > camY - m && y < camY + vh + m * 1.6;
   for (const hz of g.hazards) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, hz.x, hz.y, hz.r * 1.2, 'rgba(230,80,30,.55)', Math.min(1, hz.life / 2)); ctx.restore(); ctx.strokeStyle = 'rgba(160,30,20,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(hz.x, hz.y, hz.r, hz.r * 0.45, 0, 0, TAU); ctx.stroke(); }
   for (const f of g.fields) drawField(f);
@@ -650,15 +747,19 @@ function draw() {
   const toScr = (x, y) => [(x - camX) * Z, (y - camY) * Z];
   if (g.peddler) edgeArrow(...toScr(g.peddler.x, g.peddler.y), '#2e6f4e');
   if (g.boss && !g.boss.dead) edgeArrow(...toScr(g.boss.x, g.boss.y), '#a8261c');
+  if (g.fieldMap?.exit.active) edgeArrow(...toScr(g.fieldMap.exit.x, g.fieldMap.exit.y), '#40865c');
   drawHud();
   drawStick();
 }
 function bar(x, y, w, v, col) { ctx.fillStyle = 'rgba(23,17,12,.55)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(v, 0, 1), 3); }
 function drawEnemy(e) {
   const m = e.mon, fr = Math.floor(e.anim) % 4;
-  inkShadow(ctx, e.x, e.y, e.r * (e.boss ? 1.5 : 1.1));
   if (e.elite || e.boss) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y - e.r * 1.5, e.r * 3, e.boss ? 'rgba(230,80,40,.45)' : 'rgba(255,190,80,.4)'); ctx.restore(); }
-  if (!drawLocal(m.rot, m.idl, true, e.dir, e.face, e.x, e.y, e.boss ? 1.4 : e.elite ? 1.1 : 0.8)) drawSprite(ctx, e.look, e.x, e.y, e.face, fr, { dir: e.dir, flash: e.flash, alpha: e.charm > 0 ? 0.85 : 1 });
+  const alpha = e.charm > 0 ? 0.85 : 1;
+  if (!drawOriginalUnit(ctx, m.id, e, game.t, alpha, spriteHeight(e.look))) {
+    inkShadow(ctx, e.x, e.y, e.r * (e.boss ? 1.5 : 1.1));
+    if (!drawLocal(m.rot, m.idl, true, e.dir, e.face, e.x, e.y, e.boss ? 1.4 : e.elite ? 1.1 : 0.8)) drawSprite(ctx, e.look, e.x, e.y, e.face, fr, { dir: e.dir, flash: e.flash, alpha });
+  }
   if (e.charm > 0) { ctx.fillStyle = '#e65a8a'; ctx.font = `bold 16px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText('♥', e.x, e.y - e.r * 3); }
   if (e.stop > 0) { ctx.strokeStyle = 'rgba(255,211,106,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(e.x, e.y - 4, e.r + 6, (e.r + 6) * 0.4, 0, 0, TAU); ctx.stroke(); }
   if (e.burn > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y - e.r, e.r * 1.4, 'rgba(255,120,40,.5)'); ctx.restore(); }
@@ -672,6 +773,10 @@ function drawEnemy(e) {
 }
 function drawField(f) {
   const t = game.t;
+  if (f.kind === 'fireDance' && drawOriginalSkillArt(ctx, 'fireFloor', (t * 1.7) % 1, f.x, f.y, f.r / 120)) {
+    drawOriginalSkillArt(ctx, 'fireDragon', (t * 1.7) % 1, f.x, f.y - 42, f.r / 135);
+    return;
+  }
   if (drawSkillField(ctx, f, t)) return;
   const a = Math.min(1, f.life / 0.4);
   ctx.save(); ctx.globalAlpha = a;
@@ -705,6 +810,26 @@ function drawProj(pr) {
 }
 function drawFx(f, camX, camY, vw, vh) {
   const k = clamp(1 - f.life / f.max, 0, 1);
+  if (f.k === 'qiArrow') {
+    const x = f.x + Math.cos(f.a) * k * f.len, y = f.y + Math.sin(f.a) * k * f.len;
+    if (drawOriginalSkillArt(ctx, 'powerWave', k, x, y, 0.8)) return;
+  }
+  if (f.k === 'needleRainArea') {
+    drawOriginalSkillArt(ctx, 'needleRain', k, f.x, f.y - 25, f.r / 145);
+    return;
+  }
+  if (f.k === 'needleImpact') {
+    if (drawOriginalSkillArt(ctx, 'needleRain', k, f.x, f.y - 13, 0.24)) return;
+    if (drawSkillFx(ctx, { ...f, k: 'needlerain' }, k)) return;
+  }
+  if (f.k === 'radialThunder' && drawOriginalSkillArt(ctx, 'lightning', k, f.x, f.y - 38, 0.8)) {
+    for (let i = 0; i < 5; i++) {
+      const angle = i * TAU / 5;
+      drawOriginalSkillArt(ctx, 'lightning', k,
+        f.x + Math.cos(angle) * f.r * 0.68, f.y + Math.sin(angle) * f.r * 0.68 - 30, 0.58);
+    }
+    return;
+  }
   if (drawSkillFx(ctx, f, k)) return;
   ctx.save();
   switch (f.k) {
@@ -744,7 +869,16 @@ function edgeArrow(x, y, col) {
 // ---------------- HUD ----------------
 const hudRects = [];
 const PORT_IMG = new Map();
-function portImg(id) { let im = PORT_IMG.get(id); if (!im) { im = new Image(); im.src = inkPortrait(id, 40); PORT_IMG.set(id, im); } return im; }
+function portImg(id) {
+  let im = PORT_IMG.get(id);
+  if (!im) {
+    im = new Image();
+    im.src = inkPortrait(id, 40);
+    PORT_IMG.set(id, im);
+    loadOriginalHudPortrait(id).then(url => { if (url) im.src = url; });
+  }
+  return im;
+}
 const PANEL = 'rgba(236,226,203,.9)', EDGE = '#17110c', HPC = '#a8261c', TXT = '#17110c';
 function panel(x, y, w, h, r = 4, fill = PANEL) { ctx.fillStyle = fill; ctx.strokeStyle = EDGE; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); ctx.stroke(); }
 function drawHud() {
@@ -752,15 +886,25 @@ function drawHud() {
   ctx.fillStyle = 'rgba(23,17,12,.6)'; ctx.fillRect(0, 0, W, 6); ctx.fillStyle = '#62f0c8'; ctx.fillRect(0, 0, W * g.xp / g.xpNext, 6);
   const remain = g.finalDone ? 0 : Math.max(0, g.duration - g.t);
   const tw = 110; panel(W / 2 - tw / 2, 14, tw, 34);
-  ctx.fillStyle = TXT; ctx.font = `bold 20px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(g.finalDone ? '討伐首領' : g.chapter ? '主線任務' : fmtTime(remain), W / 2, 38);
+  ctx.fillStyle = TXT; ctx.font = `bold 20px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(g.fieldMap?.exit.active ? '前往撤離' : g.finalDone ? '討伐首領' : g.fieldMap ? '出征任務' : g.chapter ? '主線任務' : fmtTime(remain), W / 2, 38);
   const pw = Math.min(250, W / 2 - tw / 2 - 18);
   panel(10, 14, pw, 34); ctx.textAlign = 'left'; ctx.font = `bold 14px ${FONT_NUM}`; ctx.fillStyle = TXT; ctx.fillText(`Lv ${g.level}`, 18, 36);
   const bx = 60, bw = pw - 58; ctx.fillStyle = 'rgba(23,17,12,.25)'; ctx.fillRect(bx, 25, bw, 12); ctx.fillStyle = HPC; ctx.fillRect(bx, 25, bw * clamp(p.hp / p.maxHp, 0, 1), 12); ctx.strokeStyle = EDGE; ctx.lineWidth = 1.5; ctx.strokeRect(bx, 25, bw, 12);
   ctx.font = `bold 13px ${FONT_NUM}`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(236,226,203,.9)';
-  const lines = [`${g.zone.zh}${g.dest ? ` → ${g.dest}` : ''}`, `銀兩 ${g.silver}`];
+  const lines = [`${g.zone.zh}${g.dest ? ` → ${g.dest}` : ''}`, `銀兩 ${g.silver}${g.fieldMap ? ` ・ 主角 Lv ${p.rec.lv}` : ''}`];
   if (g.chapter && !g.boss) for (const goal of g.chapter.objectives) {
     const count = Math.min(goal.count, g.questTally[goal.id] || 0);
     lines.push(goalText(goal) + ' ' + count + '/' + goal.count);
+  }
+  if (g.fieldMap) {
+    const orders = fieldOrderUnits();
+    if (orders.length) {
+      const ready = orders.find(u => u.mp >= FIELD_ORDERS[u.id].cost && u.timers[FIELD_ORDERS[u.id].act] <= 0);
+      const selected = ready || orders[0];
+      const order = FIELD_ORDERS[selected.id];
+      const name = M(selected.id).sk.find(skill => skill.id === order.skill)?.n || '指揮技能';
+      lines.push(`Q・${name} ${Math.floor(selected.mp)}/${selected.maxMp} MP${ready ? ' ・ 就緒' : ''}`);
+    }
   }
   if (!g.chapter && Object.keys(save.cargo).length) lines.push(`貨物 ${Math.round(g.cargoHp * 100)}%`);
   if (g.form) lines.push(`陣型 ${FORMS[g.form.i].n} Lv${g.form.lv}`); if (g.spirit != null) lines.push(`精靈 ${SPIRITS[g.spirit].zh}`);
@@ -776,15 +920,20 @@ function drawHud() {
   const fieldList = [p, ...[0, 1, 2, 3].map(i => g.field.find(u => u.slot === i))];
   for (const u of fieldList) {
     panel(x, y, S, S, 6);
-    if (u) { const im = portImg(u.id); if (im.complete) ctx.drawImage(im, x + 2, y + 2, S - 4, S - 4); bar(x + S / 2, y + S - 6, S - 8, u.hp / u.maxHp, u === p ? HPC : '#3a8a5a');
+    if (u) { const im = portImg(u.id); if (im.complete && im.naturalWidth) ctx.drawImage(im, x + 2, y + 2, S - 4, S - 4); bar(x + S / 2, y + S - 6, S - 8, u.hp / u.maxHp, u === p ? HPC : '#3a8a5a');
       ctx.fillStyle = '#a8261c'; ctx.fillRect(x + S - 16, y - 6, 18, 14); ctx.fillStyle = '#f4ead4'; ctx.font = `bold 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(u.lv, x + S - 7, y + 5); }
+    if (g.fieldMap && u?.maxMp && FIELD_ORDERS[u.id]) {
+      ctx.fillStyle = '#161d31'; ctx.fillRect(x + 3, y + S - 3, S - 6, 2);
+      ctx.fillStyle = '#77aafd'; ctx.fillRect(x + 3, y + S - 3, (S - 6) * u.mp / u.maxMp, 2);
+      hudRects.push({ x, y, w: S, h: S, fn: () => issueFieldOrder(u) });
+    }
     x += S + gap;
   }
   for (let i = 0; i < 7; i++) {
     const u = g.reserve[i];
     panel(x2, y2, s2, s2, 5, 'rgba(236,226,203,.7)');
     if (u) {
-      const im = portImg(u.id); if (im.complete) { ctx.globalAlpha = u.down ? 0.35 : 1; ctx.drawImage(im, x2 + 2, y2 + 2, s2 - 4, s2 - 4); ctx.globalAlpha = 1; }
+      const im = portImg(u.id); if (im.complete && im.naturalWidth) { ctx.globalAlpha = u.down ? 0.35 : 1; ctx.drawImage(im, x2 + 2, y2 + 2, s2 - 4, s2 - 4); ctx.globalAlpha = 1; }
       if (u.down) { ctx.fillStyle = 'rgba(23,17,12,.55)'; ctx.fillRect(x2 + 2, y2 + 2, s2 - 4, (s2 - 4) * u.reviveT / 20); ctx.fillStyle = '#f4ead4'; ctx.font = `bold 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(Math.ceil(u.reviveT), x2 + s2 / 2, y2 + s2 / 2 + 4); }
       else { ctx.fillStyle = '#17110c'; ctx.fillRect(x2 + s2 - 12, y2 - 4, 14, 11); ctx.fillStyle = '#f4ead4'; ctx.font = `bold 9px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(u.lv, x2 + s2 - 5, y2 + 5); }
       const idx = i; hudRects.push({ x: x2, y: y2, w: s2, h: s2, fn: () => swapIn(idx) });
@@ -793,6 +942,12 @@ function drawHud() {
   }
   if (g.swapCd > 0) { ctx.fillStyle = 'rgba(23,17,12,.8)'; ctx.font = `bold 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(`換人冷卻 ${g.swapCd.toFixed(1)}s`, W / 2, y2 - 4); }
   panel(W - 46, 14, 34, 34, 6); ctx.fillStyle = TXT; ctx.fillRect(W - 35, 23, 4, 16); ctx.fillRect(W - 27, 23, 4, 16); hudRects.push({ x: W - 46, y: 14, w: 34, h: 34, fn: togglePause });
+  if (g.fieldMap && fieldOrderUnits().length) {
+    panel(W - 62, 58, 50, 32, 6);
+    ctx.fillStyle = TXT; ctx.textAlign = 'center'; ctx.font = `bold 14px ${FONT_NUM}`;
+    ctx.fillText('出招 Q', W - 37, 79);
+    hudRects.push({ x: W - 62, y: 58, w: 50, h: 32, fn: issueFieldOrder });
+  }
   if (bannerT > 0) { ctx.globalAlpha = clamp(bannerT, 0, 1); ctx.font = `800 24px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(236,226,203,.95)'; ctx.strokeText(bannerText, W / 2, H * 0.26); ctx.fillStyle = '#a8261c'; ctx.fillText(bannerText, W / 2, H * 0.26); ctx.globalAlpha = 1; }
 }
 function drawStick() {

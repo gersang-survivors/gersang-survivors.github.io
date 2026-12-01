@@ -62,4 +62,4 @@ export const CHAPTERS = scripts.map((script, i) => {
   return { ...script, i, zoneIdx, objectives, encounter };
 });
 
-export const goalText = goal => `${goal.type === 'collect' ? '拾取' : '擊退'}${goal.name}`;
+export const goalText = goal => `${{ collect: '拾取', survey: '巡查' }[goal.type] || '擊退'}${goal.name}`;

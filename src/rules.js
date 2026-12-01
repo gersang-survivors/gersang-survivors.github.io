@@ -72,7 +72,7 @@ export function combatStats(unit) {
   const dmg = 4 * Math.pow(atk, 0.85) * (1 + unit.lv * 0.06) * (1 + stat / 150);
   const cd = BASE_CD[style] / (1 + (m.dex + eb.d) / 400);
   const hp = Math.round(m.hp + unit.lv * 8 + (m.str + eb.v) * 1.5 + eb.v * 2);
-  return { style, dmg, cd, hp, ac: m.ac + eb.ac, range: { arrow: 300, needle: 240, orb: 240, bullet: 340, coin: 280 }[style] || 0 };
+  return { style, dmg, cd, hp, attackPower: atk, intelligence: m.int + eb.i, ac: m.ac + eb.ac, range: { arrow: 300, needle: 240, orb: 240, bullet: 340, coin: 280 }[style] || 0 };
 }
 
 // ---------- skills: parse description into an effect ----------

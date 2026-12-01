@@ -56,6 +56,7 @@ const NPC_LOOK = {
 };
 for (const k in NPC_LOOK) NPC_LOOK[k].key = 'npc' + k;
 const PEDDLER = null;
+const NPC_ORIGINAL = { story: 'guU08', go: 'guU00', mercs: 'guU01', hire: 'guU87', fuse: 'guU36', market: 'guU94', store: 'guU00' };
 function inkLine(ctx, pts, w, col = 'rgba(23,17,12,.85)') { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); }
 function grad(ctx, x0, y0, x1, y1, a, b) { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
 // 韓屋：石基、柱、白牆、窗櫺、丹青、曲線瓦頂、招牌
@@ -119,9 +120,9 @@ function gate(ctx, x, y, name) {
   hanok(ctx, x, y - 60, 130, name, '#3a3e48');
 }
 export function drawTown(ctx, W, H, blit, label, shadow, drawLocal, ink) {
-  const { drawInkGround, drawInkPost, drawSprite, mercLook, inkTheme, inkShadow } = ink;
+  const { drawInkGround, drawInkPost, drawSprite, mercLook, inkTheme, inkShadow, drawOriginalTerrain, drawOriginalUnit, drawOriginalBuilding, spriteHeight } = ink;
   const camX = town.x - W / 2, camY = town.y - H / 2;
-  drawInkGround(ctx, inkTheme('漢陽'), camX, camY, W, H, town.t);
+  if (!drawOriginalTerrain(ctx, 'town', camX, camY, W, H)) drawInkGround(ctx, inkTheme('漢陽'), camX, camY, W, H, town.t);
   ctx.save(); ctx.translate(-camX, -camY);
   // 石板路
   const road = (x, y, w, h) => { ctx.fillStyle = 'rgba(160,146,120,.55)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgba(23,17,12,.25)'; ctx.lineWidth = 1; const vert = h > w; for (let i = 0; i < (vert ? h : w) / 36; i++) { for (let j = 0; j < (vert ? w : h) / 30; j++) { const bx = vert ? x + j * 30 + (i % 2) * 15 : x + i * 36, by = vert ? y + i * 36 : y + j * 30 + (i % 2) * 15; ctx.strokeRect(bx, by, vert ? 30 : 36, vert ? 36 : 30); } } ctx.strokeStyle = 'rgba(23,17,12,.6)'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); };
@@ -137,16 +138,34 @@ export function drawTown(ctx, W, H, blit, label, shadow, drawLocal, ink) {
   for (const [x, y] of [[300, 520], [1100, 520], [520, 300]]) ents.push([y, () => jars(ctx, x, y)]);
   ents.push([880, () => gate(ctx, 700, 892, town.city === '漢陽' ? '崇禮門' : '城門')]);
   for (const n of activeNpcs()) {
-    ents.push([n.y - 60, () => hanok(ctx, n.x, n.y - 40, 160, n.bld)]);
+    ents.push([n.y - 60, () => {
+      if (drawOriginalBuilding(ctx, n.key, n.x, n.y - 40)) label(n.bld, n.x, n.y - 55, '#382b20', 13);
+      else hanok(ctx, n.x, n.y - 40, 160, n.bld);
+    }]);
     ents.push([n.y, () => {
-      inkShadow(ctx, n.x, n.y, 14);
-      drawSprite(ctx, NPC_LOOK[n.key], n.x, n.y, 1, Math.floor(town.t * 1.5 + n.x) % 2 ? 0 : 2, { dir: 0 });
+      if (!drawOriginalUnit(ctx, NPC_ORIGINAL[n.key], n, town.t, 1, 60)) {
+        inkShadow(ctx, n.x, n.y, 14);
+        drawSprite(ctx, NPC_LOOK[n.key], n.x, n.y, 1, Math.floor(town.t * 1.5 + n.x) % 2 ? 0 : 2, { dir: 0 });
+      }
       label(n.name, n.x, n.y + 20, town.near === n ? '#a8261c' : '#17110c', 13);
       if (town.near === n) { ctx.fillStyle = '#a8261c'; ctx.beginPath(); ctx.moveTo(n.x - 8, n.y - 92); ctx.lineTo(n.x + 8, n.y - 92); ctx.lineTo(n.x, n.y - 80); ctx.fill(); }
     }]);
   }
-  for (const f of town.followers) { const m = M(f.id); if (m) ents.push([f.y, () => { inkShadow(ctx, f.x, f.y, 14); if (!drawLocal(m.rot, m.idl, f.moving, f.dir, f.face, f.x, f.y)) drawSprite(ctx, mercLook(f.id), f.x, f.y, f.face, f.moving ? Math.floor(f.anim * 6) % 8 / 2 : 0, { dir: f.dir }); }]); }
-  ents.push([town.y, () => { const hero = town.heroId; if (!hero) return; const m = M(hero); inkShadow(ctx, town.x, town.y, 14); if (!drawLocal(m.rot, m.idl, town.moving, town.dir, town.face, town.x, town.y)) drawSprite(ctx, mercLook(hero), town.x, town.y, town.face, town.moving ? Math.floor(town.anim * 6) % 8 / 2 : 0, { dir: town.dir }); label(mercName(hero), town.x, town.y + 20, '#2e5f8e', 13); }]);
+  function drawPartyMember(id, member) {
+    const look = mercLook(id);
+    if (drawOriginalUnit(ctx, id, member, town.t, 1, spriteHeight(look))) return;
+    const m = M(id);
+    inkShadow(ctx, member.x, member.y, 14);
+    if (!drawLocal(m.rot, m.idl, member.moving, member.dir, member.face, member.x, member.y)) {
+      drawSprite(ctx, look, member.x, member.y, member.face, member.moving ? Math.floor(member.anim * 6) % 8 / 2 : 0, { dir: member.dir });
+    }
+  }
+  for (const f of town.followers) if (M(f.id)) ents.push([f.y, () => drawPartyMember(f.id, f)]);
+  ents.push([town.y, () => {
+    if (!town.heroId) return;
+    drawPartyMember(town.heroId, town);
+    label(mercName(town.heroId), town.x, town.y + 20, '#2e5f8e', 13);
+  }]);
   ents.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
   ctx.restore();
   drawInkPost(ctx, W, H, town.t);
