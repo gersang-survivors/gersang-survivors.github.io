@@ -25,18 +25,18 @@ function paintFireDance(ctx, f, time) {
   const { x, y, r } = f;
   ctx.save(); ctx.translate(x, y);
   ctx.globalAlpha = Math.min(1, f.life / 0.35);
-  ctx.fillStyle = '#a6432520';
+  ctx.fillStyle = '#61534322';
   ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
-  ring(ctx, 0, 0, r, '#a9432890');
+  ring(ctx, 0, 0, r, '#5d473b90', 2, 0.72);
   for (let i = 0; i < 6; i++) {
     const a = time * 3.6 + i * TAU / 6;
     const stretch = i % 2 ? 0.52 : 0.79;
     const px = Math.cos(a) * r * stretch, py = Math.sin(a) * r * stretch;
     ctx.beginPath();
     ctx.ellipse(0, -8, r * stretch, r * stretch, 0, a - 0.57, a);
-    energy(ctx, '#bf422c', '#ffb75e', 7);
+    energy(ctx, '#58463a', '#ece1cd', 7);
     const fire = ctx.createRadialGradient(px, py - 9, 2, px, py - 8, 17);
-    fire.addColorStop(0, '#fff4bf'); fire.addColorStop(0.37, '#ffa452'); fire.addColorStop(0.72, '#c9422e'); fire.addColorStop(1, '#c9422e00');
+    fire.addColorStop(0, '#fff1dc'); fire.addColorStop(0.37, '#c7a384'); fire.addColorStop(0.72, '#684738'); fire.addColorStop(1, '#68473800');
     ctx.fillStyle = fire;
     ctx.beginPath(); ctx.arc(px, py - 8, 17, 0, TAU); ctx.fill();
   }
@@ -44,50 +44,66 @@ function paintFireDance(ctx, f, time) {
 }
 
 export function drawSkillField(ctx, f, time) {
-  if (f.kind === 'fireDance') { paintFireDance(ctx, f, time); return true; }
-  if (f.kind !== 'gate' && f.kind !== 'ambush') return false;
-  const gate = f.kind === 'gate';
+  if (f.kind === 'fireDance') { paintFireDance(ctx, f, f.duration - f.life); return true; }
+  if (f.kind === 'spinningSpear') {
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    const elapsed = f.duration - f.life;
+    for (let i = 0; i < 4; i++) {
+      const skew = i * TAU / 4;
+      const a = elapsed * 10 + skew;
+      const x = Math.cos(a) * f.r * 0.75, y = Math.sin(a) * f.r * 0.57;
+      ctx.beginPath();
+      ctx.moveTo(x - Math.cos(a + 0.9) * 26, y - Math.sin(a + 0.9) * 25);
+      ctx.lineTo(x + Math.cos(a + 0.9) * 20, y + Math.sin(a + 0.9) * 17);
+      energy(ctx, '#4c453c', '#efe3ce', 4.5);
+    }
+    ctx.restore();
+    return true;
+  }
+  if (f.kind === 'inferno') {
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.globalAlpha = Math.min(1, f.life / 0.5);
+    for (let i = 0; i < 10; i++) {
+      const angle = i * 2.4, spread = f.r * Math.sqrt(i / 10);
+      const x = Math.cos(angle) * spread, y = Math.sin(angle) * spread * 0.78;
+      const h = 28 + 28 * Math.pow(Math.sin(time * 6 + i), 2);
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.bezierCurveTo(x - 12, y - h * 0.4, x + 10, y - h * 0.5, x + 6, y - h);
+      energy(ctx, '#68544a', '#eee2ca', 7);
+    }
+    ctx.restore();
+    return true;
+  }
+  if (f.kind !== 'gate') return false;
   const { x, y, r } = f;
   ctx.save();
   ctx.translate(x, y);
   ctx.globalAlpha = Math.min(1, f.life / 0.45);
   const wash = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-  wash.addColorStop(0, gate ? '#f4bd5550' : '#e2774a45');
-  wash.addColorStop(1, gate ? '#88572930' : '#a03e2723');
+  wash.addColorStop(0, '#bcb09750');
+  wash.addColorStop(1, '#594a4030');
   ctx.fillStyle = wash;
   ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
-  ring(ctx, 0, 0, r, gate ? '#915b2cba' : '#a44937a0');
-  ring(ctx, 0, 0, r * 0.84, gate ? '#fff4b3' : '#f2b178', 1.4, 0.65);
-  if (gate) {
-    const doors = '休生傷杜景死驚開';
-    ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (let i = 0; i < doors.length; i++) {
-      const a = i * TAU / doors.length;
-      const px = Math.cos(a) * r * 0.82, py = Math.sin(a) * r * 0.69;
-      ctx.fillStyle = '#83452d';
-      ctx.fillRect(px - 11, py - 14, 22, 27);
-      ctx.strokeStyle = '#ffe296'; ctx.lineWidth = 1.4;
-      ctx.strokeRect(px - 9, py - 12, 18, 23);
-      ctx.fillStyle = '#fff0be'; ctx.fillText(doors[i], px, py);
-    }
-  } else {
-    // 陷阱箭羽落入同一個範圍，循環時間同傷害脈衝接近。
-    for (let i = 0; i < 8; i++) {
-      const a = i * TAU / 8 + time * 0.3;
-      const phase = (time * 2.5 + i / 8) % 1;
-      const px = Math.cos(a) * r * 0.67, py = Math.sin(a) * r * 0.66;
-      ctx.save();
-      ctx.globalAlpha *= Math.sin(phase * Math.PI);
-      ctx.beginPath(); ctx.moveTo(px - 13, py - 73 + phase * 65); ctx.lineTo(px + 2, py - 14 + phase * 16);
-      energy(ctx, '#c45038', '#fff0b6', 3.5);
-      ctx.restore();
-    }
+  ring(ctx, 0, 0, r, '#634f43ba');
+  ring(ctx, 0, 0, r * 0.84, '#eae0c8', 1.4, 0.65);
+  const doors = '休生傷杜景死驚開';
+  ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let i = 0; i < doors.length; i++) {
+    const a = i * TAU / doors.length;
+    const px = Math.cos(a) * r * 0.82, py = Math.sin(a) * r * 0.69;
+    ctx.fillStyle = '#654d43';
+    ctx.fillRect(px - 11, py - 14, 22, 27);
+    ctx.strokeStyle = '#d7c8ae'; ctx.lineWidth = 1.4;
+    ctx.strokeRect(px - 9, py - 12, 18, 23);
+    ctx.fillStyle = '#f0e7d5'; ctx.fillText(doors[i], px, py);
   }
   ctx.restore();
   return true;
 }
 
-export function drawGroundThunder(ctx, x, y, angle, length, progress, color) {
+export function drawGroundThunder(ctx, x, y, angle, length, progress) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
@@ -101,7 +117,20 @@ export function drawGroundThunder(ctx, x, y, angle, length, progress, color) {
   ctx.lineTo(0, 0);
   ctx.moveTo(-length * 0.53, 4 + shift);
   ctx.lineTo(-length * 0.66, 11 + shift);
-  energy(ctx, color, '#edfaff', 5);
+  ctx.globalCompositeOperation = 'source-over';
+  energy(ctx, '#383431', '#f4edd9', 4.4);
+  ctx.restore();
+}
+
+export function drawPowerWave(ctx, x, y, angle, width) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.beginPath();
+  ctx.moveTo(-width * 2, -width * 0.7);
+  ctx.quadraticCurveTo(width * 2, 0, -width * 2, width * 0.7);
+  energy(ctx, '#39332a', '#f1e5ca', 8);
   ctx.restore();
 }
 
@@ -129,7 +158,7 @@ function paintThunderImpact(ctx, f, p) {
     ctx.lineTo(Math.cos(a) * distance * 0.62, Math.sin(a) * distance * 0.29 - 4);
     ctx.lineTo(Math.cos(a) * distance, Math.sin(a) * distance * 0.37);
   }
-  energy(ctx, f.col, '#f2ffff', 6);
+  energy(ctx, f.col || '#5b4f43', '#f2ead7', 6);
 }
 
 function paintAirburst(ctx, f, p) {
@@ -151,29 +180,92 @@ function paintDirectional(ctx, f, p) {
     }
     return;
   }
-  const thrust = f.k === 'thrust';
   const end = f.len * (0.75 + Math.min(1, p * 3) * 0.25);
-  const tip = thrust ? 20 : 54;
-  const width = f.w * (thrust ? 0.44 : 0.7);
+  const width = f.w * 0.44;
   ctx.beginPath(); ctx.moveTo(1, 0); ctx.quadraticCurveTo(end * 0.55, -width, end, 0);
   ctx.quadraticCurveTo(end * 0.55, width, 1, 0); ctx.closePath();
-  ctx.fillStyle = thrust ? '#f8dfb7' : '#fff0bc'; ctx.fill();
-  ctx.beginPath(); ctx.moveTo(end - tip, -width); ctx.lineTo(end, 0); ctx.lineTo(end - tip, width);
-  energy(ctx, thrust ? '#a56443' : '#bd6e28', '#fff7dd', thrust ? 4 : 7);
-  if (!thrust) {
-    ctx.beginPath();
-    ctx.moveTo(end * 0.07, 0); ctx.bezierCurveTo(end * 0.27, -width * 1.8, end * 0.43, width * 1.6, end * 0.7, 0);
-    energy(ctx, '#d78738', '#ffe489', 4);
-  }
+  ctx.fillStyle = '#ede2cc'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(end - 20, -width); ctx.lineTo(end, 0); ctx.lineTo(end - 20, width);
+  energy(ctx, '#63544b', '#f3ead7', 4);
 }
 
 const CENTERED = {
   nunchaku: paintDirectional,
   thrust: paintDirectional,
-  qiArrow: paintDirectional,
   thunderFall: paintFallingThunder,
   thunderImpact: paintThunderImpact,
+  lightningFall: paintFallingThunder,
+  lightningHit: paintThunderImpact,
+  tornadoFall(ctx, f, p) {
+    const y = -170 * (1 - p);
+    for (let i = 0; i < 6; i++) {
+      const a = p * 8 + i * 0.42;
+      const r = f.r * (0.18 + i * 0.05);
+      ctx.beginPath();
+      ctx.ellipse(0, y - i * 15, r, r * 0.31, 0, a, a + Math.PI * 1.55);
+      energy(ctx, '#655d52', '#eae2ce', 3.5);
+    }
+  },
+  bombFall(ctx, f, p) {
+    const y = -240 * (1 - p);
+    ctx.beginPath(); ctx.moveTo(6, y - 49); ctx.lineTo(0, y - 9);
+    energy(ctx, '#776455', '#eee0c7', 6);
+    ctx.fillStyle = '#2a2521';
+    ctx.beginPath(); ctx.ellipse(0, y, 12, 14, 0.14, 0, TAU); ctx.fill();
+  },
+  bombImpact: paintThunderImpact,
+  thousandFlash(ctx, f, p) {
+    if (p < 0.35) paintFallingThunder(ctx, { col: '#504942' }, p / 0.35);
+    else {
+      for (let i = 0; i < 5; i++) {
+        const a = i * TAU / 5;
+        ctx.save();
+        ctx.translate(Math.cos(a) * f.r * 0.66, Math.sin(a) * f.r * 0.66);
+        paintThunderImpact(ctx, f, (p - 0.35) / 0.65);
+        ctx.restore();
+      }
+    }
+  },
+  allBurn(ctx, f, p) {
+    for (let i = 0; i < 6; i++) {
+      const a = i * TAU / 6;
+      const x = Math.cos(a) * f.r * 0.7, y = Math.sin(a) * f.r * 0.7;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x - 14, y - 22, x + 5, y - 44 - 22 * Math.sin(p * Math.PI));
+      energy(ctx, '#675047', '#f2e4c9', 5);
+    }
+  },
+  powerWaveHit: paintThunderImpact,
+  needleImpact: paintThunderImpact,
+  needleFall(ctx, f, p) {
+    const at = -142 * (1 - p);
+    ctx.beginPath();
+    for (const offset of [-9, 0, 9]) {
+      ctx.moveTo(offset + 7, at - 26);
+      ctx.lineTo(offset, at);
+    }
+    energy(ctx, '#403832', '#f3ead4', 2.8);
+  },
+  binding(ctx, f, p) {
+    ring(ctx, 0, -3, 15 + p * 4, '#5c4c43', 3, 0.48);
+    ring(ctx, 0, -13, 14, '#c5b59c', 2, 0.56);
+  },
+  encourage(ctx, f, p) {
+    for (const [i, r] of [25, 39, 53].entries()) {
+      ring(ctx, 0, -10 - i * 9 * p, r, i % 2 ? '#67584c' : '#ebe0ca', 2.5, 0.46);
+    }
+  },
   airburst: paintAirburst,
+  airThunderArrow(ctx, f, p) {
+    const height = 32 + (1 - Math.min(1, p * 2.5)) * 138;
+    ctx.beginPath();
+    for (const offset of [-13, 0, 13]) {
+      ctx.moveTo(offset + 7, -height - 29);
+      ctx.lineTo(offset, -height);
+      ctx.lineTo(offset - 5, -height - 7);
+    }
+    energy(ctx, '#4d4a44', '#f6eedb', 4);
+  },
   gunshot(ctx, f, p) {
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(f.x2 - f.x, f.y2 - f.y);
     energy(ctx, '#a45b37', '#ffeabc', 5);

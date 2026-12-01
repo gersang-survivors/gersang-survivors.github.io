@@ -7,13 +7,14 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #f2ead8; touch-action: none; }
   canvas { display: block; }
+  #game, .pt, .cimg, .expedition-map, .kmap { filter: saturate(.18) sepia(.12); }
   .panel.ink { background: #e9dfc6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .15 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); color: #17110c; border: 2px solid #17110c; box-shadow: 0 0 0 4px rgba(233,223,198,.4), 0 16px 50px rgba(0,0,0,.55); font-family: "Noto Serif TC", "Songti TC", serif; }
   .panel.ink h2 { color: #a8261c; text-shadow: none; letter-spacing: 2px; }
   .panel.ink .muted { color: #5a4a3a; } .panel.ink .gold { color: #9a6a10; }
   .panel.ink .card { background: rgba(255,250,238,.75); color: #17110c; border: 2px solid #17110c; box-shadow: 2px 3px 0 rgba(23,17,12,.25); }
   .panel.ink .card:hover:not([disabled]) { border-color: #a8261c; }
   .panel.ink .card .cs { color: #a8261c; } .panel.ink .card .cd { color: #3a2e24; } .panel.ink .card .key { color: #7a6a5a; }
-  .panel.ink .card.job { background: rgba(214,232,240,.8); border-color: #2e6f8e; } .panel.ink .card.recruit { background: rgba(222,238,214,.8); border-color: #3a7a3a; } .panel.ink .card.fuse { background: rgba(246,226,204,.85); border-color: #b8572a; }
+  .panel.ink .card.job { background: #eee9dd; border-color: #625f57; } .panel.ink .card.recruit { background: #ebe9dc; border-color: #6d6b60; } .panel.ink .card.fuse { background: #eee1d2; border-color: #8d5546; }
   .panel.ink .btn { background: #a8261c; border-color: #17110c; color: #f4ead4; } .panel.ink .btn.small { background: #5a4a3a; }
 
   .panel.ink .unit, .panel.ink .detail, .panel.ink .zone, .panel.ink .pick, .panel.ink .slot, .panel.ink .tab { background: rgba(255,250,238,.7); color: #17110c; border-color: #17110c; }

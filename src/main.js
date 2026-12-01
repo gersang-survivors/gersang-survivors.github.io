@@ -4,10 +4,10 @@ import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js'
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, drawHalo, glow, inkPortrait } from './ink.js';
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
-import { drawGroundThunder, drawSkillField, drawSkillFx } from './skill-art.js';
+import { drawGroundThunder, drawPowerWave, drawSkillField, drawSkillFx } from './skill-art.js';
 import { enemyBounds, firstThunderTarget } from './ground-thunder.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
-import { drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalThunderBolt, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
+import { drawDirectionalSkillArt, drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
 import { createField, drawField as drawExpeditionField, EXPEDITIONS, expeditionBossReady, fieldEffect, keepInField, updateExtraction, updateField } from './expeditions.js';
 const INK = { drawInkGround, drawInkPost, drawSprite, mercLook, inkTheme, inkShadow, drawOriginalTerrain, drawOriginalUnit, drawOriginalBuilding, spriteHeight };
 
@@ -79,14 +79,25 @@ function spiritMods(sp) {
   return m;
 }
 function computeMods() {
-  const g = game, m = { dmg: 1, spd: 1, move: 1, magnet: 1, taken: 1, slow: 0, crit: 0.05, regen: 0 };
+  const g = game, m = { dmg: 1, spd: 1, move: 1, magnet: 1, taken: 1, magicTaken: 1, slow: 0, crit: 0.05, regen: 0, wind: [], swift: null };
   const add = x => { m.dmg += x.dmg || 0; m.spd += x.spd || 0; m.move += x.move || 0; m.magnet += x.magnet || 0; m.taken -= x.taken || 0; m.slow += x.slow || 0; m.crit += x.crit || 0; m.regen += x.regen || 0; };
   if (g.form) add(formMods(FORMS[g.form.i], g.form.lv));
   if (g.spirit != null) add(spiritMods(SPIRITS[g.spirit]));
-  for (const k in g.buffs) for (const b of g.buffs[k]) { if (k === 'dmg') m.dmg += b.v; if (k === 'taken') m.taken -= b.v; }
-  for (const u of g.field.concat(g.reserve)) { const a = u.kit.aura; if (!a || u.down) continue; const f = u.reserve ? 0.3 : 1; if (a.spd) m.spd += a.spd * f; if (a.wind) m.dmg += a.wind * f; }
+  for (const k in g.buffs) for (const b of g.buffs[k]) m[k] += (k === 'dmg' ? b.v : -b.v);
+  for (const u of g.field.concat(g.reserve)) {
+    const a = u.kit.aura;
+    if (!a || u.down) continue;
+    const f = u.reserve ? 0.3 : 1;
+    if (a.spd) m.spd += a.spd * f;
+    if (a.wind) m.wind.push({ unit: u, boost: a.wind * f });
+  }
+  if (g.field.some(u => !u.down && u.kit.swiftness)) {
+    m.swift = [g.hero, ...g.field].reduce((best, unit) =>
+      !unit.down && unit.dexterity > best.dexterity ? unit : best);
+  }
   for (const u of g.reserve) if (!u.down && u.kit.dr) m.taken -= 0.03;
   m.taken = Math.max(0.3, m.taken);
+  m.magicTaken = Math.max(0.3, m.magicTaken);
   return m;
 }
 const allUnits = () => [game.hero, ...game.field, ...game.reserve];
@@ -112,54 +123,64 @@ cv.addEventListener('click', e => { if (game || !town.on) return; const n = npcA
 // ---------------- 單位 ----------------
 export let game = null;
 const FIELD_MAX = 4, RESERVE_MAX = 7;
-function makeUnit(rec, role) {
-  const kit = kitOf(rec.id), st = combatStats(rec), isHero = role === 'hero';
+function makeUnit(rec, role, kit = kitOf(rec.id)) {
+  const st = combatStats(rec), isHero = role === 'hero';
   const hpM = (kit.hpM || 1) * (isHero ? 1 : 1.6);
   const u = { rec, id: rec.id, kit, role, lv: 1, base: st.dmg, maxHp: Math.round(st.hp * hpM), hp: 0, x: rand(-40, 40), y: rand(-40, 40), face: 1, dir: 0, anim: rand(0, 4), moving: false,
-    attackPower: st.attackPower,
+    attackPower: st.attackPower, dexterity: st.dexterity, element: M(rec.id)?.el,
     timers: kit.acts.map(() => rand(0.3, 1.2)), lunge: 0, shield: 0, down: false, reviveT: 0, reserve: role === 'reserve', mul: 1, ac: st.ac, slot: 0, ang: rand(0, TAU) };
   u.hp = u.maxHp; return u;
 }
 function setKit(u, id) {
   const rec = { ...u.rec, id }, st = combatStats(rec);
   u.id = id; u.rec = rec; u.kit = kitOf(id); u.base = st.dmg; const ratio = u.hp / u.maxHp; u.maxHp = Math.round(st.hp * (u.kit.hpM || 1) * (u.role === 'hero' ? 1 : 1.6)); u.hp = u.maxHp * ratio;
+  u.attackPower = st.attackPower; u.dexterity = st.dexterity; u.element = M(id)?.el;
   u.timers = u.kit.acts.map(() => 0.5);
 }
 
-export function startRun(zoneIdx, dest, chapter = null, practice = false) {
+export function startRun(zoneIdx, dest, chapter = null, practiceParty = null) {
   town.on = false;
   const zone = chapter ? chapter.encounter : GS.zones[zoneIdx];
   const heroRec = save.roster.find(r => r.uid === 0);
   const hero = makeUnit(heroRec, 'hero'); hero.x = hero.y = 0; hero.speed = 150; hero.inv = 0;
-  const recs = practice
-    ? Object.keys(ORIGINAL_SKILL_CASTS).map((id, i) => ({ id, uid: -i - 1, lv: 40, equip: {} }))
+  const recs = practiceParty
+    ? practiceParty.map((id, i) => ({ id, uid: -i - 1, lv: 40, equip: {} }))
     : save.party.map(uid => save.roster.find(r => r.uid === uid)).filter(Boolean);
   const fightersFirst = recs.slice().sort((a, b) => (kitOf(a.id).porter ? 1 : 0) - (kitOf(b.id).porter ? 1 : 0));
   const field = fightersFirst.slice(0, FIELD_MAX).map(r => makeUnit(r, 'field'));
   const reserve = fightersFirst.slice(FIELD_MAX, FIELD_MAX + RESERVE_MAX).map(r => makeUnit(r, 'reserve'));
   field.forEach((u, i) => u.slot = i);
-  if (recs.some(rec => ORIGINAL_SKILL_CASTS[rec.id])) preloadOriginalSkillArt();
+  preloadOriginalSkillArt([heroRec.id, ...recs.map(rec => rec.id)]);
   game = {
-    mode: 'play', zoneIdx, zone, chapter, practice, fieldMap: createField(chapter), theme: inkTheme(zone.zh, chapter?.terrain), duration: RUN_SECONDS, t: 0, level: 1, xp: 0, xpNext: 5, pendingLevels: 0, kills: 0,
+    mode: 'play', zoneIdx, zone, chapter, practice: Boolean(practiceParty), fieldMap: createField(chapter), theme: inkTheme(zone.zh, chapter?.terrain), duration: RUN_SECONDS, t: 0, level: 1, xp: 0, xpNext: 5, pendingLevels: 0, kills: 0,
     dest, cargoHp: 1, silver: 0, exp: 0, loot: {}, tamed: [], fielded: field.map(u => u.rec.uid),
-    form: null, spirit: null, comboT: {}, chests: [], nextElite: 60, regenT: 0, mods: null, buffs: { dmg: [], taken: [] },
+    form: null, spirit: null, comboT: {}, chests: [], nextElite: 60, regenT: 0, mods: null, buffs: { dmg: [], taken: [], magicTaken: [] },
     hero, player: hero, field, reserve, questTally: {}, questDrops: [], temps: [], enemies: [], projs: [], eprojs: [], gems: [], coins: [], fx: [], texts: [], fields: [], hazards: [], later: [], orbiters: [], lobs: [],
     rerolls: 1 + Math.floor(levelFromExp(heroRec.exp) / 30), choices: [], spawnAcc: 0, boss: null, midDone: false, finalDone: false,
     peddler: null, nextPeddler: 150, won: false, lootMsgT: 0, shake: 0, swapCd: 0, recruited: [],
   };
   game.mods = computeMods();
-  setOverlay(''); banner(practice ? '技能試場 ・ 傭兵自動出招' : chapter ? chapter.location + ' ・ ' + chapter.title : zone.zh);
+  setOverlay(''); banner(practiceParty ? '技能試場 ・ 傭兵自動出招' : chapter ? chapter.location + ' ・ ' + chapter.title : zone.zh);
 }
 
-export function startSkillPractice() {
+export function startSkillPractice(group = 'attack') {
   const mission = EXPEDITIONS.find(entry => entry.key === 'training');
-  startRun(mission.zoneIdx, null, mission, true);
+  const parties = {
+    attack: ['guU30', 'guU95', 'guU102', 'guU103'],
+    support: ['guU36', 'guU33', 'guU03', 'guT33'],
+    thunder: ['guU35', 'guU87', 'guT19', 'guT46'],
+  };
+  const party = parties[group] || parties.attack;
+  startRun(mission.zoneIdx, null, mission, party);
 }
 
 // ---------------- 戰鬥 API（俾 kits.js 用） ----------------
 function unitDmg(u, m) {
   const g = game, md = g.mods;
   let v = u.base * m * lvM(u.lv) * md.dmg * u.mul;
+  if (u.element === '風') {
+    for (const { unit, boost } of md.wind) if (d2(u, unit) <= 285 ** 2) v *= 1 + boost;
+  }
   if (Math.random() < md.crit) v *= 2;
   return v;
 }
@@ -171,31 +192,52 @@ const A = {
   all: () => game.enemies.filter(e => !e.dead && e.charm <= 0),
   proj: o => { game.projs.push(Object.assign({ hit: new Set() }, o)); },
   fx: o => game.fx.push(Object.assign({ max: o.life || 0.4 }, o)),
-  hit: (e, dmg, kx, ky, kb, src) => hitEnemy(e, dmg, kx, ky, kb, src),
+  hit: (e, dmg, kx, ky, kb, src, magic) => hitEnemy(e, dmg, kx, ky, kb, src, magic),
   shake: v => { game.shake = Math.max(game.shake, v); },
   field: o => game.fields.push(o),
   densest(x, y, R) { let best = null, bc = 0; const es = game.enemies; for (let i = 0; i < es.length; i += Math.max(1, Math.floor(es.length / 40))) { const e = es[i]; if (e.dead || e.charm > 0 || (e.x - x) ** 2 + (e.y - y) ** 2 > R * R) continue; let c = 0; for (const o of es) if ((o.x - e.x) ** 2 + (o.y - e.y) ** 2 < 110 * 110) c++; if (c > bc) { bc = c; best = e; } } return best; },
   strongest(x, y, r, nonBoss) { let best = null; for (const e of game.enemies) { if (e.dead || e.charm > 0 || (nonBoss && e.boss) || (e.x - x) ** 2 + (e.y - y) ** 2 > r * r) continue; if (!best || e.hp > best.hp) best = e; } return best; },
-  farthest(x, y, r, n) { return game.enemies.filter(e => !e.dead && e.charm <= 0 && (e.x - x) ** 2 + (e.y - y) ** 2 < r * r).sort((a, b) => d2(b, { x, y }) - d2(a, { x, y })).slice(0, n); },
   randomEnemy(r) { const h = game.hero, c = game.enemies.filter(e => !e.dead && e.charm <= 0 && (e.x - h.x) ** 2 + (e.y - h.y) ** 2 < r * r); return c.length ? c[Math.floor(Math.random() * c.length)] : null; },
   flyer(x, y, r) { let best = null, bd = r * r; for (const e of game.enemies) if (!e.dead && e.mon.move === '空中') { const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; best = e; } } return best; },
-  heal(frac, u, party) { const mul = u.reserve ? 0.3 : 1; healUnit(game.hero, game.hero.maxHp * frac * mul); if (party) for (const m of game.field) healUnit(m, m.maxHp * frac * mul); else { const w = game.field.filter(m => !m.down).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; if (w) healUnit(w, w.maxHp * frac * mul); } A.fx({ k: 'heal', x: game.hero.x, y: game.hero.y, life: 0.9 }); },
-  cargoHeal(v) { game.cargoHp = Math.min(1, game.cargoHp + v); },
+  heal(frac, u, party) {
+    const injured = [game.hero, ...game.field]
+      .filter(ally => !ally.down && ally.hp < ally.maxHp && d2(ally, u) <= 520 ** 2)
+      .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+    const recipients = party ? injured : injured.slice(0, 1);
+    for (const ally of recipients) {
+      healUnit(ally, ally.maxHp * frac * (u.reserve ? 0.3 : 1));
+      A.fx({ k: 'heal', x: ally.x, y: ally.y, life: 0.76 });
+    }
+    return recipients.length > 0;
+  },
   text(u, s) { if (u.reserve) return; game.texts.push({ x: u.x, y: u.y - spriteHeight(lookOf(u.lookId || u.id)) - 8, v: s, life: 1.1, skill: true }); },
   later(t, fn) { game.later.push({ t, fn }); },
   buff(k, v, t) { game.buffs[k].push({ v, t }); },
   douse(x, y, r) { const n = game.hazards.length; game.hazards = game.hazards.filter(h => (h.x - x) ** 2 + (h.y - y) ** 2 > r * r); const k = n - game.hazards.length; if (k) A.fx({ k: 'ring', x, y, r, col: '#9ad8f0', life: 0.5 }); return k; },
-  lob(u, x, y, t, fn, big) { const sx = u.reserve ? game.hero.x : u.x, sy = (u.reserve ? game.hero.y : u.y) - 40; game.lobs.push({ sx, sy, x, y, t: 0, T: t, fn, big }); },
+  lob(u, x, y, t, fn, kind) { const sx = u.reserve ? game.hero.x : u.x, sy = (u.reserve ? game.hero.y : u.y) - 40; game.lobs.push({ sx, sy, x, y, t: 0, T: t, fn, kind }); },
   silenceBoss(t) { const b = game.enemies.find(e => e.boss && !e.dead) || game.enemies.find(e => e.elite && !e.dead); if (!b) return false; b.silence = t; A.fx({ k: 'seal', x: b.x, y: b.y - b.r * 2, life: 1 }); return true; },
-  summon(kind, u, life, o = {}) { if (u.reserve) return; const s = makeUnit({ ...u.rec, id: kind }, 'temp'); s.lookId = SUMMON_LOOK[kind] || null; s.x = u.x + rand(-30, 30); s.y = u.y + rand(-30, 30); s.life = life; s.base = u.base; s.lv = u.lv; s.maxHp = s.hp = 9999; s.explode = o.explode; game.temps.push(s); A.fx({ k: 'puff', x: s.x, y: s.y, life: 0.4 }); },
+  summon(kind, u, life) {
+    if (u.reserve) return;
+    const clone = kind === 'clone';
+    const lookId = clone ? u.id : SUMMON_LOOK[kind] || null;
+    const kit = clone ? { ...u.kit, acts: u.kit.acts.slice(0, 1) } : kitOf(kind);
+    const s = makeUnit({ ...u.rec, id: lookId || u.rec.id }, 'temp', kit);
+    Object.assign(s, { lookId, life, base: u.base, lv: u.lv,
+      x: u.x + rand(-30, 30), y: u.y + rand(-30, 30) });
+    if (clone) { s.hp = s.maxHp = u.maxHp; }
+    game.temps.push(s);
+    A.fx({ k: 'puff', x: s.x, y: s.y, life: 0.4 });
+  },
   orbiter(u, o) { game.orbiters.push({ u, ...o, a: rand(0, TAU), hitT: new Map() }); },
   dash(u, t, hits, m) { if (u.reserve) { hitEnemy(t, unitDmg(u, m * hits), 0, 0, 0, u); return; } u.dash = { t, n: hits, m, cd: 0 }; },
 };
 function healUnit(u, v) { if (u.down || u.hp >= u.maxHp) return; u.hp = Math.min(u.maxHp, u.hp + v); if (v > 3) game.texts.push({ x: u.x, y: u.y - 50, v: '+' + Math.round(v), life: 0.8, heal: true }); }
 
 // ---------------- 命中 / 擊殺 ----------------
-function hitEnemy(e, dmg, kx = 0, ky = 0, kb = 0, src) {
+function hitEnemy(e, dmg, kx = 0, ky = 0, kb = 0, src, magic = false) {
   if (e.dead) return;
+  if (magic && e.magicWeak > 0) dmg *= 1.1;
+  if (e.critWindow > 0 && e.critHits > 0) { e.critHits--; dmg *= 2; }
   if (e.brittle > 0) dmg *= 1.5;
   if (e.mark > 0) dmg *= 1.25;
   e.hp -= dmg; e.flash = 0.1;
@@ -248,7 +290,7 @@ function spawnEnemy(mon, isBoss, final) {
     scale = 1;
   }
   const e = { mon, boss: isBoss, final, x: p.x + Math.cos(a) * R, y: p.y + Math.sin(a) * R * 0.8, hp: s.hp * scale, maxHp: s.hp * scale, dmg: s.dmg, speed: s.speed, r: s.r,
-    flash: 0, slow: 0, stop: 0, burn: 0, fear: 0, charm: 0, brittle: 0, blind: 0, mark: 0, atkSlow: 0, silence: 0, thorn: 0, anim: rand(0, 4), face: 1, dead: false, atkCd: 0, special: rand(3, 6) };
+    flash: 0, slow: 0, stop: 0, burn: 0, fear: 0, charm: 0, brittle: 0, blind: 0, mark: 0, atkSlow: 0, silence: 0, thorn: 0, magicWeak: 0, critWindow: 0, anim: rand(0, 4), face: 1, dead: false, atkCd: 0, special: rand(3, 6) };
   e.look = monLook(mon, false); if (isBoss) e.look = { ...e.look, scale: 1.8, key: e.look.key + 'B' };
   game.enemies.push(e); return e;
 }
@@ -259,7 +301,7 @@ function updateUnit(u, dt) {
   const g = game, h = g.hero, k = u.kit;
   if (u.down) return;
   u.lunge = Math.max(0, u.lunge - dt); u.shield = Math.max(0, u.shield - dt);
-  const spdM = g.mods.spd * (u.reserve ? 0.4 : 1);
+  const spdM = g.mods.spd * (u.reserve ? 0.4 : 1) * (g.mods.swift === u ? 1.1 : 1);
   const originalSkill = ORIGINAL_SKILL_CASTS[u.id];
   if (u.reserve) { u.x = h.x; u.y = h.y; u.mul = 0.3; }
   for (let i = 0; i < k.acts.length; i++) {
@@ -293,11 +335,12 @@ function updateUnit(u, dt) {
   const tgt = near(u.x, u.y, 300);
   if (tgt && !u.moving) { u.face = tgt.x < u.x ? -1 : 1; u.dir = dirIndex(tgt.x - u.x, tgt.y - u.y); }
 }
-function damageUnit(u, dmg) {
+function damageUnit(u, dmg, magic = false) {
   const g = game;
   if (u.shield > 0) { if (u.kit.counter) { for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + rand(0, 1); const x = u.x + Math.cos(a) * 60, y = u.y + Math.sin(a) * 45; g.fx.push({ k: 'strike', x, y, r: 45, col: '#c8d8ff', life: 0.3, max: 0.3 }); for (const e of inR(x, y, 45)) hitEnemy(e, unitDmg(u, 1.2), 0, 0, 0, u); } } return; }
   if (u.kit.shell && !g.hero.moving) dmg *= 0.1;
   dmg *= (1 - (u.kit.dr || 0)) * g.mods.taken * 100 / (100 + u.ac * 2);
+  if (magic) dmg *= g.mods.magicTaken;
   if (u.role === 'hero' && g.fieldMap) dmg *= fieldEffect(g.fieldMap, u, g.t).taken;
   u.hp -= dmg; u.hurt = 0.15;
   if (u.role === 'hero') {
@@ -381,7 +424,7 @@ export function update(dt) {
   updateUnit(p, dt);
   for (const u of g.field.slice()) updateUnit(u, dt);
   for (const u of g.reserve) { if (u.down) { u.reviveT -= dt; if (u.reviveT <= 0) { u.down = false; u.hp = u.maxHp * 0.6; } } else updateUnit(u, dt); }
-  for (const u of g.temps) { updateUnit(u, dt); u.life -= dt; if (u.life <= 0 && u.explode) { g.fx.push({ k: 'boom', x: u.x, y: u.y, r: 90, col: '#ff9ad0', life: 0.45, max: 0.45 }); for (const e of inR(u.x, u.y, 90)) hitEnemy(e, unitDmg(u, u.explode), e.x - u.x, e.y - u.y, 10, u); } }
+  for (const u of g.temps) { updateUnit(u, dt); u.life -= dt; }
   g.temps = g.temps.filter(t => t.life > 0);
   if (g.field.length < FIELD_MAX) { const r = g.reserve.find(x => !x.down && !x.kit.porter); if (r) { const used = new Set(g.field.map(f => f.slot)); let s = 0; while (used.has(s)) s++; promote(r, s); } }
   const regen = g.mods.regen; if (regen && (g.regenT -= dt) <= 0) { g.regenT = 2; healUnit(p, p.maxHp * regen * 100); }
@@ -396,6 +439,7 @@ export function update(dt) {
     if (e.dead) continue;
     e.flash = Math.max(0, e.flash - dt); e.slow = Math.max(0, e.slow - dt); e.stop = Math.max(0, e.stop - dt); e.fear = Math.max(0, e.fear - dt); e.brittle = Math.max(0, e.brittle - dt); e.silence = Math.max(0, e.silence - dt); e.atkCd -= dt / (e.atkSlow || 1);
     e.blind = Math.max(0, e.blind - dt); e.mark = Math.max(0, e.mark - dt);
+    e.magicWeak = Math.max(0, e.magicWeak - dt); e.critWindow = Math.max(0, e.critWindow - dt);
     if (e.burn > 0) { e.burn -= dt; e.burnT = (e.burnT || 0) - dt; if (e.burnT <= 0) { e.burnT = 0.5; hitEnemy(e, p.base * 0.25 * g.mods.dmg); } }
     if (e.thorn > 0) { e.thorn -= dt; e.thornT = (e.thornT || 0) - dt; if (e.thornT <= 0) { e.thornT = 0.5; hitEnemy(e, e.thornDps * 0.5, 0, 0, 0, e.thornSrc); } }
     if (e.dead) continue;
@@ -417,22 +461,31 @@ export function update(dt) {
 
   for (const e of g.enemies) e.atkSlow = 0;
   for (const f of g.fields) {
-    f.life -= dt; f.tick -= dt; if (f.follow === 'hero') { f.x = p.x; f.y = p.y; }
+    f.life -= dt;
+    if (f.visualOnly) continue;
+    f.tick -= dt; if (f.follow === 'hero') { f.x = p.x; f.y = p.y; }
     const es = inR(f.x, f.y, f.r);
     for (const e of es) {
       if (f.slow) e.slow = Math.max(e.slow, 0.3);
       if (f.atkSlow) e.atkSlow = Math.max(e.atkSlow, f.atkSlow);
       if (f.kind === 'tornado') { const dx = f.x - e.x, dy = f.y - e.y; e.x += (-dy) * dt * 1.2 + dx * dt * 0.3; e.y += dx * dt * 1.2 + dy * dt * 0.3; }
     }
-    if (f.kind === 'trap' && es.length && !f.sprung) { f.sprung = true; f.life = Math.min(f.life, 0.5); for (const e of es) { e.stop = Math.max(e.stop, f.stop || 1); hitEnemy(e, f.dps * 2, 0, 0, 0, f.src); } }
+    if (f.kind === 'trap' && es.length && !f.sprung) {
+      f.sprung = true; f.life = Math.min(f.life, 0.5);
+      for (const e of es) {
+        if (f.stop) e.stop = Math.max(e.stop, f.stop);
+        if (f.slow) e.slow = Math.max(e.slow, 1.75);
+        hitEnemy(e, f.dps * 2, 0, 0, 0, f.src);
+      }
+    }
     if (f.tick <= 1e-6 && f.kind !== 'trap') {
       const pulse = f.pulse || 0.4;
       f.tick += pulse;
-      for (const e of es) hitEnemy(e, f.dps * pulse, 0, 0, 0, f.src);
+      for (const e of es) hitEnemy(e, f.dps * pulse, 0, 0, 0, f.src, f.kind === 'inferno' || f.kind === 'tornado');
     }
   }
   g.fields = g.fields.filter(f => f.life > 0);
-  for (const hz of g.hazards) { hz.life -= dt; if (d2(hz, p) < hz.r * hz.r && p.inv <= 0) { damageUnit(p, hz.dmg); p.inv = 0.5; if (g.mode !== 'play') return; } }
+  for (const hz of g.hazards) { hz.life -= dt; if (d2(hz, p) < hz.r * hz.r && p.inv <= 0) { damageUnit(p, hz.dmg, true); p.inv = 0.5; if (g.mode !== 'play') return; } }
   g.hazards = g.hazards.filter(h => h.life > 0);
 
   let thunderBounds;
@@ -448,7 +501,7 @@ export function update(dt) {
           target.thunderImpactAt = g.t;
           A.fx({ k: 'thunderImpact', x: target.x, y: target.y, col: pr.col, life: 0.15 });
         }
-        hitEnemy(target, pr.dmg, 0, 0, 0, pr.src);
+        hitEnemy(target, pr.dmg, 0, 0, 0, pr.src, true);
         if (g.mode === 'over') {
           g.projs = g.projs.filter(projectile => projectile.life > 0);
           return;
@@ -457,24 +510,36 @@ export function update(dt) {
       continue;
     }
     if (pr.homing) { const t = near(pr.x, pr.y, 220); if (t) { const a = Math.atan2(t.y - pr.y, t.x - pr.x), v = Math.hypot(pr.vx, pr.vy), c = Math.atan2(pr.vy, pr.vx); const da = Math.atan2(Math.sin(a - c), Math.cos(a - c)); const na = c + clamp(da, -pr.homing * dt, pr.homing * dt); pr.vx = Math.cos(na) * v; pr.vy = Math.sin(na) * v; } }
-    pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
+    const powerWave = pr.kind === 'powerWave';
+    const step = powerWave ? Math.min(dt, pr.life) : dt;
+    const dx = pr.vx * step, dy = pr.vy * step;
+    pr.x += dx; pr.y += dy; pr.life -= dt;
     for (const e of g.enemies) {
       if (e.dead || e.charm > 0 || pr.hit.has(e)) continue;
-      if ((e.x - pr.x) ** 2 + (e.y - e.r - pr.y) ** 2 < (e.r + (pr.w || 6)) ** 2) {
+      const x = e.x - pr.x, y = e.y - pr.y - (powerWave ? 0 : e.r);
+      const t = powerWave ? clamp(-(x * dx + y * dy) / (dx * dx + dy * dy || 1), 0, 1) : 0;
+      if ((x + t * dx) ** 2 + (y + t * dy) ** 2 < (e.r + (pr.w || 6)) ** 2) {
         pr.hit.add(e);
-        if (pr.splash) { g.fx.push({ k: 'boom', x: pr.x, y: pr.y, r: pr.splash, col: pr.col || '#c8d8ff', life: 0.25, max: 0.25 }); for (const o of inR(pr.x, pr.y, pr.splash)) hitEnemy(o, pr.dmg, 0, 0, 0, pr.src); }
+        if (pr.splash) {
+          A.fx({ k: 'boom', x: e.x, y: e.y, r: pr.splash, col: pr.col || '#c8d8ff', life: 0.25 });
+          for (const target of inR(e.x, e.y, pr.splash)) {
+            hitEnemy(target, pr.dmg, 0, 0, 0, pr.src);
+            if (pr.stopT) target.stop = Math.max(target.stop, pr.stopT);
+          }
+        }
         else {
           hitEnemy(e, pr.dmg, pr.vx, pr.vy, pr.knock, pr.src);
           if (pr.knock) thunderBounds = null;
         }
         if (pr.stopT) e.stop = Math.max(e.stop, pr.stopT); if (pr.slowT) e.slow = Math.max(e.slow, pr.slowT); if (pr.burn) e.burn = Math.max(e.burn, pr.burn);
-        g.fx.push({ k: 'hit', x: pr.x, y: pr.y, col: pr.col, life: 0.18, max: 0.18 });
+        if (powerWave) A.fx({ k: 'powerWaveHit', x: e.x, y: e.y, life: 0.23 });
+        else g.fx.push({ k: 'hit', x: pr.x, y: pr.y, col: pr.col, life: 0.18, max: 0.18 });
         if (--pr.pierce <= 0) { pr.life = 0; break; }
       }
     }
   }
   g.projs = g.projs.filter(pr => pr.life > 0);
-  for (const b of g.eprojs) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (d2(b, p) < 14 * 14 && p.inv <= 0) { damageUnit(p, b.dmg); p.inv = 0.4; b.life = 0; if (g.mode !== 'play') return; } for (const u of g.field.slice()) if (!u.down && b.life > 0 && d2(b, u) < 14 * 14) { damageUnit(u, b.dmg); b.life = 0; } }
+  for (const b of g.eprojs) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (d2(b, p) < 14 * 14 && p.inv <= 0) { damageUnit(p, b.dmg, true); p.inv = 0.4; b.life = 0; if (g.mode !== 'play') return; } for (const u of g.field.slice()) if (!u.down && b.life > 0 && d2(b, u) < 14 * 14) { damageUnit(u, b.dmg, true); b.life = 0; } }
   g.eprojs = g.eprojs.filter(b => b.life > 0);
   g.enemies = g.enemies.filter(e => !e.dead);
 
@@ -728,9 +793,15 @@ function draw() {
   for (const pr of g.projs) if (pr.kind !== 'groundThunder' || inView(pr.x, pr.y, 100)) drawProj(pr);
   for (const b of g.eprojs) glow(ctx, b.x, b.y, 12, 'rgba(230,70,40,.9)');
   ctx.restore();
-  for (const lb of g.lobs) { const k = lb.t / lb.T, x = lb.sx + (lb.x - lb.sx) * k, y = lb.sy + (lb.y - lb.sy) * k - Math.sin(k * Math.PI) * (lb.big ? 200 : 120);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, y, lb.big ? 26 : 16, 'rgba(255,150,60,.95)'); ctx.restore();
-    ctx.fillStyle = '#17110c'; ctx.beginPath(); ctx.arc(x, y, lb.big ? 9 : 6, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(160,30,20,.5)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.ellipse(lb.x, lb.y, 50, 22, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+  for (const lb of g.lobs) {
+    const k = lb.t / lb.T, x = lb.sx + (lb.x - lb.sx) * k;
+    const y = lb.sy + (lb.y - lb.sy) * k - Math.sin(k * Math.PI) * 32;
+    const angle = Math.atan2(lb.y - lb.sy, lb.x - lb.sx);
+    const drawn = lb.kind === 'turtleFireball'
+      ? drawDirectionalSkillArt(ctx, lb.kind, k, x, y, angle, 0.54)
+      : drawOriginalSkillArt(ctx, lb.kind, k, x, y, 0.48);
+    if (!drawn) drawPowerWave(ctx, x, y, angle, lb.kind === 'bindShot' ? 11 : 18);
+  }
   for (const f of g.fx) { if (!Number.isFinite(f.x) || inView(f.x, f.y, f.len || (f.r || 0) + 180)) drawFx(f, camX, camY, vw, vh); }
   ctx.textAlign = 'center'; ctx.lineJoin = 'round';
   for (const t of g.texts) {
@@ -744,7 +815,6 @@ function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawInkPost(ctx, W, H, g.t);
   if (g.fx.some(f => f.k === 'hurt')) { ctx.fillStyle = 'rgba(168,38,28,.18)'; ctx.fillRect(0, 0, W, H); }
-  const flash = g.fx.find(f => f.k === 'flashscreen'); if (flash) { ctx.fillStyle = `rgba(255,250,235,${flash.life / flash.max * 0.8})`; ctx.fillRect(0, 0, W, H); }
   const toScr = (x, y) => [(x - camX) * Z, (y - camY) * Z];
   if (g.peddler) edgeArrow(...toScr(g.peddler.x, g.peddler.y), '#2e6f4e');
   if (g.boss && !g.boss.dead) edgeArrow(...toScr(g.boss.x, g.boss.y), '#a8261c');
@@ -763,6 +833,12 @@ function drawEnemy(e) {
   }
   if (e.charm > 0) { ctx.fillStyle = '#e65a8a'; ctx.font = `bold 16px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText('♥', e.x, e.y - e.r * 3); }
   if (e.stop > 0) { ctx.strokeStyle = 'rgba(255,211,106,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(e.x, e.y - 4, e.r + 6, (e.r + 6) * 0.4, 0, 0, TAU); ctx.stroke(); }
+  if (e.thorn > 0) {
+    const phase = ((5 - e.thorn) * 1.2) % 1;
+    if (!drawOriginalSkillArt(ctx, 'thorn', phase, e.x, e.y - 26, 0.4)) {
+      drawFx({ k: 'thorn', x: e.x, y: e.y, life: 1 - phase * 0.35, max: 1 });
+    }
+  }
   if (e.burn > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y - e.r, e.r * 1.4, 'rgba(255,120,40,.5)'); ctx.restore(); }
   if (e.mark > 0) {
     ctx.fillStyle = '#9d4736'; ctx.strokeStyle = '#ffe3a0'; ctx.lineWidth = 1.5;
@@ -774,10 +850,14 @@ function drawEnemy(e) {
 }
 function drawField(f) {
   const t = game.t;
-  if (f.kind === 'fireDance' && drawOriginalSkillArt(ctx, 'fireFloor', (t * 1.7) % 1, f.x, f.y, f.r / 120)) {
-    drawOriginalSkillArt(ctx, 'fireDragon', (t * 1.7) % 1, f.x, f.y - 42, f.r / 135);
+  const elapsed = f.duration - f.life;
+  if (f.kind === 'fireDance' && drawOriginalSkillArt(ctx, 'fireFloor', (elapsed * 1.7) % 1, f.x, f.y, f.r / 120)) {
+    drawOriginalSkillArt(ctx, 'fireDragon', (elapsed * 1.7) % 1, f.x, f.y - 42, f.r / 135);
     return;
   }
+  if (f.kind === 'inferno' && drawOriginalSkillArt(ctx, 'inferno', (elapsed * 1.4) % 1, f.x, f.y - 55, f.r / 190)) return;
+  if (f.kind === 'spinningSpear' && drawOriginalSkillArt(ctx, f.kind, (elapsed * 1.3) % 1, f.x, f.y - 25, f.r / 170)) return;
+  if (f.kind === 'tornado' && drawOriginalSkillArt(ctx, 'cyclone', (elapsed * 1.25) % 1, f.x, f.y - 125, f.r / 215)) return;
   if (drawSkillField(ctx, f, t)) return;
   const a = Math.min(1, f.life / 0.4);
   ctx.save(); ctx.globalAlpha = a;
@@ -794,11 +874,16 @@ function drawField(f) {
 function drawProj(pr) {
   const a = Math.atan2(pr.vy, pr.vx), x = pr.x, y = pr.y;
   switch (pr.kind) {
+    case 'powerWave': {
+      const phase = 1 - pr.life / pr.duration;
+      if (!drawOriginalSkillArt(ctx, 'powerWave', phase, x, y - 10, 0.61)) drawPowerWave(ctx, x, y - 10, a, pr.w);
+      break;
+    }
     case 'groundThunder': {
       const age = pr.age;
       const progress = (age * 2.4) % 1;
-      if (!drawOriginalThunderBolt(ctx, progress, x, y - 7, a, Math.min(0.53, 0.27 + age))) {
-        drawGroundThunder(ctx, x, y - 5, a, Math.min(44, age * 245 + 5), progress, pr.col);
+      if (!drawDirectionalSkillArt(ctx, 'thunderTravel', progress, x, y - 7, a, Math.min(0.53, 0.27 + age))) {
+        drawGroundThunder(ctx, x, y - 5, a, Math.min(44, age * 245 + 5), progress);
       }
       break;
     }
@@ -811,6 +896,7 @@ function drawProj(pr) {
       ctx.fillStyle = '#e4c092'; ctx.beginPath(); ctx.ellipse(x - 1, y - 1, 2.8, 1.5, a, 0, TAU); ctx.fill();
       break;
     case 'coin': glow(ctx, x, y, 11, 'rgba(255,210,100,.8)'); ctx.fillStyle = '#ffd36a'; ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill(); break;
+    case 'aimedShot': drawPowerWave(ctx, x, y, a, 8); break;
     case 'bullet': glow(ctx, x, y, 14, 'rgba(255,170,80,.95)'); break;
     case 'orb': glow(ctx, x, y, 16, pr.col ? pr.col + 'dd' : 'rgba(176,128,255,.9)'); break;
     case 'phoenix': glow(ctx, x, y, 50, 'rgba(255,120,40,.9)'); glow(ctx, x, y, 22, 'rgba(255,230,160,.95)'); for (let i = 1; i < 6; i++) glow(ctx, x - Math.cos(a) * i * 14, y - Math.sin(a) * i * 14, 30 - i * 4, 'rgba(255,100,30,.5)'); break;
@@ -819,19 +905,22 @@ function drawProj(pr) {
 }
 function drawFx(f, camX, camY, vw, vh) {
   const k = clamp(1 - f.life / f.max, 0, 1);
-  if (f.k === 'qiArrow') {
-    const x = f.x + Math.cos(f.a) * k * f.len, y = f.y + Math.sin(f.a) * k * f.len;
-    if (drawOriginalSkillArt(ctx, 'powerWave', k, x, y, 0.8)) return;
+  if (f.k === 'powerWaveHit' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 14, 0.55)) return;
+  if (f.k === 'needleFall' && drawOriginalSkillArt(ctx, 'needle', k, f.x, f.y - 142 * (1 - k), 1.75)) return;
+  if (f.k === 'needleImpact' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 10, 0.34)) return;
+  if (f.k === 'binding' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 17, 0.68)) return;
+  if (f.k === 'bind' && drawOriginalSkillArt(ctx, 'bindFloor', k, f.x, f.y, f.r / 47)) return;
+  if (f.k === 'heal' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 20, 0.85)) return;
+  if (f.k === 'lightningHit' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 30, 0.7)) return;
+  if (f.k === 'bombFall' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 188, 0.63)) return;
+  if (f.k === 'bombImpact' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 35, f.r / 160)) return;
+  if (f.k === 'thousandFlash' || f.k === 'allBurn') {
+    const scale = f.r / 280;
+    const floor = drawOriginalSkillArt(ctx, `${f.k}Floor`, k, f.x, f.y, scale);
+    const sky = drawOriginalSkillArt(ctx, `${f.k}Main`, k, f.x, f.y - 155 * scale, scale);
+    if (floor || sky) return;
   }
-  if (f.k === 'needleRainArea') {
-    drawOriginalSkillArt(ctx, 'needleRain', k, f.x, f.y - 25, f.r / 145);
-    return;
-  }
-  if (f.k === 'needleImpact') {
-    if (drawOriginalSkillArt(ctx, 'needleRain', k, f.x, f.y - 13, 0.24)) return;
-    if (drawSkillFx(ctx, { ...f, k: 'needlerain' }, k)) return;
-  }
-  if (f.k === 'thunderFall' && drawOriginalThunderBolt(ctx, k, f.x, f.y - 270 * (1 - k) - 64, Math.PI / 2, 1.45)) return;
+  if (f.k === 'thunderFall' && drawDirectionalSkillArt(ctx, 'thunderTravel', k, f.x, f.y - 270 * (1 - k) - 64, Math.PI / 2, 1.45)) return;
   if (f.k === 'thunderImpact' && drawOriginalSkillArt(ctx, 'lightning', k, f.x, f.y - 21, 0.62)) return;
   if (drawSkillFx(ctx, f, k)) return;
   ctx.save();
@@ -840,7 +929,7 @@ function drawFx(f, camX, camY, vw, vh) {
       ctx.strokeStyle = 'rgba(230,90,40,.55)'; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(0, 0, f.r, -f.w + k * 0.4, f.w + k * 0.4); ctx.stroke(); ctx.strokeStyle = f.col; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, f.r + 2, -f.w * 0.9 + k * 0.4, f.w * 0.9 + k * 0.4); ctx.stroke(); break;
     case 'spin': ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * 0.5, 0, k * 6, k * 6 + 4.5); ctx.stroke(); ctx.strokeStyle = 'rgba(230,90,40,.5)'; ctx.lineWidth = 12; ctx.stroke(); break;
     case 'beam': { ctx.globalCompositeOperation = 'lighter'; ctx.translate(f.x, f.y); ctx.rotate(f.a); ctx.globalAlpha = 1 - k; const g2 = ctx.createLinearGradient(0, -f.w, 0, f.w); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(0.5, f.col); g2.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g2; ctx.fillRect(0, -f.w * 1.6, f.len, f.w * 3.2); ctx.fillStyle = '#fff8e8'; ctx.fillRect(0, -f.w * 0.2, f.len, f.w * 0.4); break; }
-    case 'bolt': { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(f.x, f.y); const n = 6; for (let i = 1; i <= n; i++) { const t2 = i / n; ctx.lineTo(f.x + (f.x2 - f.x) * t2 + (i < n ? rand(-10, 10) : 0), f.y + (f.y2 - f.y) * t2 + (i < n ? rand(-10, 10) : 0)); } ctx.stroke(); ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(160,190,255,.3)'; ctx.stroke(); break; }
+    case 'bolt': { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(f.x, f.y); const n = 6; for (let i = 1; i <= n; i++) { const t2 = i / n; const shift = i === n ? 0 : Math.sin(f.x + i * 4.8 + k * 3) * 9; ctx.lineTo(f.x + (f.x2 - f.x) * t2 + shift, f.y + (f.y2 - f.y) * t2 - shift * 0.6); } ctx.stroke(); ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(160,190,255,.3)'; ctx.stroke(); break; }
     case 'strike': ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.fillStyle = 'rgba(220,230,255,.9)'; ctx.fillRect(f.x - 3, f.y - 420, 6, 420); glow(ctx, f.x, f.y - 4, f.r * (1 + k), 'rgba(170,190,255,.8)'); break;
     case 'boom': case 'bigboom': ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; glow(ctx, f.x, f.y - 6, f.r * (0.6 + k * 0.6), f.col === '#ffffff' ? 'rgba(255,255,240,.9)' : 'rgba(255,150,60,.9)'); glow(ctx, f.x, f.y - 6, f.r * 0.4, 'rgba(255,240,200,.9)');
       ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = 'rgba(23,17,12,.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (0.5 + k * 0.6), f.r * (0.5 + k * 0.6) * 0.42, 0, 0, TAU); ctx.stroke(); break;
@@ -849,12 +938,11 @@ function drawFx(f, camX, camY, vw, vh) {
     case 'smoke': ctx.globalAlpha = (1 - k) * 0.8; ctx.fillStyle = 'rgba(40,34,30,.6)'; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(f.x + Math.cos(i) * f.r * 0.5, f.y - 10 + Math.sin(i * 2) * 20, f.r * 0.4, 0, TAU); ctx.fill(); } break;
     case 'ring': ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (0.6 + k * 0.5), f.r * (0.6 + k * 0.5) * 0.45, 0, 0, TAU); ctx.stroke(); break;
     case 'roar': ctx.globalAlpha = 1 - k; ctx.strokeStyle = 'rgba(23,17,12,.7)'; ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { const r = f.r * (k + i * 0.2); ctx.beginPath(); ctx.ellipse(f.x, f.y, r, r * 0.5, 0, 0, TAU); ctx.stroke(); } break;
-    case 'flame': ctx.globalCompositeOperation = 'lighter'; ctx.translate(f.x, f.y); ctx.rotate(f.a); for (let i = 0; i < 6; i++) glow(ctx, 20 + i * 22, rand(-8, 8), 18 + i * 4, 'rgba(255,140,50,.55)', 1 - k); break;
+    case 'flame': ctx.globalCompositeOperation = 'lighter'; ctx.translate(f.x, f.y); ctx.rotate(f.a); for (let i = 0; i < 6; i++) glow(ctx, 20 + i * 22, Math.sin(i * 1.9 + k * 3) * 8, 18 + i * 4, 'rgba(255,140,50,.55)', 1 - k); break;
     case 'heal': ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#8fffc8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, f.y, 40 + k * 90, (40 + k * 90) * 0.4, 0, 0, TAU); ctx.stroke(); ctx.fillStyle = '#8fffc8'; ctx.font = 'bold 16px sans-serif'; for (let i = 0; i < 4; i++) ctx.fillText('+', f.x + Math.cos(i * 1.6 + k * 3) * 20, f.y - 30 - k * 40); break;
     case 'hit': ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y, 14 * (1 + k), 'rgba(255,220,150,.8)', 1 - k); break;
     case 'burst': ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y, 10 + k * 30, 'rgba(255,170,90,.7)', 1 - k); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 - k; ctx.fillStyle = 'rgba(23,17,12,.55)'; for (let i = 0; i < 6; i++) { const aa = i * 1.1 + f.x; ctx.beginPath(); ctx.arc(f.x + Math.cos(aa) * k * 28, f.y + Math.sin(aa) * k * 20, 4 * (1 - k) + 1, 0, TAU); ctx.fill(); } break;
     case 'puff': ctx.globalAlpha = 1 - k; ctx.fillStyle = 'rgba(232,220,192,.8)'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(f.x + Math.cos(i * 1.3) * k * 26, f.y - 16 + Math.sin(i * 1.3) * k * 18, 8 * (1 - k) + 2, 0, TAU); ctx.fill(); } break;
-    case 'needlerain': ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#e6f4ff'; ctx.lineWidth = 1.5; for (let i = 0; i < 5; i++) { const ox = rand(-26, 26); ctx.beginPath(); ctx.moveTo(f.x + ox, f.y - 60 + k * 50); ctx.lineTo(f.x + ox, f.y - 44 + k * 50); ctx.stroke(); } break;
     case 'thorn': ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#4a7a3a'; ctx.lineWidth = 2.5; for (let i = 0; i < 5; i++) { const aa = i / 5 * TAU; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.quadraticCurveTo(f.x + Math.cos(aa) * 20, f.y - 20, f.x + Math.cos(aa) * 14, f.y - 34); ctx.stroke(); } break;
     case 'heart': ctx.globalAlpha = 1 - k; ctx.fillStyle = '#e65a8a'; ctx.font = `bold 22px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText('♥', f.x, f.y - k * 20); break;
     case 'seal': ctx.globalAlpha = 1 - k; ctx.fillStyle = '#a8261c'; ctx.fillRect(f.x - 14, f.y - 14, 28, 28); ctx.fillStyle = '#f4ead4'; ctx.font = `bold 20px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText('封', f.x, f.y + 7); break;

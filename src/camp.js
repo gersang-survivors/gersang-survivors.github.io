@@ -104,7 +104,7 @@ function bind() {
 }
 const ACT = {
   tab: d => openCamp(d.tab),
-  practice: startSkillPractice,
+  practice: ({ group }) => startSkillPractice(group),
   story: d => {
     const chapter = CHAPTERS[+d.chapter];
     if (chapter && chapter.i <= save.storyCleared) startRun(chapter.zoneIdx, null, chapter);
@@ -210,6 +210,8 @@ function tabExpeditions() {
   </button>`; }).join('');
   return `<p class="muted">按任務次序出征。首通獎勵會補足下一關所需等級，完成目標後要喺撤離點集合先可以帶走戰利品。</p>
     <button class="chip" data-act="practice">技能試場</button>
+    <button class="chip" data-act="practice" data-group="support">控場試場</button>
+    <button class="chip" data-act="practice" data-group="thunder">雷法試場</button>
     <p class="muted">傭兵會自動揀目標出招，技能只受冷卻同施放條件限制。練習進度唔會寫入存檔。</p>
     <h3>主線出征</h3><div class="zones one">${cards(false)}</div>
     <h3>支線出征</h3><div class="zones one">${cards(true)}</div>`;

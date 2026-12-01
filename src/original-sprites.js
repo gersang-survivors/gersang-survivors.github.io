@@ -10,6 +10,8 @@ const PORTRAITS = new Map();
 const HUD_PORTRAITS = new Map();
 const MAP_PREVIEWS = new Map();
 const HERO_FRAMES = new WeakMap();
+const INK_FRAMES = new WeakMap();
+const WASH_FRAMES = new WeakMap();
 const MAX_ASSETS = 44;
 const MAX_FRAMES = 96;
 const MAX_AGF_BYTES = 32 * 1024 * 1024;
@@ -18,6 +20,30 @@ const HERO_ACTIONS = {
   move: { animationDelayMs: 900 },
   attack: { animationDelayMs: 720 },
   death: { animationDelayMs: 1370 },
+};
+const CHARIOT_THUNDER = ['thunderTravel', 'lightning'];
+const CHARIOT_FIRE = ['turtleFireball', 'fireFloor', 'fireDragon'];
+const SKILL_ART = {
+  guU03: ['heal'],
+  guU30: ['powerWave', 'powerWaveHit'],
+  guU33: ['inferno'],
+  guU35: ['lightningHit'],
+  guU36: ['bindShot', 'bindFloor', 'binding'],
+  guU87: ['lightningHit'],
+  guU95: ['needle', 'needleImpact'],
+  guU102: CHARIOT_FIRE,
+  guU103: CHARIOT_THUNDER,
+  guT19: ['lightningHit'],
+  guT29: ['heal'],
+  guT33: ['spinningSpear'],
+  guT40: CHARIOT_FIRE,
+  guT46: CHARIOT_THUNDER,
+  guT58: ['lightningHit'],
+  guT86: ['lightningHit'],
+  guT114: ['bombFall', 'bombImpact'],
+  guD58: ['thorn'],
+  guV05: ['cyclone'],
+  guV29: ['thousandFlashFloor', 'thousandFlashMain', 'allBurnFloor', 'allBurnMain', 'lightningHit'],
 };
 const SPEARMAN_FILE = 'Assets/Textures/Characters/SwordK_online.agf';
 const SPEARMAN_FALLBACK = {
@@ -77,7 +103,7 @@ function terrainPattern(ctx, asset) {
     for (const startY of [-asset.height / 2, 0, asset.height / 2]) {
       const offsetX = startY === 0 ? 0 : asset.width / 2;
       for (const startX of [offsetX - asset.width, offsetX]) {
-        tileCtx.drawImage(tile.canvas, startX + tile.x, startY + tile.y);
+        tileCtx.drawImage(washFrame(tile, 'ground'), startX + tile.x, startY + tile.y);
       }
     }
     asset.pattern = ctx.createPattern(canvas, 'repeat');
@@ -94,7 +120,7 @@ export function drawOriginalTerrain(ctx, key, cameraX, cameraY, width, height) {
   const x = ((cameraX % asset.width) + asset.width) % asset.width;
   const y = ((cameraY % asset.height) + asset.height) % asset.height;
   ctx.translate(-x, -y);
-  ctx.fillStyle = '#302c25';
+  ctx.fillStyle = '#a29c90';
   ctx.fillRect(0, 0, width + x, height + y);
   ctx.fillStyle = pattern;
   ctx.fillRect(0, 0, width + x, height + y);
@@ -119,14 +145,78 @@ export function drawOriginalScenery(ctx, key) {
     if (!frame) continue;
     const width = frame.canvas.width * scale;
     const height = frame.canvas.height * scale;
-    ctx.drawImage(frame.canvas, x - width / 2, y - height, width, height);
+    ctx.drawImage(washFrame(frame), x - width / 2, y - height, width, height);
   }
 }
 
-export function preloadOriginalSkillArt() {
+export function preloadOriginalSkillArt(units) {
   requestCatalog().then(() => {
-    for (const path of Object.values(expeditionArt?.skillEffects || {})) assetEntry(path);
+    const effects = new Set(units.flatMap(id => SKILL_ART[id] || []));
+    for (const key of effects) assetEntry(expeditionArt?.skillEffects?.[key]);
   });
+}
+
+function tonedCanvas(frame, target, paint) {
+  const { canvas: source, x, y } = frame;
+  target.width = source.width;
+  target.height = source.height;
+  const ctx = target.getContext('2d');
+  ctx.drawImage(source, 0, 0);
+  const image = ctx.getImageData(0, 0, target.width, target.height);
+  paint(image.data, target.width, x, y);
+  ctx.putImageData(image, 0, 0);
+  return target;
+}
+
+function washFrame(frame, role = 'figure') {
+  if (WASH_FRAMES.has(frame)) return WASH_FRAMES.get(frame);
+  const canvas = tonedCanvas(frame, document.createElement('canvas'), (pixels, width, left, top) => {
+    const ground = role === 'ground';
+    const low = ground ? 72 : 13, high = ground ? 244 : 246;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (!pixels[i + 3]) continue;
+      const light = (54 * pixels[i] + 183 * pixels[i + 1] + 19 * pixels[i + 2]) / (256 * 255);
+      const x = (i / 4) % width + left, y = Math.floor(i / (4 * width)) + top;
+      const grain = ((Math.imul(x, 37) ^ Math.imul(y, 61)) & 7) - 3;
+      const wash = low + (high - low) * Math.pow(light, ground ? 0.74 : 0.91) + grain;
+      pixels[i] = wash + 5;
+      pixels[i + 1] = wash + 2;
+      pixels[i + 2] = wash - 5;
+    }
+  });
+  WASH_FRAMES.set(frame, canvas);
+  return canvas;
+}
+
+function inkSkillFrame(frame) {
+  if (INK_FRAMES.has(frame)) return INK_FRAMES.get(frame);
+  const { width, height } = frame.canvas;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(frame.canvas, 0, 0);
+  const pixels = ctx.getImageData(0, 0, width, height);
+  const rgba = pixels.data;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const alpha = rgba[i + 3];
+      if (!alpha) continue;
+      const pigment = Math.max(0, Math.min(1, (alpha - 43) / 100));
+      const core = Math.max(0, (alpha - 168) / 87);
+      const paper = 1 - pigment * (1 - core * 0.72);
+      // Sample against the full sprite so its moving crop does not shift the grain.
+      const grain = ((Math.imul(x + frame.x, 37) ^ Math.imul(y + frame.y, 61)) & 15) - 7;
+      rgba[i] = 27 + 213 * paper + grain;
+      rgba[i + 1] = 24 + 200 * paper + grain;
+      rgba[i + 2] = 21 + 173 * paper + grain;
+      rgba[i + 3] = Math.min(230, alpha * 1.85 + grain * 2);
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+  INK_FRAMES.set(frame, canvas);
+  return canvas;
 }
 
 export function drawOriginalSkillArt(ctx, key, progress, x, y, scale = 1) {
@@ -134,21 +224,27 @@ export function drawOriginalSkillArt(ctx, key, progress, x, y, scale = 1) {
   if (!asset) return false;
   const frame = agfFrame(asset, Math.min(asset.count - 1, Math.floor(progress * asset.count)));
   if (!frame) return false;
-  ctx.drawImage(frame.canvas, x + (frame.x - asset.width / 2) * scale,
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(inkSkillFrame(frame), x + (frame.x - asset.width / 2) * scale,
     y + (frame.y - asset.height / 2) * scale, frame.canvas.width * scale, frame.canvas.height * scale);
+  ctx.restore();
   return true;
 }
 
-export function drawOriginalThunderBolt(ctx, progress, x, y, angle, scale) {
-  // The projectile atlas packs eleven frames for each of nine right-facing angles.
+export function drawDirectionalSkillArt(ctx, key, progress, x, y, angle, scale) {
+  const asset = originalAsset(expeditionArt?.skillEffects?.[key]);
+  if (!asset || asset.count % 9) return false;
+  // These projectile atlases pack nine right-facing angles and mirror on the left.
+  const frames = asset.count / 9;
   const mirror = Math.cos(angle) < -0.001;
   const facing = Math.atan2(Math.sin(angle), Math.abs(Math.cos(angle)));
   const direction = Math.round((facing + Math.PI / 2) / (Math.PI / 8));
-  const frame = direction * 11 + Math.min(10, Math.floor(progress * 11));
+  const frame = direction * frames + Math.min(frames - 1, Math.floor(progress * frames));
   ctx.save();
   ctx.translate(x, y);
   if (mirror) ctx.scale(-1, 1);
-  const drawn = drawOriginalSkillArt(ctx, 'thunderTravel', (frame + 0.5) / 99, 0, 0, scale);
+  const drawn = drawOriginalSkillArt(ctx, key, (frame + 0.5) / asset.count, 0, 0, scale);
   ctx.restore();
   return drawn;
 }
@@ -257,7 +353,8 @@ function thumbnail(frame, size, padding) {
   const scale = (size - 2 * padding) / Math.max(width, height);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(frame.canvas, (size - width * scale) / 2, (size - height * scale) / 2, width * scale, height * scale);
-  return canvas.toDataURL();
+  const toned = washFrame({ canvas, x: 0, y: 0 });
+  return toned.toDataURL();
 }
 
 export function loadOriginalPortrait(id) {
@@ -316,7 +413,7 @@ export function drawOriginalBuilding(ctx, key, x, y) {
   const height = frame.canvas.height * scale;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(frame.canvas, x - width / 2, y - height, width, height);
+  ctx.drawImage(washFrame(frame), x - width / 2, y - height, width, height);
   ctx.restore();
   return true;
 }
@@ -374,7 +471,7 @@ export function drawOriginalUnit(ctx, id, unit, time, alpha, targetHeight) {
     if (pose.order.length > 1 && dir > 0 && dir < 4) ctx.scale(-1, 1);
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = alpha;
-    ctx.drawImage(frame.canvas, frame.x - pose.center[0], frame.y - pose.center[1]);
+    ctx.drawImage(washFrame(frame), frame.x - pose.center[0], frame.y - pose.center[1]);
     ctx.restore();
     return true;
   }
@@ -407,7 +504,7 @@ export function drawOriginalUnit(ctx, id, unit, time, alpha, targetHeight) {
   ctx.scale(action.mirroringEnabled && dir > 4 ? -scale : scale, scale);
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha = alpha;
-  ctx.drawImage(frame.canvas, frame.x - asset.width / 2, frame.y - anchorY);
+  ctx.drawImage(washFrame(frame), frame.x - asset.width / 2, frame.y - anchorY);
   ctx.restore();
   return true;
 }
