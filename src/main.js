@@ -6,6 +6,7 @@ import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGrou
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
 import { drawGroundThunder, drawPowerWave, drawSkillField, drawSkillFx } from './skill-art.js';
 import { enemyBounds, firstThunderTarget } from './ground-thunder.js';
+import { drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
 import { drawDirectionalSkillArt, drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
 import { createField, drawField as drawExpeditionField, EXPEDITIONS, expeditionBossReady, fieldEffect, keepInField, updateExtraction, updateField } from './expeditions.js';
@@ -22,10 +23,15 @@ export function setOverlay(html) {
   overlay.style.display = html ? 'flex' : 'none';
   overlay.scrollTop = 0;
   for (const img of overlay.querySelectorAll('img[data-pid]')) {
+    const painted = publishedPortrait(img.dataset.pid);
+    if (painted) img.src = painted;
     loadOriginalPortrait(img.dataset.pid).then(url => { if (url && img.isConnected) img.src = url; });
   }
   for (const img of overlay.querySelectorAll('img[data-map-preview]')) {
-    loadOriginalMapPreview(img.dataset.mapPreview).then(url => {
+    const mission = EXPEDITIONS.find(entry => entry.map === img.dataset.mapPreview);
+    if (!mission) continue;
+    loadOriginalMapPreview(mission.map).then(url =>
+      url || loadPublishedMapPreview(mission, inkTheme(mission.location, mission.terrain).texture)).then(url => {
       if (url && img.isConnected) { img.src = url; img.hidden = false; }
     });
   }
@@ -764,6 +770,16 @@ function draw() {
     drawOriginalScenery(ctx, g.chapter.map);
     drawOriginalTerrainPatches(ctx, g.chapter.map, g.fieldMap.patches);
   }
+  else if (g.fieldMap) {
+    ctx.save();
+    ctx.globalAlpha = 0.42;
+    for (const p of g.fieldMap.patches) {
+      const material = { rough: 'gravel', tide: 'gravel', trap: 'cavern', cover: 'earth' }[p.type];
+      const x = p.x - p.width / 2, y = p.y - p.height / 2;
+      paintPublishedTerrain(ctx, material, x, y, p.width, p.height, x, y);
+    }
+    ctx.restore();
+  }
   if (g.fieldMap) drawExpeditionField(ctx, g.fieldMap, g.t);
   const inView = (x, y, m = 120) => x > camX - m && x < camX + vw + m && y > camY - m && y < camY + vh + m * 1.6;
   for (const hz of g.hazards) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, hz.x, hz.y, hz.r * 1.2, 'rgba(230,80,30,.55)', Math.min(1, hz.life / 2)); ctx.restore(); ctx.strokeStyle = 'rgba(160,30,20,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(hz.x, hz.y, hz.r, hz.r * 0.45, 0, 0, TAU); ctx.stroke(); }
@@ -1035,7 +1051,9 @@ let attractT = 0;
 const ATTRACT = ['guC00', 'guC01', 'guU02', 'guU30', 'guU95', 'guU102', 'guT2', 'guT29', 'guM30', 'guE34', 'guT80'];
 function drawAttract() {
   attractT += 1 / 60;
-  const th = inkTheme('朝鮮地圖'); drawInkGround(ctx, th, attractT * 20, 0, W, H, attractT);
+  if (!drawMountainPass(ctx, W, H, true)) {
+    drawInkGround(ctx, inkTheme('朝鮮地圖'), attractT * 20, 0, W, H, attractT);
+  }
   const n = ATTRACT.length, sp = Math.min(86, (W - 40) / n);
   ATTRACT.forEach((id, i) => { const x = W / 2 + (i - (n - 1) / 2) * sp; drawSprite(ctx, mercLook(id), x, H - 50, -1, Math.floor(attractT * 4 + i) % 4); });
   drawInkPost(ctx, W, H, attractT);

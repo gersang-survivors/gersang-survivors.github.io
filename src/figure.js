@@ -8,21 +8,52 @@ function hx(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), pa
 export function mixH(c, d, t) { const a = hx(c), b = hx(d); return '#' + [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * t).toString(16).padStart(2, '0')).join(''); }
 export const sh = (c, t) => t > 0 ? mixH(c, '#ffffff', t) : mixH(c, '#000000', -t);
 
-// ---------- 上色：漸層 + 輪廓光 + 毛筆描邊 ----------
+const PIGMENTS = new Map();
+function inkPigment(col) {
+  if (PIGMENTS.has(col)) return PIGMENTS.get(col);
+  const [r, g, b] = hx(col);
+  const luma = Math.round(r * 0.24 + g * 0.64 + b * 0.12);
+  const value = (v) => Math.min(255, Math.max(0, v)).toString(16).padStart(2, '0');
+  const grey = '#' + value(luma + 10) + value(luma + 3) + value(luma - 6);
+  const vermilion = r > 1.35 * g && r > 1.27 * b;
+  const ink = mixH(grey, col, vermilion ? 0.62 : 0.26);
+  PIGMENTS.set(col, ink);
+  return ink;
+}
+
+// ---------- 上色：洗墨、乾筆、墨線 ----------
 function paint(ctx, path, col, o = {}) {
+  const ink = inkPigment(col);
   ctx.beginPath(); path();
   const bb = o.bb;
   if (bb) {
-    const g = ctx.createLinearGradient(bb[0], bb[1], bb[0] + bb[2] * 0.9, bb[1] + bb[3]);
-    g.addColorStop(0, sh(col, 0.2)); g.addColorStop(0.5, col); g.addColorStop(1, sh(col, -0.22));
+    const g = ctx.createLinearGradient(bb[0], bb[1], bb[0] + bb[2] * 0.8, bb[1] + bb[3]);
+    g.addColorStop(0, mixH(ink, '#f1dfbd', 0.28));
+    g.addColorStop(0.46, ink);
+    g.addColorStop(0.72, mixH(ink, '#362d25', 0.14));
+    g.addColorStop(1, mixH(ink, '#1b1713', 0.36));
     ctx.fillStyle = g;
-  } else ctx.fillStyle = col;
+  } else ctx.fillStyle = ink;
   ctx.fill();
   if (bb && !o.flat) {
     ctx.save(); ctx.clip();
     const rim = ctx.createLinearGradient(bb[0], bb[1], bb[0] + Math.max(2, bb[2] * 0.46), bb[1] + bb[3] * 0.25);
-    rim.addColorStop(0, 'rgba(255,233,188,.32)'); rim.addColorStop(1, 'rgba(255,233,188,0)');
+    rim.addColorStop(0, 'rgba(243,229,198,.31)'); rim.addColorStop(1, 'rgba(243,229,198,0)');
     ctx.fillStyle = rim; ctx.fillRect(bb[0] - 2, bb[1] - 2, bb[2] + 4, bb[3] + 4);
+    if (bb[2] >= 9 && bb[3] >= 9) {
+      const [left, top, width, height] = bb;
+      ctx.strokeStyle = 'rgba(43,34,26,.16)';
+      for (let i = 0; i < 6; i++) {
+        const y = top + height * (i + 1) / 7;
+        const x = left + width * (0.20 + 0.13 * Math.sin(i * 4.19));
+        ctx.lineWidth = 0.35 + (i % 3) * 0.28;
+        ctx.beginPath();
+        ctx.moveTo(x, y - 2);
+        ctx.quadraticCurveTo(x + width * 0.26, y + 1, x + width * 0.56, y + height * 0.20);
+        ctx.stroke();
+      }
+      ctx.beginPath(); path();
+    }
     ctx.restore();
   }
   if (o.noLine) return;

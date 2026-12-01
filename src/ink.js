@@ -1,6 +1,7 @@
 // 水墨 × 厚塗光影（A+C）繪圖模組：角色、怪物、地面、特效
 // 全部係原創造型，用 Canvas 即時畫，再 cache 做 sprite。
 import { spriteView } from './direction.js';
+import { drawMountainPass, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 
 export const TAU = Math.PI * 2;
 const OC = '#17110c', OW = 1.9;
@@ -185,36 +186,39 @@ function paperTex(base, seed) {
   return c;
 }
 const THEMES = {
-  plain: { paper: '#dccfb2', ink: '23,17,12', flower: '176,40,28', mount: [0.07, 0.11, 0.16] },
-  forest: { paper: '#cfd2b0', ink: '20,30,18', flower: '200,120,40', mount: [0.09, 0.14, 0.2], tree: 1 },
-  snow: { paper: '#ebe9e4', ink: '40,50,60', flower: '90,120,160', mount: [0.05, 0.08, 0.12] },
-  desert: { paper: '#e4c99a', ink: '70,40,20', flower: '180,80,30', mount: [0.06, 0.1, 0.14] },
-  cave: { paper: '#a89a86', ink: '15,10,8', flower: '120,80,160', mount: [0.15, 0.2, 0.26] },
-  sea: { paper: '#cfdcd6', ink: '20,40,50', flower: '60,120,140', mount: [0.06, 0.09, 0.13] },
+  plain: { texture: 'earth', paper: '#dccfb2', ink: '23,17,12', flower: '128,56,39', horizon: true },
+  forest: { texture: 'gravel', paper: '#cfd2b0', ink: '20,30,18', flower: '132,83,51', tree: 1, horizon: true },
+  snow: { texture: 'tomb', paper: '#ebe9e4', ink: '40,50,60', flower: '90,104,118', horizon: true },
+  desert: { texture: 'earth', paper: '#e4c99a', ink: '70,40,20', flower: '135,70,42', horizon: true },
+  cave: { texture: 'cavern', paper: '#a89a86', ink: '15,10,8', flower: '85,67,56' },
+  tomb: { texture: 'tomb', paper: '#d0c8b7', ink: '24,20,17', flower: '104,68,52' },
+  sea: { texture: 'gravel', paper: '#cfdcd6', ink: '20,40,50', flower: '68,96,104' },
 };
 export function inkTheme(name, terrain) {
   const n = name || '';
   let t = 'plain';
   if (/雪|冰|寒|白頭/.test(n)) t = 'snow'; else if (/沙|漠|荒/.test(n)) t = 'desert'; else if (/洞|窟|墓|陵|地下|塔/.test(n)) t = 'cave'; else if (/海|島|港|湖|江/.test(n)) t = 'sea'; else if (/林|森|山|谷/.test(n)) t = 'forest';
-  t = terrain || t;
-  const th = THEMES[t]; if (!th.tex) th.tex = paperTex(th.paper, 7 + t.length);
+  t = /王陵|陵墓/.test(n) ? 'tomb' : terrain || t;
+  const th = THEMES[t] || THEMES.plain;
+  if (!th.tex) th.tex = paperTex(th.paper, 7 + t.length);
   return th;
 }
 export function drawInkGround(ctx, th, cx, cy, W, H, t) {
-  ctx.fillStyle = ctx.createPattern(th.tex, 'repeat'); ctx.save(); ctx.translate(-((cx % 256) + 256) % 256, -((cy % 256) + 256) % 256); ctx.fillRect(0, 0, W + 256, H + 256); ctx.restore();
-  for (let Lr = 0; Lr < 3; Lr++) {
-    ctx.fillStyle = `rgba(${th.ink},${th.mount[Lr]})`; ctx.beginPath(); ctx.moveTo(0, 0); const o = -cx * (0.05 + Lr * 0.05);
-    for (let x = -40; x <= W + 40; x += 16) { const y = 50 + Lr * 38 + Math.sin((x + o) * 0.011 + Lr * 2) * 34 + Math.sin((x + o) * 0.033 + Lr) * 12; ctx.lineTo(x, y); }
-    ctx.lineTo(W, 0); ctx.fill();
+  const painted = paintPublishedTerrain(ctx, th.texture, 0, 0, W, H, cx, cy);
+  if (!painted) {
+    ctx.fillStyle = ctx.createPattern(th.tex, 'repeat');
+    ctx.save(); ctx.translate(-((cx % 256) + 256) % 256, -((cy % 256) + 256) % 256);
+    ctx.fillRect(0, 0, W + 256, H + 256); ctx.restore();
   }
+  if (th.horizon) drawMountainPass(ctx, W, H);
   const g = 70;
   for (let gy = Math.floor(cy / g) - 1; gy <= Math.floor((cy + H) / g) + 1; gy++) for (let gx = Math.floor(cx / g) - 1; gx <= Math.floor((cx + W) / g) + 1; gx++) {
-    const h = hash(gx, gy); if (h > 0.42) continue;
+    const h = hash(gx, gy); if (h > (painted ? 0.16 : 0.32)) continue;
     const r = hash(gy * 3, gx * 7), x = gx * g + hash(gx, gy * 5) * g - cx, y = gy * g + hash(gx * 5, gy) * g - cy;
     decor(ctx, th, x, y, r);
   }
   const lg = ctx.createRadialGradient(W / 2, H / 2 + 20, 30, W / 2, H / 2 + 20, Math.max(W, H) * 0.55);
-  lg.addColorStop(0, 'rgba(255,190,110,.18)'); lg.addColorStop(1, 'rgba(255,190,110,0)'); ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+  lg.addColorStop(0, 'rgba(244,224,190,.15)'); lg.addColorStop(1, 'rgba(244,224,190,0)'); ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
 }
 function decor(ctx, th, x, y, r) {
   ctx.strokeStyle = `rgba(${th.ink},.6)`; ctx.lineCap = 'round';
@@ -256,6 +260,8 @@ export function star(ctx, x, y, r) { ctx.beginPath(); for (let i = 0; i < 10; i+
 // 頭像（介面用）：畫上半身
 const PORT = new Map();
 export function inkPortrait(id, size = 64, full = false) {
+  const painted = publishedPortrait(id);
+  if (painted) return painted;
   const k = id + size + (full ? 'full' : ''); if (PORT.has(k)) return PORT.get(k);
   const lk = mercLook(id), c = document.createElement('canvas'); c.width = c.height = size * 2;
   const x = c.getContext('2d');

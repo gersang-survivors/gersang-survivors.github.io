@@ -13,11 +13,15 @@ function ring(ctx, x, y, r, col, width = 2, squash = 1) {
 function energy(ctx, color, core, width) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  ctx.save();
+  ctx.shadowColor = '#30251d45';
+  ctx.shadowBlur = 2.1;
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   ctx.stroke();
+  ctx.restore();
   ctx.strokeStyle = core;
-  ctx.lineWidth = Math.max(1, width * 0.28);
+  ctx.lineWidth = Math.max(0.8, width * 0.24);
   ctx.stroke();
 }
 
