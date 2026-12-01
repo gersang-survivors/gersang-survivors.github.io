@@ -92,10 +92,21 @@
   .mlist { display: flex; flex-direction: column; gap: 2px; }
   .mrow { display: grid; grid-template-columns: 1.4fr 2fr .6fr auto; gap: 8px; align-items: center; padding: 3px 6px; border-bottom: 1px solid #3a2c1a; font-size: 14px; }
   .small { font-size: 11px; }
-  .card.hero .pt { width: 72px; height: 99px; }
+  .card.hero .pt { width: 102px; height: 102px; border-radius: 6px; }
   .btn[disabled] { opacity: .45; cursor: default; }
   #townui { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: none; gap: 8px; z-index: 5; }
   #townui button { white-space: nowrap; font-family: inherit; font-size: 15px; font-weight: bold; padding: 9px 12px; border-radius: 6px; border: 2px solid #e0b060; background: #8a2a1a; color: #fff; cursor: pointer; }
+  #townui button.primary { background: #a8261c; }
+  @media (max-width: 480px) {
+    #townui { gap: 4px; }
+    #townui button { padding: 8px 6px; font-size: 13px; }
+  }
+  .town-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chapter { padding: 18px; border: 1px solid #88694b; background: rgba(255,250,238,.65); line-height: 1.65; }
+  .chapter h2 { margin: 4px 0 10px; }
+  .chapter-place { color: #74362b; font-weight: 700; }
+  .chapter-history { padding: 0; list-style: none; }
+  .chapter-history li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid #b6a17d; }
   #townui button:disabled { background: #4a3a22; color: #c8bca0; border-color: #7a6030; }
   .npcline { background: #1e160c; border-left: 3px solid #ffd84a; padding: 8px 12px; margin: 4px 0 10px; }
   .camphead .close { margin: 0; min-width: 0; }

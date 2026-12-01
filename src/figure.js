@@ -20,7 +20,9 @@ function paint(ctx, path, col, o = {}) {
   ctx.fill();
   if (bb && !o.flat) {
     ctx.save(); ctx.clip();
-    ctx.fillStyle = 'rgba(255,232,180,.26)'; ctx.fillRect(bb[0] - 2, bb[1] - 2, Math.max(2, bb[2] * 0.22), bb[3] + 4);
+    const rim = ctx.createLinearGradient(bb[0], bb[1], bb[0] + Math.max(2, bb[2] * 0.46), bb[1] + bb[3] * 0.25);
+    rim.addColorStop(0, 'rgba(255,233,188,.32)'); rim.addColorStop(1, 'rgba(255,233,188,0)');
+    ctx.fillStyle = rim; ctx.fillRect(bb[0] - 2, bb[1] - 2, bb[2] + 4, bb[3] + 4);
     ctx.restore();
   }
   if (o.noLine) return;
@@ -88,10 +90,17 @@ function head(ctx, lk, hx0, hy) {
   else stroke(ctx, [[hx0 + 5, hy + 6], [hx0 + 6.8, hy + 6.6], [hx0 + 8.2, hy + 6.1]], ex === 'kind' || fem ? '#a8483a' : sh(skin, -0.45), 0.9, true);
   if (fem || lk.blush) { ctx.fillStyle = 'rgba(230,110,110,.32)'; ctx.beginPath(); ctx.ellipse(hx0 + 3, hy + 4, 2.3, 1.2, 0, 0, TAU); ctx.ellipse(hx0 + 9, hy + 4, 1.4, 1, 0, 0, TAU); ctx.fill(); }
   if (lk.third) { ctx.fillStyle = '#c8302c'; ctx.beginPath(); ctx.ellipse(hx0 + 4.5, hy - 5, 0.9, 1.6, 0, 0, TAU); ctx.fill(); }
+  if (lk.braid) {
+    const points = [[hx0 - 6, hy + 2], [hx0 - 10, hy + 9], [hx0 - 10, hy + 16], [hx0 - 6, hy + 20]];
+    line(ctx, points, hair, 3.8);
+    for (let i = 0; i < 3; i++) stroke(ctx, [[hx0 - 12 + i, hy + 8 + i * 3], [hx0 - 8 + i, hy + 7 + i * 3]], sh(hair, 0.25), 0.85);
+    ell(ctx, hx0 - 7, hy + 18, 2, 1.4, lk.acc || '#b8372b', { lw: 0.6 });
+  }
   // 鬚
   if (lk.beard) {
     const bc = lk.beard;
     stroke(ctx, [[hx0 + 3.5, hy + 5], [hx0 + 6.5, hy + 4.3], [hx0 + 9.8, hy + 5.4]], bc, 1.3, true);
+    if (lk.fullBeard) blob(ctx, [[hx0 - 6, hy + 1], [hx0 - 1, hy + 5], [hx0 + 4, hy + 7], [hx0 + 9, hy + 6], [hx0 + 6, hy + 15], [hx0 - 2, hy + 13]], bc, { lw: 0.8 });
     if (lk.longBeard) poly(ctx, [[hx0 + 3, hy + 7], [hx0 + 9, hy + 7], [hx0 + 5, hy + 18]], bc, { lw: 0.9 });
     else poly(ctx, [[hx0 + 4.5, hy + 7.5], [hx0 + 8, hy + 7.5], [hx0 + 6, hy + 11]], bc, { lw: 0.8 });
   }
@@ -100,6 +109,12 @@ function head(ctx, lk, hx0, hy) {
 function hatDraw(ctx, lk, hx0, hy, R) {
   const c = lk.hatC || '#1b1713', acc = lk.acc || '#b8372b';
   switch (lk.hat) {
+    case 'straw':
+      ell(ctx, hx0 + 1, hy - 6, 15.2, 4.3, '#8a6b42', { lw: 1.1 }, 0.09);
+      poly(ctx, [[hx0 - 13, hy - 8], [hx0 - 8, hy - 15], [hx0 - 2, hy - 20], [hx0 + 5, hy - 19], [hx0 + 14, hy - 8], [hx0 + 3, hy - 5]], c, { lw: 1.1 });
+      for (let i = -2; i < 3; i++) stroke(ctx, [[hx0 + i * 1.7, hy - 17], [hx0 + i * 5, hy - 8]], '#f0db99', 0.8);
+      if (lk.strap) stroke(ctx, [[hx0 - 6, hy - 7], [hx0 - 3, hy + 6], [hx0 + 4, hy + 9]], lk.strap, 1, true);
+      break;
     case 'gat': // 笠：透明馬毛闊邊 + 帽筒 + 纓
       ctx.fillStyle = 'rgba(23,17,12,.55)'; ctx.beginPath(); ctx.ellipse(hx0, hy - 9, 17, 3.4, -0.04, 0, TAU); ctx.fill(); ctx.strokeStyle = OC; ctx.lineWidth = 1.2; ctx.stroke();
       paint(ctx, () => { ctx.moveTo(hx0 - 6.5, hy - 9); ctx.lineTo(hx0 - 5.5, hy - 20); ctx.quadraticCurveTo(hx0, hy - 22, hx0 + 5.5, hy - 20); ctx.lineTo(hx0 + 6.5, hy - 9); ctx.closePath(); }, c, { bb: [hx0 - 6.5, hy - 22, 13, 13], lw: 1.2 });
@@ -163,15 +178,40 @@ function weaponFront(ctx, lk, hx, hy, lunge) {
       ctx.lineCap = 'round';
       const bx = hx + 1, by = hy;
       ctx.beginPath(); ctx.moveTo(bx - 4, by - 18); ctx.quadraticCurveTo(bx + 4, by - 15, bx + 2, by - 6); ctx.quadraticCurveTo(bx + 3, by, bx + 2, by + 6); ctx.quadraticCurveTo(bx + 4, by + 15, bx - 4, by + 18);
-      ctx.strokeStyle = OC; ctx.lineWidth = 3.2; ctx.stroke(); ctx.strokeStyle = '#8a4a24'; ctx.lineWidth = 1.8; ctx.stroke();
-      ctx.strokeStyle = '#f4ead4'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(bx - 4, by - 18); ctx.lineTo(bx - 6, by); ctx.lineTo(bx - 4, by + 18); ctx.stroke();
+      ctx.strokeStyle = OC; ctx.lineWidth = 3.2; ctx.stroke(); ctx.strokeStyle = lk.bowC || '#8a4a24'; ctx.lineWidth = lk.bowC ? 2.3 : 1.8; ctx.stroke();
+      ctx.strokeStyle = '#f4ead4'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(bx - 4, by - 18); ctx.lineTo(bx - (lunge ? 14 : 6), by); ctx.lineTo(bx - 4, by + 18); ctx.stroke();
       break; }
+    case 'sling': {
+      const tip = lunge ? [hx + 21, hy - 16] : [hx + 13, hy + 8];
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo(hx + 7, hy + (lunge ? -18 : 12), ...tip);
+      ctx.strokeStyle = '#4e2e20'; ctx.lineWidth = 2; ctx.stroke();
+      ell(ctx, ...tip, 3.5, 2.8, '#a27d62', { lw: 0.8 });
+      break;
+    }
+    case 'nunchaku': {
+      const end = lunge ? [hx + 15, hy - 6] : [hx + 8, hy + 8];
+      line(ctx, [[hx - 3, hy + 4], [hx + 7, hy - 5]], '#714333', 3);
+      stroke(ctx, [[hx + 7, hy - 5], [hx + 9, hy - 2], end], '#b9ad94', 1.5, true);
+      line(ctx, [end, [end[0] + 6, end[1] + (lunge ? -6 : 8)]], '#b57545', 3);
+      break;
+    }
+    case 'moktak':
+      ell(ctx, hx + 8, hy, 7.2, 5.5, '#96573c', { lw: 1.1 });
+      stroke(ctx, [[hx + 2, hy + 1], [hx + 8, hy + 2.4], [hx + 13, hy + 1]], '#3c221a', 1.2, true);
+      line(ctx, [[hx, hy - 1], [hx + 8, hy - 11]], '#d7b77c', 1.6);
+      break;
     case 'sword': line(ctx, [[hx, hy], [hx + 16, hy - 15]], '#e4e8ec', 1.6); line(ctx, [[hx - 2, hy + 2], [hx + 2, hy - 2]], '#3a2a22', 2.2); rr(ctx, hx - 1.5, hy - 3, 4, 4, 1, '#d8a73a', { lw: 0.7 }); break;
     case 'broad': poly(ctx, [[hx, hy - 2], [hx + 18, hy - 20], [hx + 22, hy - 17], [hx + 4, hy + 1]], '#e4e8ec', { lw: 1 }); line(ctx, [[hx - 3, hy + 3], [hx + 1, hy - 1]], '#5a2a1a', 2.4); rr(ctx, hx - 1, hy - 4, 5, 5, 1, '#d8a73a', { lw: 0.7 }); break;
     case 'fan': paint(ctx, () => { ctx.moveTo(hx, hy); ctx.arc(hx, hy, 12, -1.9, -0.5); ctx.closePath(); }, lk.fanC || '#f4ead4', { bb: [hx, hy - 12, 12, 12], lw: 1 }); for (let i = 0; i < 5; i++) { const a = -1.9 + i * 0.35; stroke(ctx, [[hx, hy], [hx + Math.cos(a) * 12, hy + Math.sin(a) * 12]], sh(lk.fanC || '#f4ead4', -0.3), 0.5); } ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(hx + 6, hy - 7, 2, 0, TAU); ctx.fill(); break;
     case 'needle': for (let i = 0; i < 3; i++) stroke(ctx, [[hx + 1, hy - 1 + i * 1.5], [hx + 11, hy - 5 + i * 1.5]], '#d8e4ee', 0.8); rr(ctx, hx - 2, hy - 1, 5, 4, 1, '#3a6a7a', { lw: 0.7 }); break;
     case 'coin': ell(ctx, hx + 2, hy - 1, 3.6, 3.6, '#e7c04a', { lw: 0.9 }); ctx.fillStyle = '#7a4a10'; ctx.fillRect(hx + 1, hy - 2, 2, 2); break;
-    case 'gun': line(ctx, [[hx - 8, hy + 3], [hx + 20, hy - 3]], '#3a3330', 2.6); rr(ctx, hx - 10, hy + 1, 8, 4, 1.5, '#6a4a2a', { lw: 0.8 }); stroke(ctx, [[hx + 18, hy - 3], [hx + 20, hy - 6]], '#ff8a3d', 1.2); break;
+    case 'gun': {
+      const recoil = lunge ? -4 : 0;
+      poly(ctx, [[hx - 16 + recoil, hy + 1], [hx - 10 + recoil, hy - 4], [hx + 19 + recoil, hy - 4], [hx + 19 + recoil, hy], [hx - 12 + recoil, hy + 5]], '#754431', { lw: 1 });
+      line(ctx, [[hx - 4 + recoil, hy - 5], [hx + 26 + recoil, hy - 6]], '#7d8b98', 2.4);
+      stroke(ctx, [[hx + 11 + recoil, hy - 6], [hx + 11 + recoil, hy - 2]], '#d8b860', 1.6);
+      break;
+    }
     case 'knife': line(ctx, [[hx, hy], [hx + 11, hy - 6]], '#b8c0c8', 1.6); break;
     case 'shield': ell(ctx, hx + 3, hy, 8.5, 12, lk.shieldC || '#7a1e1a', { lw: 1.2 }); ell(ctx, hx + 3, hy, 5, 7.5, '#d8b860', { lw: 0.8 }); ctx.fillStyle = OC; ctx.fillRect(hx + 1, hy - 2, 1.4, 1.4); ctx.fillRect(hx + 4.5, hy - 2, 1.4, 1.4); stroke(ctx, [[hx + 1, hy + 3], [hx + 3, hy + 4.5], [hx + 5.5, hy + 3]], OC, 0.9); break;
     case 'abacus': rr(ctx, hx - 3, hy - 6, 12, 9, 1, '#6a4a2a', { lw: 0.9 }); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { ctx.fillStyle = '#d8a73a'; ctx.beginPath(); ctx.arc(hx - 0.5 + j * 3.6, hy - 3.5 + i * 2.5, 0.9, 0, TAU); ctx.fill(); } break;
@@ -187,6 +227,7 @@ export function drawPerson(ctx, lk, fr, lunge, opt = {}) {
   const longHem = { durumagi: -9, armor: -9, monk: -4, robe: -2, woman: -1, general: -8, dopo: -6 }[out];
   // 披風
   if (lk.cape) { const sw = s * 2; blob(ctx, [[-8, -36], [5, -37], [6, -20], [2 + sw, -4], [-12 + sw, -2], [-14, -20]], lk.cape, { lw: 1.2 }); }
+  if (lk.scarf) blob(ctx, [[-4, -39], [-10, -40], [-25, -35 + s * 2], [-20, -31 + s * 2], [-6, -35]], lk.scarf, { lw: 1 });
   weaponBack(ctx, lk, lunge);
   // 腳
   if (!opt.mounted && out !== 'woman') {
@@ -217,7 +258,10 @@ export function drawPerson(ctx, lk, fr, lunge, opt = {}) {
     blob(ctx, [[-9, -37], [9, -37], [12, -24], [14, L2], [0, L2 + 1], [-14, L2], [-12, -24]], robe, { lw: 1.2 });
     ctx.fillStyle = '#e8c860'; for (let y = -33; y < L2; y += 4) for (let x = -10 + ((y / 4) & 1) * 2; x <= 10; x += 4) { if (Math.abs(x) > 12 + (y - L2) * 0.1) continue; ctx.beginPath(); ctx.arc(x, y, 0.7, 0, TAU); ctx.fill(); }
     stroke(ctx, [[0, -36], [0, L2]], sh(robe, -0.35), 1);
-    if (lk.armor) { rr(ctx, -10, -30, 20, 9, 3, lk.armor, { lw: 1 }); }
+    if (lk.armor) {
+      rr(ctx, -10, -30, 20, 9, 3, lk.armor, { lw: 1 });
+      for (let i = -1; i <= 1; i++) stroke(ctx, [[-7, -25 + i * 2], [0, -24 + i * 2], [7, -25 + i * 2]], sh(lk.armor, i === -1 ? 0.27 : -0.28), 0.8, true);
+    }
     rr(ctx, -11.5, -21, 23, 3.6, 1.4, lk.belt || '#5a2a1a', { lw: 0.9 }); ell(ctx, 0, -19.2, 2.2, 2, '#d8b860', { lw: 0.6 });
     ell(ctx, -9, -34, 5.5, 3.6, lk.pauld || sh(robe, 0.15), { lw: 1 }, -0.4);
     stroke(ctx, [[-12, L2 + 0.5], [12, L2 + 0.5]], '#3a2a1a', 1.6);
@@ -229,9 +273,21 @@ export function drawPerson(ctx, lk, fr, lunge, opt = {}) {
   } else {
     const hem = longHem || -15;
     blob(ctx, [[-9, -37], [9, -37], [11, -26], [out === 'jeogori' || out === 'bandit' ? 11 : 13, hem], [0, hem + 1], [out === 'jeogori' || out === 'bandit' ? -11 : -13, hem], [-11, -26]], robe, { lw: 1.2 });
-    if (longHem) stroke(ctx, [[2, -30], [3, hem]], sh(robe, -0.3), 0.8);
+    if (longHem) {
+      stroke(ctx, [[2, -30], [3, hem]], sh(robe, -0.3), 0.9);
+      stroke(ctx, [[-5, -28], [-3, hem + 4], [-5, hem + 1]], sh(robe, 0.23), 1.2, true);
+      stroke(ctx, [[7, -24], [5, hem + 5], [8, hem + 2]], sh(robe, -0.22), 1.1, true);
+    }
     if (out === 'bandit') { poly(ctx, [[-9, -37], [-1, -37], [-3, -18], [-11, -18]], lk.vest || '#4a3a2a', { lw: 1 }); }
     if (lk.belt || out === 'dopo') rr(ctx, -10.5, -22, 21, 3, 1.2, lk.belt || '#3a5a8a', { lw: 0.8 });
+  }
+  if (lk.trim) {
+    const hem = (longHem ?? -15) - 2;
+    stroke(ctx, [[-12, hem], [0, hem + 1], [12, hem]], lk.trim, 1.7, true);
+  }
+  if (lk.vest && out === 'durumagi') {
+    poly(ctx, [[-9, -37], [-4, -37], [-1, -30], [-3, -17], [-10, -16], [-11, -25]], lk.vest, { lw: 0.85 });
+    poly(ctx, [[5, -37], [9, -36], [11, -24], [11, -17], [5, -18], [6, -29]], lk.vest, { lw: 0.85 });
   }
   // 衣領（白半領）+ 衣帶
   if (out !== 'armor' && out !== 'general' && out !== 'monk') {
@@ -241,7 +297,9 @@ export function drawPerson(ctx, lk, fr, lunge, opt = {}) {
   } else if (out === 'armor' || out === 'general') rr(ctx, -4, -39, 9, 3, 1, lk.collar || '#f4ead4', { lw: 0.7 });
   // 頭
   rr(ctx, -2.5, -41, 6, 5, 2, sh(skin, -0.06), { lw: 0.9 });
-  head(ctx, lk, 1, -50.5);
+  ctx.save(); ctx.translate(1, -50.5); ctx.scale(0.92, 0.94);
+  head(ctx, lk, 0, 0);
+  ctx.restore();
   // 前手（拎兵器）
   let hx = 7 - armSw * 0.6, hy = -23;
   if (lk.wpn === 'bow') { hx = 14; hy = -29; } else if (['spear', 'woldo', 'staff', 'scythe'].includes(lk.wpn)) { hx = 11 + (lunge ? 6 : 0); hy = -28; }
@@ -358,17 +416,25 @@ export function drawBeast(ctx, lk, fr) {
 }
 
 // ---------- 車輛 ----------
-export function drawCart(ctx, lk, fr) {
+export function drawCart(ctx, lk, fr, lunge) {
   const t = fr / 4 * TAU;
   const wheel = (x, y, r) => { ell(ctx, x, y, r, r, '#5a3a22', { lw: 1.3 }); ell(ctx, x, y, r * 0.35, r * 0.35, '#3a2418', { lw: 0.9 }); ctx.save(); ctx.translate(x, y); ctx.rotate(t); ctx.strokeStyle = OC; ctx.lineWidth = 1; for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(-r * 0.85, 0); ctx.lineTo(r * 0.85, 0); ctx.stroke(); } ctx.restore(); };
   if (lk.shell) { // 龜甲車：龜船式甲板 + 龍頭
     wheel(-18, -9, 9);
+    ctx.save(); ctx.translate(-3, -32); ctx.scale(0.77, 0.77);
+    drawPerson(ctx, { outfit: 'general', robe: '#883d32', armor: '#b78b54', hat: 'general', hatC: '#6e3136', acc: '#d7a751', beard: '#292425', fullBeard: true, wpn: 'bow', bowC: '#b89560', expr: 'stern' }, fr, lunge, { mounted: true });
+    ctx.restore();
     blob(ctx, [[-34, -16], [-30, -36], [-10, -48], [14, -48], [32, -36], [34, -16]], lk.robe, { lw: 1.4 });
     ctx.strokeStyle = sh(lk.robe, -0.4); ctx.lineWidth = 1;
     for (const [x, y] of [[-18, -36], [-2, -42], [14, -38], [-8, -26], [8, -26], [24, -26], [-24, -24]]) { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; ctx.lineTo(x + Math.cos(a) * 6, y + Math.sin(a) * 4.5); } ctx.closePath(); ctx.stroke(); }
     ctx.fillStyle = '#e8dcc0'; for (let i = 0; i < 9; i++) { const x = -26 + i * 6.5, y = -40 - Math.sin(i / 8 * Math.PI) * 8; ctx.beginPath(); ctx.moveTo(x - 1.5, y + 2); ctx.lineTo(x, y - 3); ctx.lineTo(x + 1.5, y + 2); ctx.fill(); }
     rr(ctx, -34, -20, 68, 6, 2, lk.robe2 || '#7a5232', { lw: 1.2 });
     for (let i = 0; i < 5; i++) ell(ctx, -24 + i * 12, -17, 2, 2, '#2a1a12', { lw: 0.6 });
+    if (lk.trim) {
+      stroke(ctx, [[-30, -23], [-10, -28], [26, -23]], lk.trim, 2.4, true);
+      for (const x of [-22, -10, 2, 14, 25]) ell(ctx, x, -20, 1.5, 1.5, lk.trim, { noLine: 1 });
+    }
+    if (lk.eliteCart) poly(ctx, [[-26, -42], [-22, -61], [-15, -46], [10, -48], [18, -57], [22, -42]], lk.trim, { lw: 1 });
     // 龍頭
     blob(ctx, [[30, -30], [40, -40], [48, -38], [50, -31], [44, -26], [34, -24]], '#c9a24a', { lw: 1.2 });
     ctx.fillStyle = '#c8302c'; ctx.beginPath(); ctx.ellipse(47, -29, 3, 1.6, 0, 0, TAU); ctx.fill(); ctx.fillStyle = OC; ctx.beginPath(); ctx.arc(43, -36, 1.2, 0, TAU); ctx.fill();
@@ -377,13 +443,22 @@ export function drawCart(ctx, lk, fr) {
   } else { // 雷戰車：火車式箭筒 + 雷珠
     wheel(-18, -9, 9);
     rr(ctx, -30, -24, 60, 10, 2, lk.robe2 || '#5a3a22', { lw: 1.3 });
-    ctx.save(); ctx.translate(2, -26); ctx.rotate(-0.28);
+    ctx.save(); ctx.translate(-14, -25); ctx.scale(0.75, 0.75);
+    drawPerson(ctx, { outfit: 'monk', robe: '#a55e35', sash: '#574c57', hat: 'helmet', hatC: '#b68844', acc: lk.acc, beard: '#e9ded0', longBeard: true, wpn: 'none', expr: 'stern' }, fr, lunge, { mounted: true });
+    ctx.restore();
+    ctx.save(); ctx.translate(9, -26); ctx.rotate(-0.42);
     rr(ctx, -22, -24, 40, 26, 2, lk.robe, { lw: 1.3 });
     ctx.fillStyle = OC; for (let r = 0; r < 4; r++) for (let q = 0; q < 7; q++) { ctx.beginPath(); ctx.arc(-17 + q * 5.6, -19 + r * 6, 1.8, 0, TAU); ctx.fill(); }
     ctx.fillStyle = lk.acc || '#b8c8ff'; for (let r = 0; r < 4; r++) for (let q = 0; q < 7; q++) if ((r + q) % 3 === 0) { ctx.beginPath(); ctx.arc(-17 + q * 5.6, -19 + r * 6, 0.9, 0, TAU); ctx.fill(); }
     ctx.restore();
     line(ctx, [[-28, -24], [-40, -18]], '#5a3a22', 2);
-    ell(ctx, -6, -54, 5, 5, lk.acc || '#b8c8ff', { lw: 1 });
+    for (let i = 0; i < (lk.eliteCart ? 3 : 2); i++) {
+      const x = 6 + i * 10, top = -72 + i * 3;
+      line(ctx, [[x + 8, -34], [x - 3, top + 7]], '#9c775d', 2.2);
+      poly(ctx, [[x - 8, top - 3], [x - 1, top - 5], [x + 6, top + 5], [x, top + 10]], lk.acc || '#b8c8ff', { lw: 1 });
+      stroke(ctx, [[x - 6, top], [x - 2, top - 2], [x + 3, top + 5]], '#f5f1e7', 1.1);
+    }
+
     wheel(18, -9, 9);
   }
 }

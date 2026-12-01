@@ -3,15 +3,16 @@ import { dirIndex, LOCAL } from './render.js';
 import { M, mercName, CITIES } from './rules.js';
 
 export const NPCS = [
-  { key: 'go', name: '驛站仲介人', bld: '驛站', x: 700, y: 300, look: { robe: '#5a3a2a', hat: 'gat', weapon: 'none', beard: true }, line: '要去邊度行商？路上山賊妖獸多，記得帶齊傭兵。' },
+  { key: 'story', name: '主線書吏', bld: '主線公所', x: 700, y: 300, line: '商隊失蹤案有進展，嚟睇下下一步去邊。' },
+  { key: 'go', name: '驛站仲介人', bld: '驛站', x: 1020, y: 640, look: { robe: '#5a3a2a', hat: 'gat', weapon: 'none', beard: true }, line: '要去邊度行商？路上山賊妖獸多，記得帶齊傭兵。' },
   { key: 'mercs', name: '傭兵營房', bld: '營房', x: 380, y: 300, look: { robe: '#3a4a6a', hat: 'helmet', weapon: 'spear', armor: '#4a5a6a' }, line: '傭兵嘅裝備、技能、轉職都喺度安排。' },
   { key: 'hire', name: '訓練所教官', bld: '訓練所', x: 1020, y: 300, look: { robe: '#6a3a1a', hat: 'headband', weapon: 'sword', armor: '#7a4a2a' }, line: '朝鮮訓練所，想招募邊位傭兵？' },
   { key: 'fuse', name: '合成術士', bld: '合成所', x: 380, y: 640, look: { robe: '#4a2a6a', hat: 'taoist', weapon: 'fan', cape: '#2a1a4a' }, line: '收服咗嘅怪物傭兵，可以喺度合成更強嘅傭兵。' },
   { key: 'market', name: '市場商人', bld: '市場', x: 700, y: 640, look: { robe: '#8a6a2a', hat: 'gat', weapon: 'abacus', cape: '#c0a060' }, line: '本地特產、兵器、材料，買賣都喺度。' },
-  { key: 'store', name: '倉庫管理人', bld: '倉庫', x: 1020, y: 640, look: { robe: '#5a5a4a', hat: 'jeongjagwan', weapon: 'none' }, line: '你嘅戰利品都存喺度，要賣就搵我。' },
+  { key: 'store', name: '倉庫管理人', bld: '倉庫', x: 1120, y: 845, look: { robe: '#5a5a4a', hat: 'jeongjagwan', weapon: 'none' }, line: '你嘅戰利品都存喺度，要賣就搵我。' },
 ];
 const BOUNDS = { x0: 120, y0: 120, x1: 1280, y1: 860 };
-const SMALL = ['go', 'market', 'mercs'];
+const SMALL = ['story', 'go', 'market', 'mercs', 'hire'];
 export const activeNpcs = () => (CITIES[town.city]?.big ? NPCS : NPCS.filter(n => SMALL.includes(n.key)));
 export const town = { on: false, city: '漢陽', x: 700, y: 470, face: 1, moving: false, anim: 0, near: null, followers: [], t: 0 };
 
@@ -45,6 +46,7 @@ export function npcAt(wx, wy) { return activeNpcs().find(n => Math.abs(n.x - wx)
 // ---------------- 水墨畫風城鎮 ----------------
 const TAU = Math.PI * 2;
 const NPC_LOOK = {
+  story: { body: 'human', outfit: 'dopo', robe: '#8a392e', hat: 'scholar', hatC: '#302734', wpn: 'abacus', goreum: '#d7ab60' },
   go: { body: 'human', outfit: 'durumagi', robe: '#6a4a32', hat: 'gat', wpn: 'abacus', beard: '#1b1713', expr: 'calm', goreum: '#3a2a1a' },
   mercs: { body: 'human', outfit: 'armor', robe: '#3d5a98', hat: 'helmet', hatC: '#2b2b33', acc: '#c8302c', wpn: 'spear', expr: 'stern' },
   hire: { body: 'human', outfit: 'general', robe: '#7a3a1a', armor: '#9a9fa8', hat: 'general', hatC: '#3a3a44', acc: '#c8302c', wpn: 'sword', beard: '#1b1713', expr: 'stern' },

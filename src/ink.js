@@ -63,32 +63,35 @@ export function drawSprite(ctx, lk, x, y, face, fr, o = {}) {
   if (o.flash) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, o.flash * 6) * 0.7; ctx.drawImage(c, -c.ox, -c.oy, c.dw, c.dh); }
   ctx.restore();
 }
-const FIG_H = { human: 68, rider: 96, quad: 50, turtle: 28, seahorse: 56, golem: 66, dragon: 72, cart: 56, deity: 96, moth: 52, snake: 18, ghost: 60, bird: 56 };
-export function spriteHeight(lk) { return (FIG_H[lk.body] || 62) * (lk.scale || 1); }
+const FIG_H = { human: 72, rider: 106, quad: 50, turtle: 28, seahorse: 56, golem: 66, dragon: 72, cart: 103, deity: 96, moth: 52, snake: 18, ghost: 60, bird: 56 };
+export function spriteHeight(lk) {
+  const plume = lk.hat === 'general' && (lk.body === 'human' || lk.body === 'rider') ? 14 : 0;
+  return ((FIG_H[lk.body] || 62) + plume) * (lk.scale || 1);
+}
 
 // ---------- 傭兵外觀（原創造型，按兵種特徵設計） ----------
 // outfit: jeogori 短衣 / durumagi 長袍 / dopo 道袍 / armor 豆釘甲 / general 將軍甲 / monk 僧袍 / woman 女裝 / bandit 賊
 export const MERC_LOOK = {
-  guU00: { body: 'human', outfit: 'jeogori', robe: '#c8b48a', pants: '#a8946a', hat: 'band', hatC: '#e8dcc0', wpn: 'none', pack: 1, beard: '#2a2420', goreum: '#7a5a3a' },
-  guU02: { body: 'human', outfit: 'jeogori', robe: '#4f8a52', pants: '#e8dcc0', hat: 'band', hatC: '#c8302c', wpn: 'bow', quiver: 1, belt: '#3a2a1a', expr: 'stern' },
-  guU94: { body: 'human', outfit: 'durumagi', robe: '#e6ecea', pants: '#d8dcd6', hat: 'scholar', hatC: '#2c3a44', wpn: 'needle', goreum: '#2e6f8e', expr: 'kind' },
-  guU86: { body: 'human', outfit: 'jeogori', robe: '#a83a2a', pants: '#3a2a22', wrapC: '#3a2a22', hat: 'topknot', wpn: 'broad', belt: '#1b1713', expr: 'fierce', acc: '#d8a73a' },
-  guU05: { body: 'rider', outfit: 'armor', robe: '#3d63a8', hat: 'helmet', hatC: '#2b2b33', acc: '#c8302c', wpn: 'bow', horse: '#8a5a32', quiver: 1 },
-  guU03: { body: 'human', outfit: 'monk', robe: '#a89f8e', sash: '#8c2a1f', hat: 'bald', wpn: 'staff', expr: 'kind' },
-  guU08: { body: 'human', outfit: 'dopo', robe: '#f2f2ee', belt: '#3a5a8a', hat: 'gat', wpn: 'fan', fanC: '#e8e0c8', acc: '#3d7aa8', expr: 'calm' },
-  guU01: { body: 'human', outfit: 'armor', robe: '#3d5a98', hat: 'helmet', hatC: '#2b2b33', acc: '#c8302c', wpn: 'spear', belt: '#5a2a1a', expr: 'stern' },
-  guU30: { body: 'human', outfit: 'general', robe: '#b0302a', armor: '#c9a24a', hat: 'general', hatC: '#2b2b33', acc: '#c8302c', wpn: 'bow', quiver: 1, beard: '#1b1713', cape: '#6a1a16', expr: 'stern' },
-  guU95: { body: 'human', outfit: 'durumagi', robe: '#e8eef0', hat: 'scholar', hatC: '#2e6f8e', wpn: 'needle', beard: '#2a2420', longBeard: 1, goreum: '#2e6f8e', expr: 'kind' },
-  guU87: { body: 'human', outfit: 'general', robe: '#7a1e1a', armor: '#8a8f98', hat: 'general', hatC: '#3a3a44', acc: '#e0b040', wpn: 'broad', beard: '#1b1713', expr: 'fierce' },
-  guU32: { body: 'rider', outfit: 'general', robe: '#1f3f78', armor: '#c9a24a', hat: 'general', hatC: '#2b2b33', acc: '#3d7aa8', wpn: 'bow', horse: '#ece6da', mane: '#c8c0b0', expr: 'stern', quiver: 1 },
-  guU35: { body: 'human', outfit: 'monk', robe: '#6a5a4a', sash: '#c9302c', hat: 'bald', wpn: 'staff', beard: '#e8e2d8', longBeard: 1, expr: 'stern' },
-  guU36: { body: 'human', outfit: 'dopo', robe: '#1d2a3a', belt: '#d8a73a', hat: 'gat', wpn: 'fan', fanC: '#d8b860', acc: '#a8261c', beard: '#1b1713', expr: 'calm', collar: '#e8dcc0' },
-  guU33: { body: 'human', outfit: 'general', robe: '#2e5f3e', armor: '#9a9fa8', hat: 'general', hatC: '#2b2b33', acc: '#ff8a3d', wpn: 'woldo', expr: 'fierce', beard: '#1b1713' },
-  guU102: { body: 'cart', robe: '#5f7f5a', robe2: '#7a5232', shell: 1, scale: 1.05 },
-  guU103: { body: 'cart', robe: '#6a5a4a', robe2: '#5a3a22', acc: '#b8c8ff', scale: 1.05 },
+  guU00: { body: 'human', outfit: 'jeogori', robe: '#b68e48', pants: '#ab9d80', hat: 'straw', hatC: '#cbb677', wpn: 'none', pack: 1, goreum: '#714637' },
+  guU02: { body: 'human', outfit: 'jeogori', robe: '#526f83', pants: '#d9c8a8', hat: 'straw', hatC: '#c8a755', strap: '#64523f', wpn: 'bow', quiver: 1, belt: '#543c2d', cuff: '#d4a562', expr: 'stern' },
+  guU94: { body: 'human', outfit: 'durumagi', robe: '#93b5c9', pants: '#e4e6d6', hat: 'gat', hatC: '#293740', beard: '#403434', fullBeard: true, wpn: 'needle', goreum: '#286b79', cuff: '#dff1df', expr: 'kind' },
+  guU86: { body: 'human', outfit: 'jeogori', robe: '#5b695f', pants: '#3e383a', wrapC: '#a48563', hat: 'topknot', longHair: 1, wpn: 'broad', belt: '#362120', scarf: '#855742', expr: 'fierce', acc: '#d8a73a' },
+  guU05: { body: 'rider', outfit: 'armor', robe: '#a64b3d', hat: 'band', hatC: '#e9dfc4', acc: '#ead094', wpn: 'bow', horse: '#865445', saddle: '#8a332b', quiver: 1 },
+  guU03: { body: 'human', outfit: 'monk', robe: '#506677', sash: '#92563d', hat: 'bald', wpn: 'moktak', expr: 'kind' },
+  guU08: { body: 'human', outfit: 'dopo', robe: '#5b6991', belt: '#372d59', hat: 'scholar', hatC: '#302b3c', wpn: 'fan', fanC: '#f2dcab', acc: '#6e85a8', collar: '#f2e6d1', expr: 'calm' },
+  guU01: { body: 'human', outfit: 'armor', robe: '#4d688c', hat: 'band', hatC: '#e8dfcc', beard: '#27302c', fullBeard: true, acc: '#b9684c', wpn: 'spear', belt: '#6e3d34', cuff: '#ce9870', expr: 'stern' },
+  guU30: { body: 'human', outfit: 'general', robe: '#a2423b', armor: '#c19358', hat: 'general', hatC: '#75383b', acc: '#e3b371', wpn: 'bow', bowC: '#d1a56b', quiver: 1, beard: '#28252c', fullBeard: true, cape: '#623c3d', trim: '#dbaa66', expr: 'stern' },
+  guU95: { body: 'human', outfit: 'durumagi', robe: '#c59851', hat: 'scholar', hatC: '#a57839', wpn: 'needle', beard: '#e5dfd1', longBeard: 1, goreum: '#584450', trim: '#f1c878', expr: 'kind' },
+  guU87: { body: 'human', outfit: 'general', robe: '#794337', armor: '#ab8957', hat: 'helmet', hatC: '#a28045', acc: '#e0b040', wpn: 'broad', beard: '#2c2727', fullBeard: true, expr: 'fierce' },
+  guU32: { body: 'rider', outfit: 'general', robe: '#415c8a', armor: '#bc974c', hat: 'general', hatC: '#354a73', acc: '#6e8fc2', wpn: 'bow', horse: '#ece6da', mane: '#c8c0b0', beard: '#e6ded6', longBeard: 1, expr: 'stern', quiver: 1 },
+  guU35: { body: 'human', outfit: 'monk', robe: '#9d5343', sash: '#d0a45d', hat: 'bald', wpn: 'staff', beard: '#e8e2d8', longBeard: 1, expr: 'stern' },
+  guU36: { body: 'human', outfit: 'dopo', robe: '#41406a', belt: '#d8a73a', hat: 'gat', wpn: 'fan', fanC: '#d8b860', acc: '#8f5530', beard: '#2c292a', expr: 'calm', collar: '#e8dcc0' },
+  guU33: { body: 'human', outfit: 'general', robe: '#3d587e', armor: '#a48d57', hat: 'general', hatC: '#38383e', acc: '#d29a55', wpn: 'woldo', expr: 'fierce', beard: '#1b1713' },
+  guU102: { body: 'cart', robe: '#9c8153', robe2: '#7d4b35', shell: 1, trim: '#bd9057', scale: 1.05 },
+  guU103: { body: 'cart', robe: '#546679', robe2: '#78563d', acc: '#badaf2', scale: 1.05 },
   guT1: { body: 'human', outfit: 'general', robe: '#4a2a5a', armor: '#c9a24a', hat: 'general', hatC: '#2b2b33', acc: '#7a1e1a', wpn: 'shield', shieldC: '#7a1e1a', cape: '#2a1a3a', beard: '#1b1713', expr: 'stern' },
   guT2: { body: 'rider', outfit: 'general', robe: '#e9e2cf', armor: '#7a1e1a', hat: 'general', hatC: '#7a1e1a', acc: '#d8a73a', wpn: 'bow', horse: '#2a2420', mane: '#120e0b', saddle: '#d8a73a', quiver: 1, expr: 'stern' },
-  guT19: { body: 'human', outfit: 'monk', robe: '#e6dccb', sash: '#2e4f7e', hat: 'bald', wpn: 'staff', beard: '#f4f0e8', longBeard: 1, cape: '#2e4f7e', expr: 'calm' },
+  guT19: { body: 'human', outfit: 'monk', robe: '#ddd0b7', sash: '#525e9a', hat: 'bald', wpn: 'moktak', beard: '#f4f0e8', longBeard: 1, cape: '#4e4c84', expr: 'calm' },
   guT29: { body: 'human', outfit: 'woman', fem: 1, robe: '#f2c0cc', robe2: '#7a2a5a', hat: 'binyeo', pin: '#d8a73a', acc: '#c8306a', wpn: 'fan', fanC: '#f6d6e0', skin: '#f6d6b6', goreum: '#c8306a' },
   guT33: { body: 'human', outfit: 'general', robe: '#2a4a7a', armor: '#d8b860', hat: 'general', hatC: '#d8b860', acc: '#c8392a', wpn: 'woldo', cape: '#7a1e1a', beard: '#1b1713', expr: 'stern' },
   guM30: { body: 'golem', robe: '#8f8a80', moss: 1, eye: '#ffc860' },
@@ -107,22 +110,22 @@ export const MERC_LOOK = {
   guD58: { body: 'quad', kind: 'tiger', robe: '#4a3a5a', robe2: '#a06ac8', horn: 1, wings: '#3a2a4a', len: 1.25, eye: '#ff5050', scale: 1.1 },
   guT62: { body: 'quad', kind: 'tiger', robe: '#3a3a6a', robe2: '#b8c8ff', horn: 1, wings: '#5a6aa8', len: 1.3, eye: '#c8f0ff', scale: 1.2 },
   guT122: { body: 'dragon', robe: '#3a4a8a', robe2: '#c8d8ff', eye: '#ffe060', mane: '#e0e8ff', scale: 1.15 },
-  guT40: { body: 'cart', robe: '#3f6f4a', robe2: '#6a4222', shell: 1, scale: 1.2 },
-  guT46: { body: 'cart', robe: '#4a3f5a', robe2: '#4a2a1a', acc: '#e0e8ff', scale: 1.2 },
+  guT40: { body: 'cart', robe: '#967a49', robe2: '#923e39', shell: 1, trim: '#e8b66a', scale: 1.2, eliteCart: 1 },
+  guT46: { body: 'cart', robe: '#54547f', robe2: '#514257', acc: '#d4baff', scale: 1.2, eliteCart: 1 },
   guT54: { body: 'rider', outfit: 'general', robe: '#f4f0e8', armor: '#c9302c', hat: 'general', hatC: '#c9302c', acc: '#ffd36a', wpn: 'bow', horse: '#1d1a17', mane: '#0e0b09', saddle: '#c9302c', cape: '#c9302c', quiver: 1, expr: 'stern' },
-  guT58: { body: 'human', outfit: 'monk', robe: '#f4f0e8', sash: '#3a5aa8', hat: 'bald', wpn: 'staff', beard: '#ffffff', longBeard: 1, cape: '#3a5aa8', expr: 'calm' },
+  guT58: { body: 'human', outfit: 'monk', robe: '#f4e5d4', sash: '#6354a8', hat: 'bald', wpn: 'moktak', beard: '#ffffff', longBeard: 1, cape: '#515aa5', expr: 'calm' },
   guV01: { body: 'human', outfit: 'general', robe: '#2a1a3a', armor: '#e0c060', hat: 'general', hatC: '#e0c060', acc: '#c8392a', wpn: 'shield', shieldC: '#2a1a3a', cape: '#5a1e5a', beard: '#1b1713', expr: 'fierce' },
   guT80: { body: 'deity', outfit: 'general', robe: '#e9e2cf', armor: '#d8b860', hat: 'crown', hatC: '#d8b860', acc: '#ffd36a', wpn: 'bow', quiver: 1, cape: '#2a4a8a', expr: 'stern' },
   guT114: { body: 'deity', outfit: 'durumagi', robe: '#2e3a4a', hat: 'gat', hatC: '#1d1a17', acc: '#ff8a3d', wpn: 'gun', cape: '#5a3a22', beard: '#1b1713', expr: 'stern' },
   guV05: { body: 'deity', outfit: 'dopo', robe: '#e8f0e8', belt: '#3a7a6a', hat: 'gat', hatC: '#1d1a17', acc: '#62f0c8', wpn: 'fan', fanC: '#d8f0e8', cape: '#3a7a6a', expr: 'calm' },
   guT86: { body: 'deity', outfit: 'general', robe: '#3a3a7a', armor: '#d8a73a', hat: 'crown', hatC: '#d8a73a', acc: '#c8d8ff', wpn: 'staff', skin: '#7a9ac8', halo: '#c8d8ff', arms: 4, third: 1, expr: 'fierce', hair: '#2a2a5a' },
   guV29: { body: 'deity', outfit: 'general', robe: '#2a2a5a', armor: '#ffd36a', hat: 'crown', hatC: '#ffd36a', acc: '#ffffff', wpn: 'staff', skin: '#8ab0e0', halo: '#e0e8ff', arms: 6, third: 1, expr: 'fierce', hair: '#1a1a4a', scale: 1.1 },
-  guC00: { body: 'human', outfit: 'durumagi', robe: '#ece6d6', pants: '#e0d8c4', hat: 'gat', wpn: 'coin', goreum: '#6e4b2e', expr: 'calm' },
-  guC01: { body: 'human', outfit: 'woman', fem: 1, robe: '#f6e0a0', robe2: '#c8306a', hat: 'binyeo', pin: '#d8a73a', acc: '#2e6f8e', wpn: 'coin', skin: '#f6d6b6', goreum: '#c8306a' },
-  guC02: { body: 'human', outfit: 'jeogori', robe: '#6a7a4a', pants: '#5a4a32', hat: 'gat', wpn: 'bow', quiver: 1, cape: '#5a4a2a', belt: '#3a2a1a', expr: 'stern' },
-  guC03: { body: 'human', outfit: 'woman', fem: 1, robe: '#f2d8a0', robe2: '#a8261c', hat: 'jokduri', hatC: '#1b1713', acc: '#ffd36a', wpn: 'fan', fanC: '#ffd36a', skin: '#f6d6b6', goreum: '#a8261c' },
-  guB10: { body: 'human', outfit: 'armor', robe: '#3a5a3a', hat: 'gat', hatC: '#1d1a17', wpn: 'bow', quiver: 1, cape: '#2a3a2a', acc: '#d8a73a', expr: 'stern' },
-  guB11: { body: 'human', outfit: 'woman', fem: 1, robe: '#2a2a3a', robe2: '#5a1e2e', hat: 'binyeo', pin: '#ff8a3d', acc: '#ff8a3d', wpn: 'gun', skin: '#f6d6b6', cape: '#7a1e3a', expr: 'stern' },
+  guC00: { body: 'human', outfit: 'durumagi', robe: '#e5dbbd', pants: '#a4a69a', hat: 'band', hatC: '#ede2c7', wpn: 'sling', goreum: '#33445a', vest: '#a97746', longHair: 1, expr: 'calm' },
+  guC01: { body: 'human', outfit: 'woman', fem: 1, robe: '#d98480', robe2: '#912d4e', hat: 'binyeo', pin: '#c2a75a', acc: '#3d8472', wpn: 'nunchaku', hair: '#5a3629', braid: 1, skin: '#f6d6b6', goreum: '#8f2145', band: '#e6ad68', cuff: '#80a56c' },
+  guC02: { body: 'human', outfit: 'jeogori', robe: '#567344', pants: '#463746', hat: 'gat', wpn: 'bow', quiver: 1, cape: '#a65f3c', belt: '#58392b', cuff: '#e2b775', expr: 'stern' },
+  guC03: { body: 'human', outfit: 'woman', fem: 1, robe: '#68a29a', robe2: '#a52a36', hat: 'jokduri', hatC: '#453253', acc: '#e7b95c', wpn: 'abacus', skin: '#f6d6b6', goreum: '#9c4134', band: '#f3d378', trim: '#edaf4d' },
+  guB10: { body: 'human', outfit: 'general', robe: '#486f64', armor: '#d4a557', hat: 'general', hatC: '#193e45', wpn: 'bow', quiver: 1, cape: '#aa4033', acc: '#f4bd56', trim: '#e2bf79', bowC: '#e2ad50', expr: 'stern' },
+  guB11: { body: 'human', outfit: 'woman', fem: 1, robe: '#4d6580', robe2: '#365f6f', hat: 'band', hatC: '#bf513e', acc: '#e9aa4f', wpn: 'gun', skin: '#f6d6b6', cape: '#993e43', cuff: '#d6a558', trim: '#cfa762', expr: 'stern' },
 };
 export function mercLook(id) {
   const lk = MERC_LOOK[id] || { body: 'human', robe: '#8a8f98', hat: 'topknot', wpn: 'sword' };
@@ -168,10 +171,11 @@ const THEMES = {
   cave: { paper: '#a89a86', ink: '15,10,8', flower: '120,80,160', mount: [0.15, 0.2, 0.26] },
   sea: { paper: '#cfdcd6', ink: '20,40,50', flower: '60,120,140', mount: [0.06, 0.09, 0.13] },
 };
-export function inkTheme(name) {
+export function inkTheme(name, terrain) {
   const n = name || '';
   let t = 'plain';
   if (/雪|冰|寒|白頭/.test(n)) t = 'snow'; else if (/沙|漠|荒/.test(n)) t = 'desert'; else if (/洞|窟|墓|陵|地下|塔/.test(n)) t = 'cave'; else if (/海|島|港|湖|江/.test(n)) t = 'sea'; else if (/林|森|山|谷/.test(n)) t = 'forest';
+  t = terrain || t;
   const th = THEMES[t]; if (!th.tex) th.tex = paperTex(th.paper, 7 + t.length);
   return th;
 }
@@ -230,15 +234,16 @@ export function glow(ctx, x, y, r, col, a = 0.9) {
 export function star(ctx, x, y, r) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
 // 頭像（介面用）：畫上半身
 const PORT = new Map();
-export function inkPortrait(id, size = 64) {
-  const k = id + size; if (PORT.has(k)) return PORT.get(k);
+export function inkPortrait(id, size = 64, full = false) {
+  const k = id + size + (full ? 'full' : ''); if (PORT.has(k)) return PORT.get(k);
   const lk = mercLook(id), c = document.createElement('canvas'); c.width = c.height = size * 2;
   const x = c.getContext('2d');
   const g = x.createRadialGradient(size, size * 0.8, 4, size, size, size * 1.4); g.addColorStop(0, '#f4ead4'); g.addColorStop(1, '#cdbf9e'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
   const s = sprite(lk, 0, false), fh = spriteHeight(lk);
   // 取上半身：由頭頂到身高 62%
-  const top = s.oy - fh - 6, crop = fh * 0.62 + 6, sc = c.height / crop;
-  const sx = s.ox - crop / 2;
+  const top = s.oy - fh - 6;
+  const crop = full ? fh + 12 : fh * (lk.body === 'cart' ? 1.04 : 0.62) + 6;
+  const sx = s.ox - crop / 2 + (lk.body === 'human' ? 5 : 0);
   x.drawImage(s, sx * (s.width / s.dw), top * (s.height / s.dh), crop * (s.width / s.dw), crop * (s.height / s.dh), 0, 0, c.width, c.height);
   const url = c.toDataURL(); PORT.set(k, url); return url;
 }

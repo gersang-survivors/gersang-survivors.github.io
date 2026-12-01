@@ -2,15 +2,18 @@
 import { CITIES, ROUTES, routesFrom, otherEnd, GOODS, buyPrice, sellPrice2, carryCap, cargoWeight } from './rules.js';
 import { GS, M, mercName, itemName, HEROES, SLOTS, SLOT_NAME, combatStats, styleOf, STYLE_NAME, skillEffect, jobTargets, FUSION_RECIPES, itemPrice, sellPrice, canEquip, HIRABLE, hireCost, partySize, levelFromExp, expProgress, MAX_LV } from './rules.js';
 import { portrait } from './render.js';
+import { inkPortrait } from './ink.js';
 import { setOverlay, overlay, startRun, fmtTime, enterTownView } from './main.js';
 import { NPCS } from './town.js';
+import { CHAPTERS } from './story.js';
+import { kitOf } from './kits.js';
 
 const SAVE_KEY = 'gersang-survivors-save-v3';
 const EXP = GS.exp;
 const expAt = lv => EXP[Math.max(0, lv - 1)][1];
 
 export let save = migrate(load());
-function migrate(s) { if (s) { s.city ||= '漢陽'; s.visited ||= ['漢陽']; s.cargo ||= {}; s.day ||= 1; } return s; }
+function migrate(s) { if (s) { s.city ||= '漢陽'; s.visited ||= ['漢陽']; s.cargo ||= {}; s.day ||= 1; s.storyCleared ??= 0; } return s; }
 function load() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || null; } catch { return null; } }
 export function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
 export const hasSave = () => !!save;
@@ -25,7 +28,7 @@ const money = n => Math.round(n).toLocaleString();
 export function openNewGame() {
   setOverlay(`<div class="panel title ink"><h1>巨商 Survivors</h1><p class="sub">GERSANG SURVIVORS</p>
     <p class="story">十六世紀末嘅朝鮮。商路上山賊橫行、妖獸出沒。<br>揀一位主角，招募傭兵、轉職合成，由小商人行到「巨商」。</p>
-    <div class="cards">${HEROES.map(id => `<button class="card hero" data-id="${id}"><img class="pt" data-pid="${id}" src="${portrait(id, M(id))}"><div class="ct">${mercName(id)}</div><div class="cd">${M(id).sex === 'F' || /明花/.test(mercName(id)) ? '轉職路線：大商人 → 砲手' : '轉職路線：獵人 → 神弓'}</div></button>`).join('')}</div>
+    <div class="cards">${HEROES.map(id => `<button class="card hero" data-id="${id}"><img class="pt" data-pid="${id}" src="${inkPortrait(id, 80, true)}" alt=""><div class="ct">${mercName(id)}</div><div class="cd">${M(id).sex === 'F' || /明花/.test(mercName(id)) ? '轉職路線：大商人 → 砲手' : '轉職路線：獵人 → 神弓'}</div></button>`).join('')}</div>
     <p class="muted">WASD / 方向鍵移動 ・ 手機拖動畫面 ・ P 暫停<br>資料來源：巨商全能百科（非官方同人作品）</p></div>`);
   overlay.querySelectorAll('.card').forEach(b => b.onclick = () => {
     save = migrate({ v: 2, nextUid: 1, roster: [], party: [], silver: 500, items: {}, cleared: 0, runs: 0 });
@@ -42,29 +45,35 @@ export function applyRunResult(g, win) {
   gain(heroRec(), g.exp);
   for (const uid of save.party) { const r = save.roster.find(x => x.uid === uid); if (r) gain(r, g.fielded.includes(uid) ? g.exp : g.exp * 0.5); }
   let silver = g.silver;
-  if (win) silver += Math.round(100 * Math.pow(2, g.zoneIdx));
+  const storyAdvanced = win && g.chapter?.i === save.storyCleared;
+  if (storyAdvanced) {
+    save.storyCleared++;
+    silver += g.chapter.reward;
+  } else if (win && !g.chapter) silver += Math.round(100 * Math.pow(2, g.zoneIdx));
   save.silver += silver;
   // 貨物：贏咗按完好度送到目的地；輸咗退返出發地，再損失一半
   const keep = win ? g.cargoHp : g.cargoHp * 0.5, lost = [];
-  for (const [id, c] of Object.entries(save.cargo)) { const n = Math.floor(c.n * keep); if (n < c.n) lost.push(`${GOODS[id]?.zh || id} ×${c.n - n}`); if (n > 0) c.n = n; else delete save.cargo[id]; }
+  for (const [id, c] of (g.chapter ? [] : Object.entries(save.cargo))) { const n = Math.floor(c.n * keep); if (n < c.n) lost.push(`${GOODS[id]?.zh || id} ×${c.n - n}`); if (n > 0) c.n = n; else delete save.cargo[id]; }
   let arrived = null;
   if (win && g.dest) { save.city = g.dest; if (!save.visited.includes(g.dest)) save.visited.push(g.dest); arrived = g.dest; }
-  save.day++;
+  if (!g.chapter) save.day++;
   for (const [i, n] of Object.entries(g.loot)) save.items[i] = (save.items[i] || 0) + n;
   for (const id of g.tamed) newRec(id, M(id).lv || 1);
   save.runs++; persist();
-  return { silver, levelUps, unlocked: arrived ? `抵達 ${arrived}` : null, lost };
+  return { silver, levelUps, storyAdvanced, unlocked: arrived ? `抵達 ${arrived}` : null, lost };
 }
 
 // ---------------- camp ----------------
-let tab = 'go', selUid = 0;
+let tab = 'story', selUid = 0;
 export function openCamp(t) {
   if (t) tab = t;
   const h = heroRec();
   const npc = NPCS.find(n => n.key === tab) || NPCS[0];
   setOverlay(`<div class="panel camp ink"><div class="camphead"><img class="pt sm" data-pid="${h.id}" src="${portrait(h.id, M(h.id))}"><div><b>${mercName(h.id)}</b> Lv ${h.lv}</div><div class="gold">銀兩 ${money(save.silver)}</div><button class="btn small close" id="leaveNpc">離開</button></div>
     <div class="npcline"><b>${npc.name}</b>：「${npc.line}」</div>
-    <div class="tabbody">${({ go: tabGo, mercs: tabMercs, fuse: tabFuse, hire: tabHire, market: tabMarket, store: tabStore })[tab]()}</div></div>`);
+    <nav class="town-nav" aria-label="城鎮功能">
+      ${[['story', '主線任務'], ['go', '商路'], ['hire', '招募'], ['mercs', '隊伍']].map(([key, label]) => `<button class="chip ${tab === key ? 'ok' : ''}" data-act="tab" data-tab="${key}" ${tab === key ? 'aria-current="page"' : ''}>${label}</button>`).join('')}
+    </nav><div class="tabbody">${({ story: tabStory, go: tabGo, mercs: tabMercs, fuse: tabFuse, hire: tabHire, market: tabMarket, store: tabStore })[tab]()}</div></div>`);
   document.getElementById('leaveNpc').onclick = () => setOverlay('');
   bind();
 }
@@ -72,7 +81,12 @@ function bind() {
   overlay.querySelectorAll('[data-act]').forEach(el => el.onclick = e => { e.stopPropagation(); ACT[el.dataset.act](el.dataset); });
 }
 const ACT = {
-  route: d => { const r = ROUTES[+d.r]; startRun(r.zone, otherEnd(r, save.city)); },
+  tab: d => openCamp(d.tab),
+  story: d => {
+    const chapter = CHAPTERS[+d.chapter];
+    if (chapter && chapter.i <= save.storyCleared) startRun(chapter.zoneIdx, null, chapter);
+  },
+  route: d => { const r = routesFrom(save.city).find(route => route.i === +d.r); if (r) startRun(r.zone, otherEnd(r, save.city)); },
   gbuy: d => { const n = +d.n, cost = buyPrice(d.item) * n; if (save.silver < cost) return; const cap = carryCap(partyRecs()) - cargoWeight(save.cargo); if (GOODS[d.item].w * n > cap) return;
     save.silver -= cost; const c = save.cargo[d.item] ||= { n: 0, cost: 0 }; c.cost = (c.cost * c.n + cost) / (c.n + n); c.n += n; persist(); openCamp(); },
   gsell: d => { const c = save.cargo[d.item]; if (!c) return; const n = d.all ? c.n : 1; save.silver += sellPrice2(d.item, save.city, save.day) * n; c.n -= n; if (c.n <= 0) delete save.cargo[d.item]; persist(); openCamp(); },
@@ -101,7 +115,7 @@ const ACT = {
     takeItems(rc.items);
     const r = newRec(rc.out, 1); r.exp = minExp; refreshLv(r); selUid = r.uid; tab = 'mercs'; persist(); openCamp();
   },
-  hire: d => { const c = hireCost(d.id); if (save.silver < c) return; save.silver -= c; const r = newRec(d.id, M(d.id).lv || 1); if (save.party.length < partySize(heroRec().lv)) save.party.push(r.uid); persist(); openCamp(); },
+  hire: d => { if (!HIRABLE.includes(d.id) || heroRec().lv < hireLevel(d.id)) return; const c = hireCost(d.id); if (save.silver < c) return; save.silver -= c; const r = newRec(d.id, M(d.id).lv || 1); if (save.party.length < partySize(heroRec().lv)) save.party.push(r.uid); persist(); openCamp(); },
   dismiss: d => { const r = save.roster.find(x => x.uid === +d.uid); if (!r || r.uid === 0 || !confirm(`解僱 ${mercName(r.id)}？`)) return;
     for (const it of Object.values(r.equip)) save.items[it] = (save.items[it] || 0) + 1;
     save.roster.splice(save.roster.indexOf(r), 1); save.party = save.party.filter(u => u !== r.uid); selUid = 0; persist(); openCamp(); },
@@ -137,6 +151,23 @@ function koreaMap() {
     return `<circle cx="${PX(c.lon)}" cy="${PY(c.lat)}" r="${here ? 7 : c.big ? 5 : 4}" fill="${here ? '#ff6040' : v ? '#ffd84a' : '#c8bca0'}" stroke="#1a120a" stroke-width="1.5"/><text x="${PX(c.lon) + 8}" y="${PY(c.lat) + 4}" font-size="12" fill="${here ? '#ff9070' : '#f2ead8'}" font-weight="${here ? 700 : 400}">${n}</text>`; }).join('');
   return `<svg class="kmap" viewBox="0 0 450 700"><polygon points="${COAST.map(([lo, la]) => `${PX(lo)},${PY(la)}`).join(' ')}" fill="#4a6a3a" stroke="#2a3a20" stroke-width="2"/><ellipse cx="${PX(126.55)}" cy="${PY(33.38)}" rx="26" ry="12" fill="#4a6a3a" stroke="#2a3a20" stroke-width="2"/>${lines}${dots}</svg>`;
 }
+function tabStory() {
+  const current = CHAPTERS[save.storyCleared];
+  const history = CHAPTERS.slice(0, save.storyCleared).map(ch => `<li>
+    <span>第 ${ch.i + 1} 章 ・ ${ch.location} ・ ${ch.title}</span>
+    <button class="chip" data-act="story" data-chapter="${ch.i}">重玩</button>
+  </li>`).join('');
+  const next = current ? `<article class="chapter">
+    <div class="chapter-place">第 ${current.i + 1} 章 ・ ${current.location}</div>
+    <h2>${current.title}</h2>
+    <p>${current.briefing}</p>
+    <p><b>任務</b>　生存 ${fmtTime(current.seconds)}，${current.objective}</p>
+    <p class="muted">首通獎勵 ${money(current.reward)} 兩</p>
+    <button class="btn" data-act="story" data-chapter="${current.i}">出發去${current.location}</button>
+  </article>` : `<article class="chapter"><h2>失蹤商隊・全章完成</h2><p>${CHAPTERS.at(-1).result}</p></article>`;
+  return `${next}${history ? `<h3>已完成章節</h3><ol class="chapter-history">${history}</ol>` : ''}`;
+}
+
 function tabGo() {
   const h = heroRec(), size = partySize(h.lv), cur = save.city;
   const routes = routesFrom(cur).map(r => { const z = GS.zones[r.zone], to = otherEnd(r, cur);
@@ -150,7 +181,7 @@ function tabGo() {
   return `<div class="gogrid"><div>${koreaMap()}<p class="muted small">城市位置按現實地理；商路經邊個野外係遊戲安排。</p></div><div>
     <h3>由 ${esc(cur)} 出發</h3><div class="zones one">${routes}</div>
     <h3>貨物（${wt}/${cap}）</h3><p>${cargo}</p><p class="muted small">載重 = 主角同出戰名單傭兵嘅載重相加（挑夫特別多）。戰鬥中主角每次受傷，貨物都會損壞；輸咗退返出發地，再損失一半貨物。</p>
-    <h3>出戰名單（${save.party.length}/${size}）</h3><p class="muted small">開局只帶第一位，其餘要喺戰鬥升級時招募上場。</p><div class="picks">${roster}</div></div></div>`;
+    <h3>出戰名單（${save.party.length}/${size}）</h3><p class="muted small">首四位戰鬥傭兵開局上場，另外最多七位後援。</p><div class="picks">${roster}</div></div></div>`;
 }
 
 function tabMercs() {
@@ -193,12 +224,12 @@ function tabFuse() {
   }).join('');
 }
 
+const hireLevel = id => Math.ceil((M(id).lv || 1) / 2);
 function tabHire() {
   const lv = heroRec().lv;
-  return `<p class="muted">朝鮮訓練所。主角等級要夠先招募到（需要等級 = 傭兵等級一半）。招募後傭兵由佢嘅原始等級開始。</p><div class="mercgrid">` + HIRABLE.map(id => {
-    const m = M(id), need = Math.ceil((m.lv || 1) / 2), c = hireCost(id), ok = lv >= need && save.silver >= c;
-    const st = combatStats({ id, lv: m.lv || 1, equip: {} });
-    return `<div class="unit"><img class="pt" data-pid="${id}" src="${portrait(id, m)}"><div class="un">${esc(m.zh)}</div><div class="ul">Lv ${m.lv}</div><div class="us">${STYLE_NAME[st.style].split('・')[0]}</div><div class="muted small">${esc(m.desc).slice(0, 40)}</div>
+  return `<p class="muted">招募後會自動加入出戰名單（有空位時）。主角等級同銀兩夠就可以招募。</p><div class="mercgrid">` + HIRABLE.map(id => {
+    const m = M(id), need = hireLevel(id), c = hireCost(id), ok = lv >= need && save.silver >= c;
+    return `<div class="unit"><img class="pt" data-pid="${id}" src="${portrait(id, m)}"><div class="un">${esc(m.zh)}</div><div class="ul">Lv ${m.lv}</div><div class="us">${esc(kitOf(id).name)}</div><div class="muted small">${esc(m.desc).slice(0, 40)}</div>
       <button class="btn small" data-act="hire" data-id="${id}" ${ok ? '' : 'disabled'}>${lv < need ? `主角 Lv ${need}` : `${money(c)} 兩`}</button></div>`;
   }).join('') + `</div><p class="muted">怪物傭兵（石爺爺、白虎、九尾狐…）要喺地圖打怪時「收服」。</p>`;
 }

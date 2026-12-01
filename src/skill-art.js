@@ -1,0 +1,189 @@
+// 原創招式筆觸。落點、半徑同方向由戰鬥判定傳入。
+const TAU = Math.PI * 2;
+const FONT = 'bold 15px "Noto Serif TC", serif';
+
+function ring(ctx, x, y, r, col, width = 2, squash = 1) {
+  ctx.strokeStyle = col;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.ellipse(x, y, r, r * squash, 0, 0, TAU);
+  ctx.stroke();
+}
+
+function energy(ctx, color, core, width) {
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.strokeStyle = core;
+  ctx.lineWidth = Math.max(1, width * 0.28);
+  ctx.stroke();
+}
+
+function paintFireDance(ctx, f, time) {
+  const { x, y, r } = f;
+  ctx.save(); ctx.translate(x, y);
+  ctx.globalAlpha = Math.min(1, f.life / 0.35);
+  ctx.fillStyle = '#a6432520';
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+  ring(ctx, 0, 0, r, '#a9432890');
+  for (let i = 0; i < 6; i++) {
+    const a = time * 3.6 + i * TAU / 6;
+    const stretch = i % 2 ? 0.52 : 0.79;
+    const px = Math.cos(a) * r * stretch, py = Math.sin(a) * r * stretch;
+    ctx.beginPath();
+    ctx.ellipse(0, -8, r * stretch, r * stretch, 0, a - 0.57, a);
+    energy(ctx, '#bf422c', '#ffb75e', 7);
+    const fire = ctx.createRadialGradient(px, py - 9, 2, px, py - 8, 17);
+    fire.addColorStop(0, '#fff4bf'); fire.addColorStop(0.37, '#ffa452'); fire.addColorStop(0.72, '#c9422e'); fire.addColorStop(1, '#c9422e00');
+    ctx.fillStyle = fire;
+    ctx.beginPath(); ctx.arc(px, py - 8, 17, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawSkillField(ctx, f, time) {
+  if (f.kind === 'fireDance') { paintFireDance(ctx, f, time); return true; }
+  if (f.kind !== 'gate' && f.kind !== 'ambush') return false;
+  const gate = f.kind === 'gate';
+  const { x, y, r } = f;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = Math.min(1, f.life / 0.45);
+  const wash = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  wash.addColorStop(0, gate ? '#f4bd5550' : '#e2774a45');
+  wash.addColorStop(1, gate ? '#88572930' : '#a03e2723');
+  ctx.fillStyle = wash;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+  ring(ctx, 0, 0, r, gate ? '#915b2cba' : '#a44937a0');
+  ring(ctx, 0, 0, r * 0.84, gate ? '#fff4b3' : '#f2b178', 1.4, 0.65);
+  if (gate) {
+    const doors = '休生傷杜景死驚開';
+    ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let i = 0; i < doors.length; i++) {
+      const a = i * TAU / doors.length;
+      const px = Math.cos(a) * r * 0.82, py = Math.sin(a) * r * 0.69;
+      ctx.fillStyle = '#83452d';
+      ctx.fillRect(px - 11, py - 14, 22, 27);
+      ctx.strokeStyle = '#ffe296'; ctx.lineWidth = 1.4;
+      ctx.strokeRect(px - 9, py - 12, 18, 23);
+      ctx.fillStyle = '#fff0be'; ctx.fillText(doors[i], px, py);
+    }
+  } else {
+    // 陷阱箭羽落入同一個範圍，循環時間同傷害脈衝接近。
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8 + time * 0.3;
+      const phase = (time * 2.5 + i / 8) % 1;
+      const px = Math.cos(a) * r * 0.67, py = Math.sin(a) * r * 0.66;
+      ctx.save();
+      ctx.globalAlpha *= Math.sin(phase * Math.PI);
+      ctx.beginPath(); ctx.moveTo(px - 13, py - 73 + phase * 65); ctx.lineTo(px + 2, py - 14 + phase * 16);
+      energy(ctx, '#c45038', '#fff0b6', 3.5);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+  return true;
+}
+
+function paintLightning(ctx, f, p) {
+  const { r } = f;
+  ring(ctx, 0, 0, r * (0.45 + p * 0.55), '#6660a7', 3);
+  const reach = (0.63 + p * 0.37) * r;
+  ctx.globalAlpha *= 0.95;
+  for (let i = 0; i < 8; i++) {
+    ctx.save();
+    ctx.rotate(i * TAU / 8 + 0.12);
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(reach * 0.28, -9); ctx.lineTo(reach * 0.41, 10);
+    ctx.lineTo(reach * 0.66, -5); ctx.lineTo(reach, 0);
+    ctx.moveTo(reach * 0.41, 10); ctx.lineTo(reach * 0.61, 17); ctx.lineTo(reach * 0.75, 16);
+    energy(ctx, '#6553a9', '#f8eeff', 5);
+    ctx.restore();
+  }
+  ring(ctx, 0, 0, 7 + p * 16, f.col, 5);
+  if (p < 0.56) {
+    ctx.beginPath();
+    ctx.moveTo(23, -r * 1.85); ctx.lineTo(-9, -r * 1.28); ctx.lineTo(15, -r * 0.79);
+    ctx.lineTo(-13, -r * 0.35); ctx.lineTo(0, 0);
+    energy(ctx, '#6859ae', '#fff6ff', 8 * (1 - p));
+  }
+}
+
+function paintAirburst(ctx, f, p) {
+  const y = -24 - (1 - Math.min(1, p * 3)) * 90;
+  for (let i = -1; i <= 1; i++) {
+    const x = i * f.r * 0.6;
+    ctx.beginPath(); ctx.moveTo(x - 12, y - 35); ctx.lineTo(x, y);
+    energy(ctx, '#a14830', '#ffdf91', 5);
+    if (p >= 0.28) ring(ctx, x, y, 4 + p * 19, '#d46f3d', 2);
+  }
+}
+
+function paintDirectional(ctx, f, p) {
+  ctx.rotate(f.a);
+  if (f.k === 'nunchaku') {
+    for (const [r, offset] of [[f.r, 0], [f.r * 0.73, -0.25]]) {
+      ctx.beginPath(); ctx.arc(0, 0, r, -f.w + p * 0.5 + offset, f.w + offset);
+      energy(ctx, '#ae5130', '#ffe9ac', 7);
+    }
+    return;
+  }
+  const thrust = f.k === 'thrust';
+  const end = f.len * (0.75 + Math.min(1, p * 3) * 0.25);
+  const tip = thrust ? 20 : 54;
+  const width = f.w * (thrust ? 0.44 : 0.7);
+  ctx.beginPath(); ctx.moveTo(1, 0); ctx.quadraticCurveTo(end * 0.55, -width, end, 0);
+  ctx.quadraticCurveTo(end * 0.55, width, 1, 0); ctx.closePath();
+  ctx.fillStyle = thrust ? '#f8dfb7' : '#fff0bc'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(end - tip, -width); ctx.lineTo(end, 0); ctx.lineTo(end - tip, width);
+  energy(ctx, thrust ? '#a56443' : '#bd6e28', '#fff7dd', thrust ? 4 : 7);
+  if (!thrust) {
+    ctx.beginPath();
+    ctx.moveTo(end * 0.07, 0); ctx.bezierCurveTo(end * 0.27, -width * 1.8, end * 0.43, width * 1.6, end * 0.7, 0);
+    energy(ctx, '#d78738', '#ffe489', 4);
+  }
+}
+
+const CENTERED = {
+  nunchaku: paintDirectional,
+  thrust: paintDirectional,
+  qiArrow: paintDirectional,
+  radialThunder: paintLightning,
+  airburst: paintAirburst,
+  thunderSeal(ctx, f, p) {
+    ring(ctx, 0, 0, f.r, '#6a60ad', 2);
+    ring(ctx, 0, 0, f.r * (0.68 - p * 0.36), '#e8dcff', 3);
+  },
+  gunshot(ctx, f, p) {
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(f.x2 - f.x, f.y2 - f.y);
+    energy(ctx, '#a45b37', '#ffeabc', 5);
+    ctx.rotate(f.a);
+    ctx.fillStyle = '#ffda89';
+    ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(8, -8); ctx.lineTo(5, -2);
+    ctx.lineTo(28 * (1 - p), 0); ctx.lineTo(6, 3); ctx.lineTo(9, 8); ctx.closePath(); ctx.fill();
+  },
+};
+
+export function drawSkillFx(ctx, f, p) {
+  const paint = CENTERED[f.k];
+  if (!paint && f.k !== 'aim') return false;
+  ctx.save();
+  if (f.k === 'aim') {
+    const { u, target } = f;
+    if (!u.down && !target.dead) {
+      ctx.globalAlpha = 0.7;
+      ctx.strokeStyle = '#a24c37'; ctx.lineWidth = 1.3; ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.moveTo(u.x, u.y - 27); ctx.lineTo(target.x, target.y - target.r); ctx.stroke();
+      ctx.setLineDash([]);
+      ring(ctx, target.x, target.y - target.r, 9 + (1 - p) * 9, '#fff3c4', 2);
+    }
+  } else {
+    ctx.globalAlpha = 1 - p * 0.9;
+    ctx.translate(f.x, f.y);
+    paint(ctx, f, p);
+  }
+  ctx.restore();
+  return true;
+}

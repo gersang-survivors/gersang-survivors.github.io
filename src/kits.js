@@ -7,10 +7,15 @@ const lvM = L => 1 + 0.3 * (L - 1);
 
 // ---------- 共用動作 ----------
 export function shoot(A, u, t, o = {}) {
-  const n = o.n || 1, sp = o.spread ?? 0.14, base = o.a ?? ang(u, t);
+  const dx = t.x - u.x, dy = t.y - u.y;
+  const y = u.y - (o.h ?? 22);
+  const n = o.n || 1, sp = o.spread ?? 0.14;
+  const base = o.a ?? Math.atan2(t.y - (t.r ?? 14) - y, dx);
+  if (!u.reserve && Math.abs(dx) > 1) u.face = Math.sign(dx);
+  if (!u.reserve && Math.hypot(dx, dy) > 1) u.lunge = Math.max(u.lunge, 0.14);
   for (let i = 0; i < n; i++) {
     const a = base + (i - (n - 1) / 2) * sp + (o.inacc ? (Math.random() - 0.5) * o.inacc : 0), v = o.spd || 560;
-    A.proj({ x: u.x, y: u.y - (o.h ?? 22), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: o.life || 0.9, kind: o.kind || 'arrow', col: o.col, dmg: A.dmg(u, o.m || 1), pierce: o.pierce || 1,
+    A.proj({ x: u.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: o.life || 0.9, kind: o.kind || 'arrow', col: o.col, dmg: A.dmg(u, o.m || 1), pierce: o.pierce || 1,
       splash: o.splash, knock: o.knock || 3, homing: o.homing, chain: o.chain, slowT: o.slowT, stopT: o.stopT, burn: o.burn, src: u, w: o.w });
   }
 }
@@ -19,10 +24,10 @@ export function strike(A, u, x, y, r, m, o = {}) {
   for (const e of A.inR(x, y, r)) { A.hit(e, A.dmg(u, m), e.x - x, e.y - y, o.knock ?? 6, u); if (o.stopT) e.stop = Math.max(e.stop, o.stopT); if (o.slowT) e.slow = Math.max(e.slow, o.slowT); if (o.burn) e.burn = Math.max(e.burn, o.burn); }
   if (o.shake) A.shake(o.shake);
 }
-export function field(A, u, x, y, r, life, m, o = {}) { A.field({ x, y, r, life, dps: A.dmg(u, m), kind: o.kind || 'fire', col: o.col, slow: o.slow, stop: o.stop, pull: o.pull, follow: o.follow, src: u, tick: 0 }); }
+export function field(A, u, x, y, r, life, m, o = {}) { A.field({ x, y, r, life, dps: A.dmg(u, m), kind: o.kind || 'fire', col: o.col, slow: o.slow, stop: o.stop, pull: o.pull, follow: o.follow, atkSlow: o.atkSlow, pulse: o.pulse, src: u, tick: o.pulse || 0 }); }
 export function arc(A, u, t, r, w, m, o = {}) {
   const a = ang(u, t); u.face = Math.cos(a) < 0 ? -1 : 1; u.lunge = 0.18;
-  A.fx({ k: 'slash', x: u.x, y: u.y - 16, a, r, w, col: o.col || '#ffe0a0', life: 0.25 });
+  A.fx({ k: o.fx || 'slash', x: u.x, y: u.y - 16, a, r, w, col: o.col || '#ffe0a0', life: 0.25 });
   for (const e of A.inR(u.x, u.y, r + 10)) { let d = Math.atan2(e.y - u.y, e.x - u.x) - a; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < w) A.hit(e, A.dmg(u, m), e.x - u.x, e.y - u.y, o.knock ?? 8, u); }
 }
 export function spin(A, u, r, m, o = {}) {
@@ -30,7 +35,8 @@ export function spin(A, u, r, m, o = {}) {
   for (const e of A.inR(u.x, u.y, r)) A.hit(e, A.dmg(u, m), e.x - u.x, e.y - u.y, o.knock ?? 10, u);
 }
 export function beam(A, u, a, len, w, m, o = {}) {
-  A.fx({ k: 'beam', x: u.x, y: u.y - 20, a, len, w, col: o.col || '#ffe8b0', life: 0.35 });
+  A.fx({ k: o.fx || 'beam', x: u.x, y: u.y - 20, a, len, w, col: o.col || '#ffe8b0', life: 0.35 });
+  if (!u.reserve && o.fx === 'thrust') { u.face = Math.cos(a) < 0 ? -1 : 1; u.lunge = 0.18; }
   const cx = Math.cos(a), cy = Math.sin(a);
   for (const e of A.all()) { const dx = e.x - u.x, dy = e.y - u.y, along = dx * cx + dy * cy, perp = Math.abs(-dx * cy + dy * cx); if (along > 0 && along < len && perp < w + e.r) { A.hit(e, A.dmg(u, m), cx, cy, o.knock ?? 4, u); if (o.stopT) e.stop = Math.max(e.stop, o.stopT); if (o.slowT) e.slow = Math.max(e.slow, o.slowT); } }
 }
@@ -48,20 +54,56 @@ const K = {};
 const def = (ids, k) => { for (const id of ids.split(' ')) K[id] = k; };
 
 // ===== 主角 =====
-def('guC00', { move: 'hero', name: '擲銅錢', acts: [[L => 0.75 - L * 0.05, (A, u, L) => { const t = A.near(u.x, u.y, 300); if (!t) return false; shoot(A, u, t, { kind: 'coin', n: L >= 3 ? 2 : 1, spread: 0.2, spd: 480, m: 1, pierce: L >= 5 ? 3 : 1 }); }]] });
-def('guC01', { move: 'hero', name: '擲銅錢・大撿錢範圍', magnet: 0.6, acts: [[L => 0.8 - L * 0.05, (A, u, L) => { const t = A.near(u.x, u.y, 300); if (!t) return false; shoot(A, u, t, { kind: 'coin', n: 1 + Math.floor(L / 2), spread: 0.25, spd: 460 }); }]] });
+def('guC00', { move: 'hero', name: '投石索', acts: [[L => 0.75 - L * 0.05, (A, u, L) => {
+  const t = A.near(u.x, u.y, 300); if (!t) return false;
+  shoot(A, u, t, { kind: 'sling', n: L >= 3 ? 2 : 1, spread: 0.13, spd: 540, pierce: L >= 5 ? 2 : 1 });
+}]] });
+def('guC01', { move: 'hero', name: '雙截棍', magnet: 0.6, acts: [[L => 0.64 - L * 0.04, (A, u, L) => {
+  const r = 74 + L * 6, t = A.near(u.x, u.y, r); if (!t) return false;
+  arc(A, u, t, r, 1.15, 1.35, { fx: 'nunchaku', col: '#ffd48a', knock: 12 });
+}]] });
 def('guC02', { move: 'hero', name: '陷阱・連射', acts: [
-  [L => 0.5, (A, u, L) => { const t = A.near(u.x, u.y, 320); if (!t) return false; shoot(A, u, t, { n: L >= 4 ? 3 : 2, spread: 0.08 }); }],
+  [L => 0.5, (A, u, L) => { const t = A.near(u.x, u.y, 320); if (!t) return false; shoot(A, u, t, { n: L >= 4 ? 3 : 2, spread: 0.045 }); }],
   [L => 4.5 - L * 0.4, (A, u, L) => { field(A, u, u.x, u.y, 50 + L * 6, 6, 0.8, { kind: 'trap', col: '#d8b060', stop: 1.2 }); }]] });
 def('guC03', { move: 'hero', name: '八門金鎖', acts: [
   [L => 0.8, (A, u, L) => { const t = A.near(u.x, u.y, 300); if (!t) return false; shoot(A, u, t, { kind: 'coin', n: 2, spread: 0.2 }); }],
-  [L => 9 - L * 0.8, (A, u, L) => { field(A, u, u.x, u.y, 150 + L * 15, 5, 0.3, { kind: 'gate', col: '#ffd36a', slow: 1, follow: 'hero' }); A.text(u, '八門金鎖'); }]] });
+  [L => 9 - L * 0.8, (A, u, L) => {
+    const t = dense(A, u, 300); if (!t) return false;
+    field(A, u, t.x, t.y, 115 + L * 12, 5, 0.7, { kind: 'gate', col: '#ffd36a', slow: 1, atkSlow: 1.4 });
+    A.text(u, '八門金鎖');
+  }]] });
 def('guB10', { move: 'hero', name: '設伏・連射', acts: [
-  [L => 0.35, (A, u, L) => { const t = A.near(u.x, u.y, 360); if (!t) return false; shoot(A, u, t, { n: 2 + (L >= 3), spread: 0.06, spd: 650, pierce: 2 }); }],
-  [L => 4, (A, u, L) => { for (let i = 0; i < 2 + Math.floor(L / 2); i++) { const a = Math.random() * TAU; field(A, u, u.x + Math.cos(a) * 120, u.y + Math.sin(a) * 90, 60, 7, 1, { kind: 'trap', col: '#d8b060', stop: 1.5 }); } }]] });
-def('guB11', { move: 'hero', name: '瞄準射擊・失明', acts: [
-  [L => 1.6 - L * 0.1, (A, u, L) => { const t = A.strongest(u.x, u.y, 420); if (!t) return false; shoot(A, u, t, { kind: 'bullet', spd: 900, m: 4, pierce: 3, knock: 14 }); A.fx({ k: 'muzzle', x: u.x, y: u.y - 22, life: 0.1 }); }],
-  [L => 7, (A, u, L) => { const t = dense(A, u, 300); if (!t) return false; strike(A, u, t.x, t.y, 110, 0.5, { fx: 'smoke', col: '#3a3330', stopT: 1.2 + L * 0.2 }); A.text(u, '失明'); }]] });
+  [L => 0.35, (A, u, L) => { const t = A.near(u.x, u.y, 360); if (!t) return false; shoot(A, u, t, { n: 2 + (L >= 3), spread: 0.045, spd: 650, pierce: 2, col: '#ffad65' }); }],
+  [L => 4, (A, u, L) => {
+    const t = dense(A, u, 400); if (!t) return false;
+    field(A, u, t.x, t.y, 74 + L * 8, 6, 1, { kind: 'ambush', slow: 1 });
+    A.text(u, '設伏');
+  }]] });
+def('guB11', { move: 'hero', name: '瞄準射擊・勝利的信物・失明', acts: [
+  [L => 1.6 - L * 0.1, (A, u, L) => {
+    const t = A.strongest(u.x, u.y, 420); if (!t) return false;
+    const delay = 0.22;
+    A.fx({ k: 'aim', u, target: t, life: delay });
+    A.later(delay, () => {
+      if (u.down || u.id !== 'guB11' || t.dead || t.charm > 0 || Math.hypot(t.x - u.x, t.y - u.y) > 460) return;
+      const a = Math.atan2(t.y - t.r - (u.y - 27), t.x - u.x);
+      u.face = t.x < u.x ? -1 : 1;
+      u.lunge = 0.18;
+      A.fx({ k: 'gunshot', x: u.x, y: u.y - 27, x2: t.x, y2: t.y - t.r, a, life: 0.25 });
+      A.hit(t, A.dmg(u, 4), Math.cos(a), Math.sin(a), 14, u);
+    });
+  }],
+  [L => 7, (A, u, L) => {
+    const t = A.strongest(u.x, u.y, 360); if (!t) return false;
+    t.blind = 2 + L * 0.25;
+    A.fx({ k: 'smoke', x: t.x, y: t.y, r: 45, life: 0.65 });
+    A.text(u, '失明');
+  }],
+  [L => 8, (A, u, L) => {
+    const t = A.strongest(u.x, u.y, 420); if (!t) return false;
+    t.mark = 3 + L * 0.3;
+    A.text(u, '勝利的信物');
+  }]] });
 
 // ===== 朝鮮傭兵 =====
 def('guU00', { move: 'follow', name: '挑夫', porter: 1, hpM: 1.5, acts: [] });
@@ -71,10 +113,10 @@ def('guU86', { move: 'melee', name: '迴身斬', hpM: 1.4, acts: [[L => 1.0 - L 
 def('guU05', { move: 'orbit', orbitR: 120, orbitSpd: 1.6, name: '騎射繞圈', acts: [[L => 0.7 - L * 0.05, (A, u, L) => { const t = A.near(u.x, u.y, 320); if (!t) return false; shoot(A, u, t, { n: 1 + (L >= 3) + (L >= 5), spread: 0.12 }); }]] });
 def('guU03', { move: 'follow', name: '回血', acts: [[L => 4.2 - L * 0.4, (A, u, L) => { A.heal(0.05 + L * 0.015, u); A.cargoHeal(0.01 * L); }]] });
 def('guU08', { move: 'follow', name: '麻痺術', acts: [[L => 3.6 - L * 0.3, (A, u, L) => { const t = dense(A, u, 300); if (!t) return false; strike(A, u, t.x, t.y, 60 + L * 8, 0.4, { fx: 'para', col: '#c8d8ff', stopT: 1, knock: 0 }); }]] });
-def('guU01', { move: 'front', name: '擋怪', taunt: 150, hpM: 3, dr: 0.3, acts: [[L => 1.1, (A, u, L) => { const t = A.near(u.x, u.y, 70); if (!t) return false; arc(A, u, t, 62, 0.5, 0.8, { knock: 14 }); }]] });
+def('guU01', { move: 'front', name: '擋怪', taunt: 150, hpM: 3, dr: 0.3, acts: [[L => 1.1, (A, u, L) => { const t = A.near(u.x, u.y, 70); if (!t) return false; beam(A, u, ang(u, t), 82, 10, 0.8, { fx: 'thrust', knock: 14 }); }]] });
 def('guU30', { move: 'follow', name: '射箭・氣功神砲', acts: [
   [L => 0.7, (A, u, L) => { const t = A.near(u.x, u.y, 340); if (!t) return false; shoot(A, u, t, { n: 2, spread: 0.08 }); }],
-  [L => 7 - L * 0.6, (A, u, L) => { const t = A.near(u.x, u.y, 500); if (!t) return false; beam(A, u, ang(u, t), 900, 16 + L * 3, 4, { col: '#ffd36a' }); A.text(u, '氣功神砲'); }]] });
+  [L => 7 - L * 0.6, (A, u, L) => { const t = A.near(u.x, u.y, 500); if (!t) return false; u.face = t.x < u.x ? -1 : 1; u.lunge = 0.24; beam(A, u, ang(u, t), 900, 16 + L * 3, 4, { fx: 'qiArrow', col: '#ffd36a' }); A.text(u, '氣功神砲'); }]] });
 def('guU95', { move: 'follow', name: '飛針・滿天花雨', acts: [
   [L => 0.8, (A, u, L) => { const t = A.near(u.x, u.y, 280); if (!t) return false; shoot(A, u, t, { kind: 'needle', n: 4, spread: 0.14, spd: 540, m: 0.5, life: 0.6 }); }],
   [L => 6 - L * 0.5, (A, u, L) => { for (let i = 0; i < 6 + L * 2; i++) A.later(i * 0.06, () => { const x = A.hero.x + (Math.random() - 0.5) * 520, y = A.hero.y + (Math.random() - 0.5) * 380; A.fx({ k: 'needlerain', x, y, life: 0.3 }); strike(A, u, x, y, 40, 0.9, { fx: 'none', knock: 0 }); }); A.text(u, '滿天花雨'); }]] });
@@ -89,11 +131,41 @@ def('guU36', { move: 'follow', name: '捕縛術', acts: [
   [L => 1.2, (A, u, L) => { const t = A.near(u.x, u.y, 260); if (!t) return false; shoot(A, u, t, { kind: 'orb', col: '#9bb8ff', m: 0.7, spd: 360 }); }],
   [L => 8 - L * 0.6, (A, u, L) => { const t = dense(A, u, 320); if (!t) return false; strike(A, u, t.x, t.y, 120 + L * 15, 0.5, { fx: 'bind', col: '#ffd36a', stopT: 3, knock: 0 }); A.text(u, '捕縛術'); }]] });
 def('guU33', { move: 'front', name: '擋怪・煉獄術・激勵', taunt: 150, hpM: 2.6, dr: 0.25, acts: [
-  [L => 1.0, (A, u, L) => { const t = A.near(u.x, u.y, 80); if (!t) return false; arc(A, u, t, 72, 0.7, 0.9, { knock: 14 }); }],
+  [L => 1.0, (A, u, L) => { const t = A.near(u.x, u.y, 80); if (!t) return false; beam(A, u, ang(u, t), 94, 13, 0.9, { fx: 'thrust', knock: 14 }); }],
   [L => 7 - L * 0.5, (A, u, L) => { const t = dense(A, u, 340); if (!t) return false; field(A, u, t.x, t.y, 90 + L * 10, 4, 1.1, { kind: 'fire' }); A.text(u, '煉獄術'); }],
   [L => 12, (A, u, L) => { A.buff('taken', 0.15, 6); A.fx({ k: 'ring', x: A.hero.x, y: A.hero.y, r: 120, col: '#ffd36a', life: 0.6 }); A.text(u, '激勵'); }]] });
-def('guU102', { move: 'slow', name: '龜甲車・強羌水越來', hpM: 2.4, dr: 0.4, acts: [[L => 3.2 - L * 0.25, (A, u, L) => { const t = dense(A, u, 520); if (!t) return false; A.lob(u, t.x, t.y, 0.7, () => { strike(A, u, t.x, t.y, 100 + L * 12, 2.6, { fx: 'boom', col: '#ff7a30', burn: 2, shake: 0.12 }); }); }]] });
-def('guU103', { move: 'slow', name: '雷戰車・狂雷', hpM: 1.8, dr: 0.2, acts: [[L => 1.8 - L * 0.12, (A, u, L) => { const t = A.near(u.x, u.y, 420); if (!t) return false; chain(A, u, t, 3 + Math.floor(L / 2), 1.5); }]] });
+function fireDance(A, u, L, upgraded) {
+  const t = dense(A, u, upgraded ? 560 : 520); if (!t) return false;
+  const r = upgraded ? 140 + L * 12 : 100 + L * 10;
+  u.face = t.x < u.x ? -1 : 1;
+  u.lunge = 0.2;
+  field(A, u, t.x, t.y, r, 2.6, upgraded ? 1.75 : 1.28, { kind: 'fireDance', pulse: 0.2 });
+  A.text(u, '強羌水越來');
+}
+function airVolley(A, u) {
+  const t = A.flyer(u.x, u.y, 420); if (!t) return false;
+  const { x, y } = t, r = 65;
+  const damage = A.dmg(u, 0.55);
+  for (let i = 0; i < 4; i++) {
+    A.later(i * 0.18, () => {
+      A.fx({ k: 'airburst', x, y, r, life: 0.32 });
+      for (const e of A.inR(x, y, r)) if (e.mon.move === '空中') A.hit(e, damage, 0, 0, 0, u);
+    });
+  }
+  A.text(u, '空中彈');
+}
+function radialThunder(A, u, L, upgraded) {
+  const t = dense(A, u, upgraded ? 460 : 420); if (!t) return false;
+  const { x, y } = t, r = upgraded ? 122 + L * 8 : 82 + L * 8;
+  u.face = x < u.x ? -1 : 1;
+  A.fx({ k: 'thunderSeal', x, y, r, life: 0.32 });
+  A.later(0.23, () => {
+    strike(A, u, x, y, r, upgraded ? 2 : 1.65, { fx: 'radialThunder', life: 0.46, col: upgraded ? '#9ca8ff' : '#b8c7ff', knock: 2 });
+    A.text(u, upgraded ? '強化狂雷' : '狂雷');
+  });
+}
+def('guU102', { move: 'slow', name: '龜甲車・強羌水越來', hpM: 2.4, dr: 0.4, acts: [[L => 3.2 - L * 0.25, (A, u, L) => fireDance(A, u, L, false)]] });
+def('guU103', { move: 'slow', name: '雷戰車・狂雷', hpM: 1.8, dr: 0.2, acts: [[L => 1.8 - L * 0.12, (A, u, L) => radialThunder(A, u, L, false)]] });
 def('guT1', { move: 'front', name: '鐵壁・沉默', taunt: 170, hpM: 3.5, dr: 0.35, counter: 1, acts: [
   [L => 1.0, (A, u, L) => { const t = A.near(u.x, u.y, 80); if (!t) return false; arc(A, u, t, 72, 0.9, 1.1); }],
   [L => 9 - L * 0.6, (A, u, L) => { u.shield = 2.5 + L * 0.3; A.text(u, '鐵壁'); }],
@@ -137,9 +209,9 @@ def('guT122', { move: 'follow', name: '召喚雷龍', acts: [
   [L => 1.2, (A, u, L) => { const t = A.near(u.x, u.y, 380); if (!t) return false; chain(A, u, t, 2, 1.2); }],
   [L => 14 - L, (A, u, L) => { if (!A.near(u.x, u.y, 500)) return false; A.fx({ k: 'dragonsky', x: A.hero.x, y: A.hero.y, life: 1.4 }); for (let i = 0; i < 14 + L * 3; i++) A.later(0.3 + i * 0.06, () => { const t = A.randomEnemy(520); if (t) bolt(A, u, t.x, t.y, 60, 2.4); }); A.text(u, '召喚雷龍'); A.shake(0.3); }]] });
 def('guT40', { move: 'slow', name: '真強羌水越來・空中彈', hpM: 3, dr: 0.45, acts: [
-  [L => 2.6 - L * 0.2, (A, u, L) => { const t = dense(A, u, 560); if (!t) return false; A.lob(u, t.x, t.y, 0.7, () => strike(A, u, t.x, t.y, 140 + L * 14, 3.2, { fx: 'boom', col: '#ff7a30', burn: 2.5, shake: 0.18 })); }],
-  [L => 1.2, (A, u, L) => { const t = A.flyer(u.x, u.y, 420); if (!t) return false; shoot(A, u, t, { kind: 'bullet', spd: 800, m: 2.2, h: 40 }); }]] });
-def('guT46', { move: 'slow', name: '強化狂雷', hpM: 2.2, dr: 0.25, acts: [[L => 1.4 - L * 0.1, (A, u, L) => { const t = A.near(u.x, u.y, 460); if (!t) return false; chain(A, u, t, 6 + L, 1.6); }]] });
+  [L => 2.6 - L * 0.2, (A, u, L) => fireDance(A, u, L, true)],
+  [L => 2, airVolley]] });
+def('guT46', { move: 'slow', name: '強化狂雷', hpM: 2.2, dr: 0.25, acts: [[L => 1.4 - L * 0.1, (A, u, L) => radialThunder(A, u, L, true)]] });
 def('guT54', { move: 'orbit', orbitR: 150, orbitSpd: 2, name: '雷電矢・召喚弓手', acts: [
   [L => 0.55, (A, u, L) => { const t = A.near(u.x, u.y, 380); if (!t) return false; shoot(A, u, t, { kind: 'thunderarrow', col: '#c8d8ff', n: 2, spread: 0.06, pierce: 99, spd: 760, m: 1.1 }); }],
   [L => 13 - L, (A, u, L) => { A.summon('archer', u, 10); A.summon('archer', u, 10); if (L >= 3) A.summon('horsearcher', u, 10); A.text(u, '召喚弓手'); }]] });

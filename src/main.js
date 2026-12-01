@@ -4,6 +4,8 @@ import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js'
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, drawHalo, glow, inkPortrait } from './ink.js';
 import { kitOf, lvM, SUMMON_LOOK } from './kits.js';
+import { drawSkillField, drawSkillFx } from './skill-art.js';
+import { CHAPTERS } from './story.js';
 const INK = { drawInkGround, drawInkPost, drawSprite, mercLook, inkTheme, inkShadow };
 
 const cv = document.getElementById('game');
@@ -82,7 +84,9 @@ export function enterTownView() {
 }
 const tui = document.getElementById('townui');
 function townUI() {
-  tui.innerHTML = `<button id="tuTalk">對話</button><button id="tuMercs">傭兵</button><button id="tuGo">出征</button>`;
+  tui.innerHTML = `<button id="tuStory" class="primary">主線任務</button><button id="tuHire">招募</button><button id="tuMercs">隊伍</button><button id="tuGo">商路</button><button id="tuTalk">對話</button>`;
+  document.getElementById('tuStory').onclick = () => openCamp('story');
+  document.getElementById('tuHire').onclick = () => openCamp('hire');
   document.getElementById('tuTalk').onclick = () => town.near && openCamp(town.near.key);
   document.getElementById('tuMercs').onclick = () => openCamp('mercs');
   document.getElementById('tuGo').onclick = () => openCamp('go');
@@ -105,9 +109,9 @@ function setKit(u, id) {
   u.timers = u.kit.acts.map(() => 0.5);
 }
 
-export function startRun(zoneIdx, dest) {
+export function startRun(zoneIdx, dest, chapter = null) {
   town.on = false;
-  const zone = GS.zones[zoneIdx];
+  const zone = chapter ? chapter.encounter : GS.zones[zoneIdx];
   const heroRec = save.roster.find(r => r.uid === 0);
   const hero = makeUnit(heroRec, 'hero'); hero.x = hero.y = 0; hero.speed = 150; hero.inv = 0;
   const recs = save.party.map(uid => save.roster.find(r => r.uid === uid)).filter(Boolean);
@@ -116,7 +120,7 @@ export function startRun(zoneIdx, dest) {
   const reserve = fightersFirst.slice(FIELD_MAX, FIELD_MAX + RESERVE_MAX).map(r => makeUnit(r, 'reserve'));
   field.forEach((u, i) => u.slot = i);
   game = {
-    mode: 'play', zoneIdx, zone, theme: inkTheme(zone.zh), t: 0, level: 1, xp: 0, xpNext: 5, pendingLevels: 0, kills: 0,
+    mode: 'play', zoneIdx, zone, chapter, theme: inkTheme(zone.zh, chapter?.terrain), duration: chapter?.seconds ?? RUN_SECONDS, storyPhase: 0, t: 0, level: 1, xp: 0, xpNext: 5, pendingLevels: 0, kills: 0,
     dest, cargoHp: 1, silver: 0, exp: 0, loot: {}, tamed: [], fielded: field.map(u => u.rec.uid),
     form: null, spirit: null, comboT: {}, chests: [], nextElite: 60, regenT: 0, mods: null, buffs: { dmg: [], taken: [] },
     hero, player: hero, field, reserve, temps: [], enemies: [], projs: [], eprojs: [], gems: [], coins: [], fx: [], texts: [], fields: [], hazards: [], later: [], orbiters: [], lobs: [],
@@ -124,7 +128,7 @@ export function startRun(zoneIdx, dest) {
     peddler: null, nextPeddler: 150, won: false, lootMsgT: 0, shake: 0, swapCd: 0, recruited: [],
   };
   game.mods = computeMods();
-  setOverlay(''); banner(zone.zh);
+  setOverlay(''); banner(chapter ? chapter.location + ' ・ ' + chapter.title : zone.zh);
 }
 
 // ---------------- 戰鬥 API（俾 kits.js 用） ----------------
@@ -140,7 +144,7 @@ const A = {
   get hero() { return game.hero; },
   dmg: unitDmg, near, inR,
   all: () => game.enemies.filter(e => !e.dead && e.charm <= 0),
-  proj: o => { if (o.src && o.src.reserve) { o.x = game.hero.x; o.y = game.hero.y - 22; } game.projs.push(Object.assign({ hit: new Set() }, o)); },
+  proj: o => { game.projs.push(Object.assign({ hit: new Set() }, o)); },
   fx: o => game.fx.push(Object.assign({ max: o.life || 0.4 }, o)),
   hit: (e, dmg, kx, ky, kb, src) => hitEnemy(e, dmg, kx, ky, kb, src),
   shake: v => { game.shake = Math.max(game.shake, v); },
@@ -168,6 +172,7 @@ function healUnit(u, v) { if (u.down || u.hp >= u.maxHp) return; u.hp = Math.min
 function hitEnemy(e, dmg, kx = 0, ky = 0, kb = 0, src) {
   if (e.dead) return;
   if (e.brittle > 0) dmg *= 1.5;
+  if (e.mark > 0) dmg *= 1.25;
   e.hp -= dmg; e.flash = 0.1;
   if (kb) { const l = Math.hypot(kx, ky) || 1, f = e.boss ? 0.05 : e.elite ? 0.3 : 1; e.x += kx / l * kb * f; e.y += ky / l * kb * f; }
   if (game.texts.length < 80) game.texts.push({ x: e.x + rand(-8, 8), y: e.y - e.r * 2 - 6, v: Math.round(dmg), life: 0.7, big: dmg > game.hero.base * 3 });
@@ -176,8 +181,9 @@ function hitEnemy(e, dmg, kx = 0, ky = 0, kb = 0, src) {
 function killEnemy(e, src) {
   e.dead = true; game.kills++;
   const mon = e.mon, g = game;
-  g.exp += mon.exp;
-  g.gems.push({ x: e.x, y: e.y, v: e.boss ? 40 : Math.max(1, Math.round(Math.sqrt(mon.exp) / 2)), big: e.boss || mon.exp > 50 });
+  const earnedExp = g.chapter ? Math.min(mon.exp, e.boss ? 130 + g.chapter.i * 125 : 12 + g.chapter.i * 9) : mon.exp;
+  g.exp += earnedExp;
+  g.gems.push({ x: e.x, y: e.y, v: e.boss ? 40 : Math.max(1, Math.round(Math.sqrt(earnedExp) / 2)), big: e.boss || mon.exp > 50 });
   const porters = allUnits().filter(u => u.kit.porter && !u.down).length;
   const coin = Math.round((4 + Math.sqrt(mon.hp) / 1.5) * (1 + 0.2 * porters));
   if (e.boss) for (let i = 0; i < 16; i++) g.coins.push({ x: e.x + rand(-40, 40), y: e.y + rand(-40, 40), v: coin * 4 });
@@ -194,9 +200,17 @@ function killEnemy(e, src) {
 }
 function spawnEnemy(mon, isBoss, final) {
   const p = game.hero, a = rand(0, TAU), R = Math.hypot(W, H) / Z / 2 + 50;
-  const s = enemyStats(mon, isBoss, game.zone), scale = isBoss ? (final ? 1 : 0.6) : 1 + game.t / 60 * 0.1;
+  const s = enemyStats(mon, isBoss, game.zone);
+  let scale = isBoss ? (final ? 1 : 0.6) : 1 + game.t / 60 * 0.1;
+  if (game.chapter) {
+    const i = game.chapter.i;
+    const hpLimit = isBoss ? 520 + i * 500 : 62 + i * 45;
+    s.hp = clamp(s.hp, isBoss ? hpLimit * 0.8 : 18 + i * 18, hpLimit);
+    s.dmg = Math.min(s.dmg, (isBoss ? 20 : 11) + i * 3);
+    scale = 1;
+  }
   const e = { mon, boss: isBoss, final, x: p.x + Math.cos(a) * R, y: p.y + Math.sin(a) * R * 0.8, hp: s.hp * scale, maxHp: s.hp * scale, dmg: s.dmg, speed: s.speed, r: s.r,
-    flash: 0, slow: 0, stop: 0, burn: 0, fear: 0, charm: 0, brittle: 0, silence: 0, thorn: 0, anim: rand(0, 4), face: 1, dead: false, atkCd: 0, special: rand(3, 6) };
+    flash: 0, slow: 0, stop: 0, burn: 0, fear: 0, charm: 0, brittle: 0, blind: 0, mark: 0, atkSlow: 0, silence: 0, thorn: 0, anim: rand(0, 4), face: 1, dead: false, atkCd: 0, special: rand(3, 6) };
   e.look = monLook(mon, false); if (isBoss) e.look = { ...e.look, scale: 1.8, key: e.look.key + 'B' };
   game.enemies.push(e); return e;
 }
@@ -220,6 +234,7 @@ function updateUnit(u, dt) {
     else { const dx = t.x - u.x, dy = t.y - u.y, l = Math.hypot(dx, dy) || 1; u.x += dx / l * Math.min(l, 600 * dt); u.y += dy / l * Math.min(l, 600 * dt); u.face = dx < 0 ? -1 : 1; ds.cd -= dt; if (l < t.r + 16 && ds.cd <= 0) { hitEnemy(t, unitDmg(u, ds.m), dx, dy, 14, u); ds.n--; ds.cd = 0.15; u.x -= dx / l * 24; u.y -= dy / l * 24; } u.anim += dt * 6; return; }
   }
   let tx, ty, spd = 260;
+  const attackFace = u.face;
   const mv = k.move;
   if (mv === 'orbit') { u.ang += dt * (k.orbitSpd || 1.6); const R = k.orbitR || 120; tx = h.x + Math.cos(u.ang) * R; ty = h.y + Math.sin(u.ang) * R * 0.7; spd = 320; }
   else if (mv === 'front') { const t = A.densest(h.x, h.y, 260); const [sx, sy] = slotPos(u.slot); if (t) { const dx = t.x - h.x, dy = t.y - h.y, l = Math.hypot(dx, dy) || 1; tx = h.x + dx / l * 70; ty = h.y + dy / l * 55; } else { tx = h.x + sx; ty = h.y + sy; } spd = 220; }
@@ -231,6 +246,7 @@ function updateUnit(u, dt) {
   u.moving = l > 6;
   if (u.moving) { const s = Math.min(l, spd * dt * (l > 360 ? 3 : 1)); u.x += dx / l * s; u.y += dy / l * s; u.anim += dt * 6; u.dir = dirIndex(dx, dy); if (Math.abs(dx) > 2) u.face = dx < 0 ? -1 : 1; }
   const tgt = near(u.x, u.y, 300); if (tgt && !u.moving) u.face = tgt.x < u.x ? -1 : 1;
+  if (u.lunge) u.face = attackFace;
 }
 function damageUnit(u, dmg) {
   const g = game;
@@ -238,7 +254,7 @@ function damageUnit(u, dmg) {
   if (u.kit.shell && !g.hero.moving) dmg *= 0.1;
   dmg *= (1 - (u.kit.dr || 0)) * g.mods.taken * 100 / (100 + u.ac * 2);
   u.hp -= dmg; u.hurt = 0.15;
-  if (u.role === 'hero') { g.cargoHp = Math.max(0.3, g.cargoHp - dmg / u.maxHp * 0.15); if (u.hp <= 0) endRun(false); return; }
+  if (u.role === 'hero') { if (!g.chapter) g.cargoHp = Math.max(0.3, g.cargoHp - dmg / u.maxHp * 0.15); if (u.hp <= 0) endRun(false); return; }
   if (u.hp <= 0) downUnit(u);
 }
 function downUnit(u) {
@@ -279,15 +295,17 @@ export function update(dt) {
   if (p.moving) { p.dir = dirIndex(mx, my); const s = p.speed * g.mods.move * Math.min(1, ml) / ml; p.x += mx * s * dt; p.y += my * s * dt; p.anim += dt * 6; if (Math.abs(mx) > 0.1) p.face = mx < 0 ? -1 : 1; }
   p.inv = Math.max(0, p.inv - dt);
 
-  const prog = Math.min(1, g.t / RUN_SECONDS), reg = g.zone.reg;
+  const prog = Math.min(1, g.t / g.duration), chapter = g.chapter;
+  if (chapter && g.storyPhase === 0 && prog >= 0.48) { g.storyPhase = 1; banner(chapter.turn); }
+  const reg = chapter ? chapter.waves[g.storyPhase] : g.zone.reg;
   if (!g.finalDone) {
-    g.spawnAcc += dt * (2.2 + g.t / 60 * 0.8);
+    g.spawnAcc += dt * (chapter ? (0.85 + chapter.i * 0.16 + prog * 1.1) : (2.2 + g.t / 60 * 0.8));
     while (g.spawnAcc >= 1 && g.enemies.length < 220) { g.spawnAcc -= 1; const c = prog * (reg.length - 1); spawnEnemy(pickWeighted(reg.map((m, i) => [m, Math.exp(-((i - c) ** 2) / 2) + 0.05])), false, false); }
   }
   const bosses = g.zone.boss;
-  if (!g.midDone && g.t >= MID_BOSS_AT) { g.midDone = true; g.boss = spawnEnemy(bosses[0], true, false); banner(`${bosses[0].zh} 出現！`); }
-  if (!g.finalDone && g.t >= RUN_SECONDS) { g.finalDone = true; const fb = bosses[bosses.length - 1]; g.boss = spawnEnemy(fb, true, true); banner(`首領 ${fb.zh} 出現！`); }
-  if (!g.peddler && g.t >= g.nextPeddler) { const a = rand(0, TAU); g.peddler = { x: p.x + Math.cos(a) * 320, y: p.y + Math.sin(a) * 320, life: 40, anim: 0 }; g.nextPeddler += 150; banner('行商人嚟咗！'); }
+  if (!chapter && !g.midDone && g.t >= MID_BOSS_AT) { g.midDone = true; g.boss = spawnEnemy(bosses[0], true, false); banner(`${bosses[0].zh} 出現！`); }
+  if (!g.finalDone && g.t >= g.duration) { g.finalDone = true; const fb = bosses[bosses.length - 1]; g.boss = spawnEnemy(fb, true, true); banner(`首領 ${fb.zh} 出現！`); }
+  if (!chapter && !g.peddler && g.t >= g.nextPeddler) { const a = rand(0, TAU); g.peddler = { x: p.x + Math.cos(a) * 320, y: p.y + Math.sin(a) * 320, life: 40, anim: 0 }; g.nextPeddler += 150; banner('行商人嚟咗！'); }
   if (g.peddler) { g.peddler.life -= dt; g.peddler.anim += dt; if (g.peddler.life <= 0) g.peddler = null; else if (d2(g.peddler, p) < 34 * 34) openPeddler(); }
 
   g.mods = computeMods();
@@ -309,7 +327,8 @@ export function update(dt) {
   const tanks = g.field.filter(u => u.kit.taunt && !u.down);
   for (const e of g.enemies) {
     if (e.dead) continue;
-    e.flash = Math.max(0, e.flash - dt); e.slow = Math.max(0, e.slow - dt); e.stop = Math.max(0, e.stop - dt); e.fear = Math.max(0, e.fear - dt); e.brittle = Math.max(0, e.brittle - dt); e.silence = Math.max(0, e.silence - dt); e.atkCd -= dt;
+    e.flash = Math.max(0, e.flash - dt); e.slow = Math.max(0, e.slow - dt); e.stop = Math.max(0, e.stop - dt); e.fear = Math.max(0, e.fear - dt); e.brittle = Math.max(0, e.brittle - dt); e.silence = Math.max(0, e.silence - dt); e.atkCd -= dt / (e.atkSlow || 1);
+    e.blind = Math.max(0, e.blind - dt); e.mark = Math.max(0, e.mark - dt);
     if (e.burn > 0) { e.burn -= dt; e.burnT = (e.burnT || 0) - dt; if (e.burnT <= 0) { e.burnT = 0.5; hitEnemy(e, p.base * 0.25 * g.mods.dmg); } }
     if (e.thorn > 0) { e.thorn -= dt; e.thornT = (e.thornT || 0) - dt; if (e.thornT <= 0) { e.thornT = 0.5; hitEnemy(e, e.thornDps * 0.5, 0, 0, 0, e.thornSrc); } }
     if (e.dead) continue;
@@ -321,22 +340,28 @@ export function update(dt) {
     const sp = e.stop > 0 ? 0 : e.speed * (e.slow > 0 ? 0.45 : 1) * (1 - g.mods.slow) * (pulled ? 0.4 : 1);
     if (l > e.r + 14 || e.fear > 0) { e.x += dx / l * sp * dt; e.y += dy / l * sp * dt; e.anim += dt * 5; }
     e.face = dx < 0 ? -1 : 1; e.dir = dirIndex(dx, dy);
-    if (l < e.r + 16 && e.stop <= 0 && e.fear <= 0 && e.atkCd <= 0) { e.atkCd = 0.7; if (tgt === p) { if (p.inv <= 0) { damageUnit(p, e.dmg); p.inv = 0.45; g.fx.push({ k: 'hurt', life: 0.2, max: 0.2 }); if (g.mode !== 'play') return; } } else damageUnit(tgt, e.dmg); }
-    if ((e.boss || e.elite) && e.stop <= 0) { e.special -= dt; if (e.special <= 0) { e.special = e.boss ? 5 : 7; if (e.silence > 0) g.texts.push({ x: e.x, y: e.y - e.r * 3, v: '被沉默', life: 0.8, skill: true }); else bossSpecial(e); } }
+    if (l < e.r + 16 && e.stop <= 0 && e.fear <= 0 && e.atkCd <= 0) { e.atkCd = 0.7; if (tgt === p) { if (p.inv <= 0 && attackLands(e)) { damageUnit(p, e.dmg); p.inv = 0.45; g.fx.push({ k: 'hurt', life: 0.2, max: 0.2 }); if (g.mode !== 'play') return; } } else if (attackLands(e)) damageUnit(tgt, e.dmg); }
+    if ((e.boss || e.elite) && e.stop <= 0) { e.special -= dt / (e.atkSlow || 1); if (e.special <= 0) { e.special = e.boss ? 5 : 7; if (e.silence > 0) g.texts.push({ x: e.x, y: e.y - e.r * 3, v: '被沉默', life: 0.8, skill: true }); else bossSpecial(e); } }
     if (l > 1500 && !e.boss) { const a = rand(0, TAU), R = Math.hypot(W, H) / Z / 2 + 50; e.x = p.x + Math.cos(a) * R; e.y = p.y + Math.sin(a) * R; }
   }
   separate();
-  for (const u of g.field.slice()) { if (u.down) continue; for (const e of g.enemies) if (!e.dead && e.charm <= 0 && e.stop <= 0 && d2(e, u) < (e.r + 14) ** 2 && e.atkCd <= 0) { e.atkCd = 0.8; damageUnit(u, e.dmg * 0.8); if (u.down) break; } }
+  for (const u of g.field.slice()) { if (u.down) continue; for (const e of g.enemies) if (!e.dead && e.charm <= 0 && e.stop <= 0 && d2(e, u) < (e.r + 14) ** 2 && e.atkCd <= 0) { e.atkCd = 0.8; if (attackLands(e)) damageUnit(u, e.dmg * 0.8); if (u.down) break; } }
 
+  for (const e of g.enemies) e.atkSlow = 0;
   for (const f of g.fields) {
     f.life -= dt; f.tick -= dt; if (f.follow === 'hero') { f.x = p.x; f.y = p.y; }
     const es = inR(f.x, f.y, f.r);
     for (const e of es) {
       if (f.slow) e.slow = Math.max(e.slow, 0.3);
+      if (f.atkSlow) e.atkSlow = Math.max(e.atkSlow, f.atkSlow);
       if (f.kind === 'tornado') { const dx = f.x - e.x, dy = f.y - e.y; e.x += (-dy) * dt * 1.2 + dx * dt * 0.3; e.y += dx * dt * 1.2 + dy * dt * 0.3; }
     }
     if (f.kind === 'trap' && es.length && !f.sprung) { f.sprung = true; f.life = Math.min(f.life, 0.5); for (const e of es) { e.stop = Math.max(e.stop, f.stop || 1); hitEnemy(e, f.dps * 2, 0, 0, 0, f.src); } }
-    if (f.tick <= 0) { f.tick = 0.4; if (f.kind !== 'trap') for (const e of es) hitEnemy(e, f.dps * 0.4, 0, 0, 0, f.src); }
+    if (f.tick <= 1e-6 && f.kind !== 'trap') {
+      const pulse = f.pulse || 0.4;
+      f.tick += pulse;
+      for (const e of es) hitEnemy(e, f.dps * pulse, 0, 0, 0, f.src);
+    }
   }
   g.fields = g.fields.filter(f => f.life > 0);
   for (const hz of g.hazards) { hz.life -= dt; if (d2(hz, p) < hz.r * hz.r && p.inv <= 0) { damageUnit(p, hz.dmg); p.inv = 0.5; if (g.mode !== 'play') return; } }
@@ -376,10 +401,11 @@ export function update(dt) {
   for (const u of allUnits()) if (u.hurt) u.hurt = Math.max(0, u.hurt - dt);
   if (g.pendingLevels > 0 && g.mode === 'play') openLevelUp();
 }
+const attackLands = e => e.blind <= 0 || Math.random() < 0.55;
 function bossSpecial(e) {
   const g = game, n = e.boss ? 14 : 8, base = rand(0, TAU);
   g.fx.push({ k: 'ring', x: e.x, y: e.y, r: e.r * 2.5, col: '#e65a3a', life: 0.5, max: 0.5 });
-  for (let i = 0; i < n; i++) { const a = base + i / n * TAU; g.eprojs.push({ x: e.x, y: e.y - e.r, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, life: 3, dmg: e.dmg * 0.8 }); }
+  for (let i = 0; i < n; i++) { if (!attackLands(e)) continue; const a = base + i / n * TAU; g.eprojs.push({ x: e.x, y: e.y - e.r, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, life: 3, dmg: e.dmg * 0.8 }); }
   g.hazards.push({ x: e.x, y: e.y, r: e.boss ? 90 : 60, life: 8, dmg: e.dmg * 0.5 });
 }
 function separate() {
@@ -393,7 +419,7 @@ function separate() {
 }
 function periodic(dt) {
   const g = game, p = g.hero;
-  if (!g.finalDone && g.t >= g.nextElite) {
+  if (!g.chapter && !g.finalDone && g.t >= g.nextElite) {
     g.nextElite += 75; const reg = g.zone.reg, mon = reg[Math.min(reg.length - 1, Math.floor(Math.min(1, g.t / RUN_SECONDS) * reg.length))];
     const e = spawnEnemy(mon, false, false); e.elite = true; e.hp *= 12; e.maxHp *= 12; e.r *= 1.4; e.dmg *= 1.5; e.look = monLook(mon, true);
     banner(`精英 ${mon.zh} 出現！打低有寶箱`);
@@ -499,15 +525,25 @@ export function endRun(win) {
   if (game.mode === 'over') return;
   game.mode = 'over';
   game.fielded = game.fielded.filter(uid => uid >= 0);
+  const chapter = game.chapter;
   const res = applyRunResult(game, win);
+  const next = chapter && CHAPTERS[save.storyCleared];
   const lootList = Object.entries(game.loot).map(([i, n]) => `${itemName(i)} ×${n}`).join('、') || '（冇）';
-  setOverlay(`<div class="panel ink"><h2>${win ? `${game.zone.zh} 平定！` : '撤退'}</h2>
+  setOverlay(`<div class="panel ink"><h2>${win ? (chapter ? `${chapter.title}・完成` : `${game.zone.zh} 平定！`) : '撤退'}</h2>
     <p>存活 ${fmtTime(game.t)} ・ 擊殺 ${game.kills}</p>
-    <p>經驗 <b>${Math.round(game.exp).toLocaleString()}</b> ・ 銀兩 <b class="gold">${res.silver.toLocaleString()} 兩</b>${win ? '（含平定獎勵）' : ''}</p>
+    <p>經驗 <b>${Math.round(game.exp).toLocaleString()}</b> ・ 銀兩 <b class="gold">${res.silver.toLocaleString()} 兩</b>${res.storyAdvanced ? '（含首通獎勵）' : win && !chapter ? '（含平定獎勵）' : ''}</p>
     ${res.levelUps.length ? `<p>${res.levelUps.map(x => `${x.name} Lv ${x.from} → <b>${x.to}</b>`).join('<br>')}</p>` : ''}
     ${game.tamed.length ? `<p class="gold">收服：${game.tamed.map(mercName).join('、')}</p>` : ''}
     ${res.unlocked ? `<p class="gold">${res.unlocked}</p>` : ''}${res.lost.length ? `<p class="bad">貨物損失：${res.lost.join('、')}</p>` : ''}
-    <p class="muted">戰利品：${lootList}</p><button class="btn" id="tocamp">入城</button></div>`);
+    ${win && chapter ? `<p>${chapter.result}</p>${next && res.storyAdvanced ? `<p class="gold">下一站：${next.location}・${next.title}</p>` : ''}` : ''}
+    <p class="muted">戰利品：${lootList}</p>
+    ${chapter ? `<button class="btn" id="storyResult">${win ? '查看主線任務' : '再試一次'}</button>` : ''}
+    <button class="btn ${chapter ? 'small' : ''}" id="tocamp">入城</button></div>`);
+  const storyResult = document.getElementById('storyResult');
+  if (storyResult) storyResult.onclick = () => {
+    if (!win) { startRun(chapter.zoneIdx, null, chapter); return; }
+    game = null; enterTownView(); openCamp('story');
+  };
   document.getElementById('tocamp').onclick = () => { game = null; enterTownView(); };
 }
 
@@ -568,7 +604,7 @@ function draw() {
   for (const lb of g.lobs) { const k = lb.t / lb.T, x = lb.sx + (lb.x - lb.sx) * k, y = lb.sy + (lb.y - lb.sy) * k - Math.sin(k * Math.PI) * (lb.big ? 200 : 120);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, y, lb.big ? 26 : 16, 'rgba(255,150,60,.95)'); ctx.restore();
     ctx.fillStyle = '#17110c'; ctx.beginPath(); ctx.arc(x, y, lb.big ? 9 : 6, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(160,30,20,.5)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.ellipse(lb.x, lb.y, 50, 22, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
-  for (const f of g.fx) drawFx(f, camX, camY, vw, vh);
+  for (const f of g.fx) { if (!Number.isFinite(f.x) || inView(f.x, f.y, f.len || (f.r || 0) + 180)) drawFx(f, camX, camY, vw, vh); }
   ctx.textAlign = 'center'; ctx.lineJoin = 'round';
   for (const t of g.texts) {
     if (!inView(t.x, t.y)) continue;
@@ -597,11 +633,18 @@ function drawEnemy(e) {
   if (e.charm > 0) { ctx.fillStyle = '#e65a8a'; ctx.font = `bold 16px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText('♥', e.x, e.y - e.r * 3); }
   if (e.stop > 0) { ctx.strokeStyle = 'rgba(255,211,106,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(e.x, e.y - 4, e.r + 6, (e.r + 6) * 0.4, 0, 0, TAU); ctx.stroke(); }
   if (e.burn > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y - e.r, e.r * 1.4, 'rgba(255,120,40,.5)'); ctx.restore(); }
+  if (e.mark > 0) {
+    ctx.fillStyle = '#9d4736'; ctx.strokeStyle = '#ffe3a0'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(e.x, e.y - e.r * 2 - 17); ctx.lineTo(e.x + 6, e.y - e.r * 2 - 10);
+    ctx.lineTo(e.x, e.y - e.r * 2 - 3); ctx.lineTo(e.x - 6, e.y - e.r * 2 - 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
   if (e.boss || e.elite) label((e.elite ? '精英 ' : '') + m.zh, e.x, e.y + 20, e.elite ? '#7a4a10' : '#a8261c', 13);
   else if (e.hp < e.maxHp) bar(e.x, e.y + 6, 24, e.hp / e.maxHp, '#a8261c');
 }
 function drawField(f) {
-  const a = Math.min(1, f.life / 0.4), t = game.t;
+  const t = game.t;
+  if (drawSkillField(ctx, f, t)) return;
+  const a = Math.min(1, f.life / 0.4);
   ctx.save(); ctx.globalAlpha = a;
   if (f.kind === 'fire') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y, f.r * 1.1, 'rgba(255,110,40,.55)'); for (let i = 0; i < 6; i++) { const aa = i + t * 2; glow(ctx, f.x + Math.cos(aa) * f.r * 0.5, f.y + Math.sin(aa * 1.3) * f.r * 0.3 - 6, 22, 'rgba(255,190,90,.7)'); } }
   else if (f.kind === 'poison') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y, f.r * 1.1, 'rgba(150,220,80,.4)'); ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = 'rgba(60,90,30,.5)'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (0.4 + i * 0.25), f.r * (0.4 + i * 0.25) * 0.45, t + i, 0, TAU); ctx.stroke(); } }
@@ -610,15 +653,20 @@ function drawField(f) {
     ctx.globalCompositeOperation = 'lighter'; const h = 160;
     for (let k = 0; k < 20; k++) { const yy = -k / 20 * h, w = 10 + k / 20 * 56, a0 = t * 9 + k * 0.55; ctx.beginPath(); ctx.ellipse(f.x, f.y + yy, w, w * 0.28, 0, a0, a0 + 3.4); ctx.strokeStyle = k % 3 === 0 ? '#fff2d0' : '#62f0c8'; ctx.lineWidth = 2.2; ctx.globalAlpha = a * 0.8; ctx.stroke(); }
   }
-  else if (f.kind === 'gate') { ctx.strokeStyle = 'rgba(216,167,58,.6)'; ctx.lineWidth = 2; for (let i = 0; i < 8; i++) { const aa = i / 8 * TAU + t * 0.4; ctx.save(); ctx.translate(f.x + Math.cos(aa) * f.r, f.y + Math.sin(aa) * f.r * 0.45); ctx.strokeRect(-7, -14, 14, 14); ctx.restore(); } ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * 0.45, 0, 0, TAU); ctx.stroke(); }
   else if (f.kind === 'trap') { ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(f.x, f.y, 16, 7, 0, 0, TAU); ctx.stroke(); for (let i = 0; i < 6; i++) { const aa = i / 6 * TAU; ctx.beginPath(); ctx.moveTo(f.x + Math.cos(aa) * 8, f.y + Math.sin(aa) * 3.5); ctx.lineTo(f.x + Math.cos(aa) * 16, f.y + Math.sin(aa) * 7 - 4); ctx.stroke(); } }
   ctx.restore();
 }
 function drawProj(pr) {
   const a = Math.atan2(pr.vy, pr.vx), x = pr.x, y = pr.y;
   switch (pr.kind) {
-    case 'arrow': case 'needle': ctx.strokeStyle = pr.kind === 'arrow' ? '#ffe8b0' : '#e6f4ff'; ctx.lineWidth = pr.kind === 'arrow' ? 2.2 : 1.5; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * (pr.kind === 'arrow' ? 18 : 9), y - Math.sin(a) * (pr.kind === 'arrow' ? 18 : 9)); ctx.lineTo(x, y); ctx.stroke(); if (pr.kind === 'arrow') { ctx.strokeStyle = 'rgba(255,200,120,.3)'; ctx.lineWidth = 6; ctx.stroke(); } break;
+    case 'arrow': case 'needle': ctx.strokeStyle = pr.col || (pr.kind === 'arrow' ? '#ffe8b0' : '#e6f4ff'); ctx.lineWidth = pr.kind === 'arrow' ? 2.2 : 1.5; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * (pr.kind === 'arrow' ? 18 : 9), y - Math.sin(a) * (pr.kind === 'arrow' ? 18 : 9)); ctx.lineTo(x, y); ctx.stroke(); if (pr.kind === 'arrow') { ctx.strokeStyle = 'rgba(255,200,120,.3)'; ctx.lineWidth = 6; ctx.stroke(); } break;
     case 'thunderarrow': ctx.strokeStyle = '#e0e8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 22, y - Math.sin(a) * 22); ctx.lineTo(x, y); ctx.stroke(); glow(ctx, x, y, 14, 'rgba(160,190,255,.9)'); break;
+    case 'sling':
+      ctx.strokeStyle = '#c88746'; ctx.lineWidth = 3; ctx.beginPath();
+      ctx.moveTo(x - Math.cos(a) * 15, y - Math.sin(a) * 15); ctx.lineTo(x, y); ctx.stroke();
+      ctx.fillStyle = '#644337'; ctx.beginPath(); ctx.ellipse(x, y, 6, 4, a, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#e4c092'; ctx.beginPath(); ctx.ellipse(x - 1, y - 1, 2.8, 1.5, a, 0, TAU); ctx.fill();
+      break;
     case 'coin': glow(ctx, x, y, 11, 'rgba(255,210,100,.8)'); ctx.fillStyle = '#ffd36a'; ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill(); break;
     case 'bullet': glow(ctx, x, y, 14, 'rgba(255,170,80,.95)'); break;
     case 'orb': glow(ctx, x, y, 16, pr.col ? pr.col + 'dd' : 'rgba(176,128,255,.9)'); break;
@@ -627,7 +675,8 @@ function drawProj(pr) {
   }
 }
 function drawFx(f, camX, camY, vw, vh) {
-  const k = 1 - f.life / f.max;
+  const k = clamp(1 - f.life / f.max, 0, 1);
+  if (drawSkillFx(ctx, f, k)) return;
   ctx.save();
   switch (f.k) {
     case 'slash': ctx.globalCompositeOperation = 'lighter'; ctx.translate(f.x, f.y); ctx.rotate(f.a); ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
@@ -672,7 +721,7 @@ function panel(x, y, w, h, r = 4, fill = PANEL) { ctx.fillStyle = fill; ctx.stro
 function drawHud() {
   const g = game, p = g.hero; hudRects.length = 0;
   ctx.fillStyle = 'rgba(23,17,12,.6)'; ctx.fillRect(0, 0, W, 6); ctx.fillStyle = '#62f0c8'; ctx.fillRect(0, 0, W * g.xp / g.xpNext, 6);
-  const remain = g.finalDone ? 0 : Math.max(0, RUN_SECONDS - g.t);
+  const remain = g.finalDone ? 0 : Math.max(0, g.duration - g.t);
   const tw = 110; panel(W / 2 - tw / 2, 14, tw, 34);
   ctx.fillStyle = TXT; ctx.font = `bold 20px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(g.finalDone ? '討伐首領' : fmtTime(remain), W / 2, 38);
   const pw = Math.min(250, W / 2 - tw / 2 - 18);
@@ -680,7 +729,8 @@ function drawHud() {
   const bx = 60, bw = pw - 58; ctx.fillStyle = 'rgba(23,17,12,.25)'; ctx.fillRect(bx, 25, bw, 12); ctx.fillStyle = HPC; ctx.fillRect(bx, 25, bw * clamp(p.hp / p.maxHp, 0, 1), 12); ctx.strokeStyle = EDGE; ctx.lineWidth = 1.5; ctx.strokeRect(bx, 25, bw, 12);
   ctx.font = `bold 13px ${FONT_NUM}`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(236,226,203,.9)';
   const lines = [`${g.zone.zh}${g.dest ? ` → ${g.dest}` : ''}`, `銀兩 ${g.silver}`];
-  if (Object.keys(save.cargo).length) lines.push(`貨物 ${Math.round(g.cargoHp * 100)}%`);
+  if (g.chapter && !g.boss) lines.push(g.chapter.objective);
+  if (!g.chapter && Object.keys(save.cargo).length) lines.push(`貨物 ${Math.round(g.cargoHp * 100)}%`);
   if (g.form) lines.push(`陣型 ${FORMS[g.form.i].n} Lv${g.form.lv}`); if (g.spirit != null) lines.push(`精靈 ${SPIRITS[g.spirit].zh}`);
   for (const c of activeCombos()) lines.push(`合擊技 ${c.n}`);
   lines.forEach((s, i) => { ctx.strokeText(s, 12, 66 + i * 17); ctx.fillStyle = TXT; ctx.fillText(s, 12, 66 + i * 17); });
@@ -746,7 +796,7 @@ function frame(now) {
     updateTown(dt, mx, my);
   }
   tui.style.display = !game && town.on && overlay.style.display !== 'flex' ? 'flex' : 'none';
-  const tb = document.getElementById('tuTalk'); if (tb) { tb.disabled = !town.near; tb.textContent = town.near ? `對話：${town.near.name}` : '行近 NPC 對話'; }
+  const tb = document.getElementById('tuTalk'); if (tb) { tb.disabled = !town.near; tb.textContent = '對話'; tb.title = town.near ? town.near.name : '行近 NPC 對話'; }
   if (bannerT > 0) bannerT -= dt;
   draw(); requestAnimationFrame(frame);
 }
