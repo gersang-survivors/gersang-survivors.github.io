@@ -4,6 +4,7 @@ import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js'
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, drawHalo, glow, inkPortrait } from './ink.js';
 import { kitOf, lvM, SUMMON_LOOK } from './kits.js';
+const INK = { drawInkGround, drawInkPost, drawSprite, mercLook, inkTheme, inkShadow };
 
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
@@ -533,7 +534,7 @@ function drawUnitSprite(u, alpha) {
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#1a1612'; ctx.fillRect(0, 0, W, H);
-  if (!game && town.on) { ctx.imageSmoothingEnabled = false; drawTown(ctx, W, H, blit, label, shadow, drawLocal); ctx.imageSmoothingEnabled = true; drawStick(); return; }
+  if (!game && town.on) { drawTown(ctx, W, H, blit, label, shadow, drawLocal, INK); drawStick(); return; }
   if (!game) { drawAttract(); return; }
   const g = game, p = g.hero, vw = W / Z, vh = H / Z;
   const sk = g.shake > 0 ? g.shake * 14 : 0;

@@ -2,7 +2,7 @@
 // 全部係原創造型，用 Canvas 即時畫，再 cache 做 sprite。
 export const TAU = Math.PI * 2;
 const OC = '#17110c', OW = 1.9;
-const RES = 1.5; // sprite cache 解像度倍數
+const RES = 2; // sprite cache 解像度倍數
 
 // ---------- 顏色 ----------
 function hx(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
@@ -38,164 +38,9 @@ function L(ctx, pts, col, w) {
   ctx.strokeStyle = mixH(col, '#e8dcc0', 0.2); ctx.lineWidth = w; ctx.stroke();
 }
 
-// ---------- 人形 ----------
-function headwear(ctx, k, hr, hy, c, acc) {
-  switch (k) {
-    case 'gat': E(ctx, 0, hy - hr * 0.55, hr * 1.9, hr * 0.32, c); RR(ctx, -hr * 0.55, hy - hr * 1.45, hr * 1.1, hr * 0.95, 2, c); L(ctx, [[hr * 0.7, hy], [hr * 0.4, hy + hr * 1.2]], '#3a2a1a', 1); break;
-    case 'helmet': P(ctx, [[-hr * 1.05, hy - hr * 0.15], [hr * 1.05, hy - hr * 0.15], [0, hy - hr * 1.75]], c); E(ctx, 0, hy - hr * 1.75, 2.2, 2.2, acc); break;
-    case 'general': P(ctx, [[-hr * 1.1, hy - hr * 0.1], [hr * 1.1, hy - hr * 0.1], [hr * 0.7, hy - hr * 1.2], [-hr * 0.7, hy - hr * 1.2]], c); L(ctx, [[0, hy - hr * 1.2], [0, hy - hr * 2.1]], acc, 2); E(ctx, 0, hy - hr * 2.2, 3, 4, acc); break;
-    case 'band': RR(ctx, -hr, hy - hr * 0.55, hr * 2, hr * 0.35, 1, c); L(ctx, [[-hr * 0.9, hy - hr * 0.4], [-hr * 1.6, hy + hr * 0.2]], c, 2); break;
-    case 'scholar': RR(ctx, -hr * 0.85, hy - hr * 1.5, hr * 1.7, hr * 0.9, 2, c); RR(ctx, -hr * 1.05, hy - hr * 0.72, hr * 2.1, hr * 0.25, 1, c); break;
-    case 'topknot': E(ctx, 0, hy - hr * 0.6, hr * 0.9, hr * 0.45, c); E(ctx, 0, hy - hr * 1.15, hr * 0.32, hr * 0.32, c); break;
-    case 'hood': P(ctx, [[-hr * 1.1, hy + hr * 0.4], [-hr * 0.9, hy - hr * 1.1], [hr * 0.6, hy - hr * 1.2], [hr * 1.1, hy + hr * 0.3]], c); break;
-    case 'crown': E(ctx, 0, hy - hr * 0.85, hr * 0.75, hr * 0.4, c); P(ctx, [[-hr * 0.7, hy - hr * 0.9], [-hr * 0.35, hy - hr * 1.6], [0, hy - hr * 1.0], [hr * 0.35, hy - hr * 1.6], [hr * 0.7, hy - hr * 0.9]], c); break;
-    case 'jokduri': E(ctx, 0, hy - hr * 0.6, hr * 0.95, hr * 0.45, '#1d1a17'); P(ctx, [[-hr * 0.6, hy - hr * 0.9], [0, hy - hr * 1.7], [hr * 0.6, hy - hr * 0.9]], c); E(ctx, 0, hy - hr * 1.7, 2.4, 2.4, acc); break;
-    case 'bald': break;
-    case 'mask': RR(ctx, -hr * 0.95, hy + hr * 0.05, hr * 1.9, hr * 0.55, 2, c); E(ctx, 0, hy - hr * 0.7, hr, hr * 0.42, '#2a241f'); break;
-    case 'long': P(ctx, [[-hr * 1.0, hy - hr * 0.5], [hr * 1.0, hy - hr * 0.5], [hr * 1.15, hy + hr * 1.6], [-hr * 1.15, hy + hr * 1.6]], c); E(ctx, 0, hy - hr * 0.55, hr * 1.02, hr * 0.6, c); break;
-  }
-}
-function weapon(ctx, k, lunge, acc, front) {
-  if (!front) {
-    if (k === 'spear') { const l = lunge ? 14 : 0; L(ctx, [[-4 + l, -40], [30 + l, -14]], '#7a5230', 2.6); P(ctx, [[30 + l, -14], [40 + l, -8], [33 + l, -19]], '#cfd6de'); }
-    if (k === 'halberd') { const l = lunge ? 14 : 0; L(ctx, [[-4 + l, -44], [30 + l, -14]], '#7a5230', 2.8); P(ctx, [[28 + l, -16], [42 + l, -6], [36 + l, -22], [44 + l, -24]], '#cfd6de'); }
-    if (k === 'staff') { L(ctx, [[11, -48], [11, 0]], '#8a5a2b', 2.6); E(ctx, 11, -50, 4, 4, acc); }
-    if (k === 'scythe') { L(ctx, [[12, -52], [12, 2]], '#4a3a2a', 2.6); P(ctx, [[12, -52], [-14, -48], [-20, -40], [6, -46]], '#cfd6de'); }
-    if (k === 'flag') { L(ctx, [[-12, -60], [-12, 0]], '#7a5230', 2); P(ctx, [[-12, -60], [6, -56], [-12, -46]], acc); }
-    return;
-  }
-  switch (k) {
-    case 'bow': ctx.beginPath(); ctx.arc(12, -22, 13, -1.25, 1.25); ctx.lineWidth = 2.6; ctx.strokeStyle = OC; ctx.stroke(); ctx.lineWidth = 1.6; ctx.strokeStyle = '#8a5a2b'; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(12 + 13 * Math.cos(-1.25), -22 + 13 * Math.sin(-1.25)); ctx.lineTo(12 + 13 * Math.cos(1.25), -22 + 13 * Math.sin(1.25)); ctx.lineWidth = 0.8; ctx.strokeStyle = '#f4ead4'; ctx.stroke(); break;
-    case 'sword': L(ctx, [[8, -22], [26, -38]], '#dfe5ea', 2.4); L(ctx, [[5, -19], [11, -25]], acc, 3); break;
-    case 'broad': P(ctx, [[8, -22], [26, -44], [32, -40], [12, -18]], '#dfe5ea'); L(ctx, [[5, -19], [11, -25]], acc, 3); break;
-    case 'fan': P(ctx, [[10, -24], [22, -36], [27, -26], [14, -20]], acc); break;
-    case 'needle': for (let i = 0; i < 3; i++) L(ctx, [[10, -24 + i * 3], [20, -28 + i * 3]], '#e6ecf2', 1); break;
-    case 'coin': E(ctx, 14, -22, 5, 5, '#e7c04a'); break;
-    case 'gun': L(ctx, [[2, -22], [30, -26]], '#3a3330', 3.2); break;
-    case 'knife': L(ctx, [[10, -20], [22, -26]], '#9aa3ad', 2.4); break;
-    case 'shield': E(ctx, 12, -22, 7, 11, acc); E(ctx, 12, -22, 2.5, 2.5, '#d8b860'); break;
-    case 'bell': E(ctx, 13, -20, 5, 6, acc); break;
-  }
-}
-function drawHuman(ctx, lk, fr, lunge) {
-  const hs = lk.head || 1.12, ph = fr / 4 * TAU, bob = Math.sin(ph) * 1.4, legA = Math.sin(ph) * 3;
-  const robe = lk.robe, robe2 = lk.robe2 || sh(lk.robe, -0.35), skin = lk.skin || '#efc39a';
-  if (lk.cape) P(ctx, [[-10, -30], [10, -30], [16, -2], [-16, -2]], lk.cape);
-  RR(ctx, -7, -8 + Math.max(0, legA) * 0.3, 5, 9, 2, robe2); RR(ctx, 2, -8 + Math.max(0, -legA) * 0.3, 5, 9, 2, robe2);
-  ctx.save(); ctx.translate(0, bob * 0.5);
-  weapon(ctx, lk.wpn, lunge, lk.acc || '#b8372b', false);
-  if (lk.armor) { P(ctx, [[-11, -31], [11, -31], [14, -6], [-14, -6]], robe); RR(ctx, -11, -28, 22, 10, 3, lk.armor); }
-  else P(ctx, [[-9, -30], [9, -30], [13, -6], [-13, -6]], robe);
-  RR(ctx, -10, -17, 20, 4, 1.5, robe2);
-  if (lk.sash) P(ctx, [[-9, -30], [-2, -30], [10, -8], [4, -6]], lk.sash);
-  E(ctx, -10, -22, 3.4, 6, lk.sleeve || robe, 0.3); E(ctx, 10, -22, 3.4, 6, lk.sleeve || robe, -0.3);
-  const hr = 8.5 * hs, hy = -30 - hr * 0.86;
-  if (lk.hat === 'long') headwear(ctx, 'long', hr, hy, lk.hair || '#1d1a17');
-  E(ctx, 0, hy, hr, hr * 0.98, skin);
-  if (lk.beard) P(ctx, [[-hr * 0.5, hy + hr * 0.5], [hr * 0.6, hy + hr * 0.5], [hr * 0.1, hy + hr * 1.5]], lk.beard);
-  ctx.fillStyle = '#241a14'; const ey = hy + hr * 0.15, ex = hr * 0.36;
-  ctx.fillRect(ex * 0.6, ey - 1, 1.6, 2.2); ctx.fillRect(ex * 1.5, ey - 1, 1.6, 2.2);
-  if (lk.hat && lk.hat !== 'long') headwear(ctx, lk.hat, hr, hy, lk.hatC || '#1d1a17', lk.acc || '#b8372b');
-  if (lk.hat === 'long' && lk.pin) E(ctx, -hr * 0.6, hy - hr * 0.7, 2.5, 2.5, lk.pin);
-  weapon(ctx, lk.wpn, lunge, lk.acc || '#b8372b', true);
-  ctx.restore();
-}
-
-// ---------- 四足獸 ----------
-function drawQuad(ctx, lk, fr) {
-  const ph = fr / 4 * TAU, b = Math.sin(ph) * 2, c = lk.robe, c2 = lk.robe2 || sh(c, 0.4), s = lk.len || 1;
-  RR(ctx, -12 * s, -8 + b * 0.4, 4, 9, 2, sh(c, -0.1)); RR(ctx, 6 * s, -8 - b * 0.4, 4, 9, 2, sh(c, -0.1));
-  if (lk.tails) for (let i = 0; i < lk.tails; i++) { const a = -0.9 + i / Math.max(1, lk.tails - 1) * 1.2; P(ctx, [[-14 * s, -16], [-14 * s - Math.cos(a) * 18, -16 - Math.sin(-a - 0.6) * 18 - 6], [-12 * s, -12]], i % 2 ? c2 : c); }
-  else P(ctx, [[-16 * s, -16], [-24 * s, -26], [-18 * s, -14]], c);
-  E(ctx, 0, -14, 16 * s, 8, c); E(ctx, 2, -10, 10 * s, 4, c2);
-  if (lk.stripes) { ctx.strokeStyle = OC; ctx.lineWidth = 1.6; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 5 * s, -21); ctx.lineTo(i * 5 * s + 2, -15); ctx.stroke(); } }
-  if (lk.spots) { ctx.fillStyle = 'rgba(255,255,255,.6)'; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(i * 5 * s, -16 + (i % 2) * 3, 1.6, 0, TAU); ctx.fill(); } }
-  const hx0 = 15 * s;
-  E(ctx, hx0, -21, 7, 6, c); P(ctx, [[hx0 + 4, -21], [hx0 + 13, -18], [hx0 + 5, -16]], c);
-  P(ctx, [[hx0 - 4, -25], [hx0 - 2, -33], [hx0 + 1, -26]], c);
-  if (lk.antler) { L(ctx, [[hx0 - 2, -26], [hx0 - 6, -40], [hx0 - 12, -44]], '#8a6a3a', 1.8); L(ctx, [[hx0 - 5, -36], [hx0 + 2, -42]], '#8a6a3a', 1.6); }
-  if (lk.horn) P(ctx, [[hx0 + 2, -26], [hx0 + 6, -36], [hx0 + 5, -25]], '#e8dcc0');
-  if (lk.mane) E(ctx, hx0 - 6, -22, 6, 9, lk.mane);
-  ctx.fillStyle = lk.eye || '#c8302c'; ctx.fillRect(hx0 + 2, -23, 2, 2);
-}
-function drawHorseRider(ctx, lk, fr, lunge) {
-  drawQuad(ctx, { robe: lk.horse || '#7a5232', robe2: '#e8dcc0', len: 1.25, mane: '#2a1f18', eye: '#241a14' }, fr);
-  ctx.save(); ctx.translate(-2, -14); ctx.scale(0.92, 0.92); drawHuman(ctx, { ...lk, noLegs: true }, 0, lunge); ctx.restore();
-}
-
-// ---------- 其他體型 ----------
-function drawTurtle(ctx, lk, fr) {
-  const b = Math.sin(fr / 4 * TAU) * 1.2;
-  E(ctx, 15, -10 + b * 0.3, 6, 5, lk.skin || '#7aa07a'); RR(ctx, -14, -6, 6, 6, 2, lk.skin || '#7aa07a'); RR(ctx, 8, -6, 6, 6, 2, lk.skin || '#7aa07a');
-  E(ctx, 0, -12, 17, 11, lk.robe); ctx.strokeStyle = OC; ctx.lineWidth = 1.2;
-  for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 8, -21); ctx.lineTo(i * 9, -4); ctx.stroke(); }
-}
-function drawSeahorse(ctx, lk, fr) {
-  const b = Math.sin(fr / 4 * TAU) * 2;
-  ctx.save(); ctx.translate(0, b);
-  P(ctx, [[-4, -4], [-10, -14], [-6, -30], [2, -40], [8, -32], [4, -22], [6, -10]], lk.robe);
-  E(ctx, 6, -40, 7, 5, lk.robe); P(ctx, [[10, -40], [20, -38], [11, -36]], lk.robe);
-  P(ctx, [[-6, -28], [-14, -24], [-8, -20]], lk.robe2 || '#bfe3e8');
-  ctx.fillStyle = '#241a14'; ctx.fillRect(7, -42, 2, 2); ctx.restore();
-}
-function drawGolem(ctx, lk, fr) {
-  const b = Math.sin(fr / 4 * TAU) * 1.5, c = lk.robe;
-  RR(ctx, -14, -12 + Math.max(0, b), 10, 12, 3, sh(c, -0.1)); RR(ctx, 4, -12 + Math.max(0, -b), 10, 12, 3, sh(c, -0.1));
-  P(ctx, [[-20, -48], [20, -50], [24, -12], [-22, -10]], c);
-  E(ctx, -24, -32, 7, 12, c); E(ctx, 24, -32, 7, 12, c);
-  E(ctx, 0, -56, 11, 9, sh(c, 0.08));
-  ctx.fillStyle = lk.eye || '#ffb050'; ctx.fillRect(-5, -58, 3, 2.4); ctx.fillRect(3, -58, 3, 2.4);
-  if (lk.moss) { ctx.fillStyle = 'rgba(80,120,60,.6)'; ctx.beginPath(); ctx.ellipse(-8, -46, 8, 3, 0, 0, TAU); ctx.fill(); }
-}
-function drawDragon(ctx, lk, fr) {
-  const t = fr / 4 * TAU, c = lk.robe, c2 = lk.robe2 || sh(c, 0.35);
-  const pts = []; for (let i = 0; i <= 10; i++) pts.push([-30 + i * 6, -26 - Math.sin(t + i * 0.7) * 7 - i * 1.5]);
-  ctx.lineCap = 'round';
-  ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.strokeStyle = OC; ctx.lineWidth = 15; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 12; ctx.stroke(); ctx.strokeStyle = c2; ctx.lineWidth = 4; ctx.stroke();
-  const [hx0, hy0] = pts[10];
-  E(ctx, hx0 + 4, hy0, 10, 7, c); P(ctx, [[hx0 + 10, hy0 - 2], [hx0 + 22, hy0 + 1], [hx0 + 11, hy0 + 4]], c);
-  L(ctx, [[hx0, hy0 - 5], [hx0 - 8, hy0 - 16]], '#e8dcc0', 1.8); L(ctx, [[hx0 + 3, hy0 - 6], [hx0 + 1, hy0 - 18]], '#e8dcc0', 1.8);
-  L(ctx, [[hx0 + 12, hy0 + 2], [hx0 + 22, hy0 + 10]], c2, 1);
-  ctx.fillStyle = lk.eye || '#ffd36a'; ctx.fillRect(hx0 + 5, hy0 - 3, 2.4, 2.4);
-}
-function drawCart(ctx, lk, fr) {
-  const t = fr / 4 * TAU;
-  for (const wx of [-16, 16]) { E(ctx, wx, -8, 9, 9, '#5a3a22'); ctx.save(); ctx.translate(wx, -8); ctx.rotate(t); ctx.strokeStyle = OC; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.moveTo(0, -7); ctx.lineTo(0, 7); ctx.stroke(); ctx.restore(); }
-  RR(ctx, -28, -26, 56, 14, 3, lk.robe2 || '#8a5a32');
-  if (lk.shell) { E(ctx, 0, -32, 28, 14, lk.robe); ctx.strokeStyle = OC; ctx.lineWidth = 1.2; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 10, -45); ctx.lineTo(i * 11, -20); ctx.stroke(); } E(ctx, 30, -30, 7, 6, '#8a7a5a'); P(ctx, [[34, -32], [42, -30], [35, -27]], '#c8392a'); }
-  else { RR(ctx, -24, -46, 48, 22, 4, lk.robe); for (let i = 0; i < 5; i++) L(ctx, [[-18 + i * 9, -46], [-18 + i * 9, -52]], '#c9c2b8', 2); E(ctx, 0, -54, 6, 6, lk.acc || '#9bb8ff'); }
-}
-function drawDeity(ctx, lk, fr, lunge) {
-  ctx.save(); ctx.scale(1.35, 1.35); drawHuman(ctx, { ...lk, armor: lk.armor || sh(lk.robe, 0.2), head: 1.05 }, fr, lunge); ctx.restore();
-}
-function drawMoth(ctx, lk, fr) {
-  const f = Math.sin(fr / 4 * TAU), c = lk.robe;
-  ctx.save(); ctx.translate(0, -30 + f * 3);
-  P(ctx, [[0, 0], [-22, -14 - f * 6], [-18, 6]], c); P(ctx, [[0, 0], [22, -14 - f * 6], [18, 6]], c);
-  E(ctx, 0, 0, 4, 9, sh(c, -0.2)); ctx.fillStyle = 'rgba(255,240,200,.6)'; ctx.beginPath(); ctx.arc(-12, -4, 3, 0, TAU); ctx.arc(12, -4, 3, 0, TAU); ctx.fill(); ctx.restore();
-}
-function drawSnake(ctx, lk, fr) {
-  const t = fr / 4 * TAU, c = lk.robe, pts = [];
-  for (let i = 0; i <= 8; i++) pts.push([-22 + i * 5, -6 - Math.sin(t + i * 0.9) * 4]);
-  ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.lineCap = 'round'; ctx.strokeStyle = OC; ctx.lineWidth = 9; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 6.5; ctx.stroke();
-  const [x, y] = pts[8]; E(ctx, x + 3, y - 4, 6, 5, c); ctx.fillStyle = '#ffd36a'; ctx.fillRect(x + 4, y - 6, 2, 2);
-}
-function drawGhost(ctx, lk, fr) {
-  const f = Math.sin(fr / 4 * TAU) * 3;
-  ctx.save(); ctx.translate(0, f - 6); ctx.globalAlpha = 0.9;
-  P(ctx, [[-12, -10], [-14, -36], [0, -48], [14, -36], [12, -10], [6, -4], [0, -10], [-6, -4]], lk.robe);
-  ctx.fillStyle = '#17110c'; ctx.fillRect(-6, -34, 3, 4); ctx.fillRect(3, -34, 3, 4); ctx.restore();
-}
-function drawBird(ctx, lk, fr) {
-  const f = Math.sin(fr / 4 * TAU), c = lk.robe;
-  ctx.save(); ctx.translate(0, -34 + f * 2);
-  E(ctx, 0, 0, 11, 7, c); P(ctx, [[-2, -2], [-20, -14 - f * 8], [-8, 4]], sh(c, -0.1)); P(ctx, [[2, -2], [16, -16 - f * 8], [8, 4]], sh(c, -0.05));
-  E(ctx, 11, -5, 5, 5, c); P(ctx, [[15, -6], [22, -4], [15, -2]], '#e7b24a'); P(ctx, [[-10, 0], [-20, 4], [-10, 4]], c);
-  ctx.restore();
-}
-const BODY = { human: drawHuman, quad: drawQuad, rider: drawHorseRider, turtle: drawTurtle, seahorse: drawSeahorse, golem: drawGolem, dragon: drawDragon, cart: drawCart, deity: drawDeity, moth: drawMoth, snake: drawSnake, ghost: drawGhost, bird: drawBird };
-const BOX = { human: [130, 150, 65, 138], rider: [170, 170, 85, 150], quad: [150, 120, 75, 104], turtle: [110, 80, 55, 66], seahorse: [100, 110, 50, 92], golem: [150, 150, 75, 132], dragon: [180, 150, 90, 120], cart: [170, 140, 85, 122], deity: [190, 210, 95, 190], moth: [110, 110, 55, 96], snake: [110, 70, 55, 58], ghost: [100, 110, 50, 96], bird: [110, 110, 55, 96] };
+import { drawPerson, drawRider, drawBeast, drawCart as drawCart2, drawGolem as drawGolem2, drawDragon as drawDragon2, drawTurtle as drawTurtle2, drawSeahorse as drawSeahorse2, drawMoth as drawMoth2, drawSnake as drawSnake2, drawGhost as drawGhost2, drawBird as drawBird2, drawDeity as drawDeity2 } from './figure.js';
+const BODY = { human: drawPerson, rider: drawRider, quad: drawBeast, deity: drawDeity2, cart: drawCart2, golem: drawGolem2, dragon: drawDragon2, turtle: drawTurtle2, seahorse: drawSeahorse2, moth: drawMoth2, snake: drawSnake2, ghost: drawGhost2, bird: drawBird2 };
+const BOX = { human: [150, 190, 75, 165], rider: [200, 210, 95, 185], quad: [180, 150, 90, 128], turtle: [120, 80, 60, 66], seahorse: [100, 120, 50, 104], golem: [170, 170, 85, 148], dragon: [230, 180, 110, 150], cart: [200, 150, 100, 128], deity: [250, 290, 125, 248], moth: [130, 120, 65, 104], snake: [120, 70, 60, 58], ghost: [100, 120, 50, 106], bird: [130, 120, 65, 104] };
 
 // ---------- sprite cache ----------
 const CACHE = new Map();
@@ -205,7 +50,7 @@ export function sprite(lk, fr, lunge) {
   const [w, h, ox, oy] = BOX[lk.body] || BOX.human, sc = (lk.scale || 1);
   c = document.createElement('canvas'); c.width = Math.ceil(w * sc * RES); c.height = Math.ceil(h * sc * RES);
   const x = c.getContext('2d'); x.scale(RES * sc, RES * sc); x.translate(ox, oy);
-  (BODY[lk.body] || drawHuman)(x, lk, fr, lunge);
+  (BODY[lk.body] || drawPerson)(x, lk, fr, lunge);
   c.ox = ox * sc; c.oy = oy * sc; c.dw = w * sc; c.dh = h * sc;
   CACHE.set(key, c); if (CACHE.size > 900) CACHE.delete(CACHE.keys().next().value);
   return c;
@@ -218,66 +63,66 @@ export function drawSprite(ctx, lk, x, y, face, fr, o = {}) {
   if (o.flash) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, o.flash * 6) * 0.7; ctx.drawImage(c, -c.ox, -c.oy, c.dw, c.dh); }
   ctx.restore();
 }
-const FIG_H = { human: 62, rider: 84, quad: 46, turtle: 26, seahorse: 50, golem: 66, dragon: 64, cart: 58, deity: 86, moth: 50, snake: 18, ghost: 54, bird: 48 };
+const FIG_H = { human: 68, rider: 96, quad: 50, turtle: 28, seahorse: 56, golem: 66, dragon: 72, cart: 56, deity: 96, moth: 52, snake: 18, ghost: 60, bird: 56 };
 export function spriteHeight(lk) { return (FIG_H[lk.body] || 62) * (lk.scale || 1); }
 
 // ---------- 傭兵外觀（原創造型，按兵種特徵設計） ----------
-const J = { robe: '#e9e2cf' };
+// outfit: jeogori 短衣 / durumagi 長袍 / dopo 道袍 / armor 豆釘甲 / general 將軍甲 / monk 僧袍 / woman 女裝 / bandit 賊
 export const MERC_LOOK = {
-  guU00: { body: 'human', robe: '#b99b6b', robe2: '#6e4b2e', hat: 'band', hatC: '#d8cbb0', wpn: 'none', pack: 1 },
-  guU02: { body: 'human', robe: '#4c8a4a', robe2: '#e1d2a8', hat: 'band', hatC: '#b8372b', wpn: 'bow' },
-  guU94: { body: 'human', robe: '#dfe8e6', robe2: '#5a7a8a', hat: 'scholar', hatC: '#2c3a44', wpn: 'needle' },
-  guU86: { body: 'human', robe: '#9a3b2e', robe2: '#3a2a22', hat: 'topknot', wpn: 'broad', acc: '#d8a73a' },
-  guU05: { body: 'rider', robe: '#3d63a8', robe2: '#c9a24a', hat: 'helmet', hatC: '#2b2b33', wpn: 'bow', horse: '#7a5232' },
-  guU03: { body: 'human', robe: '#9a8f7e', sash: '#7a2a1f', hat: 'bald', wpn: 'staff', acc: '#e8c060' },
-  guU08: { body: 'human', robe: '#eef0f0', robe2: '#3a4a5a', hat: 'gat', wpn: 'fan', acc: '#3d7aa8' },
-  guU01: { body: 'human', robe: '#3d63a8', armor: '#6a6f78', robe2: '#2b2b33', hat: 'helmet', hatC: '#2b2b33', wpn: 'spear' },
-  guU30: { body: 'human', robe: '#a8302a', armor: '#c9a24a', robe2: '#2b2b33', hat: 'general', hatC: '#2b2b33', acc: '#b8372b', wpn: 'bow', beard: '#1d1a17', cape: '#7a1e1a' },
-  guU95: { body: 'human', robe: '#e8eef0', robe2: '#2e6f8e', hat: 'scholar', hatC: '#2e6f8e', wpn: 'needle', beard: '#3a3330', sash: '#2e6f8e' },
-  guU87: { body: 'human', robe: '#7a1e1a', armor: '#8a8f98', hat: 'general', hatC: '#3a3a44', wpn: 'broad', acc: '#e0b040', beard: '#1d1a17' },
-  guU32: { body: 'rider', robe: '#1f3f78', armor: '#c9a24a', hat: 'general', hatC: '#2b2b33', wpn: 'bow', horse: '#e9e2cf', acc: '#3d7aa8' },
-  guU35: { body: 'human', robe: '#6a5a4a', sash: '#c9302c', hat: 'bald', wpn: 'staff', acc: '#9bb8ff', beard: '#e8e2d8' },
-  guU36: { body: 'human', robe: '#1d2a3a', robe2: '#e8dcc0', hat: 'gat', wpn: 'fan', acc: '#d8a73a', beard: '#1d1a17' },
-  guU33: { body: 'human', robe: '#2e5f3e', armor: '#9a9fa8', hat: 'general', hatC: '#2b2b33', wpn: 'halberd', acc: '#ff8a3d' },
+  guU00: { body: 'human', outfit: 'jeogori', robe: '#c8b48a', pants: '#a8946a', hat: 'band', hatC: '#e8dcc0', wpn: 'none', pack: 1, beard: '#2a2420', goreum: '#7a5a3a' },
+  guU02: { body: 'human', outfit: 'jeogori', robe: '#4f8a52', pants: '#e8dcc0', hat: 'band', hatC: '#c8302c', wpn: 'bow', quiver: 1, belt: '#3a2a1a', expr: 'stern' },
+  guU94: { body: 'human', outfit: 'durumagi', robe: '#e6ecea', pants: '#d8dcd6', hat: 'scholar', hatC: '#2c3a44', wpn: 'needle', goreum: '#2e6f8e', expr: 'kind' },
+  guU86: { body: 'human', outfit: 'jeogori', robe: '#a83a2a', pants: '#3a2a22', wrapC: '#3a2a22', hat: 'topknot', wpn: 'broad', belt: '#1b1713', expr: 'fierce', acc: '#d8a73a' },
+  guU05: { body: 'rider', outfit: 'armor', robe: '#3d63a8', hat: 'helmet', hatC: '#2b2b33', acc: '#c8302c', wpn: 'bow', horse: '#8a5a32', quiver: 1 },
+  guU03: { body: 'human', outfit: 'monk', robe: '#a89f8e', sash: '#8c2a1f', hat: 'bald', wpn: 'staff', expr: 'kind' },
+  guU08: { body: 'human', outfit: 'dopo', robe: '#f2f2ee', belt: '#3a5a8a', hat: 'gat', wpn: 'fan', fanC: '#e8e0c8', acc: '#3d7aa8', expr: 'calm' },
+  guU01: { body: 'human', outfit: 'armor', robe: '#3d5a98', hat: 'helmet', hatC: '#2b2b33', acc: '#c8302c', wpn: 'spear', belt: '#5a2a1a', expr: 'stern' },
+  guU30: { body: 'human', outfit: 'general', robe: '#b0302a', armor: '#c9a24a', hat: 'general', hatC: '#2b2b33', acc: '#c8302c', wpn: 'bow', quiver: 1, beard: '#1b1713', cape: '#6a1a16', expr: 'stern' },
+  guU95: { body: 'human', outfit: 'durumagi', robe: '#e8eef0', hat: 'scholar', hatC: '#2e6f8e', wpn: 'needle', beard: '#2a2420', longBeard: 1, goreum: '#2e6f8e', expr: 'kind' },
+  guU87: { body: 'human', outfit: 'general', robe: '#7a1e1a', armor: '#8a8f98', hat: 'general', hatC: '#3a3a44', acc: '#e0b040', wpn: 'broad', beard: '#1b1713', expr: 'fierce' },
+  guU32: { body: 'rider', outfit: 'general', robe: '#1f3f78', armor: '#c9a24a', hat: 'general', hatC: '#2b2b33', acc: '#3d7aa8', wpn: 'bow', horse: '#ece6da', mane: '#c8c0b0', expr: 'stern', quiver: 1 },
+  guU35: { body: 'human', outfit: 'monk', robe: '#6a5a4a', sash: '#c9302c', hat: 'bald', wpn: 'staff', beard: '#e8e2d8', longBeard: 1, expr: 'stern' },
+  guU36: { body: 'human', outfit: 'dopo', robe: '#1d2a3a', belt: '#d8a73a', hat: 'gat', wpn: 'fan', fanC: '#d8b860', acc: '#a8261c', beard: '#1b1713', expr: 'calm', collar: '#e8dcc0' },
+  guU33: { body: 'human', outfit: 'general', robe: '#2e5f3e', armor: '#9a9fa8', hat: 'general', hatC: '#2b2b33', acc: '#ff8a3d', wpn: 'woldo', expr: 'fierce', beard: '#1b1713' },
   guU102: { body: 'cart', robe: '#5f7f5a', robe2: '#7a5232', shell: 1, scale: 1.05 },
-  guU103: { body: 'cart', robe: '#5a5f78', robe2: '#5a3a22', acc: '#b8c8ff', scale: 1.05 },
-  guT1: { body: 'human', robe: '#4a2a5a', armor: '#c9a24a', hat: 'general', hatC: '#2b2b33', wpn: 'shield', acc: '#7a1e1a', cape: '#2a1a3a', beard: '#1d1a17' },
-  guT2: { body: 'rider', robe: '#e9e2cf', armor: '#7a1e1a', hat: 'general', hatC: '#7a1e1a', wpn: 'bow', horse: '#2a2420', acc: '#d8a73a' },
-  guT19: { body: 'human', robe: '#e6dccb', sash: '#2e4f7e', hat: 'bald', wpn: 'staff', acc: '#c8d8ff', beard: '#f4f0e8' },
-  guT29: { body: 'human', robe: '#e7b6c8', robe2: '#7a2a5a', hat: 'long', hair: '#1d1a17', pin: '#d8a73a', wpn: 'fan', acc: '#c8306a', skin: '#f6d6b6' },
-  guT33: { body: 'human', robe: '#2a4a7a', armor: '#d8b860', hat: 'general', hatC: '#d8b860', wpn: 'halberd', acc: '#c8392a', cape: '#7a1e1a', beard: '#1d1a17' },
+  guU103: { body: 'cart', robe: '#6a5a4a', robe2: '#5a3a22', acc: '#b8c8ff', scale: 1.05 },
+  guT1: { body: 'human', outfit: 'general', robe: '#4a2a5a', armor: '#c9a24a', hat: 'general', hatC: '#2b2b33', acc: '#7a1e1a', wpn: 'shield', shieldC: '#7a1e1a', cape: '#2a1a3a', beard: '#1b1713', expr: 'stern' },
+  guT2: { body: 'rider', outfit: 'general', robe: '#e9e2cf', armor: '#7a1e1a', hat: 'general', hatC: '#7a1e1a', acc: '#d8a73a', wpn: 'bow', horse: '#2a2420', mane: '#120e0b', saddle: '#d8a73a', quiver: 1, expr: 'stern' },
+  guT19: { body: 'human', outfit: 'monk', robe: '#e6dccb', sash: '#2e4f7e', hat: 'bald', wpn: 'staff', beard: '#f4f0e8', longBeard: 1, cape: '#2e4f7e', expr: 'calm' },
+  guT29: { body: 'human', outfit: 'woman', fem: 1, robe: '#f2c0cc', robe2: '#7a2a5a', hat: 'binyeo', pin: '#d8a73a', acc: '#c8306a', wpn: 'fan', fanC: '#f6d6e0', skin: '#f6d6b6', goreum: '#c8306a' },
+  guT33: { body: 'human', outfit: 'general', robe: '#2a4a7a', armor: '#d8b860', hat: 'general', hatC: '#d8b860', acc: '#c8392a', wpn: 'woldo', cape: '#7a1e1a', beard: '#1b1713', expr: 'stern' },
   guM30: { body: 'golem', robe: '#8f8a80', moss: 1, eye: '#ffc860' },
   guM43: { body: 'seahorse', robe: '#4a9ab0', robe2: '#cfeef0' },
-  guM33: { body: 'quad', robe: '#f2ede2', robe2: '#ffffff', stripes: 1, len: 1.15, eye: '#3a8a5a' },
-  guM13: { body: 'quad', robe: '#8a6a4a', robe2: '#e8dcc0', antler: 1, horn: 1, len: 1.1 },
-  guM12: { body: 'quad', robe: '#f0c070', robe2: '#ffffff', tails: 9, len: 0.95, eye: '#c8306a' },
-  guM24: { body: 'quad', robe: '#b07a4a', robe2: '#f4ead4', antler: 1, spots: 1, len: 1.05 },
-  guM06: { body: 'human', robe: '#5a5048', robe2: '#7a2e2e', hat: 'mask', hatC: '#7a2e2e', wpn: 'knife', acc: '#9aa3ad' },
+  guM33: { body: 'quad', kind: 'tiger', robe: '#f2ede2', robe2: '#ffffff', stripes: 1, len: 1.15, eye: '#3a8a5a' },
+  guM13: { body: 'quad', kind: 'deer', robe: '#8a6a4a', robe2: '#e8dcc0', antler: 1, horn: 1, len: 1.1 },
+  guM12: { body: 'quad', kind: 'fox', robe: '#f0b860', robe2: '#fff4e0', tails: 9, len: 0.95, eye: '#c8306a' },
+  guM24: { body: 'quad', kind: 'deer', robe: '#b07a4a', robe2: '#f4ead4', antler: 1, spots: 1, len: 1.05, eye: '#2a1c14' },
+  guM06: { body: 'human', outfit: 'bandit', robe: '#6a5a48', vest: '#3a2e24', pants: '#5a4a3a', wrapC: '#3a2e24', hat: 'mask', hatC: '#7a2e2e', wpn: 'knife', expr: 'fierce' },
   guM34: { body: 'turtle', robe: '#5a7a5a', skin: '#8ab08a' },
-  guM18: { body: 'human', robe: '#6a5a3a', robe2: '#3a2a22', hat: 'mask', hatC: '#4a6a3a', wpn: 'bow' },
-  guM102: { body: 'ghost', robe: '#6a7a5a' },
+  guM18: { body: 'human', outfit: 'bandit', robe: '#6a5a3a', vest: '#4a6a3a', pants: '#4a3a2a', hat: 'mask', hatC: '#4a6a3a', wpn: 'bow', quiver: 1, expr: 'fierce' },
+  guM102: { body: 'ghost', robe: '#7a8a6a' },
   guE33: { body: 'golem', robe: '#a08a6a', eye: '#ff7040', scale: 1.15 },
-  guE35: { body: 'human', robe: '#2a2a33', robe2: '#5a1e1e', hat: 'hood', hatC: '#1d1a20', wpn: 'scythe', skin: '#c8c0b8' },
-  guE34: { body: 'dragon', robe: '#e8f0f4', robe2: '#9ad0e8', eye: '#3a8ab0' },
-  guD58: { body: 'quad', robe: '#4a3a5a', robe2: '#a06ac8', horn: 1, len: 1.25, eye: '#ff5050', scale: 1.1 },
-  guT62: { body: 'quad', robe: '#3a3a6a', robe2: '#b8c8ff', horn: 1, len: 1.3, eye: '#c8f0ff', scale: 1.2 },
-  guT122: { body: 'dragon', robe: '#3a4a8a', robe2: '#c8d8ff', eye: '#ffe060', scale: 1.15 },
+  guE35: { body: 'human', outfit: 'dopo', robe: '#2a2a33', belt: '#5a1e1e', hat: 'hood', hatC: '#1d1a20', wpn: 'scythe', skin: '#d0c8c0', expr: 'fierce', eye: '#c8302c' },
+  guE34: { body: 'dragon', robe: '#e8f0f4', robe2: '#9ad0e8', eye: '#3a8ab0', mane: '#bfe3f0' },
+  guD58: { body: 'quad', kind: 'tiger', robe: '#4a3a5a', robe2: '#a06ac8', horn: 1, wings: '#3a2a4a', len: 1.25, eye: '#ff5050', scale: 1.1 },
+  guT62: { body: 'quad', kind: 'tiger', robe: '#3a3a6a', robe2: '#b8c8ff', horn: 1, wings: '#5a6aa8', len: 1.3, eye: '#c8f0ff', scale: 1.2 },
+  guT122: { body: 'dragon', robe: '#3a4a8a', robe2: '#c8d8ff', eye: '#ffe060', mane: '#e0e8ff', scale: 1.15 },
   guT40: { body: 'cart', robe: '#3f6f4a', robe2: '#6a4222', shell: 1, scale: 1.2 },
-  guT46: { body: 'cart', robe: '#3a3f6a', robe2: '#4a2a1a', acc: '#e0e8ff', scale: 1.2 },
-  guT54: { body: 'rider', robe: '#f4f0e8', armor: '#c9302c', hat: 'general', hatC: '#c9302c', wpn: 'bow', horse: '#1d1a17', acc: '#ffd36a', cape: '#c9302c' },
-  guT58: { body: 'human', robe: '#f4f0e8', sash: '#3a5aa8', hat: 'bald', wpn: 'staff', acc: '#e0e8ff', beard: '#ffffff', cape: '#3a5aa8' },
-  guV01: { body: 'human', robe: '#2a1a3a', armor: '#e0c060', hat: 'general', hatC: '#e0c060', wpn: 'shield', acc: '#c8392a', cape: '#5a1e5a', beard: '#1d1a17' },
-  guT80: { body: 'deity', robe: '#e9e2cf', armor: '#d8b860', hat: 'crown', hatC: '#d8b860', wpn: 'bow', acc: '#ffd36a', cape: '#2a4a8a' },
-  guT114: { body: 'deity', robe: '#2e3a4a', armor: '#9a9fa8', hat: 'gat', hatC: '#1d1a17', wpn: 'gun', acc: '#ff8a3d', cape: '#5a3a22' },
-  guV05: { body: 'deity', robe: '#e8f0e8', robe2: '#3a7a6a', hat: 'gat', hatC: '#1d1a17', wpn: 'fan', acc: '#62f0c8', cape: '#3a7a6a' },
-  guT86: { body: 'deity', robe: '#3a3a7a', armor: '#d8a73a', hat: 'crown', hatC: '#d8a73a', wpn: 'staff', acc: '#c8d8ff', skin: '#7a9ac8', halo: '#c8d8ff' },
-  guV29: { body: 'deity', robe: '#2a2a5a', armor: '#ffd36a', hat: 'crown', hatC: '#ffd36a', wpn: 'staff', acc: '#ffffff', skin: '#8ab0e0', halo: '#e0e8ff', scale: 1.1 },
-  guC00: { body: 'human', robe: '#e9e2cf', robe2: '#6e4b2e', hat: 'gat', wpn: 'coin', acc: '#b8372b' },
-  guC01: { body: 'human', robe: '#f2c8d0', robe2: '#7a2a3a', hat: 'jokduri', hatC: '#c8306a', acc: '#d8a73a', wpn: 'coin', skin: '#f6d6b6' },
-  guC02: { body: 'human', robe: '#6a7a4a', robe2: '#4a3a22', hat: 'gat', hatC: '#3a2a1a', wpn: 'bow', cape: '#5a4a2a' },
-  guC03: { body: 'human', robe: '#c8306a', robe2: '#f2d8a0', hat: 'jokduri', hatC: '#d8a73a', acc: '#ffd36a', wpn: 'fan', skin: '#f6d6b6' },
-  guB10: { body: 'human', robe: '#3a5a3a', armor: '#c9a24a', hat: 'gat', hatC: '#1d1a17', wpn: 'bow', cape: '#2a3a2a', acc: '#d8a73a' },
-  guB11: { body: 'human', robe: '#2a2a3a', robe2: '#c8306a', hat: 'jokduri', hatC: '#1d1a17', acc: '#ff8a3d', wpn: 'gun', skin: '#f6d6b6', cape: '#7a1e3a' },
+  guT46: { body: 'cart', robe: '#4a3f5a', robe2: '#4a2a1a', acc: '#e0e8ff', scale: 1.2 },
+  guT54: { body: 'rider', outfit: 'general', robe: '#f4f0e8', armor: '#c9302c', hat: 'general', hatC: '#c9302c', acc: '#ffd36a', wpn: 'bow', horse: '#1d1a17', mane: '#0e0b09', saddle: '#c9302c', cape: '#c9302c', quiver: 1, expr: 'stern' },
+  guT58: { body: 'human', outfit: 'monk', robe: '#f4f0e8', sash: '#3a5aa8', hat: 'bald', wpn: 'staff', beard: '#ffffff', longBeard: 1, cape: '#3a5aa8', expr: 'calm' },
+  guV01: { body: 'human', outfit: 'general', robe: '#2a1a3a', armor: '#e0c060', hat: 'general', hatC: '#e0c060', acc: '#c8392a', wpn: 'shield', shieldC: '#2a1a3a', cape: '#5a1e5a', beard: '#1b1713', expr: 'fierce' },
+  guT80: { body: 'deity', outfit: 'general', robe: '#e9e2cf', armor: '#d8b860', hat: 'crown', hatC: '#d8b860', acc: '#ffd36a', wpn: 'bow', quiver: 1, cape: '#2a4a8a', expr: 'stern' },
+  guT114: { body: 'deity', outfit: 'durumagi', robe: '#2e3a4a', hat: 'gat', hatC: '#1d1a17', acc: '#ff8a3d', wpn: 'gun', cape: '#5a3a22', beard: '#1b1713', expr: 'stern' },
+  guV05: { body: 'deity', outfit: 'dopo', robe: '#e8f0e8', belt: '#3a7a6a', hat: 'gat', hatC: '#1d1a17', acc: '#62f0c8', wpn: 'fan', fanC: '#d8f0e8', cape: '#3a7a6a', expr: 'calm' },
+  guT86: { body: 'deity', outfit: 'general', robe: '#3a3a7a', armor: '#d8a73a', hat: 'crown', hatC: '#d8a73a', acc: '#c8d8ff', wpn: 'staff', skin: '#7a9ac8', halo: '#c8d8ff', arms: 4, third: 1, expr: 'fierce', hair: '#2a2a5a' },
+  guV29: { body: 'deity', outfit: 'general', robe: '#2a2a5a', armor: '#ffd36a', hat: 'crown', hatC: '#ffd36a', acc: '#ffffff', wpn: 'staff', skin: '#8ab0e0', halo: '#e0e8ff', arms: 6, third: 1, expr: 'fierce', hair: '#1a1a4a', scale: 1.1 },
+  guC00: { body: 'human', outfit: 'durumagi', robe: '#ece6d6', pants: '#e0d8c4', hat: 'gat', wpn: 'coin', goreum: '#6e4b2e', expr: 'calm' },
+  guC01: { body: 'human', outfit: 'woman', fem: 1, robe: '#f6e0a0', robe2: '#c8306a', hat: 'binyeo', pin: '#d8a73a', acc: '#2e6f8e', wpn: 'coin', skin: '#f6d6b6', goreum: '#c8306a' },
+  guC02: { body: 'human', outfit: 'jeogori', robe: '#6a7a4a', pants: '#5a4a32', hat: 'gat', wpn: 'bow', quiver: 1, cape: '#5a4a2a', belt: '#3a2a1a', expr: 'stern' },
+  guC03: { body: 'human', outfit: 'woman', fem: 1, robe: '#f2d8a0', robe2: '#a8261c', hat: 'jokduri', hatC: '#1b1713', acc: '#ffd36a', wpn: 'fan', fanC: '#ffd36a', skin: '#f6d6b6', goreum: '#a8261c' },
+  guB10: { body: 'human', outfit: 'armor', robe: '#3a5a3a', hat: 'gat', hatC: '#1d1a17', wpn: 'bow', quiver: 1, cape: '#2a3a2a', acc: '#d8a73a', expr: 'stern' },
+  guB11: { body: 'human', outfit: 'woman', fem: 1, robe: '#2a2a3a', robe2: '#5a1e2e', hat: 'binyeo', pin: '#ff8a3d', acc: '#ff8a3d', wpn: 'gun', skin: '#f6d6b6', cape: '#7a1e3a', expr: 'stern' },
 };
 export function mercLook(id) {
   const lk = MERC_LOOK[id] || { body: 'human', robe: '#8a8f98', hat: 'topknot', wpn: 'sword' };
@@ -287,8 +132,9 @@ export function mercLook(id) {
 
 // ---------- 怪物外觀：由名推斷體型（原創畫法） ----------
 const MON_RULES = [
-  [/鹿/, { body: 'quad', antler: 1, spots: 1 }], [/虎|豹|貓/, { body: 'quad', stripes: 1, len: 1.15 }], [/狼|犬|狗|狐/, { body: 'quad' }],
-  [/熊/, { body: 'quad', len: 1.2, scale: 1.2 }], [/豬|牛|犀|象/, { body: 'quad', horn: 1, len: 1.2, scale: 1.15 }], [/馬/, { body: 'quad', mane: '#2a1f18', len: 1.25 }],
+  [/海馬/, { body: 'seahorse' }],
+  [/鹿/, { body: 'quad', kind: 'deer', antler: 1, spots: 1 }], [/虎|豹|貓/, { body: 'quad', kind: 'tiger', stripes: 1, len: 1.15 }], [/狐/, { body: 'quad', kind: 'fox' }], [/狼|犬|狗/, { body: 'quad', kind: 'wolf' }],
+  [/熊/, { body: 'quad', kind: 'bear', len: 1.2, scale: 1.2 }], [/豬/, { body: 'quad', kind: 'boar', len: 1.1 }], [/牛|犀|象/, { body: 'quad', kind: 'bear', horn: 1, len: 1.2, scale: 1.15 }], [/馬/, { body: 'quad', kind: 'deer', mane: '#2a1f18', len: 1.25 }],
   [/蛾|蝶|蜂|蚊|蟲|蟬|螳/, { body: 'moth' }], [/鳥|鷹|鴉|雀|鶴|鷲/, { body: 'bird' }], [/蛇|蟒|蛟/, { body: 'snake' }], [/龍/, { body: 'dragon' }],
   [/龜|鱉/, { body: 'turtle' }], [/鬼|魂|靈|怨|妖|屍/, { body: 'ghost' }], [/石|岩|巨人|山神/, { body: 'golem' }], [/魚|蟹|海/, { body: 'seahorse' }],
   [/山賊|盜|賊|兵|士|武|浪人|忍|僧|將|巫|術|手|人|者/, { body: 'human' }],
@@ -301,7 +147,7 @@ export function monLook(mon, elite) {
   for (const [re, o] of MON_RULES) if (re.test(mon.zh)) { base = o; break; }
   const h = strHash(mon.zh), col = MON_PAL[Math.floor(h * MON_PAL.length)];
   lk = { ...base, robe: col, robe2: sh(col, 0.35), key: 'e' + k };
-  if (lk.body === 'human') Object.assign(lk, { hat: ['mask', 'topknot', 'hood', 'band'][Math.floor(h * 97) % 4], hatC: sh(col, -0.3), wpn: ['knife', 'sword', 'spear', 'bow'][Math.floor(h * 31) % 4], acc: '#9aa3ad', robe: col, robe2: '#7a2e2e' });
+  if (lk.body === 'human') Object.assign(lk, { outfit: /兵|士|將|武/.test(mon.zh) ? 'armor' : /僧|巫|術/.test(mon.zh) ? 'dopo' : 'bandit', vest: sh(col, -0.35), pants: sh(col, -0.25), wrapC: sh(col, -0.4), hat: ['mask', 'topknot', 'hood', 'band'][Math.floor(h * 97) % 4], hatC: sh(col, -0.3), wpn: ['knife', 'sword', 'spear', 'bow'][Math.floor(h * 31) % 4], acc: '#9aa3ad', robe: col, expr: 'fierce' });
   if (/白/.test(mon.zh)) lk.robe = '#ece6da'; if (/黑/.test(mon.zh)) lk.robe = '#3a3530'; if (/火|炎|赤|紅/.test(mon.zh)) lk.robe = '#b8452e'; if (/冰|雪|寒/.test(mon.zh)) lk.robe = '#bcd8e8'; if (/毒|綠/.test(mon.zh)) lk.robe = '#6a8a4a'; if (/金|黃/.test(mon.zh)) lk.robe = '#d8b050';
   lk.scale = (lk.scale || 1) * (elite ? 1.3 : 1);
   MON_CACHE.set(k, lk); return lk;

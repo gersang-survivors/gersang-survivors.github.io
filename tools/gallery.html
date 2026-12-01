@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>角色圖鑑</title>
+<style>body{margin:0;background:#dccfb2;font-family:"Noto Serif TC",serif}canvas{display:block}</style></head><body>
+<canvas id="c"></canvas>
+<script type="module">
+import { MERC_LOOK, mercLook, drawSprite, monLook } from '../src/ink.js';
+import GS from '../src/gsdata.js';
+const ids = Object.keys(MERC_LOOK), mons = GS.zones.flatMap(z => z.reg).filter((m, i, a) => a.findIndex(x => x.zh === m.zh) === i).slice(0, 16);
+const cols = 9, cw = 150, ch = 190, rows = Math.ceil((ids.length + mons.length) / cols);
+const c = document.getElementById('c'); c.width = cols * cw * 2; c.height = rows * ch * 2; c.style.width = cols * cw + 'px';
+const x = c.getContext('2d'); x.scale(2, 2);
+const fr = +(new URLSearchParams(location.search).get('f') || 0);
+[...ids.map(id => [mercLook(id), GS.mercs[id]?.zh || id]), ...mons.map(m => [monLook(m), '怪：' + m.zh])].forEach(([lk, name], i) => {
+  const cx = (i % cols) * cw + cw / 2, cy = Math.floor(i / cols) * ch + ch - 34;
+  x.fillStyle = 'rgba(23,17,12,.12)'; x.beginPath(); x.ellipse(cx, cy, 24, 7, 0, 0, 7); x.fill();
+  drawSprite(x, lk, cx, cy, 1, fr);
+  x.fillStyle = '#17110c'; x.font = 'bold 13px serif'; x.textAlign = 'center'; x.fillText(name, cx, cy + 22);
+});
+document.title = 'done';
+</script></body></html>

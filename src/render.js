@@ -1,5 +1,6 @@
 // 原創像素美術：按巨商角色嘅身份、兵器、國籍、屬性即時生成（唔係原作素材）
 import { hiHumanoid, hiCart, hiCreature } from './art.js';
+import { inkPortrait } from './ink.js';
 // Optional local asset pack (assets-local/sprites.json) can override any sprite key.
 
 const cache = new Map();
@@ -224,11 +225,13 @@ export function mercSprite(id, m, frame) {
 export function monsterSprite(mon, frame) { return sprite(`mon_${mon.id}_${frame}`, () => hiCreature(mon.zh, frame)); }
 export function peddlerSprite(frame) { return sprite(`peddler_${frame}`, () => hiHumanoid({ robe: '#3a7a5a', hat: 'gat', weapon: 'abacus', cape: '#c0a060' }, frame)); }
 export function npcSprite(key, look, frame) { return sprite(`npc_${key}_${frame}`, () => hiHumanoid(look, frame)); }
+const MERC_INK = id => /^gu/.test(id);
 export function portrait(id, m) {
   if (LOCAL.on) {
     const f = localFrame(m.rot, m.idl, false, 0, 0, -1);
     if (f) { const k = `lportrait_${id}`; let u = cache.get(k); if (!u) { const [c, g] = canvas(f.img.width, f.img.height); g.drawImage(f.img, 0, 0); u = c.toDataURL(); cache.set(k, u); } return u; }
   }
+  if (MERC_INK(id)) return inkPortrait(id, 64);
   const key = `portrait_${id}`;
   let url = cache.get(key);
   if (!url) {

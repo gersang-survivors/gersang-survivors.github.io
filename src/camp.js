@@ -23,7 +23,7 @@ const money = n => Math.round(n).toLocaleString();
 
 // ---------------- new game ----------------
 export function openNewGame() {
-  setOverlay(`<div class="panel title"><h1>巨商 Survivors</h1><p class="sub">GERSANG SURVIVORS</p>
+  setOverlay(`<div class="panel title ink"><h1>巨商 Survivors</h1><p class="sub">GERSANG SURVIVORS</p>
     <p class="story">十六世紀末嘅朝鮮。商路上山賊橫行、妖獸出沒。<br>揀一位主角，招募傭兵、轉職合成，由小商人行到「巨商」。</p>
     <div class="cards">${HEROES.map(id => `<button class="card hero" data-id="${id}"><img class="pt" data-pid="${id}" src="${portrait(id, M(id))}"><div class="ct">${mercName(id)}</div><div class="cd">${M(id).sex === 'F' || /明花/.test(mercName(id)) ? '轉職路線：大商人 → 砲手' : '轉職路線：獵人 → 神弓'}</div></button>`).join('')}</div>
     <p class="muted">WASD / 方向鍵移動 ・ 手機拖動畫面 ・ P 暫停<br>資料來源：巨商全能百科（非官方同人作品）</p></div>`);
@@ -62,7 +62,7 @@ export function openCamp(t) {
   if (t) tab = t;
   const h = heroRec();
   const npc = NPCS.find(n => n.key === tab) || NPCS[0];
-  setOverlay(`<div class="panel camp"><div class="camphead"><img class="pt sm" data-pid="${h.id}" src="${portrait(h.id, M(h.id))}"><div><b>${mercName(h.id)}</b> Lv ${h.lv}</div><div class="gold">銀兩 ${money(save.silver)}</div><button class="btn small close" id="leaveNpc">離開</button></div>
+  setOverlay(`<div class="panel camp ink"><div class="camphead"><img class="pt sm" data-pid="${h.id}" src="${portrait(h.id, M(h.id))}"><div><b>${mercName(h.id)}</b> Lv ${h.lv}</div><div class="gold">銀兩 ${money(save.silver)}</div><button class="btn small close" id="leaveNpc">離開</button></div>
     <div class="npcline"><b>${npc.name}</b>：「${npc.line}」</div>
     <div class="tabbody">${({ go: tabGo, mercs: tabMercs, fuse: tabFuse, hire: tabHire, market: tabMarket, store: tabStore })[tab]()}</div></div>`);
   document.getElementById('leaveNpc').onclick = () => setOverlay('');
