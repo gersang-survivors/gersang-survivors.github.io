@@ -54,7 +54,7 @@ export function chain(A, u, t, hops, m, o = {}) {
 }
 export function bolt(A, u, x, y, r, m, o = {}) { A.fx({ k: 'strike', x, y, r, col: o.col || '#c8d8ff', life: 0.3 }); strike(A, u, x, y, r, m, { fx: 'none', knock: 2, stopT: o.stopT, shake: o.shake }); }
 const dense = (A, u, R) => A.densest(u.x, u.y, R);
-const skillRange = u => (M(u.id)?.sk.find(skill => skill.id === MANA_SKILLS[u.id]?.skill)?.r || 13) * 28;
+const skillRange = u => (M(u.id)?.sk.find(skill => skill.id === ORIGINAL_SKILL_CASTS[u.id]?.skill)?.r || 13) * 28;
 const scaledSkillDamage = (u, coefficient) => (u.attackPower + u.rec.lv) * coefficient * 0.35 * u.mul;
 
 // ---------- 傭兵定義 ----------
@@ -265,11 +265,11 @@ def('archer', { move: 'follow', name: '弓手', summon: 1, acts: [[L => 0.8, (A,
 def('horsearcher', { move: 'orbit', orbitR: 130, orbitSpd: 1.8, name: '弓騎兵', summon: 1, acts: [[L => 0.7, (A, u, L) => { const t = A.near(u.x, u.y, 320); if (!t) return false; shoot(A, u, t, { m: 0.7 }); }]] });
 export const SUMMON_LOOK = { soul: 'guU01', foxclone: 'guM12', tengu: null, scythe: 'guE35', archer: 'guU02', horsearcher: 'guU05' };
 
-export const MANA_SKILLS = {
-  guU30: { skill: 'gs52', act: 1, cost: 50 },
-  guU95: { skill: 'gs73', act: 1, cost: 100 },
-  guU102: { skill: 'gs77', act: 0, cost: 200 },
-  guU103: { skill: 'gs78', act: 0, cost: 200 },
+export const ORIGINAL_SKILL_CASTS = {
+  guU30: { skill: 'gs52', act: 1 },
+  guU95: { skill: 'gs73', act: 1 },
+  guU102: { skill: 'gs77', act: 0 },
+  guU103: { skill: 'gs78', act: 0 },
 };
 
 const GENERIC = { move: 'follow', name: '攻擊', acts: [[L => 1.0, (A, u, L) => { const t = A.near(u.x, u.y, 280); if (!t) return false; shoot(A, u, t, {}); }]] };

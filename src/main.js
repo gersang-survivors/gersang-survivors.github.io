@@ -3,7 +3,7 @@ import { loadLocalPack, SCALE, detectLocalArt, localFrame, dirIndex, setPortrait
 import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js';
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, drawHalo, glow, inkPortrait } from './ink.js';
-import { MANA_SKILLS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
+import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
 import { drawSkillField, drawSkillFx } from './skill-art.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
 import { drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
@@ -114,9 +114,8 @@ const FIELD_MAX = 4, RESERVE_MAX = 7;
 function makeUnit(rec, role) {
   const kit = kitOf(rec.id), st = combatStats(rec), isHero = role === 'hero';
   const hpM = (kit.hpM || 1) * (isHero ? 1 : 1.6);
-  const cost = MANA_SKILLS[rec.id]?.cost || 0, maxMp = cost ? Math.max(cost * 2, st.intelligence * 4) : 0;
   const u = { rec, id: rec.id, kit, role, lv: 1, base: st.dmg, maxHp: Math.round(st.hp * hpM), hp: 0, x: rand(-40, 40), y: rand(-40, 40), face: 1, dir: 0, anim: rand(0, 4), moving: false,
-    attackPower: st.attackPower, maxMp, mp: maxMp,
+    attackPower: st.attackPower,
     timers: kit.acts.map(() => rand(0.3, 1.2)), lunge: 0, shield: 0, down: false, reviveT: 0, reserve: role === 'reserve', mul: 1, ac: st.ac, slot: 0, ang: rand(0, TAU) };
   u.hp = u.maxHp; return u;
 }
@@ -132,13 +131,13 @@ export function startRun(zoneIdx, dest, chapter = null, practice = false) {
   const heroRec = save.roster.find(r => r.uid === 0);
   const hero = makeUnit(heroRec, 'hero'); hero.x = hero.y = 0; hero.speed = 150; hero.inv = 0;
   const recs = practice
-    ? Object.keys(MANA_SKILLS).map((id, i) => ({ id, uid: -i - 1, lv: 40, equip: {} }))
+    ? Object.keys(ORIGINAL_SKILL_CASTS).map((id, i) => ({ id, uid: -i - 1, lv: 40, equip: {} }))
     : save.party.map(uid => save.roster.find(r => r.uid === uid)).filter(Boolean);
   const fightersFirst = recs.slice().sort((a, b) => (kitOf(a.id).porter ? 1 : 0) - (kitOf(b.id).porter ? 1 : 0));
   const field = fightersFirst.slice(0, FIELD_MAX).map(r => makeUnit(r, 'field'));
   const reserve = fightersFirst.slice(FIELD_MAX, FIELD_MAX + RESERVE_MAX).map(r => makeUnit(r, 'reserve'));
   field.forEach((u, i) => u.slot = i);
-  if (field.some(u => u.maxMp)) preloadOriginalSkillArt();
+  if (recs.some(rec => ORIGINAL_SKILL_CASTS[rec.id])) preloadOriginalSkillArt();
   game = {
     mode: 'play', zoneIdx, zone, chapter, practice, fieldMap: createField(chapter), theme: inkTheme(zone.zh, chapter?.terrain), duration: RUN_SECONDS, t: 0, level: 1, xp: 0, xpNext: 5, pendingLevels: 0, kills: 0,
     dest, cargoHp: 1, silver: 0, exp: 0, loot: {}, tamed: [], fielded: field.map(u => u.rec.uid),
@@ -260,26 +259,18 @@ function updateUnit(u, dt) {
   if (u.down) return;
   u.lunge = Math.max(0, u.lunge - dt); u.shield = Math.max(0, u.shield - dt);
   const spdM = g.mods.spd * (u.reserve ? 0.4 : 1);
-  const manaSkill = MANA_SKILLS[u.id];
-  if (manaSkill && u.maxMp) {
-    const recharge = g.practice ? Math.max(45, u.maxMp * 0.05) : u.maxMp * 0.05;
-    u.mp = Math.min(u.maxMp, u.mp + dt * recharge);
-  }
+  const originalSkill = ORIGINAL_SKILL_CASTS[u.id];
   if (u.reserve) { u.x = h.x; u.y = h.y; u.mul = 0.3; }
   for (let i = 0; i < k.acts.length; i++) {
     u.timers[i] -= dt * spdM;
     if (u.timers[i] > 0) continue;
-    const cost = manaSkill?.act === i ? manaSkill.cost : 0;
     const [cd, cast] = k.acts[i];
-    if ((cost && u.mp < cost) || cast(A, u, u.lv) === false) {
+    if (cast(A, u, u.lv) === false) {
       u.timers[i] = 0.3;
       continue;
     }
     u.timers[i] = Math.max(0.12, cd(u.lv));
-    if (cost) {
-      u.mp -= cost;
-      u.castAt = g.t;
-    }
+    if (originalSkill?.act === i) u.castAt = g.t;
   }
   if (u.reserve || u.role === 'hero') return;
   if (u.dash) {
@@ -898,10 +889,6 @@ function drawHud() {
     panel(x, y, S, S, 6);
     if (u) { const im = portImg(u.id); if (im.complete && im.naturalWidth) ctx.drawImage(im, x + 2, y + 2, S - 4, S - 4); bar(x + S / 2, y + S - 6, S - 8, u.hp / u.maxHp, u === p ? HPC : '#3a8a5a');
       ctx.fillStyle = '#a8261c'; ctx.fillRect(x + S - 16, y - 6, 18, 14); ctx.fillStyle = '#f4ead4'; ctx.font = `bold 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(u.lv, x + S - 7, y + 5); }
-    if (u?.maxMp) {
-      ctx.fillStyle = '#161d31'; ctx.fillRect(x + 3, y + S - 3, S - 6, 2);
-      ctx.fillStyle = '#77aafd'; ctx.fillRect(x + 3, y + S - 3, (S - 6) * u.mp / u.maxMp, 2);
-    }
     x += S + gap;
   }
   for (let i = 0; i < 7; i++) {
