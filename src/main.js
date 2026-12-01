@@ -5,6 +5,7 @@ import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, drawHalo, glow, inkPortrait } from './ink.js';
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
 import { drawGroundThunder, drawSkillField, drawSkillFx } from './skill-art.js';
+import { enemyBounds, firstThunderTarget } from './ground-thunder.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
 import { drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalThunderBolt, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
 import { createField, drawField as drawExpeditionField, EXPEDITIONS, expeditionBossReady, fieldEffect, keepInField, updateExtraction, updateField } from './expeditions.js';
@@ -434,24 +435,40 @@ export function update(dt) {
   for (const hz of g.hazards) { hz.life -= dt; if (d2(hz, p) < hz.r * hz.r && p.inv <= 0) { damageUnit(p, hz.dmg); p.inv = 0.5; if (g.mode !== 'play') return; } }
   g.hazards = g.hazards.filter(h => h.life > 0);
 
+  let thunderBounds;
   for (const pr of g.projs) {
+    if (pr.kind === 'groundThunder') {
+      const { x, y } = pr;
+      pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.age += dt;
+      thunderBounds ||= enemyBounds(g.enemies);
+      const target = firstThunderTarget(pr, x, y, g.enemies, thunderBounds);
+      if (target) {
+        pr.life = 0;
+        if (target.thunderImpactAt !== g.t) {
+          target.thunderImpactAt = g.t;
+          A.fx({ k: 'thunderImpact', x: target.x, y: target.y, col: pr.col, life: 0.15 });
+        }
+        hitEnemy(target, pr.dmg, 0, 0, 0, pr.src);
+        if (g.mode === 'over') {
+          g.projs = g.projs.filter(projectile => projectile.life > 0);
+          return;
+        }
+      }
+      continue;
+    }
     if (pr.homing) { const t = near(pr.x, pr.y, 220); if (t) { const a = Math.atan2(t.y - pr.y, t.x - pr.x), v = Math.hypot(pr.vx, pr.vy), c = Math.atan2(pr.vy, pr.vx); const da = Math.atan2(Math.sin(a - c), Math.cos(a - c)); const na = c + clamp(da, -pr.homing * dt, pr.homing * dt); pr.vx = Math.cos(na) * v; pr.vy = Math.sin(na) * v; } }
-    const groundThunder = pr.kind === 'groundThunder';
-    const step = groundThunder ? clamp(pr.life, 0, dt) : dt;
-    const dx = pr.vx * step, dy = pr.vy * step;
-    pr.x += dx; pr.y += dy; pr.life -= dt;
+    pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
     for (const e of g.enemies) {
       if (e.dead || e.charm > 0 || pr.hit.has(e)) continue;
-      const radius = e.r + (pr.w || 6);
-      const x = e.x - pr.x, y = e.y - pr.y - (groundThunder ? 0 : e.r);
-      const t = groundThunder ? clamp(-(x * dx + y * dy) / (dx * dx + dy * dy || 1), 0, 1) : 0;
-      if ((x + t * dx) ** 2 + (y + t * dy) ** 2 < radius ** 2) {
+      if ((e.x - pr.x) ** 2 + (e.y - e.r - pr.y) ** 2 < (e.r + (pr.w || 6)) ** 2) {
         pr.hit.add(e);
         if (pr.splash) { g.fx.push({ k: 'boom', x: pr.x, y: pr.y, r: pr.splash, col: pr.col || '#c8d8ff', life: 0.25, max: 0.25 }); for (const o of inR(pr.x, pr.y, pr.splash)) hitEnemy(o, pr.dmg, 0, 0, 0, pr.src); }
-        else hitEnemy(e, pr.dmg, pr.vx, pr.vy, pr.knock, pr.src);
+        else {
+          hitEnemy(e, pr.dmg, pr.vx, pr.vy, pr.knock, pr.src);
+          if (pr.knock) thunderBounds = null;
+        }
         if (pr.stopT) e.stop = Math.max(e.stop, pr.stopT); if (pr.slowT) e.slow = Math.max(e.slow, pr.slowT); if (pr.burn) e.burn = Math.max(e.burn, pr.burn);
-        if (groundThunder) A.fx({ k: 'thunderImpact', x: e.x, y: e.y, col: pr.col, life: 0.15 });
-        else g.fx.push({ k: 'hit', x: pr.x, y: pr.y, col: pr.col, life: 0.18, max: 0.18 });
+        g.fx.push({ k: 'hit', x: pr.x, y: pr.y, col: pr.col, life: 0.18, max: 0.18 });
         if (--pr.pierce <= 0) { pr.life = 0; break; }
       }
     }
@@ -708,7 +725,7 @@ function draw() {
   }
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const o of g.orbiters) { glow(ctx, o.x, o.y - 16, 22, 'rgba(255,210,120,.7)'); ctx.save(); ctx.translate(o.x, o.y - 16); ctx.rotate(g.t * 12); ctx.strokeStyle = o.col || '#d8b860'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(16, 0); ctx.stroke(); ctx.restore(); }
-  for (const pr of g.projs) drawProj(pr);
+  for (const pr of g.projs) if (pr.kind !== 'groundThunder' || inView(pr.x, pr.y, 100)) drawProj(pr);
   for (const b of g.eprojs) glow(ctx, b.x, b.y, 12, 'rgba(230,70,40,.9)');
   ctx.restore();
   for (const lb of g.lobs) { const k = lb.t / lb.T, x = lb.sx + (lb.x - lb.sx) * k, y = lb.sy + (lb.y - lb.sy) * k - Math.sin(k * Math.PI) * (lb.big ? 200 : 120);
@@ -778,8 +795,8 @@ function drawProj(pr) {
   const a = Math.atan2(pr.vy, pr.vx), x = pr.x, y = pr.y;
   switch (pr.kind) {
     case 'groundThunder': {
-      const age = pr.duration - pr.life;
-      const progress = Math.min(0.999, age / pr.duration);
+      const age = pr.age;
+      const progress = (age * 2.4) % 1;
       if (!drawOriginalThunderBolt(ctx, progress, x, y - 7, a, Math.min(0.53, 0.27 + age))) {
         drawGroundThunder(ctx, x, y - 5, a, Math.min(44, age * 245 + 5), progress, pr.col);
       }

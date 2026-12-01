@@ -91,8 +91,8 @@ export function drawGroundThunder(ctx, x, y, angle, length, progress, color) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.globalAlpha *= 1 - progress * 0.65;
-  const shift = Math.sin(progress * 38) * 6;
+  ctx.globalAlpha *= 0.8 + 0.2 * Math.cos(progress * TAU);
+  const shift = Math.sin(progress * TAU * 6) * 6;
   ctx.beginPath();
   ctx.moveTo(-length, shift * 0.45);
   ctx.lineTo(-length * 0.76, -6 - shift * 0.45);
