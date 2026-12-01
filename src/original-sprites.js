@@ -139,6 +139,20 @@ export function drawOriginalSkillArt(ctx, key, progress, x, y, scale = 1) {
   return true;
 }
 
+export function drawOriginalThunderBolt(ctx, progress, x, y, angle, scale) {
+  // The projectile atlas packs eleven frames for each of nine right-facing angles.
+  const mirror = Math.cos(angle) < -0.001;
+  const facing = Math.atan2(Math.sin(angle), Math.abs(Math.cos(angle)));
+  const direction = Math.round((facing + Math.PI / 2) / (Math.PI / 8));
+  const frame = direction * 11 + Math.min(10, Math.floor(progress * 11));
+  ctx.save();
+  ctx.translate(x, y);
+  if (mirror) ctx.scale(-1, 1);
+  const drawn = drawOriginalSkillArt(ctx, 'thunderTravel', (frame + 0.5) / 99, 0, 0, scale);
+  ctx.restore();
+  return drawn;
+}
+
 async function readAgf(url) {
   const response = await fetch(url);
   if (!response.ok) return null;

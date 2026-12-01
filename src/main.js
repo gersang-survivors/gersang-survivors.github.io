@@ -4,9 +4,9 @@ import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js'
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, drawHalo, glow, inkPortrait } from './ink.js';
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
-import { drawSkillField, drawSkillFx } from './skill-art.js';
+import { drawGroundThunder, drawSkillField, drawSkillFx } from './skill-art.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
-import { drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
+import { drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalThunderBolt, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
 import { createField, drawField as drawExpeditionField, EXPEDITIONS, expeditionBossReady, fieldEffect, keepInField, updateExtraction, updateField } from './expeditions.js';
 const INK = { drawInkGround, drawInkPost, drawSprite, mercLook, inkTheme, inkShadow, drawOriginalTerrain, drawOriginalUnit, drawOriginalBuilding, spriteHeight };
 
@@ -436,15 +436,22 @@ export function update(dt) {
 
   for (const pr of g.projs) {
     if (pr.homing) { const t = near(pr.x, pr.y, 220); if (t) { const a = Math.atan2(t.y - pr.y, t.x - pr.x), v = Math.hypot(pr.vx, pr.vy), c = Math.atan2(pr.vy, pr.vx); const da = Math.atan2(Math.sin(a - c), Math.cos(a - c)); const na = c + clamp(da, -pr.homing * dt, pr.homing * dt); pr.vx = Math.cos(na) * v; pr.vy = Math.sin(na) * v; } }
-    pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
+    const groundThunder = pr.kind === 'groundThunder';
+    const step = groundThunder ? clamp(pr.life, 0, dt) : dt;
+    const dx = pr.vx * step, dy = pr.vy * step;
+    pr.x += dx; pr.y += dy; pr.life -= dt;
     for (const e of g.enemies) {
       if (e.dead || e.charm > 0 || pr.hit.has(e)) continue;
-      if ((e.x - pr.x) ** 2 + (e.y - e.r - pr.y) ** 2 < (e.r + (pr.w || 6)) ** 2) {
+      const radius = e.r + (pr.w || 6);
+      const x = e.x - pr.x, y = e.y - pr.y - (groundThunder ? 0 : e.r);
+      const t = groundThunder ? clamp(-(x * dx + y * dy) / (dx * dx + dy * dy || 1), 0, 1) : 0;
+      if ((x + t * dx) ** 2 + (y + t * dy) ** 2 < radius ** 2) {
         pr.hit.add(e);
         if (pr.splash) { g.fx.push({ k: 'boom', x: pr.x, y: pr.y, r: pr.splash, col: pr.col || '#c8d8ff', life: 0.25, max: 0.25 }); for (const o of inR(pr.x, pr.y, pr.splash)) hitEnemy(o, pr.dmg, 0, 0, 0, pr.src); }
         else hitEnemy(e, pr.dmg, pr.vx, pr.vy, pr.knock, pr.src);
         if (pr.stopT) e.stop = Math.max(e.stop, pr.stopT); if (pr.slowT) e.slow = Math.max(e.slow, pr.slowT); if (pr.burn) e.burn = Math.max(e.burn, pr.burn);
-        g.fx.push({ k: 'hit', x: pr.x, y: pr.y, col: pr.col, life: 0.18, max: 0.18 });
+        if (groundThunder) A.fx({ k: 'thunderImpact', x: e.x, y: e.y, col: pr.col, life: 0.15 });
+        else g.fx.push({ k: 'hit', x: pr.x, y: pr.y, col: pr.col, life: 0.18, max: 0.18 });
         if (--pr.pierce <= 0) { pr.life = 0; break; }
       }
     }
@@ -770,6 +777,14 @@ function drawField(f) {
 function drawProj(pr) {
   const a = Math.atan2(pr.vy, pr.vx), x = pr.x, y = pr.y;
   switch (pr.kind) {
+    case 'groundThunder': {
+      const age = pr.duration - pr.life;
+      const progress = Math.min(0.999, age / pr.duration);
+      if (!drawOriginalThunderBolt(ctx, progress, x, y - 7, a, Math.min(0.53, 0.27 + age))) {
+        drawGroundThunder(ctx, x, y - 5, a, Math.min(44, age * 245 + 5), progress, pr.col);
+      }
+      break;
+    }
     case 'arrow': case 'needle': ctx.strokeStyle = pr.col || (pr.kind === 'arrow' ? '#ffe8b0' : '#e6f4ff'); ctx.lineWidth = pr.kind === 'arrow' ? 2.2 : 1.5; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * (pr.kind === 'arrow' ? 18 : 9), y - Math.sin(a) * (pr.kind === 'arrow' ? 18 : 9)); ctx.lineTo(x, y); ctx.stroke(); if (pr.kind === 'arrow') { ctx.strokeStyle = 'rgba(255,200,120,.3)'; ctx.lineWidth = 6; ctx.stroke(); } break;
     case 'thunderarrow': ctx.strokeStyle = '#e0e8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 22, y - Math.sin(a) * 22); ctx.lineTo(x, y); ctx.stroke(); glow(ctx, x, y, 14, 'rgba(160,190,255,.9)'); break;
     case 'sling':
@@ -799,14 +814,8 @@ function drawFx(f, camX, camY, vw, vh) {
     if (drawOriginalSkillArt(ctx, 'needleRain', k, f.x, f.y - 13, 0.24)) return;
     if (drawSkillFx(ctx, { ...f, k: 'needlerain' }, k)) return;
   }
-  if (f.k === 'radialThunder' && drawOriginalSkillArt(ctx, 'lightning', k, f.x, f.y - 38, 0.8)) {
-    for (let i = 0; i < 5; i++) {
-      const angle = i * TAU / 5;
-      drawOriginalSkillArt(ctx, 'lightning', k,
-        f.x + Math.cos(angle) * f.r * 0.68, f.y + Math.sin(angle) * f.r * 0.68 - 30, 0.58);
-    }
-    return;
-  }
+  if (f.k === 'thunderFall' && drawOriginalThunderBolt(ctx, k, f.x, f.y - 270 * (1 - k) - 64, Math.PI / 2, 1.45)) return;
+  if (f.k === 'thunderImpact' && drawOriginalSkillArt(ctx, 'lightning', k, f.x, f.y - 21, 0.62)) return;
   if (drawSkillFx(ctx, f, k)) return;
   ctx.save();
   switch (f.k) {

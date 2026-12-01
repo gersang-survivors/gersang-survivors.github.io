@@ -182,12 +182,27 @@ function airVolley(A, u) {
 }
 function radialThunder(A, u, L, upgraded) {
   const t = dense(A, u, upgraded ? 460 : skillRange(u)); if (!t) return false;
-  const { x, y } = t, r = upgraded ? 122 + L * 8 : 82 + L * 8;
+  const { x, y } = t;
+  const col = upgraded ? '#afa7ff' : '#91e3ff';
+  const fallTime = 0.24;
+  const speed = 310;
+  const reach = (upgraded ? 172 : 124) + L * 8;
+  const duration = reach / speed;
+  const count = upgraded ? 16 : 12;
   faceAttack(u, ang(u, t), 0.25);
-  A.fx({ k: 'thunderSeal', x, y, r, life: 0.32 });
-  A.later(0.23, () => {
-    strike(A, u, x, y, r, upgraded ? 2 : 1.65, { fx: 'radialThunder', life: 0.46, col: upgraded ? '#9ca8ff' : '#b8c7ff', knock: 2 });
-    A.text(u, upgraded ? '強化狂雷' : '狂雷');
+  A.fx({ k: 'thunderFall', x, y, col, life: fallTime });
+  A.text(u, upgraded ? '強化狂雷' : '狂雷');
+  A.later(fallTime, () => {
+    const hit = new Set(A.inR(x, y, 17));
+    const damage = A.dmg(u, upgraded ? 2 : 1.65);
+    for (const e of hit) A.hit(e, damage, e.x - x, e.y - y, 2, u);
+    A.fx({ k: 'thunderImpact', x, y, col, life: 0.24 });
+    const start = Math.random() * TAU;
+    for (let i = 0; i < count; i++) {
+      const angle = start + i * TAU / count;
+      A.proj({ kind: 'groundThunder', x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        life: duration, duration, w: 8, hit, pierce: Infinity, dmg: damage, knock: 2, col, src: u });
+    }
   });
 }
 def('guU102', { move: 'slow', name: '龜甲車・強羌水越來', hpM: 2.4, dr: 0.4, acts: [[L => 3.2 - L * 0.25, (A, u, L) => fireDance(A, u, L, false)]] });

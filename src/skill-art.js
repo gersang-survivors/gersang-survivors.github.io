@@ -87,28 +87,49 @@ export function drawSkillField(ctx, f, time) {
   return true;
 }
 
-function paintLightning(ctx, f, p) {
-  const { r } = f;
-  ring(ctx, 0, 0, r * (0.45 + p * 0.55), '#6660a7', 3);
-  const reach = (0.63 + p * 0.37) * r;
-  ctx.globalAlpha *= 0.95;
-  for (let i = 0; i < 8; i++) {
-    ctx.save();
-    ctx.rotate(i * TAU / 8 + 0.12);
-    ctx.beginPath();
-    ctx.moveTo(0, 0); ctx.lineTo(reach * 0.28, -9); ctx.lineTo(reach * 0.41, 10);
-    ctx.lineTo(reach * 0.66, -5); ctx.lineTo(reach, 0);
-    ctx.moveTo(reach * 0.41, 10); ctx.lineTo(reach * 0.61, 17); ctx.lineTo(reach * 0.75, 16);
-    energy(ctx, '#6553a9', '#f8eeff', 5);
-    ctx.restore();
+export function drawGroundThunder(ctx, x, y, angle, length, progress, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.globalAlpha *= 1 - progress * 0.65;
+  const shift = Math.sin(progress * 38) * 6;
+  ctx.beginPath();
+  ctx.moveTo(-length, shift * 0.45);
+  ctx.lineTo(-length * 0.76, -6 - shift * 0.45);
+  ctx.lineTo(-length * 0.53, 4 + shift);
+  ctx.lineTo(-length * 0.31, -4 + shift * 0.2);
+  ctx.lineTo(0, 0);
+  ctx.moveTo(-length * 0.53, 4 + shift);
+  ctx.lineTo(-length * 0.66, 11 + shift);
+  energy(ctx, color, '#edfaff', 5);
+  ctx.restore();
+}
+
+function paintFallingThunder(ctx, f, p) {
+  const tip = -270 * (1 - p);
+  ctx.beginPath();
+  ctx.moveTo(21, tip - 170);
+  ctx.lineTo(-15, tip - 116);
+  ctx.lineTo(13, tip - 95);
+  ctx.lineTo(-12, tip - 52);
+  ctx.lineTo(6, tip - 35);
+  ctx.lineTo(0, tip);
+  ctx.moveTo(13, tip - 95);
+  ctx.lineTo(32, tip - 77);
+  ctx.lineTo(23, tip - 52);
+  energy(ctx, f.col, '#f2ffff', 9);
+}
+
+function paintThunderImpact(ctx, f, p) {
+  ctx.beginPath();
+  for (let i = 0; i < 7; i++) {
+    const a = i * TAU / 7;
+    const distance = 8 + p * 25;
+    ctx.moveTo(Math.cos(a) * 4, Math.sin(a) * 3);
+    ctx.lineTo(Math.cos(a) * distance * 0.62, Math.sin(a) * distance * 0.29 - 4);
+    ctx.lineTo(Math.cos(a) * distance, Math.sin(a) * distance * 0.37);
   }
-  ring(ctx, 0, 0, 7 + p * 16, f.col, 5);
-  if (p < 0.56) {
-    ctx.beginPath();
-    ctx.moveTo(23, -r * 1.85); ctx.lineTo(-9, -r * 1.28); ctx.lineTo(15, -r * 0.79);
-    ctx.lineTo(-13, -r * 0.35); ctx.lineTo(0, 0);
-    energy(ctx, '#6859ae', '#fff6ff', 8 * (1 - p));
-  }
+  energy(ctx, f.col, '#f2ffff', 6);
 }
 
 function paintAirburst(ctx, f, p) {
@@ -150,12 +171,9 @@ const CENTERED = {
   nunchaku: paintDirectional,
   thrust: paintDirectional,
   qiArrow: paintDirectional,
-  radialThunder: paintLightning,
+  thunderFall: paintFallingThunder,
+  thunderImpact: paintThunderImpact,
   airburst: paintAirburst,
-  thunderSeal(ctx, f, p) {
-    ring(ctx, 0, 0, f.r, '#6a60ad', 2);
-    ring(ctx, 0, 0, f.r * (0.68 - p * 0.36), '#e8dcff', 3);
-  },
   gunshot(ctx, f, p) {
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(f.x2 - f.x, f.y2 - f.y);
     energy(ctx, '#a45b37', '#ffeabc', 5);
@@ -180,7 +198,7 @@ export function drawSkillFx(ctx, f, p) {
       ring(ctx, target.x, target.y - target.r, 9 + (1 - p) * 9, '#fff3c4', 2);
     }
   } else {
-    ctx.globalAlpha = 1 - p * 0.9;
+    ctx.globalAlpha = f.k === 'thunderFall' ? 1 - p * 0.18 : 1 - p * 0.9;
     ctx.translate(f.x, f.y);
     paint(ctx, f, p);
   }
