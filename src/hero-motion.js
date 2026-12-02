@@ -10,6 +10,8 @@ const SQUAD = {
   guC01: { ...SQUAD_ATLAS, prefix: 'heroine' },
   guU01: { ...SQUAD_ATLAS, prefix: 'spearman' },
   guU02: { ...SQUAD_ATLAS, prefix: 'archer' },
+  guU30: { ...SQUAD_ATLAS, prefix: 'admiral', portrait: true },
+  guU95: { ...SQUAD_ATLAS, prefix: 'physician', portrait: true },
 };
 const WALK_TIMING = [0, .24, .5, .76];
 const DIAGONAL_WALK_TIMING = [0, .19, .33, .5, .69, .83];
@@ -39,6 +41,15 @@ function frameAt(progress, timing) {
 
 export function drawTravelerMotion(ctx, unit, view, mirror, gait, opacity) {
   return drawFrameMotion(ctx, TRAVELER, unit, view, mirror, gait, opacity);
+}
+
+export function hasSquadMotion(id) {
+  return Object.hasOwn(SQUAD, id);
+}
+
+export function squadMotionPortrait(id) {
+  const figure = SQUAD[id];
+  return figure?.portrait ? new URL(`${figure.prefix}-portrait.webp`, DIRECTORY).href : null;
 }
 
 export function drawSquadMotion(ctx, id, unit, view, mirror, gait, opacity) {

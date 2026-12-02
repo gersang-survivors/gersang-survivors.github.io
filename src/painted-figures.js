@@ -1,5 +1,5 @@
 import { spriteView } from './direction.js';
-import { drawSquadMotion, drawTravelerMotion } from './hero-motion.js';
+import { drawSquadMotion, drawTravelerMotion, hasSquadMotion, squadMotionPortrait } from './hero-motion.js';
 import { drawPaintedCart, paintedCartPortrait } from './painted-creatures.js';
 
 const DIRECTORY = new URL('../assets/ink/figures/', import.meta.url);
@@ -21,7 +21,8 @@ const KNEE = 122;
 const ART = new WeakMap();
 
 export function paintedPortrait(id) {
-  return paintedCartPortrait(id) || (RIGS[id] ? new URL(`${id}-portrait.webp`, DIRECTORY).href : null);
+  return paintedCartPortrait(id) || squadMotionPortrait(id) ||
+    (RIGS[id] ? new URL(`${id}-portrait.webp`, DIRECTORY).href : null);
 }
 
 function atlas(id) {
@@ -220,9 +221,7 @@ function attackPose(unit) {
 export function drawPaintedFigure(ctx, id, unit, time, opacity = 1, pace = 1) {
   if (drawPaintedCart(ctx, id, unit, opacity)) return true;
   const rig = RIGS[id];
-  if (!rig) return false;
-  const image = atlas(id);
-  if (!image) return false;
+  if (!rig && !hasSquadMotion(id)) return false;
 
   const { active, reach, windup } = attackPose(unit);
   const { view, flip } = spriteView(active ? unit.attackDir ?? unit.dir : unit.dir, unit.face);
@@ -233,6 +232,8 @@ export function drawPaintedFigure(ctx, id, unit, time, opacity = 1, pace = 1) {
     ? drawTravelerMotion(ctx, unit, view, mirror, gait, opacity)
     : drawSquadMotion(ctx, id, unit, view, mirror, gait, opacity);
   if (drewFrames) return true;
+  const image = rig && atlas(id);
+  if (!image) return false;
   const { blend, phase } = gait;
   const stride = Math.sin(phase) * blend + reach * .37 * (1 - blend);
   const swing = Math.cos(phase) * blend;
