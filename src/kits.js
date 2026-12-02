@@ -21,12 +21,21 @@ export function shoot(A, u, t, o = {}) {
   const y = u.y - (o.h ?? 22);
   const n = o.n || 1, sp = o.spread ?? 0.14;
   const base = o.a ?? Math.atan2(t.y - (t.r ?? 14) - y, dx);
-  if (Math.hypot(dx, dy) > 1) faceAttack(u, Math.atan2(dy, dx), 0.16);
+  if (o.pose !== false && Math.hypot(dx, dy) > 1) faceAttack(u, Math.atan2(dy, dx), 0.16);
   for (let i = 0; i < n; i++) {
     const a = base + (i - (n - 1) / 2) * sp + (o.inacc ? (Math.random() - 0.5) * o.inacc : 0), v = o.spd || 560;
     A.proj({ x: u.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: o.life || 0.9, kind: o.kind || 'arrow', col: o.col, dmg: A.dmg(u, o.m || 1), pierce: o.pierce || 1,
       splash: o.splash, knock: o.knock || 3, homing: o.homing, chain: o.chain, slowT: o.slowT, stopT: o.stopT, burn: o.burn, src: u, w: o.w });
   }
+}
+function mountedShot(A, u, options) {
+  const target = A.near(u.x, u.y, 320);
+  if (!target) return false;
+  if (u.reserve) return shoot(A, u, target, options);
+  faceAttack(u, ang(u, target), 0.42);
+  A.later(0.17, () => {
+    if (!u.down) shoot(A, u, target, { ...options, h: 66, pose: false });
+  });
 }
 export function strike(A, u, x, y, r, m, o = {}) {
   A.fx({ k: o.fx || 'boom', x, y, r, col: o.col || '#ff9a3c', life: o.life || 0.45 });
@@ -166,7 +175,7 @@ def('guU00', { move: 'follow', name: '挑夫', porter: 1, hpM: 1.5, acts: [] });
 def('guU02', { move: 'follow', name: '射箭', acts: [[L => 0.9 - L * 0.08, (A, u, L) => { const t = A.near(u.x, u.y, 330); if (!t) return false; shoot(A, u, t, { n: L, spread: 0.1, pierce: L >= 5 ? 2 : 1 }); }]] });
 def('guU94', { move: 'follow', name: '飛針散射', acts: [[L => 0.9, (A, u, L) => { const t = A.near(u.x, u.y, 260); if (!t) return false; const close = Math.hypot(t.x - u.x, t.y - u.y) < 120; shoot(A, u, t, { kind: 'needle', n: (close ? 5 : 3) + L - 1, spread: 0.16, spd: 520, m: 0.45, life: 0.55 }); }]] });
 def('guU86', { move: 'melee', name: '迴身斬', hpM: 1.4, acts: [[L => 1.0 - L * 0.06, (A, u, L) => { if (!A.near(u.x, u.y, 80)) return false; spin(A, u, 58 + L * 6, 0.9); }]] });
-def('guU05', { move: 'orbit', orbitR: 120, orbitSpd: 1.6, name: '騎射繞圈', acts: [[L => 0.7 - L * 0.05, (A, u, L) => { const t = A.near(u.x, u.y, 320); if (!t) return false; shoot(A, u, t, { n: 1 + (L >= 3) + (L >= 5), spread: 0.12 }); }]] });
+def('guU05', { move: 'orbit', orbitR: 120, orbitSpd: 1.6, name: '騎射繞圈', acts: [[L => 0.7 - L * 0.05, (A, u, L) => mountedShot(A, u, { n: 1 + (L >= 3) + (L >= 5), spread: 0.12 })]] });
 def('guU03', { move: 'follow', name: '治療', acts: [[L => 4.2 - L * 0.4, (A, u, L) => {
   if (!A.heal(0.05 + L * 0.015, u)) return false;
   if (!u.reserve) {
@@ -440,7 +449,7 @@ def('guV29', { move: 'follow', name: '落天閃光・燃盡・疾速', myeongwan
 def('soul', { move: 'melee', name: '魂兵', summon: 1, acts: [[L => 0.8, (A, u, L) => { const t = A.near(u.x, u.y, 70); if (!t) return false; arc(A, u, t, 55, 0.8, 0.8, { col: '#c8d8ff' }); }]] });
 def('tengu', { move: 'orbit', orbitR: 110, orbitSpd: 3, name: '天狗', summon: 1, acts: [[L => 1.2, (A, u, L) => { const t = A.near(u.x, u.y, 260); if (!t) return false; A.dash(u, t, 1, 1.4); }]] });
 def('archer', { move: 'follow', name: '弓手', summon: 1, acts: [[L => 0.8, (A, u, L) => { const t = A.near(u.x, u.y, 330); if (!t) return false; shoot(A, u, t, { n: 2, spread: 0.1, m: 0.7 }); }]] });
-def('horsearcher', { move: 'orbit', orbitR: 130, orbitSpd: 1.8, name: '弓騎兵', summon: 1, acts: [[L => 0.7, (A, u, L) => { const t = A.near(u.x, u.y, 320); if (!t) return false; shoot(A, u, t, { m: 0.7 }); }]] });
+def('horsearcher', { move: 'orbit', orbitR: 130, orbitSpd: 1.8, name: '弓騎兵', summon: 1, acts: [[() => 0.7, (A, u) => mountedShot(A, u, { m: 0.7 })]] });
 export const SUMMON_LOOK = { soul: 'guU01', tengu: null, archer: 'guU02', horsearcher: 'guU05' };
 
 export const ORIGINAL_SKILL_CASTS = {

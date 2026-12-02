@@ -11,6 +11,7 @@ const SQUAD = {
   guU01: { ...SQUAD_ATLAS, prefix: 'spearman' },
   guU02: { ...SQUAD_ATLAS, prefix: 'archer' },
   guU03: { ...SQUAD_ATLAS, prefix: 'monk', portrait: true },
+  guU05: { ...SQUAD_ATLAS, prefix: 'horse-archer', portrait: true, scale: .62, attackTiming: [0, .20, .40, .67] },
   guU30: { ...SQUAD_ATLAS, prefix: 'admiral', portrait: true },
   guU33: { ...SQUAD_ATLAS, prefix: 'warden', portrait: true, sting: true, sheets: [...SQUAD_ATLAS.sheets, 'sting'] },
   guU36: { ...SQUAD_ATLAS, prefix: 'strategist', portrait: true },
@@ -32,8 +33,9 @@ function sheets(figure) {
     atlases.set(figure, images);
   }
   const images = atlases.get(figure);
+  const frames = 4 + (figure.attackTiming?.length ?? 2);
   return images.every(image => image.complete &&
-    image.naturalWidth === figure.width * 6 && image.naturalHeight === figure.height) ? images : null;
+    image.naturalWidth === figure.width * frames && image.naturalHeight === figure.height) ? images : null;
 }
 
 function frameAt(progress, timing) {
@@ -73,6 +75,8 @@ function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
     if (diagonal) {
       sheet = loaded[5];
       frame = frameAt(progress, DIAGONAL_CAST_TIMING);
+    } else if (figure.attackTiming) {
+      frame = 4 + frameAt(progress, figure.attackTiming);
     } else if (progress >= .08 && progress < .76) {
       frame = progress < .37 ? 4 : 5;
       if (frame === 5 && figure.sting && unit.attackAction === 'sting') {
