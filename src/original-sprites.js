@@ -30,7 +30,6 @@ const SKILL_ART = {
   guU35: ['lightningHit'],
   guU36: ['bindShot', 'bindFloor', 'binding'],
   guU87: ['lightningHit'],
-  guU95: ['needle', 'needleImpact'],
   guU102: CHARIOT_FIRE,
   guU103: CHARIOT_THUNDER,
   guT19: ['lightningHit'],

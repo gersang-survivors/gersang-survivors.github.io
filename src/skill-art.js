@@ -1,6 +1,66 @@
 // 原創招式筆觸。落點、半徑同方向由戰鬥判定傳入。
 const TAU = Math.PI * 2;
 const FONT = 'bold 15px "Noto Serif TC", serif';
+const ATLAS_DIR = new URL('../assets/ink/effects/', import.meta.url);
+const CELL = 256;
+const atlases = new Map();
+const loopCels = [0, 1, 2, 1];
+
+function atlasImage(name) {
+  if (!atlases.has(name)) {
+    const image = new Image();
+    image.src = new URL(name + '.webp', ATLAS_DIR).href;
+    atlases.set(name, image);
+  }
+  return atlases.get(name);
+}
+
+export function preloadPaintedSkillArt(ids) {
+  if (ids.some(id => id === 'guU95')) atlasImage('needles');
+  if (ids.some(id => id === 'guU36')) atlasImage('binding');
+  if (ids.some(id => id === 'guU102' || id === 'guT40')) atlasImage('fire');
+  if (ids.some(id => id === 'guU103' || id === 'guT46')) atlasImage('thunder');
+  if (ids.some(id => ['guU102', 'guT40', 'guU103', 'guT46'].includes(id))) atlasImage('impacts');
+}
+
+function cel(ctx, name, frame, x, y, w, h, anchorX = 0.5, anchorY = 0.5) {
+  const image = atlasImage(name);
+  if (!image.complete || image.naturalWidth !== 3 * CELL || image.naturalHeight !== 2 * CELL) return false;
+  ctx.drawImage(image, frame % 3 * CELL, Math.floor(frame / 3) * CELL, CELL, CELL,
+    x - w * anchorX, y - h * anchorY, w, h);
+  return true;
+}
+
+const celAt = progress => Math.max(0, Math.min(2, Math.floor(progress * 3)));
+
+function paintedFireDance(ctx, f, elapsed) {
+  const frame = loopCels[Math.floor(elapsed * 7) % 4];
+  const appear = Math.min(1, elapsed / 0.17);
+  const linger = Math.min(1, f.life / 0.46);
+  const floor = f.r * 2.28 * (0.88 + appear * 0.12);
+  const head = f.r * 1.53;
+  ctx.save();
+  ctx.globalAlpha *= (0.48 + appear * 0.45) * linger;
+  const drawn = cel(ctx, 'fire', frame, f.x, f.y, floor, floor, 0.5, 0.64);
+  if (drawn && elapsed > 0.09) {
+    ctx.globalAlpha *= Math.min(1, (elapsed - 0.09) / 0.19);
+    cel(ctx, 'fire', frame + 3, f.x, f.y - 20, head, head, 0.5, 0.85);
+  }
+  ctx.restore();
+  return drawn;
+}
+
+export function drawPaintedSkillLob(ctx, kind, x, y, angle, progress) {
+  if (kind !== 'turtleFireball' && kind !== 'bindShot') return false;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const drawn = kind === 'turtleFireball'
+    ? cel(ctx, 'impacts', 3 + celAt(progress), 0, 0, 88, 74, 0.80, 0.5)
+    : cel(ctx, 'binding', 3, 0, 0, 84, 62, 0.52, 0.58);
+  ctx.restore();
+  return drawn;
+}
 
 function ring(ctx, x, y, r, col, width = 2, squash = 1) {
   ctx.strokeStyle = col;
@@ -48,7 +108,11 @@ function paintFireDance(ctx, f, time) {
 }
 
 export function drawSkillField(ctx, f, time) {
-  if (f.kind === 'fireDance') { paintFireDance(ctx, f, f.duration - f.life); return true; }
+  if (f.kind === 'fireDance') {
+    const elapsed = f.duration - f.life;
+    if (!paintedFireDance(ctx, f, elapsed)) paintFireDance(ctx, f, elapsed);
+    return true;
+  }
   if (f.kind === 'spinningSpear') {
     ctx.save();
     ctx.translate(f.x, f.y);
@@ -111,7 +175,13 @@ export function drawGroundThunder(ctx, x, y, angle, length, progress) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
+  ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha *= 0.8 + 0.2 * Math.cos(progress * TAU);
+  const width = Math.max(12, length * 1.66);
+  if (cel(ctx, 'thunder', 3 + celAt(progress), 0, 0, width, width * 0.73, 0.88, 0.49)) {
+    ctx.restore();
+    return;
+  }
   const shift = Math.sin(progress * TAU * 6) * 6;
   ctx.beginPath();
   ctx.moveTo(-length, shift * 0.45);
@@ -121,7 +191,6 @@ export function drawGroundThunder(ctx, x, y, angle, length, progress) {
   ctx.lineTo(0, 0);
   ctx.moveTo(-length * 0.53, 4 + shift);
   ctx.lineTo(-length * 0.66, 11 + shift);
-  ctx.globalCompositeOperation = 'source-over';
   energy(ctx, '#494f68', '#f7f1e3', 3.5);
   ctx.restore();
 }
@@ -280,7 +349,36 @@ const CENTERED = {
   },
 };
 
+function paintedContact(ctx, f, progress) {
+  const frame = celAt(progress);
+  switch (f.k) {
+    case 'needleFall': {
+      const strikeX = [0.45, 0.36, 0.39][frame];
+      return cel(ctx, 'needles', frame, f.x, f.y - 62 * (1 - progress), 112, 126, strikeX, 0.91);
+    }
+    case 'needleImpact':
+      return cel(ctx, 'needles', frame + 3, f.x, f.y, 105, 101, 0.5, 0.69);
+    case 'thunderFall':
+      return cel(ctx, 'thunder', frame, f.x, f.y - 165 * (1 - progress) ** 1.55, 220, 276, 0.5, 0.96);
+    case 'thunderImpact':
+      return cel(ctx, 'impacts', frame, f.x, f.y - 4, 95, 81);
+    case 'binding':
+      return cel(ctx, 'binding', frame, f.x, f.y + 3, 73, 77, 0.5, 0.92);
+    case 'bind': {
+      const size = f.r * 2.35;
+      return cel(ctx, 'binding', frame + 3, f.x, f.y, size, size * 0.74, 0.5, 0.55);
+    }
+    default:
+      return false;
+  }
+}
+
 export function drawSkillFx(ctx, f, p) {
+  const opacity = ctx.globalAlpha;
+  ctx.globalAlpha *= f.k === 'thunderFall' ? 1 - p * 0.15 : Math.min(1, (1 - p) * 2.4);
+  const painted = paintedContact(ctx, f, p);
+  ctx.globalAlpha = opacity;
+  if (painted) return true;
   const paint = CENTERED[f.k];
   if (!paint && f.k !== 'aim') return false;
   ctx.save();

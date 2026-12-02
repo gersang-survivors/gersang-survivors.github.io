@@ -12,6 +12,7 @@ const SQUAD = {
   guU02: { ...SQUAD_ATLAS, prefix: 'archer' },
   guU03: { ...SQUAD_ATLAS, prefix: 'monk', portrait: true },
   guU30: { ...SQUAD_ATLAS, prefix: 'admiral', portrait: true },
+  guU36: { ...SQUAD_ATLAS, prefix: 'strategist', portrait: true },
   guU95: { ...SQUAD_ATLAS, prefix: 'physician', portrait: true },
 };
 const WALK_TIMING = [0, .24, .5, .76];

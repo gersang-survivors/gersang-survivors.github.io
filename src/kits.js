@@ -240,14 +240,15 @@ function fireDance(A, u, L, upgraded) {
   const t = dense(A, u, skillRange(u, 'gs77')); if (!t) return false;
   const { x, y } = t;
   const r = upgraded ? 140 + L * 12 : 100 + L * 10;
-  const interval = 0.2, hits = 13, duration = hits * interval;
-  const damage = A.dmg(u, (upgraded ? 1.75 : 1.28) * interval);
+  const duration = 5, interval = 0.3, hits = Math.ceil(duration / interval);
+  // Preserve the total damage per cast while matching the original field timing.
+  const damage = A.dmg(u, (upgraded ? 1.75 : 1.28) * 2.6 / hits);
   faceAttack(u, ang(u, t), 0.24);
   A.lob(u, x, y, 0.3, () => {
     A.field({ kind: 'fireDance', x, y, r, duration, life: duration, visualOnly: true });
     for (let i = 0; i < hits; i++) {
       A.later(i * interval, () => {
-        for (const enemy of A.inR(x, y, r)) A.hit(enemy, damage, 0, 0, 0, u);
+        for (const enemy of A.inR(x, y, r)) A.hit(enemy, damage, 0, 0, 0, u, false, interval);
       });
     }
   }, 'turtleFireball');
@@ -275,18 +276,25 @@ function radialThunder(A, u, upgraded) {
   const fallTime = 0.24;
   const speed = 310;
   const count = upgraded ? 16 : 12;
+  const waves = upgraded ? 3 : 1;
+  const start = Math.random() * TAU;
   faceAttack(u, ang(u, t), 0.25);
-  A.fx({ k: 'thunderFall', x, y, col, life: fallTime });
   A.text(u, upgraded ? '強化狂雷' : '狂雷');
-  A.later(fallTime, () => {
-    A.fx({ k: 'thunderImpact', x, y, col, life: 0.24 });
-    const start = Math.random() * TAU;
-    for (let i = 0; i < count; i++) {
-      const angle = start + i * TAU / count;
-      A.proj({ kind: 'groundThunder', x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        life: Infinity, age: 0, w: 8, dmg: A.dmg(u, upgraded ? 2 : 1.65), col, src: u });
-    }
-  });
+
+  function fall(wave) {
+    A.fx({ k: 'thunderFall', x, y, col, life: fallTime });
+    A.later(fallTime, () => {
+      A.fx({ k: 'thunderImpact', x, y, col, life: 0.24 });
+      const damage = A.dmg(u, upgraded ? 2 : 1.65);
+      for (let i = wave; i < count; i += waves) {
+        const angle = start + i * TAU / count;
+        A.proj({ kind: 'groundThunder', x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+          life: Infinity, age: 0, w: 8, dmg: damage, col, src: u });
+      }
+    });
+  }
+  fall(0);
+  for (let wave = 1; wave < waves; wave++) A.later(wave * 0.5, () => fall(wave));
 }
 def('guU102', { move: 'slow', name: '龜甲車・強羌水越來', hpM: 2.4, dr: 0.4, acts: [[L => 3.2 - L * 0.25, (A, u, L) => fireDance(A, u, L, false)]] });
 def('guU103', { move: 'slow', name: '雷戰車・狂雷', hpM: 1.8, dr: 0.2, acts: [[L => 1.8 - L * 0.12, (A, u) => radialThunder(A, u, false)]] });

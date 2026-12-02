@@ -4,7 +4,7 @@ import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js'
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, glow, inkPortrait } from './ink.js';
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
-import { drawGroundThunder, drawPowerWave, drawSkillField, drawSkillFx } from './skill-art.js';
+import { drawGroundThunder, drawPaintedSkillLob, drawPowerWave, drawSkillField, drawSkillFx, preloadPaintedSkillArt } from './skill-art.js';
 import { enemyBounds, firstThunderTarget } from './ground-thunder.js';
 import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { drawPaintedFigure } from './painted-figures.js';
@@ -162,7 +162,9 @@ export function startRun(zoneIdx, dest, chapter = null, practiceParty = null) {
   const field = fightersFirst.slice(0, FIELD_MAX).map(r => makeUnit(r, 'field'));
   const reserve = fightersFirst.slice(FIELD_MAX, FIELD_MAX + RESERVE_MAX).map(r => makeUnit(r, 'reserve'));
   field.forEach((u, i) => u.slot = i);
-  preloadOriginalSkillArt([heroRec.id, ...recs.map(rec => rec.id)]);
+  const partyIds = [heroRec.id, ...recs.map(rec => rec.id)];
+  preloadOriginalSkillArt(partyIds);
+  preloadPaintedSkillArt(partyIds);
   game = {
     mode: 'play', zoneIdx, zone, chapter, practice: Boolean(practiceParty), fieldMap: createField(chapter), theme: inkTheme(zone.zh, chapter?.terrain), duration: RUN_SECONDS, t: 0, level: 1, xp: 0, xpNext: 5, pendingLevels: 0, kills: 0,
     dest, cargoHp: 1, silver: 0, exp: 0, loot: {}, tamed: [], fielded: field.map(u => u.rec.uid),
@@ -252,7 +254,7 @@ const A = {
 function healUnit(u, v) { if (u.down || u.hp >= u.maxHp) return; u.hp = Math.min(u.maxHp, u.hp + v); if (v > 3) game.texts.push({ x: u.x, y: u.y - 50, v: '+' + Math.round(v), life: 0.8, heal: true }); }
 
 // ---------------- 命中 / 擊殺 ----------------
-function hitEnemy(e, dmg, kx = 0, ky = 0, kb = 0, src, magic = false) {
+function hitEnemy(e, dmg, kx = 0, ky = 0, kb = 0, src, magic = false, labelLife = 0.7) {
   if (e.dead) return;
   if (magic && e.magicWeak > 0) dmg *= 1.1;
   if (e.critWindow > 0 && e.critHits > 0) { e.critHits--; dmg *= 2; }
@@ -260,7 +262,7 @@ function hitEnemy(e, dmg, kx = 0, ky = 0, kb = 0, src, magic = false) {
   if (e.mark > 0) dmg *= 1.25;
   e.hp -= dmg; e.flash = 0.1;
   if (kb) { const l = Math.hypot(kx, ky) || 1, f = e.boss ? 0.05 : e.elite ? 0.3 : 1; e.x += kx / l * kb * f; e.y += ky / l * kb * f; }
-  if (game.texts.length < 80) game.texts.push({ x: e.x + rand(-8, 8), y: e.y - e.r * 2 - 6, v: Math.round(dmg), life: 0.7, big: dmg > game.hero.base * 3 });
+  if (game.texts.length < 80) game.texts.push({ x: e.x + rand(-8, 8), y: e.y - e.r * 2 - 6, v: Math.round(dmg), life: labelLife, big: dmg > game.hero.base * 3 });
   if (e.hp <= 0) killEnemy(e, src);
 }
 function killEnemy(e, src) {
@@ -862,7 +864,9 @@ function draw() {
     const drawn = lb.kind === 'turtleFireball'
       ? drawDirectionalSkillArt(ctx, lb.kind, k, x, y, angle, 0.54)
       : drawOriginalSkillArt(ctx, lb.kind, k, x, y, 0.48);
-    if (!drawn) drawPowerWave(ctx, x, y, angle, lb.kind === 'bindShot' ? 11 : 18);
+    if (!drawn && !drawPaintedSkillLob(ctx, lb.kind, x, y, angle, k)) {
+      drawPowerWave(ctx, x, y, angle, lb.kind === 'bindShot' ? 11 : 18);
+    }
   }
   for (const f of g.fx) {
     if (f.k !== 'mist' && (!Number.isFinite(f.x) || inView(f.x, f.y, f.len || (f.r || 0) + 180))) drawFx(f, camX, camY, vw, vh);
@@ -982,8 +986,6 @@ function drawProj(pr) {
 function drawFx(f, camX, camY, vw, vh) {
   const k = clamp(1 - f.life / f.max, 0, 1);
   if (f.k === 'powerWaveHit' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 14, 0.55)) return;
-  if (f.k === 'needleFall' && drawOriginalSkillArt(ctx, 'needle', k, f.x, f.y - 142 * (1 - k), 1.75)) return;
-  if (f.k === 'needleImpact' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 10, 0.34)) return;
   if (f.k === 'binding' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 17, 0.68)) return;
   if (f.k === 'bind' && drawOriginalSkillArt(ctx, 'bindFloor', k, f.x, f.y, f.r / 47)) return;
   if (f.k === 'heal' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 20, 0.85)) return;
