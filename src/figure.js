@@ -59,8 +59,8 @@ function paint(ctx, path, col, o = {}) {
   if (o.noLine) return;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.strokeStyle = o.lc || mixH(ink, OC, 0.68);
-  ctx.lineWidth = (o.lw || 1.3) * 0.83;
+  ctx.strokeStyle = o.lc || mixH(ink, OC, 0.48);
+  ctx.lineWidth = (o.lw || 1.3) * 0.73;
   ctx.stroke();
 }
 function bbOf(pts) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1 - x0 || 1, y1 - y0 || 1]; }
@@ -404,7 +404,11 @@ function drawAxisPerson(ctx, lk, fr, lunge, opt) {
     weaponBack(ctx, lk, lunge);
     ctx.restore();
   } else weaponFront(ctx, lk, hx + 1, hy, lunge);
-  axisHead(ctx, lk, center + yaw * 4.7, top - 9.5 - yaw, yaw, back);
+  ctx.save();
+  ctx.translate(center + yaw * 4.7, top - 7.5 - yaw);
+  ctx.scale(0.8, 0.86);
+  axisHead(ctx, lk, 0, 0, yaw, back);
+  ctx.restore();
 }
 
 export function drawPerson(ctx, lk, fr, lunge, opt = {}) {
@@ -485,7 +489,7 @@ export function drawPerson(ctx, lk, fr, lunge, opt = {}) {
   } else if (out === 'armor' || out === 'general') rr(ctx, -4, -39, 9, 3, 1, lk.collar || '#f4ead4', { lw: 0.7 });
   // 頭
   rr(ctx, -2.5, -41, 6, 5, 2, sh(skin, -0.06), { lw: 0.9 });
-  ctx.save(); ctx.translate(1, -50.5); ctx.scale(0.87, 0.91);
+  ctx.save(); ctx.translate(1, -48.5); ctx.scale(0.79, 0.85);
   head(ctx, lk, 0, 0);
   ctx.restore();
   // 前手（拎兵器）

@@ -49,6 +49,51 @@ const BOX = { human: [150, 190, 75, 165], rider: [200, 210, 95, 185], quad: [180
 const CACHE = new Map();
 const MAX_SPRITE_PIXELS = 14_000_000;
 let spritePixels = 0;
+
+// 紙紋固定喺角色座標。每個動作畫格沿用同一張紙，行路嗰陣墨塊唔會閃。
+const PAPER_SIZE = 128;
+const PAPER_GRAIN = new Float32Array(PAPER_SIZE * PAPER_SIZE);
+const PAPER_WASH = new Float32Array(PAPER_SIZE * PAPER_SIZE);
+function brushNoise(x, y, cell) {
+  const left = Math.floor(x / cell), top = Math.floor(y / cell);
+  const dx = x / cell - left, dy = y / cell - top;
+  const mixX = dx * dx * (3 - 2 * dx), mixY = dy * dy * (3 - 2 * dy);
+  const rowA = hash(left, top) * (1 - mixX) + hash(left + 1, top) * mixX;
+  const rowB = hash(left, top + 1) * (1 - mixX) + hash(left + 1, top + 1) * mixX;
+  return (rowA * (1 - mixY) + rowB * mixY) * 2 - 1;
+}
+
+for (let y = 0; y < PAPER_SIZE; y++) for (let x = 0; x < PAPER_SIZE; x++) {
+  const i = x + y * PAPER_SIZE;
+  PAPER_WASH[i] = brushNoise(x + y * 0.6, y * 0.54, 7) * 23 + brushNoise(x - y * 0.4, y, 3) * 14;
+  PAPER_GRAIN[i] = brushNoise(x * 0.65, y * 1.35, 2) * 8 + (hash(x + 121, y - 79) - 0.5) * 12;
+}
+
+function brushSprite(ctx, canvas) {
+  const { width, height } = canvas;
+  const frame = ctx.getImageData(0, 0, width, height);
+  const { data } = frame;
+  const mask = PAPER_SIZE - 1;
+  for (let y = 0; y < height; y++) {
+    const paperRow = (y & mask) * PAPER_SIZE;
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const alpha = data[i + 3];
+      if (!alpha) continue;
+      const paper = paperRow + (x & mask);
+      const wash = PAPER_WASH[paper] + PAPER_GRAIN[paper];
+      const dry = Math.max(0, PAPER_GRAIN[paper] - 2);
+      const value = (data[i] * 54 + data[i + 1] * 183 + data[i + 2] * 19) / 256;
+      const pigment = (value - 125) * 0.10 + wash;
+      data[i] += pigment + 2;
+      data[i + 1] += pigment;
+      data[i + 2] += pigment - 2;
+      if (alpha < 250) data[i + 3] = alpha * (0.83 - dry * 0.027);
+    }
+  }
+  ctx.putImageData(frame, 0, 0);
+}
+
 export function sprite(lk, fr, lunge, view = 2) {
   const key = lk.key + '|' + view + '|' + fr + (lunge ? 'L' : '');
   let c = CACHE.get(key);
@@ -58,12 +103,13 @@ export function sprite(lk, fr, lunge, view = 2) {
   }
   const [w, h, ox, oy] = BOX[lk.body] || BOX.human, sc = lk.scale || 1;
   c = document.createElement('canvas'); c.width = Math.ceil(w * sc * RES); c.height = Math.ceil(h * sc * RES);
-  const x = c.getContext('2d'); x.scale(RES * sc, RES * sc); x.translate(ox, oy);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.scale(RES * sc, RES * sc); x.translate(ox, oy);
   if (!['human', 'rider', 'quad', 'deity', 'cart'].includes(lk.body) && view !== 2) {
     // 蛇、龍及飛行生物用斜向俯視投影，腳點保持原位。
     x.transform(view === 0 || view === 4 ? 0.59 : 0.82, view < 2 ? 0.19 : -0.19, 0, 1, 0, 0);
   }
   (BODY[lk.body] || drawPerson)(x, lk, fr, lunge, { view });
+  brushSprite(x, c);
   c.ox = ox * sc; c.oy = oy * sc; c.dw = w * sc; c.dh = h * sc;
   CACHE.set(key, c); spritePixels += c.width * c.height;
   while (spritePixels > MAX_SPRITE_PIXELS && CACHE.size > 1) {
