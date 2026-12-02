@@ -184,8 +184,8 @@ export const MERC_LOOK = {
   guT80: { body: 'deity', outfit: 'general', robe: '#e9e2cf', armor: '#d8b860', hat: 'crown', hatC: '#d8b860', acc: '#ffd36a', wpn: 'bow', quiver: 1, cape: '#2a4a8a', expr: 'stern' },
   guT114: { body: 'deity', outfit: 'durumagi', robe: '#2e3a4a', hat: 'gat', hatC: '#1d1a17', acc: '#ff8a3d', wpn: 'gun', cape: '#5a3a22', beard: '#1b1713', expr: 'stern' },
   guV05: { body: 'deity', outfit: 'dopo', robe: '#e8f0e8', belt: '#3a7a6a', hat: 'gat', hatC: '#1d1a17', acc: '#62f0c8', wpn: 'fan', fanC: '#d8f0e8', cape: '#3a7a6a', expr: 'calm' },
-  guT86: { body: 'deity', outfit: 'general', robe: '#3a3a7a', armor: '#d8a73a', hat: 'crown', hatC: '#d8a73a', acc: '#c8d8ff', wpn: 'staff', skin: '#7a9ac8', halo: '#c8d8ff', arms: 4, third: 1, expr: 'fierce', hair: '#2a2a5a' },
-  guV29: { body: 'deity', outfit: 'general', robe: '#2a2a5a', armor: '#ffd36a', hat: 'crown', hatC: '#ffd36a', acc: '#ffffff', wpn: 'staff', skin: '#8ab0e0', halo: '#e0e8ff', arms: 6, third: 1, expr: 'fierce', hair: '#1a1a4a', scale: 1.1 },
+  guT86: { body: 'deity', outfit: 'general', robe: '#3a3a7a', armor: '#d8a73a', hat: 'crown', hatC: '#d8a73a', acc: '#c8d8ff', wpn: 'staff', skin: '#7a9ac8', arms: 4, third: 1, expr: 'fierce', hair: '#2a2a5a' },
+  guV29: { body: 'deity', outfit: 'general', robe: '#2a2a5a', armor: '#ffd36a', hat: 'crown', hatC: '#ffd36a', acc: '#ffffff', wpn: 'staff', skin: '#8ab0e0', arms: 6, third: 1, expr: 'fierce', hair: '#1a1a4a', scale: 1.1 },
   guC00: { body: 'human', outfit: 'durumagi', robe: '#e5dbbd', pants: '#a4a69a', hat: 'band', hatC: '#ede2c7', wpn: 'sling', goreum: '#33445a', vest: '#a97746', longHair: 1, looseHair: 1, cuff: '#436176', belt: '#684636', expr: 'calm' },
   guC01: { body: 'human', outfit: 'woman', fem: 1, robe: '#d89286', robe2: '#933a55', hat: 'binyeo', pin: '#c2a75a', acc: '#3d8472', wpn: 'nunchaku', hair: '#5a3629', braid: 1, skin: '#f6d6b6', goreum: '#8f2145', band: '#e6ad68', cuff: '#80a56c' },
   guC02: { body: 'human', outfit: 'jeogori', robe: '#567344', pants: '#463746', hat: 'gat', wpn: 'bow', quiver: 1, cape: '#a65f3c', belt: '#58392b', cuff: '#e2b775', expr: 'stern' },
@@ -288,15 +288,6 @@ export function drawInkPost(ctx, W, H, t) {
 export function inkShadow(ctx, x, y, r) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r * 1.2); g.addColorStop(0, 'rgba(23,17,12,.42)'); g.addColorStop(1, 'rgba(23,17,12,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r * 1.2, r * 0.42, 0, 0, TAU); ctx.fill();
-}
-// 神佛光環（明王 / 傳說）
-export function drawHalo(ctx, x, y, r, col, t, cast) {
-  ctx.save(); ctx.translate(x, y); ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.6 + (cast || 0) * 40); g.addColorStop(0, 'rgba(255,140,40,0)'); g.addColorStop(0.6, 'rgba(255,150,60,.35)'); g.addColorStop(1, 'rgba(255,80,20,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.6 + (cast || 0) * 40, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
-  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + t * 0.6, r2 = r * 1.27 + Math.sin(t * 6 + i) * 4; ctx.beginPath(); ctx.moveTo(Math.cos(a - 0.12) * r, Math.sin(a - 0.12) * r); ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); ctx.lineTo(Math.cos(a + 0.12) * r, Math.sin(a + 0.12) * r); ctx.fill(); }
-  ctx.restore();
 }
 export const FX_COL = { fire: '#ff8a3d', gold: '#ffd36a', wind: '#62f0c8', heal: '#8fffc8', thunder: '#c8d8ff', ice: '#bfe8ff', poison: '#a8e060', dark: '#b080ff', ink: '#17110c', red: '#e65a3a' };
 export function glow(ctx, x, y, r, col, a = 0.9) {

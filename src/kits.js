@@ -289,7 +289,7 @@ def('guT1', { move: 'front', name: '鐵壁・沉默', taunt: 170, hpM: 3.5, dr: 
   [L => 10, (A, u, L) => { if (!A.silenceBoss(4 + L)) return false; A.text(u, '沉默'); }]] });
 def('guT2', { move: 'orbit', orbitR: 140, orbitSpd: 1.9, name: '鎧馬騎射・忠臣的魂', acts: [
   [L => 0.5, (A, u, L) => { const t = A.near(u.x, u.y, 340); if (!t) return false; shoot(A, u, t, { n: 2, spread: 0.1, pierce: 2 }); }],
-  [L => 11 - L, (A, u, L) => { for (let i = 0; i < 1 + Math.floor(L / 2); i++) A.summon('soul', u, 9); A.text(u, '忠臣的魂'); }]] });
+  [L => 11 - L, (A, u, L) => { A.summon(Array(1 + Math.floor(L / 2)).fill('soul'), u, 9); A.text(u, '忠臣的魂'); }]] });
 def('guT19', { move: 'follow', name: '雷激震', acts: [[L => 4.5 - L * 0.4, (A, u, L) => {
   const t = dense(A, u, skillRange(u)); if (!t) return false;
   lightningZone(A, u, t, 6 + L * 2, 94, 0.095, 1.6);
@@ -341,7 +341,7 @@ def('guT40', { move: 'slow', name: '真強羌水越來・空中彈', hpM: 3, dr:
 def('guT46', { move: 'slow', name: '強化狂雷', hpM: 2.2, dr: 0.25, acts: [[L => 1.4 - L * 0.1, (A, u) => radialThunder(A, u, true)]] });
 def('guT54', { move: 'orbit', orbitR: 150, orbitSpd: 2, name: '雷電矢・召喚弓手', acts: [
   [L => 2.2 - L * 0.12, (A, u) => airVolley(A, u, 'gs353', '雷電矢', 'airThunderArrow')],
-  [L => 13 - L, (A, u) => { A.summon('archer', u, 10); A.summon('horsearcher', u, 10); A.text(u, '召喚弓手'); }]] });
+  [L => 13 - L, (A, u) => { A.summon(['archer', 'horsearcher'], u, 10); A.text(u, '召喚弓手'); }]] });
 def('guT58', { move: 'follow', name: '連雷擊', acts: [[L => 3.2 - L * 0.25, (A, u, L) => {
   const t = dense(A, u, skillRange(u)); if (!t) return false;
   lightningZone(A, u, t, 7 + L, 119, 0.08, 1.8);

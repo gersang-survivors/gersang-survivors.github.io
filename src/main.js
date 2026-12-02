@@ -2,12 +2,13 @@ import { GS, M, mercName, itemName, RUN_SECONDS, MID_BOSS_AT, combatStats, enemy
 import { loadLocalPack, SCALE, detectLocalArt, localFrame, dirIndex, setPortraitData } from './render.js';
 import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js';
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
-import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, drawHalo, glow, inkPortrait } from './ink.js';
+import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, glow, inkPortrait } from './ink.js';
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
 import { drawGroundThunder, drawPowerWave, drawSkillField, drawSkillFx } from './skill-art.js';
 import { enemyBounds, firstThunderTarget } from './ground-thunder.js';
 import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { drawPaintedFigure } from './painted-figures.js';
+import { drawGroundMist } from './world-mist.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
 import { drawDirectionalSkillArt, drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
 import { createField, drawField as drawExpeditionField, EXPEDITIONS, expeditionBossReady, fieldEffect, keepInField, updateExtraction, updateField } from './expeditions.js';
@@ -223,17 +224,23 @@ const A = {
   douse(x, y, r) { const n = game.hazards.length; game.hazards = game.hazards.filter(h => (h.x - x) ** 2 + (h.y - y) ** 2 > r * r); const k = n - game.hazards.length; if (k) A.fx({ k: 'ring', x, y, r, col: '#9ad8f0', life: 0.5 }); return k; },
   lob(u, x, y, t, fn, kind) { const sx = u.reserve ? game.hero.x : u.x, sy = (u.reserve ? game.hero.y : u.y) - 40; game.lobs.push({ sx, sy, x, y, t: 0, T: t, fn, kind }); },
   silenceBoss(t) { const b = game.enemies.find(e => e.boss && !e.dead) || game.enemies.find(e => e.elite && !e.dead); if (!b) return false; b.silence = t; A.fx({ k: 'seal', x: b.x, y: b.y - b.r * 2, life: 1 }); return true; },
-  summon(kind, u, life) {
+  summon(kinds, u, life) {
     if (u.reserve) return;
-    const clone = kind === 'clone';
-    const lookId = clone ? u.id : SUMMON_LOOK[kind] || null;
-    const kit = clone ? { ...u.kit, acts: u.kit.acts.slice(0, 1) } : kitOf(kind);
-    const s = makeUnit({ ...u.rec, id: lookId || u.rec.id }, 'temp', kit);
-    Object.assign(s, { lookId, life, base: u.base, lv: u.lv,
-      x: u.x + rand(-30, 30), y: u.y + rand(-30, 30) });
-    if (clone) { s.hp = s.maxHp = u.maxHp; }
-    game.temps.push(s);
-    A.fx({ k: 'puff', x: s.x, y: s.y, life: 0.4 });
+    const group = Array.isArray(kinds) ? kinds : [kinds];
+    let x = 0, y = 0;
+    for (const kind of group) {
+      const clone = kind === 'clone';
+      const lookId = clone ? u.id : SUMMON_LOOK[kind] || null;
+      const kit = clone ? { ...u.kit, acts: u.kit.acts.slice(0, 1) } : kitOf(kind);
+      const s = makeUnit({ ...u.rec, id: lookId || u.rec.id }, 'temp', kit);
+      Object.assign(s, { lookId, life, base: u.base, lv: u.lv,
+        x: u.x + rand(-30, 30), y: u.y + rand(-30, 30) });
+      if (clone) s.hp = s.maxHp = u.maxHp;
+      game.temps.push(s);
+      x += s.x;
+      y += s.y;
+    }
+    if (group.length) A.fx({ k: 'mist', x: x / group.length, y: y / group.length, r: group.length > 1 ? 62 : 36, life: 0.58 });
   },
   orbiter(u, o) { game.orbiters.push({ u, ...o, a: rand(0, TAU), hitT: new Map() }); },
   dash(u, t, hits, m) { if (u.reserve) { hitEnemy(t, unitDmg(u, m * hits), 0, 0, 0, u); return; } u.dash = { t, n: hits, m, cd: 0 }; },
@@ -744,19 +751,16 @@ function drawLocal(rot, idl, moving, dir, face, x, y, scale = 0.8) {
   ctx.save(); ctx.translate(x, y + 6); if (f.flip) ctx.scale(-1, 1); ctx.drawImage(f.img, -w / 2, -h, w, h); ctx.restore();
   return true;
 }
-function drawUnitSprite(u, alpha) {
+function drawUnitSprite(u) {
   const dir = u.lunge > 0 ? u.attackDir ?? u.dir : u.dir;
   const id = u.lookId !== undefined ? u.lookId : u.id;
-  if (!id) { inkShadow(ctx, u.x, u.y, 12); drawSprite(ctx, { body: 'bird', robe: '#c8302c', key: 'tengu' }, u.x, u.y, u.face, frameOf(u), { alpha, dir }); return; }
+  if (!id) { inkShadow(ctx, u.x, u.y, 12); drawSprite(ctx, { body: 'bird', robe: '#c8302c', key: 'tengu' }, u.x, u.y, u.face, frameOf(u), { dir }); return; }
   const m = M(id), lk = lookOf(id);
-  if (drawOriginalUnit(ctx, id, u, game.t, alpha, spriteHeight(lk))) return;
+  if (drawOriginalUnit(ctx, id, u, game.t, ctx.globalAlpha, spriteHeight(lk))) return;
   inkShadow(ctx, u.x, u.y, lk.body === 'cart' || lk.body === 'golem' || lk.body === 'deity' ? 26 : 15);
-  if (lk.halo || u.kit.myeongwang) drawHalo(ctx, u.x, u.y - spriteHeight(lk) * 0.82, 26, lk.halo || '#ff9a4a', game.t, 0);
-  if (u.kit.legend) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, u.x, u.y - 40, 60, 'rgba(255,210,120,.35)'); ctx.restore(); }
-  if (u.shield > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#e0c060'; ctx.lineWidth = 3; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.ellipse(u.x, u.y - 28, 30, 40, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
   if (m && drawLocal(m.rot, m.idl, u.moving || u.lunge > 0, dir, u.face, u.x, u.y)) return;
-  if (!drawPaintedFigure(ctx, id, u, game.t, alpha)) {
-    drawSprite(ctx, lk, u.x, u.y, u.face, frameOf(u), { alpha, dir, lunge: u.lunge > 0, flash: u.hurt, scale: 1.06 });
+  if (!drawPaintedFigure(ctx, id, u, game.t)) {
+    drawSprite(ctx, lk, u.x, u.y, u.face, frameOf(u), { dir, lunge: u.lunge > 0, flash: u.hurt, scale: 1.06 });
   }
 }
 function draw() {
@@ -807,11 +811,23 @@ function draw() {
   for (const u of g.field) ents.push(u); for (const t of g.temps) ents.push(t); ents.push(p);
   if (g.peddler) ents.push({ peddler: 1, x: g.peddler.x, y: g.peddler.y });
   ents.sort((a, b) => a.y - b.y);
+  for (const f of g.fx) {
+    if (f.k === 'mist' && inView(f.x, f.y, f.r)) drawGroundMist(ctx, f);
+  }
+  for (const unit of ents) {
+    if (unit.shield > 0) {
+      ctx.strokeStyle = '#b78e4d';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(unit.x, unit.y + 1, 31, 10, 0, 0, TAU);
+      ctx.stroke();
+    }
+  }
   for (const e of ents) {
     if (e.peddler) { drawSprite(ctx, { body: 'human', robe: '#3a7a5a', hat: 'gat', wpn: 'none', key: 'peddler' }, e.x, e.y, 1, Math.floor(g.t * 3) % 4); label('行商人', e.x, e.y + 16, '#2e6f4e'); continue; }
     if (e.mon) { drawEnemy(e); continue; }
     if (e === p && p.inv > 0 && Math.floor(p.inv * 20) % 2) ctx.globalAlpha = 0.6;
-    drawUnitSprite(e, e.role === 'temp' ? 0.7 : 1); ctx.globalAlpha = 1;
+    drawUnitSprite(e); ctx.globalAlpha = 1;
     if (e.role !== 'temp') bar(e.x, e.y + 8, e === p ? 40 : 28, e.hp / e.maxHp, e === p ? '#a8261c' : '#3a8a5a');
   }
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -828,7 +844,9 @@ function draw() {
       : drawOriginalSkillArt(ctx, lb.kind, k, x, y, 0.48);
     if (!drawn) drawPowerWave(ctx, x, y, angle, lb.kind === 'bindShot' ? 11 : 18);
   }
-  for (const f of g.fx) { if (!Number.isFinite(f.x) || inView(f.x, f.y, f.len || (f.r || 0) + 180)) drawFx(f, camX, camY, vw, vh); }
+  for (const f of g.fx) {
+    if (f.k !== 'mist' && (!Number.isFinite(f.x) || inView(f.x, f.y, f.len || (f.r || 0) + 180))) drawFx(f, camX, camY, vw, vh);
+  }
   ctx.textAlign = 'center'; ctx.lineJoin = 'round';
   for (const t of g.texts) {
     if (!inView(t.x, t.y)) continue;
@@ -855,7 +873,6 @@ function draw() {
 function bar(x, y, w, v, col) { ctx.fillStyle = 'rgba(23,17,12,.55)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(v, 0, 1), 3); }
 function drawEnemy(e) {
   const m = e.mon, fr = Math.floor(e.anim) % 4;
-  if (e.elite || e.boss) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y - e.r * 1.5, e.r * 3, e.boss ? 'rgba(230,80,40,.45)' : 'rgba(255,190,80,.4)'); ctx.restore(); }
   const alpha = e.charm > 0 ? 0.85 : 1;
   if (!drawOriginalUnit(ctx, m.id, e, game.t, alpha, spriteHeight(e.look))) {
     inkShadow(ctx, e.x, e.y, e.r * (e.boss ? 1.5 : 1.1));
@@ -869,7 +886,13 @@ function drawEnemy(e) {
       drawFx({ k: 'thorn', x: e.x, y: e.y, life: 1 - phase * 0.35, max: 1 });
     }
   }
-  if (e.burn > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y - e.r, e.r * 1.4, 'rgba(255,120,40,.5)'); ctx.restore(); }
+  if (e.burn > 0) {
+    ctx.strokeStyle = '#b85d37';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(e.x, e.y + 4, e.r + 3, (e.r + 3) * .38, 0, .1, 2.25);
+    ctx.stroke();
+  }
   if (e.mark > 0) {
     ctx.fillStyle = '#9d4736'; ctx.strokeStyle = '#ffe3a0'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(e.x, e.y - e.r * 2 - 17); ctx.lineTo(e.x + 6, e.y - e.r * 2 - 10);
@@ -972,7 +995,6 @@ function drawFx(f, camX, camY, vw, vh) {
     case 'heal': ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#8fffc8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, f.y, 40 + k * 90, (40 + k * 90) * 0.4, 0, 0, TAU); ctx.stroke(); ctx.fillStyle = '#8fffc8'; ctx.font = 'bold 16px sans-serif'; for (let i = 0; i < 4; i++) ctx.fillText('+', f.x + Math.cos(i * 1.6 + k * 3) * 20, f.y - 30 - k * 40); break;
     case 'hit': ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y, 14 * (1 + k), 'rgba(255,220,150,.8)', 1 - k); break;
     case 'burst': ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y, 10 + k * 30, 'rgba(255,170,90,.7)', 1 - k); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 - k; ctx.fillStyle = 'rgba(23,17,12,.55)'; for (let i = 0; i < 6; i++) { const aa = i * 1.1 + f.x; ctx.beginPath(); ctx.arc(f.x + Math.cos(aa) * k * 28, f.y + Math.sin(aa) * k * 20, 4 * (1 - k) + 1, 0, TAU); ctx.fill(); } break;
-    case 'puff': ctx.globalAlpha = 1 - k; ctx.fillStyle = 'rgba(232,220,192,.8)'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(f.x + Math.cos(i * 1.3) * k * 26, f.y - 16 + Math.sin(i * 1.3) * k * 18, 8 * (1 - k) + 2, 0, TAU); ctx.fill(); } break;
     case 'thorn': ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#4a7a3a'; ctx.lineWidth = 2.5; for (let i = 0; i < 5; i++) { const aa = i / 5 * TAU; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.quadraticCurveTo(f.x + Math.cos(aa) * 20, f.y - 20, f.x + Math.cos(aa) * 14, f.y - 34); ctx.stroke(); } break;
     case 'heart': ctx.globalAlpha = 1 - k; ctx.fillStyle = '#e65a8a'; ctx.font = `bold 22px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText('♥', f.x, f.y - k * 20); break;
     case 'seal': ctx.globalAlpha = 1 - k; ctx.fillStyle = '#a8261c'; ctx.fillRect(f.x - 14, f.y - 14, 28, 28); ctx.fillStyle = '#f4ead4'; ctx.font = `bold 20px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText('封', f.x, f.y + 7); break;
