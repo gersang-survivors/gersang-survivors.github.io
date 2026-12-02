@@ -4,7 +4,7 @@ import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js'
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, glow, inkPortrait } from './ink.js';
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
-import { drawGroundThunder, drawPaintedSkillLob, drawPowerWave, drawSkillField, drawSkillFx, preloadPaintedSkillArt } from './skill-art.js';
+import { drawGroundThunder, drawPaintedPowerWave, drawPaintedSkillLob, drawPowerWave, drawSkillField, drawSkillFx, preloadPaintedSkillArt } from './skill-art.js';
 import { enemyBounds, firstThunderTarget } from './ground-thunder.js';
 import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { drawPaintedFigure } from './painted-figures.js';
@@ -956,7 +956,10 @@ function drawProj(pr) {
   switch (pr.kind) {
     case 'powerWave': {
       const phase = 1 - pr.life / pr.duration;
-      if (!drawOriginalSkillArt(ctx, 'powerWave', phase, x, y - 10, 0.61)) drawPowerWave(ctx, x, y - 10, a, pr.w);
+      if (!drawOriginalSkillArt(ctx, 'powerWave', phase, x, y - 10, 0.61) &&
+          !drawPaintedPowerWave(ctx, x, y - 10, a, pr.w, pr.duration - pr.life)) {
+        drawPowerWave(ctx, x, y - 10, a, pr.w);
+      }
       break;
     }
     case 'groundThunder': {

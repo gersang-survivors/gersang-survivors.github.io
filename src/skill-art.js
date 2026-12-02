@@ -16,6 +16,8 @@ function atlasImage(name) {
 }
 
 export function preloadPaintedSkillArt(ids) {
+  if (ids.includes('guU30')) atlasImage('power-wave');
+  if (ids.includes('guU33')) atlasImage('inferno');
   if (ids.some(id => id === 'guU95')) atlasImage('needles');
   if (ids.some(id => id === 'guU36')) atlasImage('binding');
   if (ids.some(id => id === 'guU102' || id === 'guT40')) atlasImage('fire');
@@ -45,6 +47,24 @@ function paintedFireDance(ctx, f, elapsed) {
   if (drawn && elapsed > 0.09) {
     ctx.globalAlpha *= Math.min(1, (elapsed - 0.09) / 0.19);
     cel(ctx, 'fire', frame + 3, f.x, f.y - 20, head, head, 0.5, 0.85);
+  }
+  ctx.restore();
+  return drawn;
+}
+
+function paintedInferno(ctx, f) {
+  const elapsed = Math.max(0, f.duration - f.life);
+  const pulseAt = Math.round(elapsed / f.pulse) * f.pulse;
+  const phase = elapsed - pulseAt;
+  const flaring = pulseAt > 0 && phase > -0.15 && phase < 0.27;
+  const frame = flaring ? (phase > -0.06 && phase < 0.12 ? 1 : 0) : 2;
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, 0.25 + elapsed * 5);
+  const floor = f.r * 2.33;
+  const drawn = cel(ctx, 'inferno', frame, f.x, f.y, floor, floor, 0.5, 0.61);
+  if (drawn) {
+    const flames = f.r * 1.91;
+    cel(ctx, 'inferno', frame + 3, f.x, f.y - 9, flames, flames, 0.5, 0.84);
   }
   ctx.restore();
   return drawn;
@@ -130,6 +150,7 @@ export function drawSkillField(ctx, f, time) {
     return true;
   }
   if (f.kind === 'inferno') {
+    if (paintedInferno(ctx, f)) return true;
     ctx.save();
     ctx.translate(f.x, f.y);
     ctx.globalAlpha = Math.min(1, f.life / 0.5);
@@ -193,6 +214,17 @@ export function drawGroundThunder(ctx, x, y, angle, length, progress) {
   ctx.lineTo(-length * 0.66, 11 + shift);
   energy(ctx, '#494f68', '#f7f1e3', 3.5);
   ctx.restore();
+}
+
+export function drawPaintedPowerWave(ctx, x, y, angle, width, age) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.globalCompositeOperation = 'source-over';
+  const frame = loopCels[Math.floor(age * 13) % loopCels.length];
+  const drawn = cel(ctx, 'power-wave', frame, 0, 0, width * 5.2, width * 3.4, 0.93, 0.53);
+  ctx.restore();
+  return drawn;
 }
 
 export function drawPowerWave(ctx, x, y, angle, width) {
@@ -362,6 +394,8 @@ function paintedContact(ctx, f, progress) {
       return cel(ctx, 'thunder', frame, f.x, f.y - 165 * (1 - progress) ** 1.55, 220, 276, 0.5, 0.96);
     case 'thunderImpact':
       return cel(ctx, 'impacts', frame, f.x, f.y - 4, 95, 81);
+    case 'powerWaveHit':
+      return cel(ctx, 'power-wave', frame + 3, f.x, f.y - 12, 95, 90, 0.5, 0.61);
     case 'binding':
       return cel(ctx, 'binding', frame, f.x, f.y + 3, 73, 77, 0.5, 0.92);
     case 'bind': {

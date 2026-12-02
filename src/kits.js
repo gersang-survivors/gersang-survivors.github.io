@@ -232,7 +232,8 @@ def('guU33', { move: 'front', name: '擋怪・煉獄術・激勵', taunt: 150, h
     const t = dense(A, u, skillRange(u)); if (!t) return false;
     const { x, y } = t;
     faceAttack(u, ang(u, t), 0.24);
-    A.later(0.22, () => field(A, u, x, y, 90 + L * 10, 4, 1.1, { kind: 'inferno', pulse: 0.4 }));
+    // Keep the cast's total damage while using the original three one-second pulses.
+    A.later(0.22, () => field(A, u, x, y, 90 + L * 10, 3, 1.1 * 4 / 3, { kind: 'inferno', pulse: 1 }));
     A.text(u, '煉獄術');
   }],
   [() => 12, (A, u) => { A.buff('magicTaken', 0.15, 6); A.fx({ k: 'encourage', x: A.hero.x, y: A.hero.y, r: 120, col: '#d7c8a7', life: 0.6 }); A.text(u, '激勵'); }]] });
