@@ -48,39 +48,23 @@ export function shoot(A, u, t, o = {}) {
     fireShot(A, u, t, o, kind);
   }
 }
-function fireShot(A, u, t, o, kind, aim = null) {
-  const { x, y } = aim ?? A.release(u, ang(u, t), kind, o.h ?? 22);
+function fireShot(A, u, t, o, kind) {
+  const { x, y } = A.release(u, ang(u, t), kind, o.h ?? 22);
   const n = o.n || 1, sp = o.spread ?? 0.14;
-  const base = aim?.angle ?? Math.atan2(t.y - (t.r ?? 14) - y, t.x - x);
+  const base = Math.atan2(t.y - (t.r ?? 14) - y, t.x - x);
   if (kind === 'aimedShot') {
     A.fx({ k: 'gunshot', x, y, x2: x + Math.cos(base) * 26, y2: y + Math.sin(base) * 26, a: base, life: .25 });
   }
   for (let i = 0; i < n; i++) {
     const a = base + (i - (n - 1) / 2) * sp + (o.inacc ? (Math.random() - 0.5) * o.inacc : 0), v = o.spd || 560;
-    A.proj({ x, y, launchX: x, launchY: y, bowAngle: aim && aim.bowAngle + (a - base),
-      vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: o.life || 0.9, kind, col: o.col, dmg: A.dmg(u, o.m || 1), pierce: o.pierce || 1,
+    A.proj({ x, y, launchX: x, launchY: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: o.life || 0.9, kind, col: o.col, dmg: A.dmg(u, o.m || 1), pierce: o.pierce || 1,
       splash: o.splash, knock: o.knock || 3, homing: o.homing, chain: o.chain, slowT: o.slowT, stopT: o.stopT, burn: o.burn, src: u, w: o.w });
   }
 }
 function mountedShot(A, u, options) {
   const target = A.near(u.x, u.y, 320);
   if (!target) return false;
-  if (u.reserve) return shoot(A, u, target, options);
-  const { duration, delay, progress } = SHOT_POSES.guU05;
-  faceAttack(u, ang(u, target), duration);
-  const aim = A.mountedBowAim(u, target);
-  if (aim) u.attackDir = aim.dir;
-  const pending = { target };
-  u.pendingBow = pending;
-  A.later(delay, () => {
-    if (u.pendingBow !== pending) return;
-    u.pendingBow = null;
-    if (u.down || target.dead || target.charm > 0) return;
-    const release = A.mountedBowAim(u, target);
-    releasePose(u, ang(u, target), duration, progress);
-    if (release) u.attackDir = release.dir;
-    fireShot(A, u, target, { ...options, h: 66 }, 'arrow', release);
-  });
+  return shoot(A, u, target, { ...options, h: u.reserve ? 22 : 66 });
 }
 export function strike(A, u, x, y, r, m, o = {}) {
   A.fx({ k: o.fx || 'boom', x, y, r, col: o.col || '#ff9a3c', life: o.life || 0.45 });

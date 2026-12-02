@@ -16,8 +16,7 @@ const SQUAD = {
   guU03: { ...SQUAD_ATLAS, prefix: 'monk', portrait: true },
   guU05: { ...SQUAD_ATLAS, prefix: 'horse-archer', portrait: true, scale: .62, attackTiming: [0, .20, .40, .67],
     oppositeAttacks: ['southeast', 'east', 'northeast'],
-    release: [[103, 69], [67, 77], [66, 44], [74, 36], [108, 30], [153, 17], [155, 45], [160, 75]],
-    bowAxis: [[5, 28], [-45, 36], [-50, 1], [-52, -21], [0, -1], [47, -34], [50, 1], [51, 31]] },
+    release: [[146, 51], [75, 46], [66, 44], [64, 37], [79, 37], [153, 44], [155, 45], [151, 46]] },
   guU30: { ...SQUAD_ATLAS, prefix: 'admiral', portrait: true,
     release: [[101, 83], [63, 66], [57, 58], [72, 53], [98, 52]] },
   guU33: { ...SQUAD_ATLAS, prefix: 'warden', portrait: true, sting: true, sheets: [...SQUAD_ATLAS.sheets, 'sting'],
@@ -34,7 +33,6 @@ const WALK_TIMING = [0, .24, .5, .76];
 const DIAGONAL_WALK_TIMING = [0, .19, .33, .5, .69, .83];
 const DIAGONAL_CAST_TIMING = [0, .13, .30, .48, .60, .83];
 const atlases = new Map();
-const projectedBowCels = new WeakMap();
 
 function sheets(figure) {
   if (!atlases.has(figure)) {
@@ -89,60 +87,6 @@ export function paintedReleasePoint(id, dir, face, kind) {
   return { x: (x - figure.width / 2) * scale * (mirror && !opposite ? -1 : 1), y: (y - figure.foot) * scale };
 }
 
-export function mountedBowAim(unit, target) {
-  const figure = SQUAD.guU05;
-  if (!sheets(figure)) return null;
-  const targetY = target.y - (target.r ?? 14);
-  const scale = figure.scale;
-  let best, bestError = Infinity;
-  for (const [dir, [px, py]] of figure.release.entries()) {
-    const x = unit.x + (px - figure.width / 2) * scale;
-    const y = unit.y + (py - figure.foot) * scale;
-    const dx = target.x - x, dy = targetY - y;
-    const angle = Math.atan2(dy, dx);
-    const [ax, ay] = figure.bowAxis[dir];
-    // Compare each painted shaft with the line from its own grip to the hit center.
-    const error = Math.abs(Math.atan2(ax * dy - ay * dx, ax * dx + ay * dy));
-    if (error < bestError) {
-      bestError = error;
-      best = { dir, x, y, angle, bowAngle: Math.atan2(ay, ax) };
-    }
-  }
-  return best;
-}
-
-function projectBowCel(sheet, frame, dir, width, height) {
-  let cels = projectedBowCels.get(sheet);
-  if (!cels) {
-    cels = new Map();
-    projectedBowCels.set(sheet, cels);
-  }
-  if (cels.has(frame)) return cels.get(frame);
-  const cel = document.createElement('canvas');
-  cel.width = width;
-  cel.height = height;
-  const paint = cel.getContext('2d');
-  const sourceX = frame * width;
-  // Foreshorten the bow arm in the two views that need it. The lower half
-  // keeps the original registration so the horse's feet stay planted.
-  if (dir === 0) {
-    for (let y = 0; y < height; y++) {
-      const bend = -0.78 * Math.max(0, Math.min(y - 42, 29)) * Math.min(1, Math.max(0, (117 - y) / 45));
-      paint.drawImage(sheet, sourceX, y, width, 1, bend, y, width, 1);
-    }
-  } else {
-    for (let x = 0; x < width; x++) {
-      const bend = Math.max(-30, Math.min(27, -.66 * (x - 112)));
-      paint.drawImage(sheet, sourceX + x, 0, 1, 36, x, 0, 1, 36 + bend);
-      paint.drawImage(sheet, sourceX + x, 36, 1, 34, x, 36 + bend, 1, 34);
-      paint.drawImage(sheet, sourceX + x, 70, 1, 50, x, 70 + bend, 1, 50 - bend);
-      paint.drawImage(sheet, sourceX + x, 120, 1, height - 120, x, 120, 1, height - 120);
-    }
-  }
-  cels.set(frame, cel);
-  return cel;
-}
-
 function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
   const loaded = sheets(figure);
   if (!loaded) return false;
@@ -150,7 +94,6 @@ function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
   const strike = unit.attackPoseTime > 0;
   let sheet = loaded[view];
   let frame;
-  let bowProjection;
   if (strike) {
     const progress = 1 - Math.min(1, unit.attackPoseTime / unit.attackPoseDuration);
     if (diagonal) {
@@ -158,8 +101,6 @@ function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
       frame = frameAt(progress, DIAGONAL_CAST_TIMING);
     } else if (figure.attackTiming) {
       const attackFrame = frameAt(progress, figure.attackTiming);
-      const attackDir = mirror ? 8 - view : view;
-      if (figure.bowAxis && (attackDir === 0 || attackDir === 5)) bowProjection = attackDir;
       if (mirror && figure.oppositeAttacks) {
         // Use a separately drawn pose to keep the bow in the left hand.
         sheet = loaded[figure.sheets.length + view - 1];
@@ -192,12 +133,7 @@ function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
   ctx.translate(unit.x, unit.y);
   ctx.scale(mirror ? -scale : scale, scale);
   ctx.globalAlpha *= opacity;
-  if (bowProjection === undefined) {
-    ctx.drawImage(sheet, frame * width, 0, width, height, -width / 2, -foot, width, height);
-  } else {
-    const cel = projectBowCel(sheet, frame, bowProjection, width, height);
-    ctx.drawImage(cel, -width / 2, -foot);
-  }
+  ctx.drawImage(sheet, frame * width, 0, width, height, -width / 2, -foot, width, height);
   ctx.restore();
   return true;
 }
