@@ -15,7 +15,7 @@ const SQUAD = {
   guU33: { ...SQUAD_ATLAS, prefix: 'warden', portrait: true, sting: true, sheets: [...SQUAD_ATLAS.sheets, 'sting'] },
   guU36: { ...SQUAD_ATLAS, prefix: 'strategist', portrait: true },
   guU95: { ...SQUAD_ATLAS, prefix: 'physician', portrait: true },
-  guT33: { ...SQUAD_ATLAS, prefix: 'mounted-general', portrait: true, scale: .57 },
+  guT33: { ...SQUAD_ATLAS, prefix: 'mounted-general', portrait: true, scale: .70 },
 };
 const WALK_TIMING = [0, .24, .5, .76];
 const DIAGONAL_WALK_TIMING = [0, .19, .33, .5, .69, .83];

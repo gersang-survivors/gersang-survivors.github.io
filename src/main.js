@@ -786,7 +786,7 @@ function drawUnitSprite(u) {
   if (!id) { inkShadow(ctx, u.x, u.y, 12); drawSprite(ctx, { body: 'bird', robe: '#c8302c', key: 'tengu' }, u.x, u.y, u.face, frameOf(u), { dir }); return; }
   const m = M(id), lk = lookOf(id);
   if (drawOriginalUnit(ctx, id, u, game.t, ctx.globalAlpha, spriteHeight(lk))) return;
-  inkShadow(ctx, u.x, u.y, lk.body === 'cart' || lk.body === 'golem' || lk.body === 'deity' ? 26 : 15);
+  inkShadow(ctx, u.x, u.y, lk.body === 'rider' || lk.body === 'cart' || lk.body === 'golem' || lk.body === 'deity' ? 26 : 15);
   if (m && drawLocal(m.rot, m.idl, u.moving || u.lunge > 0, dir, u.face, u.x, u.y)) return;
   if (!drawPaintedFigure(ctx, id, u, game.t)) {
     drawSprite(ctx, lk, u.x, u.y, u.face, frameOf(u), { dir, lunge: u.lunge > 0, flash: u.hurt, scale: 1.06 });
@@ -943,7 +943,7 @@ function drawField(f) {
     return;
   }
   if (f.kind === 'inferno' && drawOriginalSkillArt(ctx, 'inferno', (elapsed * 1.4) % 1, f.x, f.y - 55, f.r / 190)) return;
-  if (f.kind === 'spinningSpear' && drawOriginalSkillArt(ctx, f.kind, (elapsed * 1.3) % 1, f.x, f.y - 25, f.r / 170)) return;
+  if (f.kind === 'spinningSpear' && drawOriginalSkillArt(ctx, f.kind, elapsed / f.duration, f.x, f.y - 25, f.r / 170)) return;
   if (f.kind === 'tornado' && drawOriginalSkillArt(ctx, 'cyclone', (elapsed * 1.25) % 1, f.x, f.y - 125, f.r / 215)) return;
   if (drawSkillField(ctx, f, t)) return;
   const a = Math.min(1, f.life / 0.4);
@@ -965,7 +965,7 @@ function drawProj(pr) {
     case 'flameSting': {
       const flame = pr.kind === 'flameSting';
       const progress = 1 - pr.life / pr.duration;
-      const height = 17 + (flame ? 50 : 27) * (1 - progress);
+      const height = 17 + (flame ? 65 : 27) * (1 - progress);
       drawSpearSting(ctx, x, y - height, a, flame, progress);
       break;
     }

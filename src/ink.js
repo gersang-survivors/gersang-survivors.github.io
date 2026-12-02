@@ -159,7 +159,7 @@ export const MERC_LOOK = {
   guT2: { body: 'rider', outfit: 'general', robe: '#e9e2cf', armor: '#7a1e1a', hat: 'general', hatC: '#7a1e1a', acc: '#d8a73a', wpn: 'bow', horse: '#2a2420', mane: '#120e0b', saddle: '#d8a73a', quiver: 1, expr: 'stern' },
   guT19: { body: 'human', outfit: 'monk', robe: '#ddd0b7', sash: '#525e9a', hat: 'bald', wpn: 'moktak', beard: '#f4f0e8', longBeard: 1, cape: '#4e4c84', expr: 'calm' },
   guT29: { body: 'human', outfit: 'woman', fem: 1, robe: '#f2c0cc', robe2: '#7a2a5a', hat: 'binyeo', pin: '#d8a73a', acc: '#c8306a', wpn: 'fan', fanC: '#f6d6e0', skin: '#f6d6b6', goreum: '#c8306a' },
-  guT33: { body: 'human', outfit: 'general', robe: '#2a4a7a', armor: '#d8b860', hat: 'general', hatC: '#d8b860', acc: '#c8392a', wpn: 'woldo', cape: '#7a1e1a', beard: '#1b1713', expr: 'stern' },
+  guT33: { body: 'rider', outfit: 'general', robe: '#2a4a7a', armor: '#d8b860', hat: 'general', hatC: '#d8b860', acc: '#c8392a', wpn: 'spear', cape: '#7a1e1a', beard: '#1b1713', expr: 'stern' },
   guM30: { body: 'golem', robe: '#8f8a80', moss: 1, eye: '#ffc860' },
   guM43: { body: 'seahorse', robe: '#4a9ab0', robe2: '#cfeef0' },
   guM33: { body: 'quad', kind: 'tiger', robe: '#f2ede2', robe2: '#ffffff', stripes: 1, len: 1.15, eye: '#3a8a5a' },

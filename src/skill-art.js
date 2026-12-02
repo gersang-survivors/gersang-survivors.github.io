@@ -83,7 +83,7 @@ export function drawPaintedSkillLob(ctx, kind, x, y, angle, progress) {
   let drawn;
   if (kind === 'spearShot') {
     const frame = celAt(progress);
-    drawn = cel(ctx, 'spinning-spear', frame, 0, 0, 108, 85, [0.8, 0.91, 0.97][frame], 0.49);
+    drawn = cel(ctx, 'spinning-spear', frame, 0, 0, 128, 94, 0.82, 0.50);
   }
   else if (kind === 'turtleFireball') drawn = cel(ctx, 'impacts', 3 + celAt(progress), 0, 0, 88, 74, 0.80, 0.5);
   else drawn = cel(ctx, 'binding', 3, 0, 0, 84, 62, 0.52, 0.58);
@@ -143,26 +143,7 @@ export function drawSkillField(ctx, f, time) {
     return true;
   }
   if (f.kind === 'spinningSpear') {
-    const elapsed = f.duration - f.life;
-    const frame = 3 + celAt((elapsed * 3.2) % 1);
-    const size = 2.28 * f.r;
-    ctx.save();
-    ctx.globalAlpha *= Math.min(1, f.life / .24);
-    const drawn = cel(ctx, 'spinning-spear', frame, f.x, f.y - 7, size, size * .78, 0.5, 0.55);
-    ctx.restore();
-    if (drawn) return true;
-    ctx.save();
-    ctx.translate(f.x, f.y);
-    for (let i = 0; i < 4; i++) {
-      const skew = i * TAU / 4;
-      const a = elapsed * 10 + skew;
-      const x = Math.cos(a) * f.r * 0.75, y = Math.sin(a) * f.r * 0.57;
-      ctx.beginPath();
-      ctx.moveTo(x - Math.cos(a + 0.9) * 26, y - Math.sin(a + 0.9) * 25);
-      ctx.lineTo(x + Math.cos(a + 0.9) * 20, y + Math.sin(a + 0.9) * 17);
-      energy(ctx, '#4c453c', '#efe3ce', 4.5);
-    }
-    ctx.restore();
+    paintSpinningSpear(ctx, f);
     return true;
   }
   if (f.kind === 'inferno') {
@@ -206,6 +187,48 @@ export function drawSkillField(ctx, f, time) {
   }
   ctx.restore();
   return true;
+}
+
+function spearOrbit(f, elapsed) {
+  const progress = elapsed / f.duration;
+  const angle = -Math.PI / 2 - progress * TAU * .83;
+  const radius = f.r * (.17 + .50 * Math.min(1, progress * 3));
+  return [f.x + Math.cos(angle) * radius, f.y + Math.sin(angle) * radius * .62];
+}
+
+function paintSpinningSpear(ctx, f) {
+  const elapsed = Math.max(0, f.duration - f.life);
+  const opacity = ctx.globalAlpha * Math.min(1, f.life / .19);
+  ctx.save();
+  for (let i = 6; i >= 0; i--) {
+    const age = .094 * i;
+    if (age > elapsed) continue;
+    const [x, y] = spearOrbit(f, elapsed - age);
+    ctx.globalAlpha = opacity * (.46 * (1 - i / 7));
+    cel(ctx, 'spinning-spear', 3 + celAt(age / .65), x, y, f.r * .92, f.r * .80);
+  }
+
+  const [x, y] = spearOrbit(f, elapsed);
+  const length = f.r * 1.16;
+  ctx.translate(x, y - 7);
+  ctx.scale(1, .59);
+  ctx.globalAlpha = opacity;
+  const angle = elapsed * TAU / .34;
+  ctx.rotate(angle);
+  if (!cel(ctx, 'spinning-spear', 0, 0, 0, length, length, .5, .5)) {
+    ctx.beginPath();
+    ctx.moveTo(-length * .41, 0);
+    ctx.lineTo(length * .36, 0);
+    energy(ctx, '#2e3b50', '#c1c7bb', 4);
+    ctx.beginPath();
+    ctx.moveTo(length * .46, 0);
+    ctx.lineTo(length * .27, -5);
+    ctx.lineTo(length * .29, 5);
+    ctx.closePath();
+    ctx.fillStyle = '#b9cce0';
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 export function drawGroundThunder(ctx, x, y, angle, length, progress) {
