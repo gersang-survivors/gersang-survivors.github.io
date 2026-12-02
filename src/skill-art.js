@@ -198,14 +198,28 @@ function spearOrbit(f, elapsed) {
 
 function paintSpinningSpear(ctx, f) {
   const elapsed = Math.max(0, f.duration - f.life);
-  const opacity = ctx.globalAlpha * Math.min(1, f.life / .19);
+  const opacity = ctx.globalAlpha * Math.min(1, f.life / .10);
+  const newestMark = Math.floor(elapsed / .094);
   ctx.save();
-  for (let i = 6; i >= 0; i--) {
-    const age = .094 * i;
-    if (age > elapsed) continue;
-    const [x, y] = spearOrbit(f, elapsed - age);
-    ctx.globalAlpha = opacity * (.64 * (1 - i / 7));
+  for (let mark = Math.max(0, newestMark - 6); mark <= newestMark; mark++) {
+    const markedAt = mark * .094;
+    const age = elapsed - markedAt;
+    const [x, y] = spearOrbit(f, markedAt);
+    ctx.globalAlpha = opacity * .79 * Math.max(0, 1 - age / .66);
     cel(ctx, 'spinning-spear', 3 + celAt(age / .65), x, y, f.r * .92, f.r * .80);
+    const hand = mark % 2 ? 1 : -1, size = f.r * (.11 + (mark % 3) * .024);
+    ctx.beginPath();
+    ctx.moveTo(x - size, y + size * .26);
+    ctx.lineTo(x - size * .36, y - size * .15);
+    ctx.lineTo(x + size * .13, y + hand * size * .11);
+    ctx.lineTo(x + size, y - size * .51);
+    ctx.moveTo(x - size * .36, y - size * .15);
+    ctx.lineTo(x - size * .27, y - size * .54);
+    ctx.lineTo(x - size * .51, y - size * .76);
+    ctx.moveTo(x + size * .13, y + hand * size * .11);
+    ctx.lineTo(x + size * .63, y + size * .49);
+    ctx.lineTo(x + size * .88, y + size * .5);
+    energy(ctx, '#434b5b', '#9b93a0', 3.2);
   }
 
   const [x, y] = spearOrbit(f, elapsed);
@@ -213,6 +227,15 @@ function paintSpinningSpear(ctx, f) {
   ctx.translate(x, y - 7);
   ctx.scale(1, .59);
   const angle = elapsed * TAU / .34;
+  const rim = length * .30;
+  const sweep = Math.min(1, elapsed / .21);
+  ctx.globalAlpha = opacity * sweep;
+  ctx.beginPath();
+  ctx.arc(0, 0, rim, angle - 1.7, angle + 2.1);
+  energy(ctx, '#465a777d', '#a5bed0', rim * .27);
+  ctx.beginPath();
+  ctx.arc(0, 0, rim * .81, angle - .8, angle + .97);
+  energy(ctx, '#537a9da9', '#e2f0ec', rim * .22);
   ctx.rotate(angle);
   ctx.globalAlpha = opacity * .67;
   ctx.beginPath();
@@ -235,27 +258,54 @@ function paintSpinningSpear(ctx, f) {
   ctx.restore();
 }
 
+const GROUND_THUNDER_STATES = [
+  [.92, .82, 0], [1.14, 1.05, .08], [.58, .55, 0], [.96, .85, .04],
+  [.83, .88, 0], [.65, .63, 0], [1.08, 1.10, .10], [1.12, 1.02, .24],
+  [1.20, 1.18, .20], [.66, .66, 0], [1.08, 1.05, .19],
+];
+
 export function drawGroundThunder(ctx, x, y, angle, length, progress) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha *= 0.8 + 0.2 * Math.cos(progress * TAU);
   const width = Math.max(12, length * 1.66);
-  if (cel(ctx, 'thunder', 3 + celAt(progress), 0, 0, width, width * 0.73, 0.88, 0.49)) {
-    ctx.restore();
-    return;
-  }
-  const shift = Math.sin(progress * TAU * 6) * 6;
+  const phase = progress * TAU;
+  const state = Math.floor(progress * GROUND_THUNDER_STATES.length) % GROUND_THUNDER_STATES.length;
+  const [amplitude, weight, split] = GROUND_THUNDER_STATES[state];
+  const bend = Math.sin(phase * 2 + .7) * width * .14 * amplitude;
+  const fork = Math.cos(phase * 3) * width * .08 * amplitude;
   ctx.beginPath();
-  ctx.moveTo(-length, shift * 0.45);
-  ctx.lineTo(-length * 0.76, -6 - shift * 0.45);
-  ctx.lineTo(-length * 0.53, 4 + shift);
-  ctx.lineTo(-length * 0.31, -4 + shift * 0.2);
+  ctx.moveTo(-width, -width * .085 + fork);
+  ctx.lineTo(-width * .92, width * .025 - bend * .50);
+  ctx.lineTo(-width * .83, width * .035 - bend * .63);
+  ctx.lineTo(-width * .69, width * .025 + bend * .50);
+  ctx.lineTo(-width * .62, width * .075 + bend);
+  ctx.lineTo(-width * .55, width * .025 + bend * .63);
+  ctx.lineTo(-width * .41, -width * .07 + fork);
+  ctx.lineTo(-width * .33, -width * .082 + fork * .54);
+  ctx.lineTo(-width * .22, -width * .055 - bend * .25);
+  ctx.lineTo(-width * .095, width * .020 + bend * .12);
   ctx.lineTo(0, 0);
-  ctx.moveTo(-length * 0.53, 4 + shift);
-  ctx.lineTo(-length * 0.66, 11 + shift);
-  energy(ctx, '#494f68', '#f7f1e3', 3.5);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#55777c37';
+  ctx.lineWidth = Math.max(3.5, width * .23 * weight);
+  ctx.stroke();
+  energy(ctx, '#659fa19f', '#ccece1', Math.max(2.3, width * .11 * weight));
+  ctx.beginPath();
+  ctx.moveTo(-width * .41, -width * .07 + fork);
+  ctx.lineTo(-width * .28, -width * .16 - bend * .28);
+  ctx.lineTo(-width * .24, -width * .25 + fork);
+  ctx.moveTo(-width * .62, width * .09 + bend);
+  ctx.lineTo(-width * .56, width * .18 + bend * .45);
+  if (split > 0) {
+    ctx.moveTo(-width * .41, -width * .07 + fork);
+    ctx.lineTo(-width * .26, -width * (.08 + split * .45));
+    ctx.lineTo(-width * .19, -width * split);
+    ctx.lineTo(-width * .03, -width * split * .83);
+  }
+  energy(ctx, '#577f7eb0', '#d7eee1', Math.max(1.3, width * .046));
   ctx.restore();
 }
 
