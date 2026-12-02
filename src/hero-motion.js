@@ -1,22 +1,32 @@
+import { spriteView } from './direction.js';
+
 const DIRECTORY = new URL('../assets/ink/figures/', import.meta.url);
 const SCALE = .47;
 const DIRECTIONS = ['south', 'southwest', 'west', 'northwest', 'north'];
 const TRAVELER = {
   prefix: 'traveler', width: 192, height: 166, foot: 157,
+  release: [[25, 62], [7, 65], [5, 55], [7, 42], [172, 41]],
   sheets: [DIRECTIONS[0], 'southwest-walk', ...DIRECTIONS.slice(2), 'southwest-cast'],
 };
 const SQUAD_ATLAS = { width: 224, height: 196, foot: 172, sheets: [...DIRECTIONS, 'idle'] };
 const SQUAD = {
   guC01: { ...SQUAD_ATLAS, prefix: 'heroine' },
-  guU01: { ...SQUAD_ATLAS, prefix: 'spearman' },
-  guU02: { ...SQUAD_ATLAS, prefix: 'archer' },
+  guU01: { ...SQUAD_ATLAS, prefix: 'spearman', release: [[114, 143], [22, 123], [6, 83], [15, 47], [116, 13]] },
+  guU02: { ...SQUAD_ATLAS, prefix: 'archer', release: [[111, 68], [55, 72], [58, 65], [65, 57], [70, 56]] },
   guU03: { ...SQUAD_ATLAS, prefix: 'monk', portrait: true },
-  guU05: { ...SQUAD_ATLAS, prefix: 'horse-archer', portrait: true, scale: .62, attackTiming: [0, .20, .40, .67] },
-  guU30: { ...SQUAD_ATLAS, prefix: 'admiral', portrait: true },
-  guU33: { ...SQUAD_ATLAS, prefix: 'warden', portrait: true, sting: true, sheets: [...SQUAD_ATLAS.sheets, 'sting'] },
-  guU36: { ...SQUAD_ATLAS, prefix: 'strategist', portrait: true },
-  guU95: { ...SQUAD_ATLAS, prefix: 'physician', portrait: true },
-  guT33: { ...SQUAD_ATLAS, prefix: 'mounted-general', portrait: true, scale: .70 },
+  guU05: { ...SQUAD_ATLAS, prefix: 'horse-archer', portrait: true, scale: .62, attackTiming: [0, .20, .40, .67],
+    attackViews: [0, 2, 2, 3, 4], release: [[139, 48], null, [73, 57], [83, 52], [81, 51]] },
+  guU30: { ...SQUAD_ATLAS, prefix: 'admiral', portrait: true,
+    release: [[101, 83], [63, 66], [57, 58], [72, 53], [98, 52]] },
+  guU33: { ...SQUAD_ATLAS, prefix: 'warden', portrait: true, sting: true, sheets: [...SQUAD_ATLAS.sheets, 'sting'],
+    release: [[65, 72], [24, 86], [4, 78], [16, 38], [109, 57]] },
+  guU36: { ...SQUAD_ATLAS, prefix: 'strategist', portrait: true,
+    release: [[54, 66], [68, 58], [58, 53], [58, 50], [155, 59]] },
+  guU95: { ...SQUAD_ATLAS, prefix: 'physician', portrait: true,
+    release: [[78, 72], [53, 73], [52, 61], [51, 63], [153, 60]] },
+  guT33: { ...SQUAD_ATLAS, prefix: 'mounted-general', portrait: true, scale: .70,
+    release: [[105, 62], [25, 78], [18, 56], [22, 39], [115, 36]],
+    throwGrip: [[112, 67], [112, 61], [98, 55], [101, 53], [111, 56]] },
 };
 const WALK_TIMING = [0, .24, .5, .76];
 const DIAGONAL_WALK_TIMING = [0, .19, .33, .5, .69, .83];
@@ -63,6 +73,17 @@ export function drawSquadMotion(ctx, id, unit, view, mirror, gait, opacity) {
   return figure ? drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) : false;
 }
 
+export function paintedReleasePoint(id, dir, face, kind) {
+  const figure = id === 'guC00' ? TRAVELER : SQUAD[id];
+  if (!figure?.release || !sheets(figure)) return null;
+  const { view, flip } = spriteView(dir, face);
+  const releaseView = figure.attackViews?.[view] ?? view;
+  const [x, y] = (kind === 'spearShot' ? figure.throwGrip ?? figure.release : figure.release)[releaseView];
+  const scale = figure.scale ?? SCALE;
+  const mirror = view > 0 && view < 4 && !flip ? -1 : 1;
+  return { x: (x - figure.width / 2) * scale * mirror, y: (y - figure.foot) * scale };
+}
+
 function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
   const loaded = sheets(figure);
   if (!loaded) return false;
@@ -76,6 +97,8 @@ function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
       sheet = loaded[5];
       frame = frameAt(progress, DIAGONAL_CAST_TIMING);
     } else if (figure.attackTiming) {
+      // In the southwest cel the rider draws toward the horse's rear.
+      sheet = loaded[figure.attackViews?.[view] ?? view];
       frame = 4 + frameAt(progress, figure.attackTiming);
     } else if (progress >= .08 && progress < .76) {
       frame = progress < .37 ? 4 : 5;

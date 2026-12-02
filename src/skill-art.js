@@ -482,7 +482,8 @@ export function drawSkillFx(ctx, f, p) {
     if (!u.down && !target.dead) {
       ctx.globalAlpha = 0.7;
       ctx.strokeStyle = '#a24c37'; ctx.lineWidth = 1.3; ctx.setLineDash([5, 5]);
-      ctx.beginPath(); ctx.moveTo(u.x, u.y - 27); ctx.lineTo(target.x, target.y - target.r); ctx.stroke();
+      const origin = f.origin();
+      ctx.beginPath(); ctx.moveTo(origin.x, origin.y); ctx.lineTo(target.x, target.y - target.r); ctx.stroke();
       ctx.setLineDash([]);
       ring(ctx, target.x, target.y - target.r, 9 + (1 - p) * 9, '#fff3c4', 2);
     }

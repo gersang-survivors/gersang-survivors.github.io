@@ -15,27 +15,56 @@ function faceAttack(u, a, duration, action = null) {
   u.attackPoseTime = u.attackPoseDuration = Math.max(.32, duration);
 }
 
+function releasePose(u, angle, duration, progress, action) {
+  if (u.reserve) return;
+  faceAttack(u, angle, duration, action);
+  u.attackPoseTime = u.attackPoseDuration * (1 - progress);
+}
+
+const SHOT_POSES = {
+  guC00: { duration: .32, delay: .12, progress: .49 },
+  guU02: { duration: .32, delay: .12, progress: .38 },
+  guU05: { duration: .42, delay: .17, progress: .40 },
+  guU30: { duration: .32, delay: .12, progress: .38 },
+  guU36: { duration: .32, delay: .12, progress: .38 },
+  guU95: { duration: .32, delay: .12, progress: .38 },
+};
+
 // ---------- 共用動作 ----------
 export function shoot(A, u, t, o = {}) {
-  const dx = t.x - u.x, dy = t.y - u.y;
-  const y = u.y - (o.h ?? 22);
+  const kind = o.kind || 'arrow';
+  const angle = ang(u, t);
+  const pose = !u.reserve && SHOT_POSES[u.lookId || u.id];
+  if (pose) {
+    const { duration, delay, progress } = pose;
+    faceAttack(u, angle, duration);
+    A.later(delay, () => {
+      if (u.down) return;
+      releasePose(u, ang(u, t), duration, progress);
+      fireShot(A, u, t, o, kind);
+    });
+  } else {
+    releasePose(u, angle, .32, .38);
+    fireShot(A, u, t, o, kind);
+  }
+}
+function fireShot(A, u, t, o, kind) {
+  const { x, y } = A.release(u, ang(u, t), kind, o.h ?? 22);
   const n = o.n || 1, sp = o.spread ?? 0.14;
-  const base = o.a ?? Math.atan2(t.y - (t.r ?? 14) - y, dx);
-  if (o.pose !== false && Math.hypot(dx, dy) > 1) faceAttack(u, Math.atan2(dy, dx), 0.16);
+  const base = Math.atan2(t.y - (t.r ?? 14) - y, t.x - x);
+  if (kind === 'aimedShot') {
+    A.fx({ k: 'gunshot', x, y, x2: x + Math.cos(base) * 26, y2: y + Math.sin(base) * 26, a: base, life: .25 });
+  }
   for (let i = 0; i < n; i++) {
     const a = base + (i - (n - 1) / 2) * sp + (o.inacc ? (Math.random() - 0.5) * o.inacc : 0), v = o.spd || 560;
-    A.proj({ x: u.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: o.life || 0.9, kind: o.kind || 'arrow', col: o.col, dmg: A.dmg(u, o.m || 1), pierce: o.pierce || 1,
+    A.proj({ x, y, launchX: x, launchY: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: o.life || 0.9, kind, col: o.col, dmg: A.dmg(u, o.m || 1), pierce: o.pierce || 1,
       splash: o.splash, knock: o.knock || 3, homing: o.homing, chain: o.chain, slowT: o.slowT, stopT: o.stopT, burn: o.burn, src: u, w: o.w });
   }
 }
 function mountedShot(A, u, options) {
   const target = A.near(u.x, u.y, 320);
   if (!target) return false;
-  if (u.reserve) return shoot(A, u, target, options);
-  faceAttack(u, ang(u, target), 0.42);
-  A.later(0.17, () => {
-    if (!u.down) shoot(A, u, target, { ...options, h: 66, pose: false });
-  });
+  return shoot(A, u, target, { ...options, h: u.reserve ? 22 : 66 });
 }
 export function strike(A, u, x, y, r, m, o = {}) {
   A.fx({ k: o.fx || 'boom', x, y, r, col: o.col || '#ff9a3c', life: o.life || 0.45 });
@@ -54,8 +83,13 @@ export function spin(A, u, r, m, o = {}) {
   for (const e of A.inR(u.x, u.y, r)) A.hit(e, A.dmg(u, m), e.x - u.x, e.y - u.y, o.knock ?? 10, u);
 }
 export function beam(A, u, a, len, w, m, o = {}) {
-  A.fx({ k: o.fx || 'beam', x: u.x, y: u.y - 20, a, len, w, col: o.col || '#ffe8b0', life: 0.35 });
-  faceAttack(u, a, 0.18);
+  const k = o.fx || 'beam';
+  const thrust = k === 'thrust';
+  if (thrust) releasePose(u, a, .32, .38);
+  else faceAttack(u, a, 0.18);
+  const { x, y } = thrust ? A.release(u, a, k, 20) : { x: u.x, y: u.y - 20 };
+  const col = o.col || '#ffe8b0';
+  A.fx({ k, x, y, a, len: thrust ? 26 : len, w, col, life: thrust ? .18 : .35 });
   const cx = Math.cos(a), cy = Math.sin(a);
   for (const e of A.all()) { const dx = e.x - u.x, dy = e.y - u.y, along = dx * cx + dy * cy, perp = Math.abs(-dx * cy + dy * cx); if (along > 0 && along < len && perp < w + e.r) { A.hit(e, o.damage ?? A.dmg(u, m), cx, cy, o.knock ?? 4, u); if (o.stopT) e.stop = Math.max(e.stop, o.stopT); if (o.slowT) e.slow = Math.max(e.slow, o.slowT); } }
 }
@@ -65,6 +99,18 @@ export function chain(A, u, t, hops, m, o = {}) {
 }
 export function bolt(A, u, x, y, r, m, o = {}) { A.fx({ k: 'strike', x, y, r, col: o.col || '#c8d8ff', life: 0.3 }); strike(A, u, x, y, r, m, { fx: 'none', knock: 2, stopT: o.stopT, shake: o.shake }); }
 const dense = (A, u, R) => A.densest(u.x, u.y, R);
+function lobAfterWindup(A, u, x, y, travel, onLand, kind) {
+  const target = { x, y };
+  faceAttack(u, ang(u, target), .32);
+  const fire = () => {
+    if (u.down) return;
+    releasePose(u, ang(u, target), .32, .38);
+    A.lob(u, x, y, travel, onLand, kind);
+  };
+  if (u.reserve) fire();
+  else A.later(.12, fire);
+}
+
 function spearSting(A, u, flame) {
   const range = (flame ? 6 : 5) * 28;
   const target = A.near(u.x, u.y, range);
@@ -74,7 +120,10 @@ function spearSting(A, u, flame) {
   A.later(0.12, () => {
     if (u.down) return;
     const angle = ang(u, target);
-    A.proj({ kind: flame ? 'flameSting' : 'spearSting', x: u.x, y: u.y,
+    const kind = flame ? 'flameSting' : 'spearSting';
+    releasePose(u, angle, .32, .38, 'sting');
+    const point = A.release(u, angle, kind, flame ? 82 : 44);
+    A.proj({ kind, x: u.x, y: u.y, releaseDX: point.x - u.x, releaseDY: point.y - u.y,
       vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: duration, duration, w: 9,
       dmg: A.dmg(u, flame ? 1.05 : 0.9), src: u });
   });
@@ -149,13 +198,10 @@ def('guB11', { move: 'hero', name: '瞄準射擊・勝利的信物・失明', ac
     const t = A.strongest(u.x, u.y, range); if (!t) return false;
     const delay = 0.22;
     faceAttack(u, ang(u, t), delay);
-    A.fx({ k: 'aim', u, target: t, life: delay });
+    A.fx({ k: 'aim', u, target: t, origin: () => A.release(u, ang(u, t), 'aimedShot', 27), life: delay });
     A.later(delay, () => {
       if (u.down || u.id !== 'guB11' || t.dead || t.charm > 0 || Math.hypot(t.x - u.x, t.y - u.y) > range) return;
-      const a = Math.atan2(t.y - t.r - (u.y - 27), t.x - u.x);
-      faceAttack(u, ang(u, t), 0.2);
-      A.fx({ k: 'gunshot', x: u.x, y: u.y - 27, x2: u.x + Math.cos(a) * 26, y2: u.y - 27 + Math.sin(a) * 26, a, life: 0.25 });
-      shoot(A, u, t, { kind: 'aimedShot', a, h: 27, spd: 790, m: 4, life: range / 790, knock: 14 });
+      shoot(A, u, t, { kind: 'aimedShot', h: 27, spd: 790, m: 4, life: range / 790, knock: 14 });
     });
   }],
   [L => 7, (A, u, L) => {
@@ -191,10 +237,17 @@ def('guU30', { move: 'follow', name: '射箭・氣功神砲', acts: [
   [L => 7 - L * 0.6, (A, u, L) => {
     const range = skillRange(u);
     const t = A.near(u.x, u.y, range); if (!t) return false;
-    const angle = ang(u, t), speed = 520, duration = range / speed;
-    faceAttack(u, angle, 0.24);
-    A.proj({ kind: 'powerWave', x: u.x, y: u.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-      life: duration, duration, w: 16 + L * 3, pierce: Infinity, dmg: scaledSkillDamage(u, 15), src: u });
+    const speed = 520, duration = range / speed;
+    faceAttack(u, ang(u, t), .32);
+    A.later(u.reserve ? 0 : .12, () => {
+      if (u.down) return;
+      const angle = ang(u, t);
+      releasePose(u, angle, .32, .38);
+      const point = A.release(u, angle, 'powerWave', 36);
+      A.proj({ kind: 'powerWave', x: u.x, y: u.y, releaseDX: point.x - u.x, releaseDY: point.y - u.y,
+        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        life: duration, duration, w: 16 + L * 3, pierce: Infinity, dmg: scaledSkillDamage(u, 15), src: u });
+    });
     A.text(u, '氣功神砲');
   }]] });
 def('guU95', { move: 'follow', name: '飛針・滿天花雨', acts: [
@@ -239,8 +292,7 @@ def('guU36', { move: 'follow', name: '捕縛術', acts: [
   [L => 8 - L * 0.6, (A, u, L) => {
     const t = dense(A, u, skillRange(u)); if (!t) return false;
     const { x, y } = t, radius = 100 + L * 10;
-    faceAttack(u, ang(u, t), 0.24);
-    A.lob(u, x, y, 0.28, () => {
+    lobAfterWindup(A, u, x, y, 0.28, () => {
       for (const enemy of A.inR(x, y, radius)) {
         if (enemy.mon.move === '空中' || enemy.boss) continue;
         enemy.stop = Math.max(enemy.stop, 2.7 + L * 0.3);
@@ -342,8 +394,7 @@ def('guT33', { move: 'front', name: '火焰刺擊術・迴旋矛・激勵', taun
   [L => 3.7 - L * 0.15, (A, u, L) => {
     const t = dense(A, u, skillRange(u)); if (!t) return false;
     const { x, y } = t;
-    faceAttack(u, ang(u, t), 0.24);
-    A.lob(u, x, y, 0.3, () => field(A, u, x, y, 95 + L * 8, 1.6, 1.85, { kind: 'spinningSpear', pulse: 0.2 }), 'spearShot');
+    lobAfterWindup(A, u, x, y, 0.3, () => field(A, u, x, y, 95 + L * 8, 1.6, 1.85, { kind: 'spinningSpear', pulse: 0.2 }), 'spearShot');
     A.text(u, '迴旋矛');
   }],
   [() => 12, (A, u) => { A.buff('magicTaken', 0.15, 6); A.fx({ k: 'encourage', x: A.hero.x, y: A.hero.y, r: 120, life: 0.6 }); A.text(u, '激勵'); }],

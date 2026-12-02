@@ -4,9 +4,10 @@ const DIRECTORY = new URL('../assets/ink/figures/', import.meta.url);
 const CELL = 224;
 const HEIGHT = 196;
 const FOOT = 170;
+const CART_SCALE = .66;
 const DIRECTIONS = ['south', 'southwest', 'west', 'northwest', 'north'];
 const CARTS = {
-  guU102: { name: 'turtle-cart', wheels: [
+  guU102: { name: 'turtle-cart', muzzle: [[111, 154], [64, 136], [35, 127], [39, 93], [112, 80]], wheels: [
     [], [[14.3, -19.6, 9.8, 12.9], [62.3, -31.1, 7, 10.8]],
     [[-24.8, -18.5, 14, 14], [51.8, -18.9, 14.3, 14.3]],
     [[-53.5, -39.2, 6.3, 11.2], [-12.3, -19.3, 8.4, 12.9]], [],
@@ -16,7 +17,7 @@ const CARTS = {
     [[-49.7, -24.8, 16.4, 16.1], [51.8, -24.8, 16.4, 16.1]],
     [[-66.1, -56, 7.7, 11.5], [-11.2, -21.3, 9.8, 13.3]], [],
   ] },
-  guT40: { name: 'royal-turtle-cart', wheels: [
+  guT40: { name: 'royal-turtle-cart', muzzle: [[111, 151], [54, 92], [49, 97], [51, 76], [112, 73]], wheels: [
     [], [[14.7, -19.9, 9.8, 12.9], [61.9, -32.2, 7, 10.8]],
     [[-20.3, -19.6, 14, 14], [56, -19.9, 14.3, 14.3]],
     [[-54.6, -39.2, 6.3, 11.2], [-13.3, -20.6, 8.4, 12.9]], [],
@@ -55,6 +56,21 @@ function drawCell(ctx, image, cell) {
   ctx.drawImage(image, CELL * cell, 0, CELL, HEIGHT, -CELL / 2, -FOOT, CELL, HEIGHT);
 }
 
+function cartShift(unit, view) {
+  const phase = (unit.anim || 0) * 1.22;
+  const recoil = unit.attackPoseTime > 0 ? Math.sin(Math.PI * unit.attackPoseTime / unit.attackPoseDuration) ** 2 : 0;
+  const lift = unit.moving || unit.dash ? Math.sin(phase * 2) * 1.15 : 0;
+  return { x: -STEP_X[view] * recoil * 4, y: -STEP_Y[view] * recoil * 2 + lift };
+}
+
+export function paintedCartReleasePoint(id, unit, dir) {
+  const cart = CARTS[id];
+  if (!cart?.muzzle || !spriteSheet(cart.name, 5)) return null;
+  const { view, mirror } = facing(dir, unit.face);
+  const [x, y] = cart.muzzle[view], shift = cartShift(unit, view);
+  return { x: (x - CELL / 2 + shift.x) * CART_SCALE * mirror, y: (y - FOOT + shift.y) * CART_SCALE };
+}
+
 function rotateWheel(ctx, image, view, [x, y, rx, ry], phase) {
   ctx.save();
   ctx.translate(x, y);
@@ -76,14 +92,12 @@ export function drawPaintedCart(ctx, id, unit, opacity = 1) {
   const casting = unit.attackPoseTime > 0;
   const { view, mirror } = facing(casting ? unit.attackDir ?? unit.dir : unit.dir, unit.face);
   const phase = (unit.anim || 0) * 1.22;
-  const recoil = casting ? Math.sin(Math.PI * unit.attackPoseTime / unit.attackPoseDuration) ** 2 : 0;
-  const lift = unit.moving || unit.dash ? Math.sin(phase * 2) * 1.15 : 0;
-  const scale = .66;
+  const shift = cartShift(unit, view);
   ctx.save();
   ctx.translate(unit.x, unit.y);
-  ctx.scale(scale * mirror, scale);
+  ctx.scale(CART_SCALE * mirror, CART_SCALE);
   ctx.globalAlpha *= opacity;
-  ctx.translate(-STEP_X[view] * recoil * 4, -STEP_Y[view] * recoil * 2 + lift);
+  ctx.translate(shift.x, shift.y);
   drawCell(ctx, image, view);
   for (const wheel of model.wheels[view]) rotateWheel(ctx, image, view, wheel, phase);
   ctx.restore();

@@ -214,18 +214,28 @@ function weaponBack(ctx, lk, lunge) {
   }
   if (lk.quiver) { rr(ctx, -12, -40, 6, 16, 2, '#7a4a24', { lw: 1 }); for (let i = 0; i < 3; i++) stroke(ctx, [[-10 + i * 1.5, -40], [-11 + i * 1.5, -46]], '#f4ead4', 0.9); }
 }
+function markRelease(ctx, x, y) {
+  const { a, b, c, d, e, f } = ctx.getTransform();
+  ctx.canvas.weaponRelease = { x: a * x + c * y + e, y: b * x + d * y + f };
+}
+
 function weaponFront(ctx, lk, hx, hy, lunge) {
   const acc = lk.acc || '#b8372b';
+  if (lk.wpn === 'fan') markRelease(ctx, hx + 6, hy - 7);
+  if (lk.wpn === 'needle') markRelease(ctx, hx + 11, hy - 3.5);
+  if (lk.wpn === 'coin' || lk.wpn === 'abacus') markRelease(ctx, hx + 2, hy - 1);
   switch (lk.wpn) {
     case 'bow': { // 角弓（反曲）
       ctx.lineCap = 'round';
       const bx = hx + 1, by = hy;
+      markRelease(ctx, bx + 2.5, by);
       ctx.beginPath(); ctx.moveTo(bx - 4, by - 18); ctx.quadraticCurveTo(bx + 4, by - 15, bx + 2, by - 6); ctx.quadraticCurveTo(bx + 3, by, bx + 2, by + 6); ctx.quadraticCurveTo(bx + 4, by + 15, bx - 4, by + 18);
       ctx.strokeStyle = OC; ctx.lineWidth = 3.2; ctx.stroke(); ctx.strokeStyle = lk.bowC || '#8a4a24'; ctx.lineWidth = lk.bowC ? 2.3 : 1.8; ctx.stroke();
       ctx.strokeStyle = '#f4ead4'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(bx - 4, by - 18); ctx.lineTo(bx - (lunge ? 14 : 6), by); ctx.lineTo(bx - 4, by + 18); ctx.stroke();
       break; }
     case 'sling': {
       const tip = lunge ? [hx + 21, hy - 16] : [hx + 13, hy + 8];
+      markRelease(ctx, ...tip);
       ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo(hx + 7, hy + (lunge ? -18 : 12), ...tip);
       ctx.strokeStyle = '#4e2e20'; ctx.lineWidth = 2; ctx.stroke();
       ell(ctx, ...tip, 3.5, 2.8, '#a27d62', { lw: 0.8 });
@@ -257,6 +267,7 @@ function weaponFront(ctx, lk, hx, hy, lunge) {
     case 'coin': ell(ctx, hx + 2, hy - 1, 3.6, 3.6, '#e7c04a', { lw: 0.9 }); ctx.fillStyle = '#7a4a10'; ctx.fillRect(hx + 1, hy - 2, 2, 2); break;
     case 'gun': {
       const recoil = lunge ? -4 : 0;
+      markRelease(ctx, hx + 26 + recoil, hy - 6);
       poly(ctx, [[hx - 16 + recoil, hy + 1], [hx - 10 + recoil, hy - 4], [hx + 19 + recoil, hy - 4], [hx + 19 + recoil, hy], [hx - 12 + recoil, hy + 5]], '#754431', { lw: 1 });
       line(ctx, [[hx - 4 + recoil, hy - 5], [hx + 26 + recoil, hy - 6]], '#7d8b98', 2.4);
       stroke(ctx, [[hx + 11 + recoil, hy - 6], [hx + 11 + recoil, hy - 2]], '#d8b860', 1.6);

@@ -2,13 +2,14 @@ import { GS, M, mercName, itemName, RUN_SECONDS, MID_BOSS_AT, combatStats, enemy
 import { loadLocalPack, SCALE, detectLocalArt, localFrame, dirIndex, setPortraitData } from './render.js';
 import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js';
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
-import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, glow, inkPortrait } from './ink.js';
+import { TAU, drawSprite, spriteHeight, spriteReleasePoint, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, glow, inkPortrait } from './ink.js';
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
 import { drawGroundThunder, drawPaintedPowerWave, drawPaintedSkillLob, drawPowerWave, drawSkillField, drawSkillFx, drawSpearSting, preloadPaintedSkillArt } from './skill-art.js';
 import { enemyBounds, firstGroundProjectileTarget } from './ground-thunder.js';
 import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { drawPaintedFigure } from './painted-figures.js';
-import { drawPaintedTanuki } from './painted-creatures.js';
+import { paintedReleasePoint } from './hero-motion.js';
+import { drawPaintedTanuki, paintedCartReleasePoint } from './painted-creatures.js';
 import { drawGroundMist } from './world-mist.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
 import { drawDirectionalSkillArt, drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
@@ -204,6 +205,15 @@ const A = {
   get hero() { return game.hero; },
   dmg: unitDmg, near, inR,
   all: () => game.enemies.filter(e => !e.dead && e.charm <= 0),
+  release(u, angle, kind, height) {
+    if (u.reserve) return { x: game.hero.x, y: game.hero.y - height };
+    const id = u.lookId !== undefined ? u.lookId : u.id;
+    const dir = dirIndex(Math.cos(angle), Math.sin(angle));
+    const offset = paintedReleasePoint(id, dir, u.face, kind) ??
+      paintedCartReleasePoint(id, u, dir) ??
+      (id && spriteReleasePoint(lookOf(id), dir, u.face, frameOf(u), u.lunge > 0, 1.06));
+    return { x: u.x + (offset?.x ?? 0), y: u.y + (offset?.y ?? -height) };
+  },
   proj: o => { game.projs.push(Object.assign({ hit: new Set() }, o)); },
   fx: o => game.fx.push(Object.assign({ max: o.life || 0.4 }, o)),
   hit: (e, dmg, kx, ky, kb, src, magic) => hitEnemy(e, dmg, kx, ky, kb, src, magic),
@@ -228,7 +238,10 @@ const A = {
   later(t, fn) { game.later.push({ t, fn }); },
   buff(k, v, t) { game.buffs[k].push({ v, t }); },
   douse(x, y, r) { const n = game.hazards.length; game.hazards = game.hazards.filter(h => (h.x - x) ** 2 + (h.y - y) ** 2 > r * r); const k = n - game.hazards.length; if (k) A.fx({ k: 'ring', x, y, r, col: '#9ad8f0', life: 0.5 }); return k; },
-  lob(u, x, y, t, fn, kind) { const sx = u.reserve ? game.hero.x : u.x, sy = (u.reserve ? game.hero.y : u.y) - 40; game.lobs.push({ sx, sy, x, y, t: 0, T: t, fn, kind }); },
+  lob(u, x, y, t, fn, kind) {
+    const { x: sx, y: sy } = A.release(u, Math.atan2(y - u.y, x - u.x), kind, 40);
+    game.lobs.push({ sx, sy, x, y, t: 0, T: t, fn, kind });
+  },
   silenceBoss(t) { const b = game.enemies.find(e => e.boss && !e.dead) || game.enemies.find(e => e.elite && !e.dead); if (!b) return false; b.silence = t; A.fx({ k: 'seal', x: b.x, y: b.y - b.r * 2, life: 1 }); return true; },
   summon(kinds, u, life) {
     if (u.reserve) return;
@@ -965,15 +978,17 @@ function drawProj(pr) {
     case 'flameSting': {
       const flame = pr.kind === 'flameSting';
       const progress = 1 - pr.life / pr.duration;
-      const height = 17 + (flame ? 65 : 27) * (1 - progress);
-      drawSpearSting(ctx, x, y - height, a, flame, progress);
+      drawSpearSting(ctx, x + pr.releaseDX * (1 - progress),
+        y + pr.releaseDY * (1 - progress) - 17 * progress, a, flame, progress);
       break;
     }
     case 'powerWave': {
       const phase = 1 - pr.life / pr.duration;
-      if (!drawOriginalSkillArt(ctx, 'powerWave', phase, x, y - 10, 0.61) &&
-          !drawPaintedPowerWave(ctx, x, y - 10, a, pr.w, pr.duration - pr.life)) {
-        drawPowerWave(ctx, x, y - 10, a, pr.w);
+      const release = Math.max(0, 1 - (pr.duration - pr.life) / .20);
+      const fxX = x + pr.releaseDX * release, fxY = y + pr.releaseDY * release - 10 * (1 - release);
+      if (!drawOriginalSkillArt(ctx, 'powerWave', phase, fxX, fxY, 0.61) &&
+          !drawPaintedPowerWave(ctx, fxX, fxY, a, pr.w, pr.duration - pr.life)) {
+        drawPowerWave(ctx, fxX, fxY, a, pr.w);
       }
       break;
     }
@@ -985,8 +1000,17 @@ function drawProj(pr) {
       }
       break;
     }
-    case 'arrow': case 'needle': ctx.strokeStyle = pr.col || (pr.kind === 'arrow' ? '#ffe8b0' : '#e6f4ff'); ctx.lineWidth = pr.kind === 'arrow' ? 2.2 : 1.5; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * (pr.kind === 'arrow' ? 18 : 9), y - Math.sin(a) * (pr.kind === 'arrow' ? 18 : 9)); ctx.lineTo(x, y); ctx.stroke(); if (pr.kind === 'arrow') { ctx.strokeStyle = 'rgba(255,200,120,.3)'; ctx.lineWidth = 6; ctx.stroke(); } break;
-    case 'thunderarrow': ctx.strokeStyle = '#e0e8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 22, y - Math.sin(a) * 22); ctx.lineTo(x, y); ctx.stroke(); glow(ctx, x, y, 14, 'rgba(160,190,255,.9)'); break;
+    case 'arrow': case 'needle': case 'thunderarrow': {
+      const arrow = pr.kind === 'arrow', thunder = pr.kind === 'thunderarrow';
+      const maxLength = thunder ? 22 : arrow ? 18 : 9;
+      const length = Math.min(maxLength, Math.hypot(x - pr.launchX, y - pr.launchY));
+      ctx.strokeStyle = pr.col || (arrow ? '#ffe8b0' : '#e6f4ff');
+      ctx.lineWidth = thunder ? 3 : arrow ? 2.2 : 1.5;
+      ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * length, y - Math.sin(a) * length); ctx.lineTo(x, y); ctx.stroke();
+      if (arrow) { ctx.strokeStyle = 'rgba(255,200,120,.3)'; ctx.lineWidth = 6; ctx.stroke(); }
+      if (thunder) glow(ctx, x, y, 14, 'rgba(160,190,255,.9)');
+      break;
+    }
     case 'sling':
       ctx.strokeStyle = '#c88746'; ctx.lineWidth = 3; ctx.beginPath();
       ctx.moveTo(x - Math.cos(a) * 15, y - Math.sin(a) * 15); ctx.lineTo(x, y); ctx.stroke();

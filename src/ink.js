@@ -129,6 +129,13 @@ export function drawSprite(ctx, lk, x, y, face, fr, o = {}) {
   if (o.flash) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, o.flash * 6) * 0.7; ctx.drawImage(c, -c.ox, -c.oy, c.dw, c.dh); }
   ctx.restore();
 }
+export function spriteReleasePoint(lk, dir, face, frame, lunge, scale) {
+  const { view, flip } = spriteView(dir, face);
+  const cel = sprite(lk, frame, lunge, view);
+  const point = cel.weaponRelease;
+  if (!point) return null;
+  return { x: (point.x / RES - cel.ox) * scale * (flip ? -1 : 1), y: (point.y / RES - cel.oy) * scale };
+}
 const FIG_H = { human: 72, rider: 106, quad: 50, turtle: 28, seahorse: 56, golem: 66, dragon: 72, cart: 103, deity: 96, moth: 52, snake: 18, ghost: 60, bird: 56 };
 export function spriteHeight(lk) {
   const plume = lk.hat === 'general' && (lk.body === 'human' || lk.body === 'rider') ? 14 : 0;
