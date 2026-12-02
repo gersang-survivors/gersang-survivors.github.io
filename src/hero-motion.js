@@ -16,7 +16,7 @@ const SQUAD = {
   guU03: { ...SQUAD_ATLAS, prefix: 'monk', portrait: true },
   guU05: { ...SQUAD_ATLAS, prefix: 'horse-archer', portrait: true, scale: .62, attackTiming: [0, .20, .40, .67],
     oppositeAttacks: ['southeast', 'east', 'northeast'],
-    release: [[146, 51], [75, 46], [66, 44], [64, 37], [79, 37], [153, 44], [155, 45], [151, 46]] },
+    release: [[146, 51], [76, 57], [46, 46], [64, 37], [79, 37], [153, 44], [156, 47], [151, 46]] },
   guU30: { ...SQUAD_ATLAS, prefix: 'admiral', portrait: true,
     release: [[101, 83], [63, 66], [57, 58], [72, 53], [98, 52]] },
   guU33: { ...SQUAD_ATLAS, prefix: 'warden', portrait: true, sting: true, sheets: [...SQUAD_ATLAS.sheets, 'sting'],

@@ -1,7 +1,7 @@
 import { paintedPortrait } from './painted-figures.js';
 
 const BASE = new URL('../assets/ink/', import.meta.url);
-const PORTRAITS = new Set(['guC00', 'guC01', 'guU02', 'guU30', 'guU95', 'guU103']);
+const PORTRAITS = new Set(['guC00', 'guC01', 'guU02', 'guU30', 'guU32', 'guU95', 'guU103']);
 const IMAGES = new Map();
 const PREVIEWS = new Map();
 
