@@ -15,7 +15,8 @@ const SQUAD = {
   guU02: { ...SQUAD_ATLAS, prefix: 'archer', release: [[111, 68], [55, 72], [58, 65], [65, 57], [70, 56]] },
   guU03: { ...SQUAD_ATLAS, prefix: 'monk', portrait: true },
   guU05: { ...SQUAD_ATLAS, prefix: 'horse-archer', portrait: true, scale: .62, attackTiming: [0, .20, .40, .67],
-    attackViews: [0, 2, 2, 3, 4], release: [[139, 48], null, [73, 57], [83, 52], [81, 51]] },
+    oppositeAttacks: ['southeast', 'east', 'northeast'],
+    release: [[146, 51], [75, 46], [66, 44], [64, 37], [79, 37], [153, 44], [155, 45], [151, 46]] },
   guU30: { ...SQUAD_ATLAS, prefix: 'admiral', portrait: true,
     release: [[101, 83], [63, 66], [57, 58], [72, 53], [98, 52]] },
   guU33: { ...SQUAD_ATLAS, prefix: 'warden', portrait: true, sting: true, sheets: [...SQUAD_ATLAS.sheets, 'sting'],
@@ -35,7 +36,8 @@ const atlases = new Map();
 
 function sheets(figure) {
   if (!atlases.has(figure)) {
-    const images = figure.sheets.map(name => {
+    const names = [...figure.sheets, ...(figure.oppositeAttacks ?? [])];
+    const images = names.map(name => {
       const image = new Image();
       image.src = new URL(`${figure.prefix}-${name}.webp`, DIRECTORY).href;
       return image;
@@ -44,8 +46,8 @@ function sheets(figure) {
   }
   const images = atlases.get(figure);
   const frames = 4 + (figure.attackTiming?.length ?? 2);
-  return images.every(image => image.complete &&
-    image.naturalWidth === figure.width * frames && image.naturalHeight === figure.height) ? images : null;
+  return images.every((image, index) => image.complete && image.naturalHeight === figure.height &&
+    image.naturalWidth === figure.width * (index < figure.sheets.length ? frames : figure.attackTiming.length)) ? images : null;
 }
 
 function frameAt(progress, timing) {
@@ -77,11 +79,12 @@ export function paintedReleasePoint(id, dir, face, kind) {
   const figure = id === 'guC00' ? TRAVELER : SQUAD[id];
   if (!figure?.release || !sheets(figure)) return null;
   const { view, flip } = spriteView(dir, face);
-  const releaseView = figure.attackViews?.[view] ?? view;
+  const mirror = view > 0 && view < 4 && !flip;
+  const opposite = figure.oppositeAttacks && mirror;
+  const releaseView = opposite ? 8 - view : view;
   const [x, y] = (kind === 'spearShot' ? figure.throwGrip ?? figure.release : figure.release)[releaseView];
   const scale = figure.scale ?? SCALE;
-  const mirror = view > 0 && view < 4 && !flip ? -1 : 1;
-  return { x: (x - figure.width / 2) * scale * mirror, y: (y - figure.foot) * scale };
+  return { x: (x - figure.width / 2) * scale * (mirror && !opposite ? -1 : 1), y: (y - figure.foot) * scale };
 }
 
 function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
@@ -97,9 +100,13 @@ function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
       sheet = loaded[5];
       frame = frameAt(progress, DIAGONAL_CAST_TIMING);
     } else if (figure.attackTiming) {
-      // In the southwest cel the rider draws toward the horse's rear.
-      sheet = loaded[figure.attackViews?.[view] ?? view];
-      frame = 4 + frameAt(progress, figure.attackTiming);
+      const attackFrame = frameAt(progress, figure.attackTiming);
+      if (mirror && figure.oppositeAttacks) {
+        // Use a separately drawn pose to keep the bow in the left hand.
+        sheet = loaded[figure.sheets.length + view - 1];
+        frame = attackFrame;
+        mirror = false;
+      } else frame = 4 + attackFrame;
     } else if (progress >= .08 && progress < .76) {
       frame = progress < .37 ? 4 : 5;
       if (frame === 5 && figure.sting && unit.attackAction === 'sting') {
