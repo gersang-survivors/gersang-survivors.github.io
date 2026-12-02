@@ -7,10 +7,11 @@ import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
 import { drawGroundThunder, drawPowerWave, drawSkillField, drawSkillFx } from './skill-art.js';
 import { enemyBounds, firstThunderTarget } from './ground-thunder.js';
 import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
+import { drawPaintedFigure } from './painted-figures.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
 import { drawDirectionalSkillArt, drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
 import { createField, drawField as drawExpeditionField, EXPEDITIONS, expeditionBossReady, fieldEffect, keepInField, updateExtraction, updateField } from './expeditions.js';
-const INK = { drawInkGround, drawInkPost, drawSprite, mercLook, inkTheme, inkShadow, drawOriginalTerrain, drawOriginalUnit, drawOriginalBuilding, spriteHeight };
+const INK = { drawInkGround, drawInkPost, drawSprite, drawPaintedFigure, mercLook, inkTheme, inkShadow, drawOriginalTerrain, drawOriginalUnit, drawOriginalBuilding, spriteHeight };
 
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
@@ -752,7 +753,10 @@ function drawUnitSprite(u, alpha) {
   if (lk.halo || u.kit.myeongwang) drawHalo(ctx, u.x, u.y - spriteHeight(lk) * 0.82, 26, lk.halo || '#ff9a4a', game.t, 0);
   if (u.kit.legend) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, u.x, u.y - 40, 60, 'rgba(255,210,120,.35)'); ctx.restore(); }
   if (u.shield > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#e0c060'; ctx.lineWidth = 3; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.ellipse(u.x, u.y - 28, 30, 40, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
-  if (!(m && drawLocal(m.rot, m.idl, u.moving || u.lunge > 0, dir, u.face, u.x, u.y))) drawSprite(ctx, lk, u.x, u.y, u.face, frameOf(u), { alpha, dir, lunge: u.lunge > 0, flash: u.hurt, scale: 1.06 });
+  if (m && drawLocal(m.rot, m.idl, u.moving || u.lunge > 0, dir, u.face, u.x, u.y)) return;
+  if (!drawPaintedFigure(ctx, id, u, game.t, alpha)) {
+    drawSprite(ctx, lk, u.x, u.y, u.face, frameOf(u), { alpha, dir, lunge: u.lunge > 0, flash: u.hurt, scale: 1.06 });
+  }
 }
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -1183,7 +1187,13 @@ function drawAttract() {
     drawInkGround(ctx, inkTheme('朝鮮地圖'), attractT * 20, 0, W, H, attractT);
   }
   const n = ATTRACT.length, sp = Math.min(86, (W - 40) / n);
-  ATTRACT.forEach((id, i) => { const x = W / 2 + (i - (n - 1) / 2) * sp; drawSprite(ctx, mercLook(id), x, H - 50, -1, Math.floor(attractT * 4 + i) % 4); });
+  ATTRACT.forEach((id, i) => {
+    const x = W / 2 + (i - (n - 1) / 2) * sp, y = H - 50;
+    const anim = attractT * 4 + i;
+    if (!drawPaintedFigure(ctx, id, { x, y, dir: 1, anim, moving: true }, attractT)) {
+      drawSprite(ctx, mercLook(id), x, y, -1, Math.floor(anim) % 4);
+    }
+  });
   drawInkPost(ctx, W, H, attractT);
 }
 

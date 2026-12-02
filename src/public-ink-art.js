@@ -1,3 +1,5 @@
+import { paintedPortrait } from './painted-figures.js';
+
 const BASE = new URL('../assets/ink/', import.meta.url);
 const PORTRAITS = new Set(['guC00', 'guC01', 'guU02', 'guU30', 'guU95', 'guU103']);
 const IMAGES = new Map();
@@ -17,7 +19,7 @@ function artwork(key) {
 }
 
 export function publishedPortrait(id) {
-  return PORTRAITS.has(id) ? new URL(`portraits/${id}.webp`, BASE).href : null;
+  return paintedPortrait(id) || (PORTRAITS.has(id) ? new URL(`portraits/${id}.webp`, BASE).href : null);
 }
 
 export function paintPublishedTerrain(ctx, key, x, y, w, h, cameraX, cameraY) {

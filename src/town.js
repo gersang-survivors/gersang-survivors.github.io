@@ -120,7 +120,7 @@ function gate(ctx, x, y, name) {
   hanok(ctx, x, y - 60, 130, name, '#3a3e48');
 }
 export function drawTown(ctx, W, H, blit, label, shadow, drawLocal, ink) {
-  const { drawInkGround, drawInkPost, drawSprite, mercLook, inkTheme, inkShadow, drawOriginalTerrain, drawOriginalUnit, drawOriginalBuilding, spriteHeight } = ink;
+  const { drawInkGround, drawInkPost, drawSprite, drawPaintedFigure, mercLook, inkTheme, inkShadow, drawOriginalTerrain, drawOriginalUnit, drawOriginalBuilding, spriteHeight } = ink;
   const camX = town.x - W / 2, camY = town.y - H / 2;
   if (!drawOriginalTerrain(ctx, 'town', camX, camY, W, H)) drawInkGround(ctx, inkTheme('漢陽'), camX, camY, W, H, town.t);
   ctx.save(); ctx.translate(-camX, -camY);
@@ -157,7 +157,9 @@ export function drawTown(ctx, W, H, blit, label, shadow, drawLocal, ink) {
     const m = M(id);
     inkShadow(ctx, member.x, member.y, 14);
     if (!drawLocal(m.rot, m.idl, member.moving, member.dir, member.face, member.x, member.y)) {
-      drawSprite(ctx, look, member.x, member.y, member.face, member.moving ? Math.floor(member.anim * 6) % 8 / 2 : 0, { dir: member.dir });
+      if (!drawPaintedFigure(ctx, id, member, town.t, 1, 3)) {
+        drawSprite(ctx, look, member.x, member.y, member.face, member.moving ? Math.floor(member.anim * 6) % 8 / 2 : 0, { dir: member.dir });
+      }
     }
   }
   for (const f of town.followers) if (M(f.id)) ents.push([f.y, () => drawPartyMember(f.id, f)]);
