@@ -1,5 +1,6 @@
 import { spriteView } from './direction.js';
 import { drawSquadMotion, drawTravelerMotion } from './hero-motion.js';
+import { drawPaintedCart, paintedCartPortrait } from './painted-creatures.js';
 
 const DIRECTORY = new URL('../assets/ink/figures/', import.meta.url);
 const WIDTH = 120;
@@ -20,7 +21,7 @@ const KNEE = 122;
 const ART = new WeakMap();
 
 export function paintedPortrait(id) {
-  return RIGS[id] ? new URL(`${id}-portrait.webp`, DIRECTORY).href : null;
+  return paintedCartPortrait(id) || (RIGS[id] ? new URL(`${id}-portrait.webp`, DIRECTORY).href : null);
 }
 
 function atlas(id) {
@@ -217,6 +218,7 @@ function attackPose(unit) {
 }
 
 export function drawPaintedFigure(ctx, id, unit, time, opacity = 1, pace = 1) {
+  if (drawPaintedCart(ctx, id, unit, opacity)) return true;
   const rig = RIGS[id];
   if (!rig) return false;
   const image = atlas(id);

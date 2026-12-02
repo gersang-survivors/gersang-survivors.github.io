@@ -8,6 +8,7 @@ import { drawGroundThunder, drawPowerWave, drawSkillField, drawSkillFx } from '.
 import { enemyBounds, firstThunderTarget } from './ground-thunder.js';
 import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { drawPaintedFigure } from './painted-figures.js';
+import { drawPaintedTanuki } from './painted-creatures.js';
 import { drawGroundMist } from './world-mist.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
 import { drawDirectionalSkillArt, drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
@@ -70,6 +71,8 @@ const lookOf = id => mercLook(id);
 
 // ---------------- 原作系統：陣型・精靈・合擊技 ----------------
 const FORMS = GS.forms, SPIRITS = GS.spirits, COMBOS = GS.combos;
+const SPIRIT_MAX_LEVEL = 5;
+const spiritScale = lv => 1 + (lv - 1) * .25;
 function formMods(f, lv) {
   const m = {};
   for (const [k, v] of f.lv[lv - 1]) {
@@ -79,18 +82,19 @@ function formMods(f, lv) {
   }
   return m;
 }
-function spiritMods(sp) {
+function spiritMods(sp, lv) {
   const t = sp.sk, m = {}, n = re => { const x = t.match(re); return x ? +x[1] : 0; };
   m.spd = n(/我[軍方]的?攻擊速度增加(\d+)%/) / 100; m.move = n(/我[軍方]的?(?:攻擊速度增加\d+%、)?移動速度增加(\d+)%/) / 100;
   m.dmg = (n(/攻擊力(?:增加)?\s*(\d+)/) / 2000) + n(/傷害增加(\d+)%/) / 100; m.slow = n(/敵人的攻擊速度減少\d+%、移動速度減少(\d+)%/) / 100;
   m.taken = n(/打擊抵抗(?:提升|增加)(\d+)/) / 200 + n(/魔法抵抗(?:力)?(?:提升|增加)(\d+)/) / 300; m.crit = n(/爆擊率增加(\d+)%/) / 100; m.regen = n(/體力恢復(\d+)/) / 50000;
+  for (const key of Object.keys(m)) m[key] *= spiritScale(lv);
   return m;
 }
 function computeMods() {
   const g = game, m = { dmg: 1, spd: 1, move: 1, magnet: 1, taken: 1, magicTaken: 1, slow: 0, crit: 0.05, regen: 0, wind: [], swift: null };
   const add = x => { m.dmg += x.dmg || 0; m.spd += x.spd || 0; m.move += x.move || 0; m.magnet += x.magnet || 0; m.taken -= x.taken || 0; m.slow += x.slow || 0; m.crit += x.crit || 0; m.regen += x.regen || 0; };
   if (g.form) add(formMods(FORMS[g.form.i], g.form.lv));
-  if (g.spirit != null) add(spiritMods(SPIRITS[g.spirit]));
+  if (g.spirit != null) add(spiritMods(SPIRITS[g.spirit], g.spiritLv));
   for (const k in g.buffs) for (const b of g.buffs[k]) m[k] += (k === 'dmg' ? b.v : -b.v);
   for (const u of g.field.concat(g.reserve)) {
     const a = u.kit.aura;
@@ -162,7 +166,7 @@ export function startRun(zoneIdx, dest, chapter = null, practiceParty = null) {
   game = {
     mode: 'play', zoneIdx, zone, chapter, practice: Boolean(practiceParty), fieldMap: createField(chapter), theme: inkTheme(zone.zh, chapter?.terrain), duration: RUN_SECONDS, t: 0, level: 1, xp: 0, xpNext: 5, pendingLevels: 0, kills: 0,
     dest, cargoHp: 1, silver: 0, exp: 0, loot: {}, tamed: [], fielded: field.map(u => u.rec.uid),
-    form: null, spirit: null, comboT: {}, chests: [], nextElite: 60, regenT: 0, mods: null, buffs: { dmg: [], taken: [], magicTaken: [] },
+    form: null, spirit: null, spiritLv: 0, comboT: {}, chests: [], nextElite: 60, regenT: 0, mods: null, buffs: { dmg: [], taken: [], magicTaken: [] },
     hero, player: hero, field, reserve, questTally: {}, questDrops: [], temps: [], enemies: [], projs: [], eprojs: [], gems: [], coins: [], fx: [], texts: [], fields: [], hazards: [], later: [], orbiters: [], lobs: [],
     rerolls: 1 + Math.floor(levelFromExp(heroRec.exp) / 30), choices: [], spawnAcc: 0, boss: null, midDone: false, finalDone: false,
     peddler: null, nextPeddler: 150, won: false, lootMsgT: 0, shake: 0, swapCd: 0, recruited: [],
@@ -632,10 +636,20 @@ function jobCard(u) {
 }
 function recruitPool() { const have = new Set(allUnits().map(u => u.id).concat(game.recruited)); return HIRABLE.filter(id => GS.mercs[id] && !have.has(id)); }
 function recruitCard(id) { return { t: 'recruit', id, title: `招募：${mercName(id)}`, sub: '加入後援（今場有效）', desc: kitName(id), tag: 'recruit', look: id }; }
+function hasRecruitSlot(g) {
+  return !g.fieldMap && g.reserve.length < RESERVE_MAX && g.field.length + g.reserve.length < FIELD_MAX + RESERVE_MAX;
+}
 function spiritCards() {
-  const maxGr = Math.min(5, 1 + Math.floor(game.t / 150));
-  return SPIRITS.map((sp, i) => ({ sp, i })).filter(({ sp, i }) => sp.gr <= maxGr && i !== game.spirit && (game.spirit == null || sp.gr >= SPIRITS[game.spirit].gr))
-    .map(({ sp, i }) => ({ t: 'spirit', i, title: `精靈：${sp.zh}`, sub: `${sp.el} ・ ${sp.gr} 階`, desc: sp.sk, tag: 'fuse' }));
+  const g = game;
+  if (g.spirit != null) {
+    if (g.spiritLv >= SPIRIT_MAX_LEVEL) return [];
+    const sp = SPIRITS[g.spirit], lv = g.spiritLv + 1;
+    return [{ t: 'spirit', i: g.spirit, lv, title: `${sp.zh} 強化`, sub: `精靈 Lv ${g.spiritLv} → ${lv}`,
+      desc: `效果強度 ${Math.round(spiritScale(g.spiritLv) * 100)}% → ${Math.round(spiritScale(lv) * 100)}%<br>${sp.sk}`, tag: 'fuse' }];
+  }
+  const maxGr = Math.min(5, 1 + Math.floor(g.t / 150));
+  return SPIRITS.map((sp, i) => ({ sp, i })).filter(({ sp }) => sp.gr <= maxGr)
+    .map(({ sp, i }) => ({ t: 'spirit', i, lv: 1, title: `精靈：${sp.zh}`, sub: `${sp.el} ・ ${sp.gr} 階 ・ Lv 1`, desc: sp.sk, tag: 'fuse' }));
 }
 function formCards() {
   const g = game, out = [];
@@ -650,9 +664,9 @@ function buildChoices(chest) {
     if (u.lv < 5) c.push([upCard(u), u.role === 'hero' ? 4 : u.reserve ? 1.5 : 4]);
     else { const jc = jobCard(u); if (jc) c.push([jc, chest ? 10 : 6]); }
   }
-  if (!g.fieldMap && g.field.length + g.reserve.length < FIELD_MAX + RESERVE_MAX) for (const id of recruitPool()) c.push([recruitCard(id), 0.6]);
+  if (hasRecruitSlot(g)) for (const id of recruitPool()) c.push([recruitCard(id), 0.6]);
   for (const fc of formCards()) c.push([fc, g.form ? 1.5 : 0.25]);
-  for (const sc of spiritCards()) c.push([sc, 0.25]);
+  for (const sc of spiritCards()) c.push([sc, g.spirit == null ? 0.25 : 1.5]);
   const out = []; let guard = 0;
   while (out.length < 3 && c.length && guard++ < 80) { const x = pickWeighted(c); if (!out.includes(x)) out.push(x); }
   if (!out.length) out.push({ t: 'silver', title: '銀兩 +150', sub: '', desc: '全部滿晒' });
@@ -668,12 +682,18 @@ function renderLevelUp() {
   const rr = document.getElementById('reroll'); if (rr) rr.onclick = () => { game.rerolls--; game.choices = buildChoices(false); renderLevelUp(); };
 }
 export function pickChoice(i) {
-  const g = game, c = g.choices[i]; if (!c || g.mode !== 'levelup') return;
+  const g = game, c = g?.choices[i]; if (!c || g.mode !== 'levelup') return;
+  if ((c.t === 'recruit' && (!hasRecruitSlot(g) || !recruitPool().includes(c.id))) ||
+      (c.t === 'spirit' && !spiritCards().some(card => card.i === c.i && card.lv === c.lv))) {
+    g.choices = buildChoices(g.chest);
+    renderLevelUp();
+    return;
+  }
   if (c.t === 'up') { c.u.lv++; if (c.u.lv === 5 && jobOf(c.u.id)) banner(`${mercName(c.u.id)} 滿級！之後可以轉職`); }
   else if (c.t === 'job') { const from = mercName(c.u.id); setKit(c.u, c.to); c.u.lv = 3; g.fx.push({ k: 'ring', x: c.u.x, y: c.u.y, r: 90, col: '#ffd36a', life: 0.8, max: 0.8 }); banner(`${from} 轉職做 ${mercName(c.to)}！`); }
   else if (c.t === 'recruit') { const rec = { uid: -1 - g.recruited.length, id: c.id, lv: Math.max(M(c.id).lv || 1, g.hero.rec.lv), exp: 0, equip: {} }; g.recruited.push(c.id); const u = makeUnit(rec, 'reserve'); g.reserve.push(u); banner(`${mercName(c.id)} 加入後援！`); }
   else if (c.t === 'form') { g.form = { i: c.i, lv: c.lv }; const hpM = 1 + (formMods(FORMS[c.i], c.lv).hp || 0); const mh = Math.round(combatStats(g.hero.rec).hp * hpM); g.hero.hp += Math.max(0, mh - g.hero.maxHp); g.hero.maxHp = mh; }
-  else if (c.t === 'spirit') g.spirit = c.i;
+  else if (c.t === 'spirit') { g.spirit = c.i; g.spiritLv = c.lv; }
   else g.silver += 150;
   if (g.chest) { g.chest = false; g.mode = 'play'; setOverlay(''); if (g.pendingLevels > 0) openLevelUp(); return; }
   g.pendingLevels--;
@@ -876,7 +896,10 @@ function drawEnemy(e) {
   const alpha = e.charm > 0 ? 0.85 : 1;
   if (!drawOriginalUnit(ctx, m.id, e, game.t, alpha, spriteHeight(e.look))) {
     inkShadow(ctx, e.x, e.y, e.r * (e.boss ? 1.5 : 1.1));
-    if (!drawLocal(m.rot, m.idl, true, e.dir, e.face, e.x, e.y, e.boss ? 1.4 : e.elite ? 1.1 : 0.8)) drawSprite(ctx, e.look, e.x, e.y, e.face, fr, { dir: e.dir, flash: e.flash, alpha });
+    if (!drawLocal(m.rot, m.idl, true, e.dir, e.face, e.x, e.y, e.boss ? 1.4 : e.elite ? 1.1 : 0.8) &&
+        !drawPaintedTanuki(ctx, e, game.t, alpha)) {
+      drawSprite(ctx, e.look, e.x, e.y, e.face, fr, { dir: e.dir, flash: e.flash, alpha });
+    }
   }
   if (e.charm > 0) { ctx.fillStyle = '#e65a8a'; ctx.font = `bold 16px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText('♥', e.x, e.y - e.r * 3); }
   if (e.stop > 0) { ctx.strokeStyle = 'rgba(255,211,106,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(e.x, e.y - 4, e.r + 6, (e.r + 6) * 0.4, 0, 0, TAU); ctx.stroke(); }
@@ -1095,7 +1118,7 @@ function drawHud() {
   }
   if (!g.chapter && Object.keys(save.cargo).length) status.push(`貨物 ${Math.round(g.cargoHp * 100)}%`);
   if (g.form) status.push(`陣型 ${FORMS[g.form.i].n} Lv${g.form.lv}`);
-  if (g.spirit != null) status.push(`精靈 ${SPIRITS[g.spirit].zh}`);
+  if (g.spirit != null) status.push(`精靈 ${SPIRITS[g.spirit].zh} Lv ${g.spiritLv}`);
   for (const combo of activeCombos()) status.push(`合擊技 ${combo.n}`);
 
   const showZone = mission !== zone;
