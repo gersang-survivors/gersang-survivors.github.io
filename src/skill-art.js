@@ -204,7 +204,7 @@ function paintSpinningSpear(ctx, f) {
     const age = .094 * i;
     if (age > elapsed) continue;
     const [x, y] = spearOrbit(f, elapsed - age);
-    ctx.globalAlpha = opacity * (.46 * (1 - i / 7));
+    ctx.globalAlpha = opacity * (.64 * (1 - i / 7));
     cel(ctx, 'spinning-spear', 3 + celAt(age / .65), x, y, f.r * .92, f.r * .80);
   }
 
@@ -212,9 +212,13 @@ function paintSpinningSpear(ctx, f) {
   const length = f.r * 1.16;
   ctx.translate(x, y - 7);
   ctx.scale(1, .59);
-  ctx.globalAlpha = opacity;
   const angle = elapsed * TAU / .34;
   ctx.rotate(angle);
+  ctx.globalAlpha = opacity * .67;
+  ctx.beginPath();
+  ctx.arc(0, 0, length * .44, -1.10, -.06);
+  energy(ctx, '#48658e', '#c8dded', 3.1);
+  ctx.globalAlpha = opacity;
   if (!cel(ctx, 'spinning-spear', 0, 0, 0, length, length, .5, .5)) {
     ctx.beginPath();
     ctx.moveTo(-length * .41, 0);
