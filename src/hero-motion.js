@@ -1,23 +1,33 @@
 const DIRECTORY = new URL('../assets/ink/figures/', import.meta.url);
-const CELL = 192;
-const HEIGHT = 166;
-const FOOT = 157;
 const SCALE = .47;
-const SHEETS = ['south', 'southwest-walk', 'west', 'northwest', 'north', 'southwest-cast'];
+const DIRECTIONS = ['south', 'southwest', 'west', 'northwest', 'north'];
+const TRAVELER = {
+  prefix: 'traveler', width: 192, height: 166, foot: 157,
+  sheets: [DIRECTIONS[0], 'southwest-walk', ...DIRECTIONS.slice(2), 'southwest-cast'],
+};
+const SQUAD_ATLAS = { width: 224, height: 196, foot: 172, sheets: [...DIRECTIONS, 'idle'] };
+const SQUAD = {
+  guC01: { ...SQUAD_ATLAS, prefix: 'heroine' },
+  guU01: { ...SQUAD_ATLAS, prefix: 'spearman' },
+  guU02: { ...SQUAD_ATLAS, prefix: 'archer' },
+};
 const WALK_TIMING = [0, .24, .5, .76];
 const DIAGONAL_WALK_TIMING = [0, .19, .33, .5, .69, .83];
 const DIAGONAL_CAST_TIMING = [0, .13, .30, .48, .60, .83];
-let images;
+const atlases = new Map();
 
-function sheets() {
-  if (!images) {
-    images = SHEETS.map(name => {
+function sheets(figure) {
+  if (!atlases.has(figure)) {
+    const images = figure.sheets.map(name => {
       const image = new Image();
-      image.src = new URL(`traveler-${name}.webp`, DIRECTORY).href;
+      image.src = new URL(`${figure.prefix}-${name}.webp`, DIRECTORY).href;
       return image;
     });
+    atlases.set(figure, images);
   }
-  return images.every(image => image.complete && image.naturalWidth === CELL * 6) ? images : null;
+  const images = atlases.get(figure);
+  return images.every(image => image.complete &&
+    image.naturalWidth === figure.width * 6 && image.naturalHeight === figure.height) ? images : null;
 }
 
 function frameAt(progress, timing) {
@@ -28,9 +38,18 @@ function frameAt(progress, timing) {
 }
 
 export function drawTravelerMotion(ctx, unit, view, mirror, gait, opacity) {
-  const loaded = sheets();
+  return drawFrameMotion(ctx, TRAVELER, unit, view, mirror, gait, opacity);
+}
+
+export function drawSquadMotion(ctx, id, unit, view, mirror, gait, opacity) {
+  const figure = SQUAD[id];
+  return figure ? drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) : false;
+}
+
+function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
+  const loaded = sheets(figure);
   if (!loaded) return false;
-  const diagonal = view === 1;
+  const diagonal = figure === TRAVELER && view === 1;
   const strike = unit.attackPoseTime > 0;
   let sheet = loaded[view];
   let frame;
@@ -50,12 +69,17 @@ export function drawTravelerMotion(ctx, unit, view, mirror, gait, opacity) {
     sheet = loaded[5];
     frame = 0;
   }
+  if (frame === undefined && figure !== TRAVELER) {
+    sheet = loaded[5];
+    frame = view;
+  }
   if (frame === undefined) return false;
+  const { width, height, foot } = figure;
   ctx.save();
   ctx.translate(unit.x, unit.y);
   ctx.scale(mirror ? -SCALE : SCALE, SCALE);
   ctx.globalAlpha *= opacity;
-  ctx.drawImage(sheet, frame * CELL, 0, CELL, HEIGHT, -CELL / 2, -FOOT, CELL, HEIGHT);
+  ctx.drawImage(sheet, frame * width, 0, width, height, -width / 2, -foot, width, height);
   ctx.restore();
   return true;
 }

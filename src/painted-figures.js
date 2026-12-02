@@ -1,5 +1,5 @@
 import { spriteView } from './direction.js';
-import { drawTravelerMotion } from './hero-motion.js';
+import { drawSquadMotion, drawTravelerMotion } from './hero-motion.js';
 
 const DIRECTORY = new URL('../assets/ink/figures/', import.meta.url);
 const WIDTH = 120;
@@ -227,7 +227,10 @@ export function drawPaintedFigure(ctx, id, unit, time, opacity = 1, pace = 1) {
   const mirror = view > 0 && view < 4 && !flip;
   const rowX = view * WIDTH;
   const gait = walkingPose(unit, time, pace);
-  if (id === 'guC00' && drawTravelerMotion(ctx, unit, view, mirror, gait, opacity)) return true;
+  const drewFrames = id === 'guC00'
+    ? drawTravelerMotion(ctx, unit, view, mirror, gait, opacity)
+    : drawSquadMotion(ctx, id, unit, view, mirror, gait, opacity);
+  if (drewFrames) return true;
   const { blend, phase } = gait;
   const stride = Math.sin(phase) * blend + reach * .37 * (1 - blend);
   const swing = Math.cos(phase) * blend;
