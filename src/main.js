@@ -308,6 +308,7 @@ function updateUnit(u, dt) {
   const g = game, h = g.hero, k = u.kit;
   if (u.down) return;
   u.lunge = Math.max(0, u.lunge - dt); u.shield = Math.max(0, u.shield - dt);
+  if (u.attackPoseTime > 0) u.attackPoseTime = Math.max(0, u.attackPoseTime - dt);
   const spdM = g.mods.spd * (u.reserve ? 0.4 : 1) * (g.mods.swift === u ? 1.1 : 1);
   const originalSkill = ORIGINAL_SKILL_CASTS[u.id];
   if (u.reserve) { u.x = h.x; u.y = h.y; u.mul = 0.3; }

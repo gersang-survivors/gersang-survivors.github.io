@@ -14,7 +14,9 @@ const RIGS = {
 const IMAGES = new Map();
 const MOTION = new WeakMap();
 const STEP_X = [0, -.72, -1, -.72, 0];
-const STEP_Y = [1, .65, .1, -.65, -1];
+const STEP_Y = [1, .65, .12, -.65, -1];
+const KNEE = 122;
+const ART = new WeakMap();
 
 export function paintedPortrait(id) {
   return RIGS[id] ? new URL(`${id}-portrait.webp`, DIRECTORY).href : null;
@@ -30,19 +32,92 @@ function atlas(id) {
   return image.complete && image.naturalWidth === WIDTH * 5 ? image : null;
 }
 
-function drawLeg(ctx, image, rowX, view, stride, lift, left, right) {
-  const dx = STEP_X[view] * stride * 18;
-  const dy = STEP_Y[view] * stride * 5 - lift * 7;
-  const length = ANCHOR - HIPS;
+function legSegment(ctx, image, rowX, left, right, from, to, x1, y1, x2, y2) {
+  const length = to - from;
   ctx.save();
-  ctx.translate(left - WIDTH / 2, HIPS - ANCHOR);
-  ctx.transform(1, 0, dx / length, 1 + dy / length, 0, 0);
-  ctx.drawImage(image, rowX + left, HIPS, right - left, HEIGHT - HIPS,
-    0, 0, right - left, HEIGHT - HIPS);
+  ctx.translate(left - WIDTH / 2 + x1, from - ANCHOR + y1);
+  ctx.transform(1, 0, (x2 - x1) / length, 1 + (y2 - y1) / length, 0, 0);
+  const extra = Math.min(3, HEIGHT - to);
+  ctx.drawImage(image, rowX + left, from, right - left, length + extra,
+    0, 0, right - left, length + extra);
   ctx.restore();
 }
 
-function drawWeapon(ctx, weapon, x, y, cast) {
+function drawLeg(ctx, image, rowX, view, stride, lift, left, right, hip) {
+  const x = STEP_X[view] * stride;
+  const depth = STEP_Y[view] * stride;
+  const kneeX = x * 12;
+  const kneeY = depth * 3 - lift * 8;
+  legSegment(ctx, image, rowX, left, right, HIPS, KNEE, hip, 0, kneeX, kneeY);
+  legSegment(ctx, image, rowX, left, right, KNEE, HEIGHT, kneeX, kneeY, x * 31, depth * 11 - lift * 17);
+}
+
+function armOutline(ctx, arm) {
+  const { x, y, elbowX, elbowY, width } = arm;
+  ctx.beginPath();
+  ctx.moveTo(elbowX - width, elbowY - 3);
+  ctx.lineTo(elbowX + width, elbowY - 3);
+  ctx.lineTo(x + width * .72, y + 2);
+  ctx.lineTo(x + width * .6, y + 9);
+  ctx.lineTo(x - width * .62, y + 9);
+  ctx.lineTo(x - width * .72, y + 1);
+  ctx.closePath();
+}
+
+function armAt(x, y, width) {
+  return { x, y, width, elbowX: x > 8 ? x - 3 : x + 3, elbowY: y - 19 };
+}
+
+function viewArt(image, rig, view) {
+  let views = ART.get(image);
+  if (!views) {
+    views = new Map();
+    ART.set(image, views);
+  }
+  if (views.has(view)) return views.get(view);
+  const [x, y] = rig.hands[view];
+  const arm = armAt(x, y, view === 2 ? 8 : 6.2);
+  const freeX = view === 1 ? 15 : view === 3 ? 18 : -x;
+  const free = view === 2 ? null : armAt(freeX, view === 1 ? y + 7 : y + 1, 6.2);
+  const body = document.createElement('canvas');
+  body.width = WIDTH;
+  body.height = HIPS + 4;
+  const paint = body.getContext('2d');
+  paint.drawImage(image, view * WIDTH, 0, WIDTH, body.height, 0, 0, WIDTH, body.height);
+  paint.translate(WIDTH / 2, ANCHOR);
+  paint.globalCompositeOperation = 'destination-out';
+  for (const piece of [arm, free]) {
+    if (!piece) continue;
+    armOutline(paint, piece);
+    paint.fill();
+  }
+  // Restore the coat behind the arm in the profile view, where both overlap.
+  if (view === 2) {
+    paint.globalCompositeOperation = 'destination-over';
+    armOutline(paint, arm);
+    paint.clip();
+    paint.drawImage(image, view * WIDTH + 49, 67, 9, 31, -11, -75, 18, 31);
+  }
+  const art = { arm, free, body };
+  views.set(view, art);
+  return art;
+}
+
+function drawArm(ctx, image, rowX, arm, angle, weapon, cast) {
+  ctx.save();
+  ctx.translate(arm.elbowX, arm.elbowY);
+  ctx.rotate(angle);
+  ctx.translate(-arm.elbowX, -arm.elbowY);
+  ctx.save();
+  armOutline(ctx, arm);
+  ctx.clip();
+  ctx.drawImage(image, rowX, 0, WIDTH, HEIGHT, -WIDTH / 2, -ANCHOR, WIDTH, HEIGHT);
+  ctx.restore();
+  if (weapon) drawWeapon(ctx, weapon, arm.x, arm.y, cast, angle);
+  ctx.restore();
+}
+
+function drawWeapon(ctx, weapon, x, y, cast, armAngle) {
   ctx.save();
   ctx.translate(x, y);
   ctx.lineCap = 'round';
@@ -50,7 +125,7 @@ function drawWeapon(ctx, weapon, x, y, cast) {
   ctx.strokeStyle = '#58503b';
   ctx.fillStyle = '#d4c2a0';
   if (weapon === 'spear') {
-    ctx.rotate(.26 - cast * .95);
+    ctx.rotate(.26 - cast * 1.4 - armAngle * .76);
     ctx.lineWidth = 3.2;
     ctx.beginPath();
     ctx.moveTo(0, 43);
@@ -66,7 +141,7 @@ function drawWeapon(ctx, weapon, x, y, cast) {
     ctx.lineWidth = 1.25;
     ctx.stroke();
   } else if (weapon === 'bow') {
-    ctx.rotate(-.27 * (1 - cast));
+    ctx.rotate(-.27 * (1 - cast) - armAngle * .91);
     ctx.lineWidth = 2.8;
     ctx.beginPath();
     ctx.moveTo(-3, -36);
@@ -80,7 +155,7 @@ function drawWeapon(ctx, weapon, x, y, cast) {
     ctx.lineTo(-3, 36);
     ctx.stroke();
   } else if (weapon === 'sling') {
-    ctx.rotate(cast * .8);
+    ctx.rotate(cast * 2.1 - armAngle * .26);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(0, -2);
@@ -88,10 +163,22 @@ function drawWeapon(ctx, weapon, x, y, cast) {
     ctx.stroke();
   } else {
     ctx.rotate(.22 - cast);
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 3.9;
     ctx.beginPath();
     ctx.moveTo(0, -7);
-    ctx.lineTo(0, 21);
+    ctx.lineTo(0, 13);
+    ctx.stroke();
+    ctx.translate(0, 13);
+    ctx.rotate(-.8 + cast * 1.9);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 6);
+    ctx.stroke();
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.lineTo(0, 23);
     ctx.stroke();
   }
   ctx.restore();
@@ -112,48 +199,70 @@ function walkingPose(unit, time, pace) {
   return state;
 }
 
+function ease(t) {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+}
+
+function attackPose(unit) {
+  const remaining = unit.attackPoseTime ?? unit.lunge ?? 0;
+  if (remaining <= 0) return { active: false, reach: 0, windup: 0 };
+  const progress = 1 - Math.min(1, remaining / (unit.attackPoseDuration || .2));
+  return {
+    active: true,
+    reach: ease((progress - .1) / .22) * (1 - ease((progress - .45) / .55)),
+    windup: ease(progress / .1) * (1 - ease((progress - .1) / .2)),
+  };
+}
+
 export function drawPaintedFigure(ctx, id, unit, time, opacity = 1, pace = 1) {
   const rig = RIGS[id];
   if (!rig) return false;
   const image = atlas(id);
   if (!image) return false;
 
-  const { view, flip } = spriteView(unit.lunge > 0 ? unit.attackDir ?? unit.dir : unit.dir, unit.face);
+  const { active, reach, windup } = attackPose(unit);
+  const { view, flip } = spriteView(active ? unit.attackDir ?? unit.dir : unit.dir, unit.face);
   const mirror = view > 0 && view < 4 && !flip;
   const rowX = view * WIDTH;
   const { blend, phase } = walkingPose(unit, time, pace);
-  const stride = Math.sin(phase) * blend;
+  const stride = Math.sin(phase) * blend + reach * .37 * (1 - blend);
   const swing = Math.cos(phase) * blend;
-  const bob = -1.2 * (1 - Math.cos(phase * 2)) * blend + Math.sin(time * 3) * .45 * (1 - blend);
-  const castTime = unit.lunge > 0 ? Math.min(1, unit.lunge / (unit.attackPoseDuration || .2)) : 0;
-  const cast = Math.sin(castTime * Math.PI);
-  const lean = cast * (STEP_X[view] || (view === 0 ? -.34 : .34)) * 8 + stride * 1.8;
+  const bob = -2.4 * (1 - Math.cos(phase * 2)) * blend + reach * 2 + Math.sin(time * 3) * .45 * (1 - blend);
+  const lean = reach * (STEP_X[view] || (view === 0 ? -.34 : .34)) * 16 + stride * 3;
+  const hip = -lean * .19;
   const scale = rig.height / 134;
   const isSide = view === 2;
+  const art = viewArt(image, rig, view);
   ctx.save();
   ctx.translate(unit.x, unit.y);
   ctx.scale(scale * (mirror ? -1 : 1), scale);
   ctx.globalAlpha *= opacity;
 
-  if (isSide && blend > 0) {
+  if (isSide && (blend > 0 || reach > 0)) {
     ctx.save();
     ctx.filter = 'brightness(.74)';
-    ctx.globalAlpha *= blend * .85;
-    drawLeg(ctx, image, rowX, view, -stride * .88, Math.max(0, swing), 0, WIDTH);
+    ctx.globalAlpha *= Math.min(1, blend + reach) * .85;
+    drawLeg(ctx, image, rowX, view, -stride * .88, Math.max(0, swing), 0, WIDTH, hip);
     ctx.restore();
-    drawLeg(ctx, image, rowX, view, stride, Math.max(0, -swing), 0, WIDTH);
-  } else if (blend > 0) {
-    drawLeg(ctx, image, rowX, view, -stride, Math.max(0, swing), 0, WIDTH / 2);
-    drawLeg(ctx, image, rowX, view, stride, Math.max(0, -swing), WIDTH / 2, WIDTH);
+    drawLeg(ctx, image, rowX, view, stride, Math.max(0, -swing), 0, WIDTH, hip);
+  } else if (blend > 0 || reach > 0) {
+    drawLeg(ctx, image, rowX, view, -stride, Math.max(0, swing), 0, WIDTH / 2, hip);
+    drawLeg(ctx, image, rowX, view, stride, Math.max(0, -swing), WIDTH / 2, WIDTH, hip);
   } else {
-    drawLeg(ctx, image, rowX, view, 0, 0, 0, WIDTH);
+    drawLeg(ctx, image, rowX, view, 0, 0, 0, WIDTH, hip);
   }
 
   ctx.save();
   ctx.transform(1, 0, -lean / 96, 1, -lean * .41, bob);
-  ctx.drawImage(image, rowX, 0, WIDTH, HIPS + 3, -WIDTH / 2, -ANCHOR, WIDTH, HIPS + 3);
-  const [handX, handY] = rig.hands[view];
-  drawWeapon(ctx, rig.weapon, handX, handY, cast);
+  ctx.drawImage(art.body, -WIDTH / 2, -ANCHOR);
+  const direction = view === 4 ? -1 : 1;
+  const lift = rig.weapon === 'sling' ? 1.8 : rig.weapon === 'baton' ? 1.65 : 1.42;
+  if (art.free) {
+    const counter = rig.weapon === 'bow' ? reach * 1.12 : reach * .4;
+    drawArm(ctx, image, rowX, art.free, -stride * .46 - direction * counter, null, 0);
+  }
+  drawArm(ctx, image, rowX, art.arm, stride * .48 + direction * (reach * lift - windup * .49), rig.weapon, reach);
   ctx.restore();
   ctx.restore();
   return true;

@@ -11,7 +11,7 @@ function faceAttack(u, a, duration) {
   if (u.reserve) return;
   u.attackDir = dirIndex(Math.cos(a), Math.sin(a));
   u.lunge = duration;
-  u.attackPoseDuration = duration;
+  u.attackPoseTime = u.attackPoseDuration = Math.max(.32, duration);
 }
 
 // ---------- 共用動作 ----------
