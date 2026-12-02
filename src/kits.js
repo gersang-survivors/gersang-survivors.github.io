@@ -152,7 +152,14 @@ def('guU02', { move: 'follow', name: '射箭', acts: [[L => 0.9 - L * 0.08, (A, 
 def('guU94', { move: 'follow', name: '飛針散射', acts: [[L => 0.9, (A, u, L) => { const t = A.near(u.x, u.y, 260); if (!t) return false; const close = Math.hypot(t.x - u.x, t.y - u.y) < 120; shoot(A, u, t, { kind: 'needle', n: (close ? 5 : 3) + L - 1, spread: 0.16, spd: 520, m: 0.45, life: 0.55 }); }]] });
 def('guU86', { move: 'melee', name: '迴身斬', hpM: 1.4, acts: [[L => 1.0 - L * 0.06, (A, u, L) => { if (!A.near(u.x, u.y, 80)) return false; spin(A, u, 58 + L * 6, 0.9); }]] });
 def('guU05', { move: 'orbit', orbitR: 120, orbitSpd: 1.6, name: '騎射繞圈', acts: [[L => 0.7 - L * 0.05, (A, u, L) => { const t = A.near(u.x, u.y, 320); if (!t) return false; shoot(A, u, t, { n: 1 + (L >= 3) + (L >= 5), spread: 0.12 }); }]] });
-def('guU03', { move: 'follow', name: '治療', acts: [[L => 4.2 - L * 0.4, (A, u, L) => A.heal(0.05 + L * 0.015, u)]] });
+def('guU03', { move: 'follow', name: '治療', acts: [[L => 4.2 - L * 0.4, (A, u, L) => {
+  if (!A.heal(0.05 + L * 0.015, u)) return false;
+  if (!u.reserve) {
+    u.attackDir = u.dir;
+    u.attackPoseTime = u.attackPoseDuration = .56;
+  }
+  return true;
+}]] });
 def('guU08', { move: 'follow', name: '麻痺術', acts: [[L => 3.6 - L * 0.3, (A, u, L) => { const t = dense(A, u, 300); if (!t) return false; strike(A, u, t.x, t.y, 60 + L * 8, 0.4, { fx: 'para', col: '#c8d8ff', stopT: 1, knock: 0 }); }]] });
 def('guU01', { move: 'front', name: '擋怪', taunt: 150, hpM: 3, dr: 0.3, acts: [[L => 1.1, (A, u, L) => { const t = A.near(u.x, u.y, 70); if (!t) return false; beam(A, u, ang(u, t), 82, 10, 0.8, { fx: 'thrust', knock: 14 }); }]] });
 def('guU30', { move: 'follow', name: '射箭・氣功神砲', acts: [

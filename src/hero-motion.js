@@ -10,6 +10,7 @@ const SQUAD = {
   guC01: { ...SQUAD_ATLAS, prefix: 'heroine' },
   guU01: { ...SQUAD_ATLAS, prefix: 'spearman' },
   guU02: { ...SQUAD_ATLAS, prefix: 'archer' },
+  guU03: { ...SQUAD_ATLAS, prefix: 'monk', portrait: true },
   guU30: { ...SQUAD_ATLAS, prefix: 'admiral', portrait: true },
   guU95: { ...SQUAD_ATLAS, prefix: 'physician', portrait: true },
 };
