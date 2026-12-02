@@ -77,6 +77,7 @@ export function drawSprite(ctx, lk, x, y, face, fr, o = {}) {
   const { view, flip } = spriteView(o.dir, face);
   const c = sprite(lk, fr, o.lunge, view);
   ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
+  if (o.scale) ctx.scale(o.scale, o.scale);
   if (o.alpha != null) ctx.globalAlpha = o.alpha;
   ctx.drawImage(c, -c.ox, -c.oy, c.dw, c.dh);
   if (o.flash) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, o.flash * 6) * 0.7; ctx.drawImage(c, -c.ox, -c.oy, c.dw, c.dh); }

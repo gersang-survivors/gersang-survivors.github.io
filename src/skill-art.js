@@ -122,7 +122,7 @@ export function drawGroundThunder(ctx, x, y, angle, length, progress) {
   ctx.moveTo(-length * 0.53, 4 + shift);
   ctx.lineTo(-length * 0.66, 11 + shift);
   ctx.globalCompositeOperation = 'source-over';
-  energy(ctx, '#383431', '#f4edd9', 4.4);
+  energy(ctx, '#494f68', '#f7f1e3', 3.5);
   ctx.restore();
 }
 

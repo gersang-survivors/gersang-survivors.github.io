@@ -80,8 +80,39 @@ export function drawMountainPass(ctx, width, height, full = false) {
   return true;
 }
 
+function arenaArtwork(map, texture) {
+  if (map === 'lake' || map === 'lake-cave' || map === 'pirate' || map === 'grotto') return 'battle-shore';
+  return texture === 'cavern' || texture === 'tomb' ? 'battle-cavern' : 'battle-pass';
+}
+
+export function drawArenaPainting(ctx, map, texture, cameraX, cameraY) {
+  const entry = artwork(arenaArtwork(map, texture));
+  if (!entry.image) return false;
+  if (!entry.arena) {
+    const canvas = document.createElement('canvas');
+    canvas.width = entry.image.width;
+    canvas.height = entry.image.height;
+    const paint = canvas.getContext('2d');
+    paint.drawImage(entry.image, 0, 0);
+    paint.globalCompositeOperation = 'destination-in';
+    for (const [x, y] of [[canvas.width, 0], [0, canvas.height]]) {
+      const fade = paint.createLinearGradient(0, 0, x, y);
+      fade.addColorStop(0, '#0000');
+      fade.addColorStop(0.065, '#000');
+      fade.addColorStop(0.935, '#000');
+      fade.addColorStop(1, '#0000');
+      paint.fillStyle = fade;
+      paint.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    entry.arena = canvas;
+  }
+  const width = 1130, height = width * entry.arena.height / entry.arena.width;
+  ctx.drawImage(entry.arena, -width / 2 - cameraX, -height / 2 - cameraY, width, height);
+  return true;
+}
+
 export function loadPublishedMapPreview(mission, texture) {
-  if (!PREVIEWS.has(mission.map)) PREVIEWS.set(mission.map, artwork(texture).ready.then(image => {
+  if (!PREVIEWS.has(mission.key)) PREVIEWS.set(mission.key, artwork(arenaArtwork(mission.map, texture)).ready.then(image => {
     if (!image) return null;
     const cvs = document.createElement('canvas');
     cvs.width = 196;
@@ -92,7 +123,6 @@ export function loadPublishedMapPreview(mission, texture) {
     ctx.scale(0.24, 0.24);
     ctx.lineWidth = 8;
     ctx.strokeStyle = '#524238';
-    ctx.strokeRect(-335, -245, 670, 490);
     ctx.fillStyle = '#48372e46';
     for (const p of mission.patches) ctx.fillRect(p.x - p.width / 2, p.y - p.height / 2, p.width, p.height);
     ctx.lineWidth = 6;
@@ -108,5 +138,5 @@ export function loadPublishedMapPreview(mission, texture) {
     }
     return cvs.toDataURL('image/webp', 0.8);
   }));
-  return PREVIEWS.get(mission.map);
+  return PREVIEWS.get(mission.key);
 }

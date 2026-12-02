@@ -185,62 +185,78 @@ export function updateField(field, hero, dt) {
 }
 
 const COLORS = {
-  rough: ['#91765755', '#75593c'],
-  tide: ['#41859668', '#326779'],
-  trap: ['#bc492d78', '#a9362b'],
-  cover: ['#53765e55', '#41634e'],
+  rough: ['#9176572b', '#75593ca6'],
+  tide: ['#41859636', '#326779b3'],
+  trap: ['#bc492d3b', '#a9362bbf'],
+  cover: ['#53765e2b', '#41634ea6'],
 };
 
 export function drawField(ctx, field, time) {
   ctx.save();
-  ctx.strokeStyle = '#524e42';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(-MAX_X, -MAX_Y, MAX_X * 2, MAX_Y * 2);
+  ctx.strokeStyle = '#564d3bab';
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const x of [-MAX_X, MAX_X]) for (const y of [-MAX_Y, MAX_Y]) {
+    ctx.moveTo(x, y - Math.sign(y) * 22);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x - Math.sign(x) * 22, y);
+  }
+  ctx.stroke();
+
+  ctx.setLineDash([4, 6]);
   for (const patch of field.patches) {
     const [fill, edge] = COLORS[patch.type];
     const x = patch.x - patch.width / 2;
     const y = patch.y - patch.height / 2;
-    ctx.fillStyle = terrainActive(patch, time) ? fill : '#dcd4c244';
-    ctx.strokeStyle = edge;
-    ctx.lineWidth = 2;
-    ctx.fillRect(x, y, patch.width, patch.height);
-    ctx.strokeRect(x, y, patch.width, patch.height);
-  }
-  for (const marker of field.markers) {
+    const active = terrainActive(patch, time);
+    ctx.fillStyle = active ? fill : '#dcd4c219';
+    ctx.strokeStyle = active ? edge : '#766e5559';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(marker.x, marker.y, 48, 0, Math.PI * 2);
-    ctx.fillStyle = marker.progress === 1 ? '#38895355' : '#f0be4a44';
+    ctx.roundRect(x, y, patch.width, patch.height, 16);
     ctx.fill();
-    ctx.strokeStyle = '#725637';
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(marker.x, marker.y, 48, -Math.PI / 2, (marker.progress * 2 - 0.5) * Math.PI);
-    ctx.strokeStyle = marker.progress === 1 ? '#47754b' : '#ffe190';
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.fillStyle = '#352a20';
-    ctx.fillRect(marker.x - 3, marker.y - 24, 6, 24);
-    ctx.fillStyle = marker.progress === 1 ? '#6bd28a' : '#e0ac56';
-    ctx.fillRect(marker.x - 8, marker.y - 28, 16, 9);
+  }
+  ctx.setLineDash([]);
+
+  for (const marker of field.markers) {
+    if (marker.progress < 1) drawFieldRing(ctx, marker, '#9e5236');
+    ctx.save();
+    ctx.translate(marker.x, marker.y - 14);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = marker.progress === 1 ? '#506f61c9' : '#9b4935';
+    ctx.strokeStyle = '#f1dfb8';
+    ctx.lineWidth = 1.25;
+    ctx.fillRect(-8, -8, 16, 16);
+    ctx.strokeRect(-8, -8, 16, 16);
+    ctx.restore();
   }
   if (field.exit.active) {
-    const { x, y, progress } = field.exit;
-    ctx.beginPath();
-    ctx.arc(x, y, 48, 0, Math.PI * 2);
-    ctx.fillStyle = '#295c4599';
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#a8eac1';
-    ctx.stroke();
-    if (progress > 0) {
-      ctx.beginPath();
-      ctx.arc(x, y, 53, -Math.PI / 2, (progress * 2 - 0.5) * Math.PI);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#efffeb';
-    ctx.font = 'bold 15px sans-serif';
+    const { x, y } = field.exit;
+    drawFieldRing(ctx, field.exit, '#426c59');
+    ctx.fillStyle = '#304d40';
+    ctx.fillRect(x - 25, y - 17, 50, 24);
+    ctx.fillStyle = '#f3e8cf';
+    ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('撤離', x, y + 5);
+    ctx.fillText('撤離', x, y);
   }
   ctx.restore();
+}
+
+function drawFieldRing(ctx, { x, y, progress }, color) {
+  ctx.beginPath();
+  ctx.arc(x, y, 48, 0, Math.PI * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.25;
+  ctx.setLineDash([2, 7]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (progress > 0) {
+    ctx.beginPath();
+    ctx.arc(x, y, 48, -Math.PI / 2, (2 * progress - 0.5) * Math.PI);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
 }

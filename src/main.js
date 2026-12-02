@@ -6,7 +6,7 @@ import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGrou
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
 import { drawGroundThunder, drawPowerWave, drawSkillField, drawSkillFx } from './skill-art.js';
 import { enemyBounds, firstThunderTarget } from './ground-thunder.js';
-import { drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
+import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
 import { drawDirectionalSkillArt, drawOriginalBuilding, drawOriginalScenery, drawOriginalSkillArt, drawOriginalTerrain, drawOriginalTerrainPatches, drawOriginalUnit, loadOriginalHudPortrait, loadOriginalMapPreview, loadOriginalPortrait, preloadOriginalSkillArt } from './original-sprites.js';
 import { createField, drawField as drawExpeditionField, EXPEDITIONS, expeditionBossReady, fieldEffect, keepInField, updateExtraction, updateField } from './expeditions.js';
@@ -752,7 +752,7 @@ function drawUnitSprite(u, alpha) {
   if (lk.halo || u.kit.myeongwang) drawHalo(ctx, u.x, u.y - spriteHeight(lk) * 0.82, 26, lk.halo || '#ff9a4a', game.t, 0);
   if (u.kit.legend) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, u.x, u.y - 40, 60, 'rgba(255,210,120,.35)'); ctx.restore(); }
   if (u.shield > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#e0c060'; ctx.lineWidth = 3; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.ellipse(u.x, u.y - 28, 30, 40, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
-  if (!(m && drawLocal(m.rot, m.idl, u.moving || u.lunge > 0, dir, u.face, u.x, u.y))) drawSprite(ctx, lk, u.x, u.y, u.face, frameOf(u), { alpha, dir, lunge: u.lunge > 0, flash: u.hurt });
+  if (!(m && drawLocal(m.rot, m.idl, u.moving || u.lunge > 0, dir, u.face, u.x, u.y))) drawSprite(ctx, lk, u.x, u.y, u.face, frameOf(u), { alpha, dir, lunge: u.lunge > 0, flash: u.hurt, scale: 1.06 });
 }
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -764,21 +764,26 @@ function draw() {
   const camX = p.x - vw / 2 + rand(-sk, sk), camY = p.y - vh / 2 - 10 + rand(-sk, sk);
   ctx.setTransform(DPR * Z, 0, 0, DPR * Z, 0, 0);
   const originalGround = g.fieldMap && drawOriginalTerrain(ctx, g.chapter.map, camX, camY, vw, vh);
-  if (!originalGround) drawInkGround(ctx, g.theme, camX, camY, vw, vh, g.t);
+  let paintedGround = false;
+  if (!originalGround) {
+    drawInkGround(ctx, g.theme, camX, camY, vw, vh, g.t);
+    if (g.fieldMap) paintedGround = drawArenaPainting(ctx, g.chapter.map, g.theme.texture, camX, camY);
+  }
   ctx.translate(-camX, -camY);
   if (originalGround) {
     drawOriginalScenery(ctx, g.chapter.map);
     drawOriginalTerrainPatches(ctx, g.chapter.map, g.fieldMap.patches);
   }
-  else if (g.fieldMap) {
-    ctx.save();
-    ctx.globalAlpha = 0.42;
+  else if (g.fieldMap && !paintedGround) {
+    const materials = { rough: 'gravel', tide: 'gravel', trap: 'cavern', cover: 'earth' };
     for (const p of g.fieldMap.patches) {
-      const material = { rough: 'gravel', tide: 'gravel', trap: 'cavern', cover: 'earth' }[p.type];
       const x = p.x - p.width / 2, y = p.y - p.height / 2;
-      paintPublishedTerrain(ctx, material, x, y, p.width, p.height, x, y);
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath(); ctx.roundRect(x, y, p.width, p.height, 13); ctx.clip();
+      paintPublishedTerrain(ctx, materials[p.type], x, y, p.width, p.height, x, y);
+      ctx.restore();
     }
-    ctx.restore();
   }
   if (g.fieldMap) drawExpeditionField(ctx, g.fieldMap, g.t);
   const inView = (x, y, m = 120) => x > camX - m && x < camX + vw + m && y > camY - m && y < camY + vh + m * 1.6;
@@ -823,9 +828,13 @@ function draw() {
   for (const t of g.texts) {
     if (!inView(t.x, t.y)) continue;
     ctx.globalAlpha = clamp(t.life / 0.3, 0, 1);
-    const size = t.skill ? 17 : t.big ? 24 : t.loot ? 15 : t.heal ? 16 : 18;
-    ctx.font = `800 ${size}px ${FONT_NUM}`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(23,17,12,.9)'; ctx.strokeText(t.v, t.x, t.y);
-    ctx.fillStyle = t.heal ? '#8fffc8' : t.skill ? '#fff2d0' : t.loot ? '#ffb060' : t.big ? '#ff9a4a' : '#ffd36a'; ctx.fillText(t.v, t.x, t.y);
+    const size = t.skill ? 15 : t.big ? 22 : t.loot ? 14 : 16;
+    ctx.font = `bold ${size}px ${FONT_NUM}`;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#f3e4cbd9';
+    ctx.strokeText(t.v, t.x, t.y);
+    ctx.fillStyle = t.heal ? '#2f674f' : t.big ? '#8a3226' : t.loot ? '#734917' : '#372d25';
+    ctx.fillText(t.v, t.x, t.y);
   }
   ctx.globalAlpha = 1;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -986,56 +995,175 @@ function portImg(id) {
   }
   return im;
 }
-const PANEL = 'rgba(236,226,203,.9)', EDGE = '#17110c', HPC = '#a8261c', TXT = '#17110c';
-function panel(x, y, w, h, r = 4, fill = PANEL) { ctx.fillStyle = fill; ctx.strokeStyle = EDGE; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); ctx.stroke(); }
-function drawHud() {
-  const g = game, p = g.hero; hudRects.length = 0;
-  ctx.fillStyle = 'rgba(23,17,12,.6)'; ctx.fillRect(0, 0, W, 6); ctx.fillStyle = '#62f0c8'; ctx.fillRect(0, 0, W * g.xp / g.xpNext, 6);
-  const remain = g.finalDone ? 0 : Math.max(0, g.duration - g.t);
-  const tw = 110; panel(W / 2 - tw / 2, 14, tw, 34);
-  ctx.fillStyle = TXT; ctx.font = `bold 20px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(g.fieldMap?.exit.active ? '前往撤離' : g.finalDone ? '討伐首領' : g.fieldMap ? '出征任務' : g.chapter ? '主線任務' : fmtTime(remain), W / 2, 38);
-  const pw = Math.min(250, W / 2 - tw / 2 - 18);
-  panel(10, 14, pw, 34); ctx.textAlign = 'left'; ctx.font = `bold 14px ${FONT_NUM}`; ctx.fillStyle = TXT; ctx.fillText(`Lv ${g.level}`, 18, 36);
-  const bx = 60, bw = pw - 58; ctx.fillStyle = 'rgba(23,17,12,.25)'; ctx.fillRect(bx, 25, bw, 12); ctx.fillStyle = HPC; ctx.fillRect(bx, 25, bw * clamp(p.hp / p.maxHp, 0, 1), 12); ctx.strokeStyle = EDGE; ctx.lineWidth = 1.5; ctx.strokeRect(bx, 25, bw, 12);
-  ctx.font = `bold 13px ${FONT_NUM}`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(236,226,203,.9)';
-  const lines = [`${g.zone.zh}${g.dest ? ` → ${g.dest}` : ''}`, `銀兩 ${g.silver}${g.fieldMap ? ` ・ 主角 Lv ${p.rec.lv}` : ''}`];
-  if (g.chapter && !g.boss) for (const goal of g.chapter.objectives) {
-    const count = Math.min(goal.count, g.questTally[goal.id] || 0);
-    lines.push(goalText(goal) + ' ' + count + '/' + goal.count);
-  }
-  if (!g.chapter && Object.keys(save.cargo).length) lines.push(`貨物 ${Math.round(g.cargoHp * 100)}%`);
-  if (g.form) lines.push(`陣型 ${FORMS[g.form.i].n} Lv${g.form.lv}`); if (g.spirit != null) lines.push(`精靈 ${SPIRITS[g.spirit].zh}`);
-  for (const c of activeCombos()) lines.push(`合擊技 ${c.n}`);
-  lines.forEach((s, i) => { ctx.strokeText(s, 12, 66 + i * 17); ctx.fillStyle = TXT; ctx.fillText(s, 12, 66 + i * 17); });
-  if (g.boss && !g.boss.dead) { const bw2 = Math.min(460, W - 40), bx2 = (W - bw2) / 2; panel(bx2 - 4, 54, bw2 + 8, 22); ctx.fillStyle = 'rgba(23,17,12,.25)'; ctx.fillRect(bx2, 60, bw2, 10); ctx.fillStyle = HPC; ctx.fillRect(bx2, 60, bw2 * g.boss.hp / g.boss.maxHp, 10); ctx.fillStyle = TXT; ctx.textAlign = 'center'; ctx.font = `bold 12px ${FONT_NUM}`; ctx.fillText(g.boss.mon.zh, W / 2, 90); }
-  // 下方：上場 5 位 + 後援 7 位
-  const narrow = W < 560, S = narrow ? 40 : 48, s2 = narrow ? 34 : 36, gap = 5;
-  const rowA = 5 * (S + gap) - gap, rowB = 7 * (s2 + 4) - 4;
-  let x, y, x2, y2;
-  if (narrow) { x = (W - rowA) / 2; y = H - S - s2 - 26; x2 = (W - rowB) / 2; y2 = H - s2 - 12; }
-  else { const total = rowA + 14 + rowB; x = (W - total) / 2; y = H - S - 14; x2 = x + rowA + 14; y2 = y + S - s2; }
-  const fieldList = [p, ...[0, 1, 2, 3].map(i => g.field.find(u => u.slot === i))];
-  for (const u of fieldList) {
-    panel(x, y, S, S, 6);
-    if (u) { const im = portImg(u.id); if (im.complete && im.naturalWidth) ctx.drawImage(im, x + 2, y + 2, S - 4, S - 4); bar(x + S / 2, y + S - 6, S - 8, u.hp / u.maxHp, u === p ? HPC : '#3a8a5a');
-      ctx.fillStyle = '#a8261c'; ctx.fillRect(x + S - 16, y - 6, 18, 14); ctx.fillStyle = '#f4ead4'; ctx.font = `bold 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(u.lv, x + S - 7, y + 5); }
-    x += S + gap;
-  }
-  for (let i = 0; i < 7; i++) {
-    const u = g.reserve[i];
-    panel(x2, y2, s2, s2, 5, 'rgba(236,226,203,.7)');
-    if (u) {
-      const im = portImg(u.id); if (im.complete && im.naturalWidth) { ctx.globalAlpha = u.down ? 0.35 : 1; ctx.drawImage(im, x2 + 2, y2 + 2, s2 - 4, s2 - 4); ctx.globalAlpha = 1; }
-      if (u.down) { ctx.fillStyle = 'rgba(23,17,12,.55)'; ctx.fillRect(x2 + 2, y2 + 2, s2 - 4, (s2 - 4) * u.reviveT / 20); ctx.fillStyle = '#f4ead4'; ctx.font = `bold 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(Math.ceil(u.reviveT), x2 + s2 / 2, y2 + s2 / 2 + 4); }
-      else { ctx.fillStyle = '#17110c'; ctx.fillRect(x2 + s2 - 12, y2 - 4, 14, 11); ctx.fillStyle = '#f4ead4'; ctx.font = `bold 9px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(u.lv, x2 + s2 - 5, y2 + 5); }
-      const idx = i; hudRects.push({ x: x2, y: y2, w: s2, h: s2, fn: () => swapIn(idx) });
-    } else { ctx.fillStyle = 'rgba(23,17,12,.3)'; ctx.font = `bold 12px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText('援', x2 + s2 / 2, y2 + s2 / 2 + 4); }
-    x2 += s2 + 4;
-  }
-  if (g.swapCd > 0) { ctx.fillStyle = 'rgba(23,17,12,.8)'; ctx.font = `bold 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillText(`換人冷卻 ${g.swapCd.toFixed(1)}s`, W / 2, y2 - 4); }
-  panel(W - 46, 14, 34, 34, 6); ctx.fillStyle = TXT; ctx.fillRect(W - 35, 23, 4, 16); ctx.fillRect(W - 27, 23, 4, 16); hudRects.push({ x: W - 46, y: 14, w: 34, h: 34, fn: togglePause });
-  if (bannerT > 0) { ctx.globalAlpha = clamp(bannerT, 0, 1); ctx.font = `800 24px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(236,226,203,.95)'; ctx.strokeText(bannerText, W / 2, H * 0.26); ctx.fillStyle = '#a8261c'; ctx.fillText(bannerText, W / 2, H * 0.26); ctx.globalAlpha = 1; }
+const HUD_INK = 'rgba(32,27,24,.91)';
+const HUD_PAPER = '#f5ead3';
+const HUD_MUTED = '#d5c5a9';
+const HUD_HP = '#dd8267';
+const HUD_JADE = '#88b59b';
+
+function hudPanel(x, y, w, h, radius = 9) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fillStyle = HUD_INK;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(232,204,156,.27)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
 }
+
+function hudMeter(x, y, w, h, fraction, color) {
+  ctx.fillStyle = 'rgba(245,234,211,.16)';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w * clamp(fraction, 0, 1), h);
+}
+
+function drawHudPortrait(unit, x, y, size, color) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, size, size, 7);
+  ctx.clip();
+  ctx.fillStyle = '#514336';
+  ctx.fillRect(x, y, size, size);
+  const image = portImg(unit.id);
+  if (image.complete && image.naturalWidth) {
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    ctx.globalAlpha = unit.down ? .36 : 1;
+    ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, x, y, size, size);
+    ctx.globalAlpha = 1;
+  }
+  ctx.textAlign = 'center';
+  ctx.font = `bold 10px ${FONT_NUM}`;
+  if (unit.down) {
+    ctx.fillStyle = '#28201bd1';
+    ctx.fillRect(x, y, size, size * clamp(unit.reviveT / 20, 0, 1));
+    ctx.fillStyle = HUD_PAPER;
+    ctx.fillText(Math.ceil(unit.reviveT), x + size / 2, y + size / 2 + 4);
+  } else {
+    ctx.fillStyle = '#28201bd9';
+    ctx.fillRect(x + size - 19, y + 2, 17, 13);
+    ctx.fillStyle = HUD_PAPER;
+    ctx.fillText(unit.lv, x + size - 10, y + 12);
+    hudMeter(x + 3, y + size - 5, size - 6, 3, unit.hp / unit.maxHp, color);
+  }
+  ctx.restore();
+}
+
+function drawHud() {
+  const g = game, p = g.hero;
+  hudRects.length = 0;
+  ctx.save();
+
+  const narrow = W < 560;
+  const margin = narrow ? 12 : 20;
+  const width = Math.min(narrow ? 260 : 272, W - margin * 2 - 54);
+  const zone = `${g.zone.zh}${g.dest ? ` → ${g.dest}` : ''}`;
+  const mission = g.fieldMap?.exit.active ? '前往撤離' : g.finalDone ? '討伐首領' : g.chapter?.title || zone;
+  const status = [];
+  if (g.chapter && !g.boss) {
+    for (const goal of g.chapter.objectives) {
+      const count = Math.min(goal.count, g.questTally[goal.id] || 0);
+      status.push(`${goalText(goal)}　${count}/${goal.count}`);
+    }
+  }
+  if (!g.chapter && Object.keys(save.cargo).length) status.push(`貨物 ${Math.round(g.cargoHp * 100)}%`);
+  if (g.form) status.push(`陣型 ${FORMS[g.form.i].n} Lv${g.form.lv}`);
+  if (g.spirit != null) status.push(`精靈 ${SPIRITS[g.spirit].zh}`);
+  for (const combo of activeCombos()) status.push(`合擊技 ${combo.n}`);
+
+  const showZone = mission !== zone;
+  const panelHeight = 88 + (showZone ? 17 : 0) + status.length * 17;
+  const firstLine = margin + (showZone ? 45 : 28);
+  hudPanel(margin, margin, width, panelHeight);
+  ctx.fillStyle = '#cc8062';
+  ctx.fillRect(margin + 12, margin + 14, 3, 17);
+  ctx.textAlign = 'left';
+  ctx.font = `bold ${narrow ? 17 : 19}px ${FONT_NUM}`;
+  ctx.fillStyle = HUD_PAPER;
+  ctx.fillText(mission, margin + 23, margin + 28, width - 35);
+  ctx.font = `12px ${FONT_NUM}`;
+  ctx.fillStyle = HUD_MUTED;
+  if (showZone) ctx.fillText(zone, margin + 13, firstLine, width - 26);
+  status.forEach((line, i) => ctx.fillText(line, margin + 13, firstLine + (i + 1) * 17, width - 26));
+
+  const infoY = margin + panelHeight - 27;
+  ctx.font = `bold 11px ${FONT_NUM}`;
+  ctx.fillStyle = HUD_PAPER;
+  ctx.fillText(`Lv ${g.level}${g.fieldMap ? `  ·  主角 Lv ${p.rec.lv}` : ''}`, margin + 13, infoY);
+  ctx.textAlign = 'right';
+  ctx.fillText(`銀兩 ${g.silver}`, margin + width - 13, infoY);
+  hudMeter(margin + 13, infoY + 7, width - 26, 4, p.hp / p.maxHp, HUD_HP);
+  hudMeter(margin + 13, infoY + 15, width - 26, 2, g.xp / g.xpNext, HUD_JADE);
+
+  const pauseX = W - margin - 40;
+  hudPanel(pauseX, margin, 40, 40);
+  ctx.fillStyle = HUD_PAPER;
+  ctx.fillRect(pauseX + 14, margin + 13, 4, 14);
+  ctx.fillRect(pauseX + 22, margin + 13, 4, 14);
+  hudRects.push({ x: pauseX, y: margin, w: 40, h: 40, fn: togglePause });
+
+  if (g.boss && !g.boss.dead) {
+    const stacked = W < 810;
+    const bw = Math.min(330, stacked ? W - margin * 2 : W - 2 * (width + margin + 15));
+    const bx = (W - bw) / 2;
+    const by = stacked ? margin + panelHeight + 9 : margin;
+    hudPanel(bx, by, bw, 42);
+    ctx.font = `bold 13px ${FONT_NUM}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = HUD_PAPER;
+    ctx.fillText(g.boss.mon.zh, W / 2, by + 19, bw - 24);
+    hudMeter(bx + 12, by + 27, bw - 24, 4, g.boss.hp / g.boss.maxHp, HUD_HP);
+  } else if (!g.fieldMap && !g.chapter && !g.finalDone) {
+    const timerWidth = W < 400 ? 40 : 58;
+    const timerX = W < 400 ? pauseX : pauseX - 66;
+    const timerY = W < 400 ? margin + 48 : margin;
+    ctx.textAlign = 'center';
+    ctx.font = `bold 14px ${FONT_NUM}`;
+    hudPanel(timerX, timerY, timerWidth, 40);
+    ctx.fillStyle = HUD_PAPER;
+    ctx.fillText(fmtTime(Math.max(0, g.duration - g.t)), timerX + timerWidth / 2, timerY + 25, timerWidth - 8);
+  }
+
+  const deployed = [p, ...g.field.slice().sort((a, b) => a.slot - b.slot)];
+  const reserves = g.reserve.slice(0, 7);
+  const size = narrow ? 40 : 52;
+  const reserveSize = narrow ? 34 : 40;
+  const gap = 5;
+  const fieldWidth = deployed.length * (size + gap) - gap;
+  const reserveWidth = reserves.length ? reserves.length * (reserveSize + gap) - gap : 0;
+  const stackedRows = narrow || fieldWidth + reserveWidth + 44 > W;
+  const teamWidth = fieldWidth + (reserveWidth ? reserveWidth + 20 : 0);
+  const fx = (W - (stackedRows ? fieldWidth : teamWidth)) / 2;
+  const rx = stackedRows ? (W - reserveWidth) / 2 : fx + fieldWidth + 20;
+  const bottom = H - margin - 5;
+  const ry = bottom - reserveSize;
+  const fy = bottom - size - (stackedRows && reserves.length ? reserveSize + 15 : 0);
+  hudPanel(fx - 5, fy - 5, fieldWidth + 10, size + 10);
+  for (const [i, unit] of deployed.entries()) {
+    drawHudPortrait(unit, fx + i * (size + gap), fy, size, unit === p ? HUD_HP : HUD_JADE);
+  }
+  if (reserves.length) {
+    hudPanel(rx - 5, ry - 5, reserveWidth + 10, reserveSize + 10);
+    for (const [i, unit] of reserves.entries()) {
+      const x = rx + i * (reserveSize + gap);
+      drawHudPortrait(unit, x, ry, reserveSize, HUD_JADE);
+      hudRects.push({ x, y: ry, w: reserveSize, h: reserveSize, fn: () => swapIn(i) });
+    }
+  }
+  const notice = bannerT > 0 ? bannerText : g.swapCd > 0 ? `換人冷卻 ${g.swapCd.toFixed(1)}s` : '';
+  if (notice) {
+    ctx.font = `bold 13px ${FONT_NUM}`;
+    const noticeWidth = Math.min(W - 2 * margin, Math.ceil(ctx.measureText(notice).width) + 30);
+    const noticeY = fy - 42;
+    ctx.globalAlpha = bannerT > 0 ? clamp(bannerT, 0, 1) : 1;
+    hudPanel((W - noticeWidth) / 2, noticeY, noticeWidth, 28);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = HUD_PAPER;
+    ctx.fillText(notice, W / 2, noticeY + 18, noticeWidth - 24);
+  }
+  ctx.restore();
+}
+
 function drawStick() {
   if (stick.active) { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 0.3; ctx.fillStyle = '#17110c'; ctx.beginPath(); ctx.arc(stick.ox, stick.oy, 50, 0, TAU); ctx.fill(); ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.arc(stick.ox + stick.dx * 50, stick.oy + stick.dy * 50, 20, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
 }

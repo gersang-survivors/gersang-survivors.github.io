@@ -1,7 +1,7 @@
 // 角色繪畫 v2：韓服層次、臉部、甲冑、兵器、行路動作（全部原創造型）
 // 座標：腳底 y=0，向上負數；面向右邊。
 const TAU = Math.PI * 2;
-const OC = '#17110c';
+const OC = '#312820';
 
 // ---------- 顏色 ----------
 function hx(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
@@ -57,7 +57,11 @@ function paint(ctx, path, col, o = {}) {
     ctx.restore();
   }
   if (o.noLine) return;
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = o.lc || OC; ctx.lineWidth = o.lw || 1.3; ctx.stroke();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = o.lc || mixH(ink, OC, 0.68);
+  ctx.lineWidth = (o.lw || 1.3) * 0.83;
+  ctx.stroke();
 }
 function bbOf(pts) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1 - x0 || 1, y1 - y0 || 1]; }
 const poly = (ctx, pts, col, o = {}) => paint(ctx, () => { ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); }, col, { bb: bbOf(pts), ...o });
@@ -75,8 +79,8 @@ function blob(ctx, pts, col, o = {}) {
 function line(ctx, pts, col, w, o = {}) {
   ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (!o.noLine) { ctx.strokeStyle = OC; ctx.lineWidth = w + 2; ctx.stroke(); }
-  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
+  if (!o.noLine) { ctx.strokeStyle = OC; ctx.lineWidth = w + 1.2; ctx.stroke(); }
+  ctx.strokeStyle = inkPigment(col); ctx.lineWidth = w; ctx.stroke();
 }
 function stroke(ctx, pts, col, w, curve) {
   ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
