@@ -8,7 +8,7 @@ import { drawGroundThunder, drawPaintedPowerWave, drawPaintedSkillLob, drawPower
 import { enemyBounds, firstGroundProjectileTarget } from './ground-thunder.js';
 import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { drawPaintedFigure } from './painted-figures.js';
-import { paintedReleasePoint } from './hero-motion.js';
+import { mountedBowAim, paintedReleasePoint } from './hero-motion.js';
 import { drawPaintedTanuki, paintedCartReleasePoint } from './painted-creatures.js';
 import { drawGroundMist } from './world-mist.js';
 import { CHAPTERS, QUEST_WIKI, goalText } from './story.js';
@@ -205,6 +205,7 @@ const A = {
   get hero() { return game.hero; },
   dmg: unitDmg, near, inR,
   all: () => game.enemies.filter(e => !e.dead && e.charm <= 0),
+  mountedBowAim,
   release(u, angle, kind, height) {
     if (u.reserve) return { x: game.hero.x, y: game.hero.y - height };
     const id = u.lookId !== undefined ? u.lookId : u.id;
@@ -335,6 +336,11 @@ function updateUnit(u, dt) {
   if (u.down) return;
   u.lunge = Math.max(0, u.lunge - dt); u.shield = Math.max(0, u.shield - dt);
   if (u.attackPoseTime > 0) u.attackPoseTime = Math.max(0, u.attackPoseTime - dt);
+  const bowTarget = u.pendingBow?.target;
+  if (bowTarget && !bowTarget.dead) {
+    const aim = mountedBowAim(u, bowTarget);
+    if (aim) u.attackDir = aim.dir;
+  }
   const spdM = g.mods.spd * (u.reserve ? 0.4 : 1) * (g.mods.swift === u ? 1.1 : 1);
   const originalSkill = ORIGINAL_SKILL_CASTS[u.id];
   if (u.reserve) { u.x = h.x; u.y = h.y; u.mul = 0.3; }
@@ -972,7 +978,19 @@ function drawField(f) {
   ctx.restore();
 }
 function drawProj(pr) {
-  const a = Math.atan2(pr.vy, pr.vx), x = pr.x, y = pr.y;
+  let a = Math.atan2(pr.vy, pr.vx), x = pr.x, y = pr.y;
+  const traveled = pr.launchX == null ? 0 : Math.hypot(x - pr.launchX, y - pr.launchY);
+  if (pr.bowAngle != null && traveled < 24) {
+    // Match the bow in the first pixels of flight, then meet the straight
+    // collision path at the same position and tangent.
+    const t = traveled / 24;
+    const dx = Math.cos(pr.bowAngle) - Math.cos(a), dy = Math.sin(pr.bowAngle) - Math.sin(a);
+    const offset = traveled * (1 - t) ** 2;
+    x += offset * dx;
+    y += offset * dy;
+    const slope = (1 - t) * (1 - 3 * t);
+    a = Math.atan2(Math.sin(a) + slope * dy, Math.cos(a) + slope * dx);
+  }
   switch (pr.kind) {
     case 'spearSting':
     case 'flameSting': {
@@ -1003,10 +1021,13 @@ function drawProj(pr) {
     case 'arrow': case 'needle': case 'thunderarrow': {
       const arrow = pr.kind === 'arrow', thunder = pr.kind === 'thunderarrow';
       const maxLength = thunder ? 22 : arrow ? 18 : 9;
-      const length = Math.min(maxLength, Math.hypot(x - pr.launchX, y - pr.launchY));
+      const length = Math.min(maxLength, traveled);
       ctx.strokeStyle = pr.col || (arrow ? '#ffe8b0' : '#e6f4ff');
       ctx.lineWidth = thunder ? 3 : arrow ? 2.2 : 1.5;
-      ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * length, y - Math.sin(a) * length); ctx.lineTo(x, y); ctx.stroke();
+      ctx.beginPath();
+      if (pr.bowAngle != null && traveled < maxLength) ctx.moveTo(pr.launchX, pr.launchY);
+      else ctx.moveTo(x - Math.cos(a) * length, y - Math.sin(a) * length);
+      ctx.lineTo(x, y); ctx.stroke();
       if (arrow) { ctx.strokeStyle = 'rgba(255,200,120,.3)'; ctx.lineWidth = 6; ctx.stroke(); }
       if (thunder) glow(ctx, x, y, 14, 'rgba(160,190,255,.9)');
       break;
