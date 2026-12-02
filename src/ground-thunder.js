@@ -11,7 +11,7 @@ export function enemyBounds(enemies) {
 }
 
 // Resolve the first circle entered by the bolt during this simulation step.
-export function firstThunderTarget(bolt, x, y, enemies, bounds) {
+export function firstGroundProjectileTarget(bolt, x, y, enemies, bounds) {
   const { left, right, top, bottom } = bounds;
   const w = bolt.w;
   if (Math.max(x, bolt.x) + w < left || Math.min(x, bolt.x) - w > right ||

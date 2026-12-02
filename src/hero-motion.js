@@ -12,9 +12,10 @@ const SQUAD = {
   guU02: { ...SQUAD_ATLAS, prefix: 'archer' },
   guU03: { ...SQUAD_ATLAS, prefix: 'monk', portrait: true },
   guU30: { ...SQUAD_ATLAS, prefix: 'admiral', portrait: true },
-  guU33: { ...SQUAD_ATLAS, prefix: 'warden', portrait: true },
+  guU33: { ...SQUAD_ATLAS, prefix: 'warden', portrait: true, sting: true, sheets: [...SQUAD_ATLAS.sheets, 'sting'] },
   guU36: { ...SQUAD_ATLAS, prefix: 'strategist', portrait: true },
   guU95: { ...SQUAD_ATLAS, prefix: 'physician', portrait: true },
+  guT33: { ...SQUAD_ATLAS, prefix: 'mounted-general', portrait: true, scale: .57 },
 };
 const WALK_TIMING = [0, .24, .5, .76];
 const DIAGONAL_WALK_TIMING = [0, .19, .33, .5, .69, .83];
@@ -74,6 +75,10 @@ function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
       frame = frameAt(progress, DIAGONAL_CAST_TIMING);
     } else if (progress >= .08 && progress < .76) {
       frame = progress < .37 ? 4 : 5;
+      if (frame === 5 && figure.sting && unit.attackAction === 'sting') {
+        sheet = loaded.at(-1);
+        frame = view;
+      }
     }
   }
   if (frame === undefined && (unit.moving || unit.dash) && gait.blend > .22) {
@@ -89,9 +94,10 @@ function drawFrameMotion(ctx, figure, unit, view, mirror, gait, opacity) {
   }
   if (frame === undefined) return false;
   const { width, height, foot } = figure;
+  const scale = figure.scale ?? SCALE;
   ctx.save();
   ctx.translate(unit.x, unit.y);
-  ctx.scale(mirror ? -SCALE : SCALE, SCALE);
+  ctx.scale(mirror ? -scale : scale, scale);
   ctx.globalAlpha *= opacity;
   ctx.drawImage(sheet, frame * width, 0, width, height, -width / 2, -foot, width, height);
   ctx.restore();

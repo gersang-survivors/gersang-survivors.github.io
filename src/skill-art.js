@@ -18,6 +18,11 @@ function atlasImage(name) {
 export function preloadPaintedSkillArt(ids) {
   if (ids.includes('guU30')) atlasImage('power-wave');
   if (ids.includes('guU33')) atlasImage('inferno');
+  if (ids.includes('guT33')) atlasImage('spinning-spear');
+  if (ids.includes('guU33') || ids.includes('guT33')) {
+    atlasImage('sting');
+    atlasImage('sting-contact');
+  }
   if (ids.some(id => id === 'guU95')) atlasImage('needles');
   if (ids.some(id => id === 'guU36')) atlasImage('binding');
   if (ids.some(id => id === 'guU102' || id === 'guT40')) atlasImage('fire');
@@ -71,13 +76,17 @@ function paintedInferno(ctx, f) {
 }
 
 export function drawPaintedSkillLob(ctx, kind, x, y, angle, progress) {
-  if (kind !== 'turtleFireball' && kind !== 'bindShot') return false;
+  if (kind !== 'turtleFireball' && kind !== 'bindShot' && kind !== 'spearShot') return false;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  const drawn = kind === 'turtleFireball'
-    ? cel(ctx, 'impacts', 3 + celAt(progress), 0, 0, 88, 74, 0.80, 0.5)
-    : cel(ctx, 'binding', 3, 0, 0, 84, 62, 0.52, 0.58);
+  let drawn;
+  if (kind === 'spearShot') {
+    const frame = celAt(progress);
+    drawn = cel(ctx, 'spinning-spear', frame, 0, 0, 108, 85, [0.8, 0.91, 0.97][frame], 0.49);
+  }
+  else if (kind === 'turtleFireball') drawn = cel(ctx, 'impacts', 3 + celAt(progress), 0, 0, 88, 74, 0.80, 0.5);
+  else drawn = cel(ctx, 'binding', 3, 0, 0, 84, 62, 0.52, 0.58);
   ctx.restore();
   return drawn;
 }
@@ -134,9 +143,16 @@ export function drawSkillField(ctx, f, time) {
     return true;
   }
   if (f.kind === 'spinningSpear') {
+    const elapsed = f.duration - f.life;
+    const frame = 3 + celAt((elapsed * 3.2) % 1);
+    const size = 2.28 * f.r;
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, f.life / .24);
+    const drawn = cel(ctx, 'spinning-spear', frame, f.x, f.y - 7, size, size * .78, 0.5, 0.55);
+    ctx.restore();
+    if (drawn) return true;
     ctx.save();
     ctx.translate(f.x, f.y);
-    const elapsed = f.duration - f.life;
     for (let i = 0; i < 4; i++) {
       const skew = i * TAU / 4;
       const a = elapsed * 10 + skew;
@@ -225,6 +241,18 @@ export function drawPaintedPowerWave(ctx, x, y, angle, width, age) {
   const drawn = cel(ctx, 'power-wave', frame, 0, 0, width * 5.2, width * 3.4, 0.93, 0.53);
   ctx.restore();
   return drawn;
+}
+
+export function drawSpearSting(ctx, x, y, angle, flame, progress) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.globalCompositeOperation = 'source-over';
+  const frame = celAt(progress);
+  if (!cel(ctx, 'sting', frame + (flame ? 3 : 0), 0, 0, 65, 57, .88, .50)) {
+    drawPowerWave(ctx, 0, 0, 0, 6);
+  }
+  ctx.restore();
 }
 
 export function drawPowerWave(ctx, x, y, angle, width) {
@@ -396,6 +424,12 @@ function paintedContact(ctx, f, progress) {
       return cel(ctx, 'impacts', frame, f.x, f.y - 4, 95, 81);
     case 'powerWaveHit':
       return cel(ctx, 'power-wave', frame + 3, f.x, f.y - 12, 95, 90, 0.5, 0.61);
+    case 'spearStingHit': {
+      const impact = f.flame ? progress * 3 : progress;
+      const sparks = impact < 1 && cel(ctx, 'sting-contact', celAt(impact), f.x, f.y - 7, 66, 65, 0.5, 0.68);
+      const embers = f.flame && cel(ctx, 'sting-contact', 3 + frame, f.x, f.y, 75, 64, 0.5, 0.61);
+      return sparks || embers;
+    }
     case 'binding':
       return cel(ctx, 'binding', frame, f.x, f.y + 3, 73, 77, 0.5, 0.92);
     case 'bind': {

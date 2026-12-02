@@ -7,9 +7,10 @@ import { M } from './rules.js';
 const ang = (u, t) => Math.atan2(t.y - u.y, t.x - u.x);
 const lvM = L => 1 + 0.3 * (L - 1);
 
-function faceAttack(u, a, duration) {
+function faceAttack(u, a, duration, action = null) {
   if (u.reserve) return;
   u.attackDir = dirIndex(Math.cos(a), Math.sin(a));
+  u.attackAction = action;
   u.lunge = duration;
   u.attackPoseTime = u.attackPoseDuration = Math.max(.32, duration);
 }
@@ -55,6 +56,20 @@ export function chain(A, u, t, hops, m, o = {}) {
 }
 export function bolt(A, u, x, y, r, m, o = {}) { A.fx({ k: 'strike', x, y, r, col: o.col || '#c8d8ff', life: 0.3 }); strike(A, u, x, y, r, m, { fx: 'none', knock: 2, stopT: o.stopT, shake: o.shake }); }
 const dense = (A, u, R) => A.densest(u.x, u.y, R);
+function spearSting(A, u, flame) {
+  const range = (flame ? 6 : 5) * 28;
+  const target = A.near(u.x, u.y, range);
+  if (!target) return false;
+  const a = ang(u, target), speed = 575, duration = range / speed;
+  faceAttack(u, a, 0.21, 'sting');
+  A.later(0.12, () => {
+    if (u.down) return;
+    const angle = ang(u, target);
+    A.proj({ kind: flame ? 'flameSting' : 'spearSting', x: u.x, y: u.y,
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: duration, duration, w: 9,
+      dmg: A.dmg(u, flame ? 1.05 : 0.9), src: u });
+  });
+}
 const skillRange = (u, skillId = ORIGINAL_SKILL_CASTS[u.id]?.skill) =>
   (M(u.id)?.sk.find(skill => skill.id === skillId)?.r || 13) * 28;
 const scaledSkillDamage = (u, coefficient) => (u.attackPower + u.rec.lv) * coefficient * 0.35 * u.mul;
@@ -226,8 +241,8 @@ def('guU36', { move: 'follow', name: '捕縛術', acts: [
     }, 'bindShot');
     A.text(u, '捕縛術');
   }]] });
-def('guU33', { move: 'front', name: '擋怪・煉獄術・激勵', taunt: 150, hpM: 2.6, dr: 0.25, acts: [
-  [L => 1.0, (A, u, L) => { const t = A.near(u.x, u.y, 80); if (!t) return false; beam(A, u, ang(u, t), 94, 13, 0.9, { fx: 'thrust', knock: 14 }); }],
+def('guU33', { move: 'front', name: '刺擊術・煉獄術・激勵', taunt: 150, hpM: 2.6, dr: 0.25, acts: [
+  [() => 1, (A, u) => spearSting(A, u, false)],
   [L => 7 - L * 0.5, (A, u, L) => {
     const t = dense(A, u, skillRange(u)); if (!t) return false;
     const { x, y } = t;
@@ -314,7 +329,7 @@ def('guT19', { move: 'follow', name: '雷激震', acts: [[L => 4.5 - L * 0.4, (A
 def('guT29', { move: 'follow', name: '淨化・魅惑', acts: [
   [L => 5 - L * 0.4, (A, u, L) => { if (!A.heal(0.06 + L * 0.015, u, true)) return false; A.text(u, '淨化'); return true; }],
   [L => 8 - L * 0.5, (A, u, L) => { const t = A.strongest(u.x, u.y, 300, true); if (!t) return false; t.charm = 6 + L; A.fx({ k: 'heart', x: t.x, y: t.y - 30, life: 0.8 }); A.text(u, '魅惑'); }]] });
-def('guT33', { move: 'front', name: '迴旋矛・激勵', taunt: 140, hpM: 2.8, dr: 0.25, acts: [
+def('guT33', { move: 'front', name: '火焰刺擊術・迴旋矛・激勵', taunt: 140, hpM: 2.8, dr: 0.25, acts: [
   [L => 3.7 - L * 0.15, (A, u, L) => {
     const t = dense(A, u, skillRange(u)); if (!t) return false;
     const { x, y } = t;
@@ -322,7 +337,8 @@ def('guT33', { move: 'front', name: '迴旋矛・激勵', taunt: 140, hpM: 2.8, 
     A.lob(u, x, y, 0.3, () => field(A, u, x, y, 95 + L * 8, 1.6, 1.85, { kind: 'spinningSpear', pulse: 0.2 }), 'spearShot');
     A.text(u, '迴旋矛');
   }],
-  [() => 12, (A, u) => { A.buff('magicTaken', 0.15, 6); A.fx({ k: 'encourage', x: A.hero.x, y: A.hero.y, r: 120, life: 0.6 }); A.text(u, '激勵'); }]] });
+  [() => 12, (A, u) => { A.buff('magicTaken', 0.15, 6); A.fx({ k: 'encourage', x: A.hero.x, y: A.hero.y, r: 120, life: 0.6 }); A.text(u, '激勵'); }],
+  [() => 0.95, (A, u) => spearSting(A, u, true)]] });
 def('guM30', { move: 'slow', name: '石身', hpM: 3.5, dr: 0.5, acts: [[L => 1.4, (A, u, L) => { const t = A.near(u.x, u.y, 70); if (!t) return false; strike(A, u, u.x, u.y, 60 + L * 5, 1.1, { fx: 'dust', col: '#a89a86', knock: 22 }); }]] });
 def('guM43', { move: 'follow', name: '水柱', acts: [[L => 1.3 - L * 0.08, (A, u, L) => { const t = A.near(u.x, u.y, 300); if (!t) return false; beam(A, u, ang(u, t), 260 + L * 20, 12, 1.0, { col: '#9ad8f0', knock: 22 }); }]] });
 def('guM33', { move: 'melee', name: '虎嘯', hpM: 1.5, acts: [

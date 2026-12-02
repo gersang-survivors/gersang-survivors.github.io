@@ -4,8 +4,8 @@ import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js'
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, glow, inkPortrait } from './ink.js';
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
-import { drawGroundThunder, drawPaintedPowerWave, drawPaintedSkillLob, drawPowerWave, drawSkillField, drawSkillFx, preloadPaintedSkillArt } from './skill-art.js';
-import { enemyBounds, firstThunderTarget } from './ground-thunder.js';
+import { drawGroundThunder, drawPaintedPowerWave, drawPaintedSkillLob, drawPowerWave, drawSkillField, drawSkillFx, drawSpearSting, preloadPaintedSkillArt } from './skill-art.js';
+import { enemyBounds, firstGroundProjectileTarget } from './ground-thunder.js';
 import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { drawPaintedFigure } from './painted-figures.js';
 import { drawPaintedTanuki } from './painted-creatures.js';
@@ -509,16 +509,23 @@ export function update(dt) {
   for (const hz of g.hazards) { hz.life -= dt; if (d2(hz, p) < hz.r * hz.r && p.inv <= 0) { damageUnit(p, hz.dmg, true); p.inv = 0.5; if (g.mode !== 'play') return; } }
   g.hazards = g.hazards.filter(h => h.life > 0);
 
-  let thunderBounds;
+  let targetBounds;
   for (const pr of g.projs) {
-    if (pr.kind === 'groundThunder') {
+    const flameSting = pr.kind === 'flameSting';
+    const sting = flameSting || pr.kind === 'spearSting';
+    if (sting || pr.kind === 'groundThunder') {
       const { x, y } = pr;
-      pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.age += dt;
-      thunderBounds ||= enemyBounds(g.enemies);
-      const target = firstThunderTarget(pr, x, y, g.enemies, thunderBounds);
+      const step = sting ? Math.min(dt, pr.life) : dt;
+      pr.x += pr.vx * step; pr.y += pr.vy * step;
+      if (sting) pr.life -= step;
+      else pr.age += dt;
+      targetBounds ||= enemyBounds(g.enemies);
+      const target = firstGroundProjectileTarget(pr, x, y, g.enemies, targetBounds);
       if (target) {
         pr.life = 0;
-        if (target.thunderImpactAt !== g.t) {
+        if (sting) {
+          A.fx({ k: 'spearStingHit', x: target.x, y: target.y, flame: flameSting, life: flameSting ? 0.62 : 0.20 });
+        } else if (target.thunderImpactAt !== g.t) {
           target.thunderImpactAt = g.t;
           A.fx({ k: 'thunderImpact', x: target.x, y: target.y, col: pr.col, life: 0.15 });
         }
@@ -550,7 +557,7 @@ export function update(dt) {
         }
         else {
           hitEnemy(e, pr.dmg, pr.vx, pr.vy, pr.knock, pr.src);
-          if (pr.knock) thunderBounds = null;
+          if (pr.knock) targetBounds = null;
         }
         if (pr.stopT) e.stop = Math.max(e.stop, pr.stopT); if (pr.slowT) e.slow = Math.max(e.slow, pr.slowT); if (pr.burn) e.burn = Math.max(e.burn, pr.burn);
         if (powerWave) A.fx({ k: 'powerWaveHit', x: e.x, y: e.y, life: 0.23 });
@@ -954,6 +961,14 @@ function drawField(f) {
 function drawProj(pr) {
   const a = Math.atan2(pr.vy, pr.vx), x = pr.x, y = pr.y;
   switch (pr.kind) {
+    case 'spearSting':
+    case 'flameSting': {
+      const flame = pr.kind === 'flameSting';
+      const progress = 1 - pr.life / pr.duration;
+      const height = 17 + (flame ? 50 : 27) * (1 - progress);
+      drawSpearSting(ctx, x, y - height, a, flame, progress);
+      break;
+    }
     case 'powerWave': {
       const phase = 1 - pr.life / pr.duration;
       if (!drawOriginalSkillArt(ctx, 'powerWave', phase, x, y - 10, 0.61) &&
