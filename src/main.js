@@ -4,7 +4,7 @@ import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js'
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, spriteReleasePoint, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, glow, inkPortrait } from './ink.js';
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
-import { drawGroundThunder, drawPaintedSkillLob, drawPowerWave, drawSkillField, drawSkillFx, drawSpearSting, preloadPaintedSkillArt } from './skill-art.js';
+import { drawGroundSkillArea, drawGroundThunder, drawPaintedSkillLob, drawPowerWave, drawSkillField, drawSkillFx, drawSpearSting, preloadPaintedSkillArt } from './skill-art.js';
 import { enemyBounds, firstGroundProjectileContact } from './ground-thunder.js';
 import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { drawPaintedFigure } from './painted-figures.js';
@@ -967,7 +967,7 @@ function draw() {
   }
   if (g.fieldMap) drawExpeditionField(ctx, g.fieldMap, g.t);
   const inView = (x, y, m = 120) => x > camX - m && x < camX + vw + m && y > camY - m && y < camY + vh + m * 1.6;
-  for (const hz of g.hazards) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, hz.x, hz.y, hz.r * 1.2, 'rgba(230,80,30,.55)', Math.min(1, hz.life / 2)); ctx.restore(); ctx.strokeStyle = 'rgba(160,30,20,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(hz.x, hz.y, hz.r, hz.r * 0.45, 0, 0, TAU); ctx.stroke(); }
+  for (const hz of g.hazards) { const opacity = Math.min(1, hz.life / 2); ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, hz.x, hz.y, hz.r * 1.2, 'rgba(230,80,30,.55)', opacity); ctx.restore(); drawGroundSkillArea(ctx, hz.x, hz.y, hz.r, opacity); }
   for (const f of g.fields) drawField(f);
   for (const gm of g.gems) if (inView(gm.x, gm.y)) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, gm.x, gm.y - 4, gm.big ? 14 : 9, 'rgba(98,240,200,.9)'); ctx.restore(); ctx.fillStyle = '#2e8f78'; ctx.beginPath(); ctx.moveTo(gm.x, gm.y - 10); ctx.lineTo(gm.x + 4, gm.y - 4); ctx.lineTo(gm.x, gm.y + 2); ctx.lineTo(gm.x - 4, gm.y - 4); ctx.fill(); }
   for (const c of g.chests) { const y = c.y + Math.sin(g.t * 4) * 2; ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, c.x, y - 10, 40, 'rgba(255,200,90,.6)'); ctx.restore(); ctx.fillStyle = '#7a3a1a'; ctx.strokeStyle = '#17110c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(c.x - 14, y - 18, 28, 18, 3); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#d8a73a'; ctx.fillRect(c.x - 14, y - 12, 28, 3); }
@@ -1085,6 +1085,7 @@ function drawEnemy(e) {
 function drawField(f) {
   const t = game.t;
   const elapsed = f.duration - f.life;
+  drawGroundSkillArea(ctx, f.x, f.y, f.r, Math.min(1, f.life / 0.4));
   if (f.kind === 'inferno' && drawOriginalSkillArt(ctx, 'inferno', (elapsed * 1.4) % 1, f.x, f.y - 55, f.r / 190)) return;
   if (f.kind === 'spinningSpear' && drawOriginalSkillArt(ctx, f.kind, elapsed / f.duration, f.x, f.y - 25, f.r / 170)) return;
   if (f.kind === 'tornado' && drawOriginalSkillArt(ctx, 'cyclone', (elapsed * 1.25) % 1, f.x, f.y - 125, f.r / 215)) return;
@@ -1092,9 +1093,8 @@ function drawField(f) {
   const a = Math.min(1, f.life / 0.4);
   ctx.save(); ctx.globalAlpha = a;
   if (f.kind === 'fire') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y, f.r * 1.1, 'rgba(255,110,40,.55)'); for (let i = 0; i < 6; i++) { const aa = i + t * 2; glow(ctx, f.x + Math.cos(aa) * f.r * 0.5, f.y + Math.sin(aa * 1.3) * f.r * 0.3 - 6, 22, 'rgba(255,190,90,.7)'); } }
-  else if (f.kind === 'poison') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y, f.r * 1.1, 'rgba(150,220,80,.4)'); ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = 'rgba(60,90,30,.5)'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (0.4 + i * 0.25), f.r * (0.4 + i * 0.25) * 0.45, t + i, 0, TAU); ctx.stroke(); } }
+  else if (f.kind === 'poison') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y, f.r * 1.1, 'rgba(150,220,80,.4)'); ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = 'rgba(60,90,30,.5)'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.4 + i * 0.25), t + i, t + i + TAU * 0.8); ctx.stroke(); } }
   else if (f.kind === 'tornado') {
-    ctx.strokeStyle = 'rgba(70,220,180,.35)'; ctx.lineWidth = 2; ctx.setLineDash([4, 8]); ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * 0.42, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     ctx.globalCompositeOperation = 'lighter'; const h = 160;
     for (let k = 0; k < 20; k++) { const yy = -k / 20 * h, w = 10 + k / 20 * 56, a0 = t * 9 + k * 0.55; ctx.beginPath(); ctx.ellipse(f.x, f.y + yy, w, w * 0.28, 0, a0, a0 + 3.4); ctx.strokeStyle = k % 3 === 0 ? '#fff2d0' : '#62f0c8'; ctx.lineWidth = 2.2; ctx.globalAlpha = a * 0.8; ctx.stroke(); }
   }
@@ -1171,12 +1171,12 @@ function drawFx(f, camX, camY, vw, vh) {
     case 'bolt': { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(f.x, f.y); const n = 6; for (let i = 1; i <= n; i++) { const t2 = i / n; const shift = i === n ? 0 : Math.sin(f.x + i * 4.8 + k * 3) * 9; ctx.lineTo(f.x + (f.x2 - f.x) * t2 + shift, f.y + (f.y2 - f.y) * t2 - shift * 0.6); } ctx.stroke(); ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(160,190,255,.3)'; ctx.stroke(); break; }
     case 'strike': ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.fillStyle = 'rgba(220,230,255,.9)'; ctx.fillRect(f.x - 3, f.y - 420, 6, 420); glow(ctx, f.x, f.y - 4, f.r * (1 + k), 'rgba(170,190,255,.8)'); break;
     case 'boom': case 'bigboom': ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; glow(ctx, f.x, f.y - 6, f.r * (0.6 + k * 0.6), f.col === '#ffffff' ? 'rgba(255,255,240,.9)' : 'rgba(255,150,60,.9)'); glow(ctx, f.x, f.y - 6, f.r * 0.4, 'rgba(255,240,200,.9)');
-      ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = 'rgba(23,17,12,.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (0.5 + k * 0.6), f.r * (0.5 + k * 0.6) * 0.42, 0, 0, TAU); ctx.stroke(); break;
-    case 'dust': ctx.globalAlpha = (1 - k) * 0.7; ctx.fillStyle = 'rgba(120,100,80,.5)'; for (let i = 0; i < 8; i++) { const aa = i / 8 * TAU; ctx.beginPath(); ctx.arc(f.x + Math.cos(aa) * f.r * k, f.y + Math.sin(aa) * f.r * k * 0.45, 10 * (1 - k) + 4, 0, TAU); ctx.fill(); } ctx.strokeStyle = 'rgba(23,17,12,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * k, f.r * k * 0.42, 0, 0, TAU); ctx.stroke(); break;
-    case 'para': ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = 3; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (0.5 + i * 0.25), f.r * (0.5 + i * 0.25) * 0.42, k * 3 + i, 0, TAU * 0.8); ctx.stroke(); } break;
+      ctx.globalCompositeOperation = 'source-over'; drawGroundSkillArea(ctx, f.x, f.y, f.r * (0.5 + k * 0.5), 1); break;
+    case 'dust': ctx.globalAlpha = (1 - k) * 0.7; ctx.fillStyle = 'rgba(120,100,80,.5)'; for (let i = 0; i < 8; i++) { const aa = i / 8 * TAU; ctx.beginPath(); ctx.arc(f.x + Math.cos(aa) * f.r * k, f.y + Math.sin(aa) * f.r * k, 10 * (1 - k) + 4, 0, TAU); ctx.fill(); } drawGroundSkillArea(ctx, f.x, f.y, f.r * k, 1); break;
+    case 'para': ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = 3; for (let i = 0; i < 3; i++) { ctx.beginPath(); const start = k * 3 + i; ctx.arc(f.x, f.y, f.r * (0.5 + i * 0.25), start, start + TAU * 0.8); ctx.stroke(); } break;
     case 'smoke': ctx.globalAlpha = (1 - k) * 0.8; ctx.fillStyle = 'rgba(40,34,30,.6)'; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(f.x + Math.cos(i) * f.r * 0.5, f.y - 10 + Math.sin(i * 2) * 20, f.r * 0.4, 0, TAU); ctx.fill(); } break;
-    case 'ring': ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (0.6 + k * 0.5), f.r * (0.6 + k * 0.5) * 0.45, 0, 0, TAU); ctx.stroke(); break;
-    case 'roar': ctx.globalAlpha = 1 - k; ctx.strokeStyle = 'rgba(23,17,12,.7)'; ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { const r = f.r * (k + i * 0.2); ctx.beginPath(); ctx.ellipse(f.x, f.y, r, r * 0.5, 0, 0, TAU); ctx.stroke(); } break;
+    case 'ring': ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.6 + k * 0.4), 0, TAU); ctx.stroke(); break;
+    case 'roar': ctx.globalAlpha = 1 - k; ctx.strokeStyle = 'rgba(23,17,12,.7)'; ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { const r = f.r * Math.min(1, k + i * 0.2); ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.stroke(); } break;
     case 'flame': ctx.globalCompositeOperation = 'lighter'; ctx.translate(f.x, f.y); ctx.rotate(f.a); for (let i = 0; i < 6; i++) glow(ctx, 20 + i * 22, Math.sin(i * 1.9 + k * 3) * 8, 18 + i * 4, 'rgba(255,140,50,.55)', 1 - k); break;
     case 'heal': ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#8fffc8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, f.y, 40 + k * 90, (40 + k * 90) * 0.4, 0, 0, TAU); ctx.stroke(); ctx.fillStyle = '#8fffc8'; ctx.font = 'bold 16px sans-serif'; for (let i = 0; i < 4; i++) ctx.fillText('+', f.x + Math.cos(i * 1.6 + k * 3) * 20, f.y - 30 - k * 40); break;
     case 'hit': ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y, 14 * (1 + k), 'rgba(255,220,150,.8)', 1 - k); break;

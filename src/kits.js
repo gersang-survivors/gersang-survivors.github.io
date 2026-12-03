@@ -382,8 +382,8 @@ function radialThunder(A, u, upgraded) {
     A.later(fallTime, () => {
       A.fx({ k: 'thunderImpact', x, y, col, life: 0.24 });
       const damage = A.dmg(u, upgraded ? 2 : 1.65);
-      for (let i = wave; i < count; i += waves) {
-        const angle = start + i * TAU / count;
+      for (let i = 0; i < count; i++) {
+        const angle = start + (i + wave / waves) * TAU / count;
         A.proj({ kind: 'groundThunder', x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
           life: Infinity, age: 0, w: 8, dmg: damage, col, src: u });
       }

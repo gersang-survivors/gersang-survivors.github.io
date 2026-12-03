@@ -9,7 +9,6 @@ const FIRE_DRAGON_CELL = 160;
 const FIRE_DRAGON_COLUMNS = 8;
 const FIRE_DRAGON_VIEWS = 16;
 const atlases = new Map();
-const loopCels = [0, 1, 2, 1];
 
 function atlasImage(name) {
   if (!atlases.has(name)) {
@@ -29,10 +28,7 @@ export function preloadPaintedSkillArt(ids) {
     atlasImage('sting-contact');
   }
   if (ids.some(id => id === 'guU95')) atlasImage('needles');
-  if (ids.some(id => id === 'guU102' || id === 'guT40')) {
-    atlasImage('fire');
-    atlasImage('fire-dragon-ink-16-views');
-  }
+  if (ids.some(id => id === 'guU102' || id === 'guT40')) atlasImage('fire-dragon-ink-16-views');
   if (ids.some(id => id === 'guU103' || id === 'guT46')) atlasImage('thunder');
   if (ids.some(id => ['guU102', 'guT40', 'guU103', 'guT46'].includes(id))) atlasImage('impacts');
 }
@@ -48,14 +44,12 @@ function cel(ctx, name, frame, x, y, w, h, anchorX = 0.5, anchorY = 0.5) {
 const celAt = progress => Math.max(0, Math.min(2, Math.floor(progress * 3)));
 
 function paintedFireDance(ctx, f, elapsed) {
-  const frame = loopCels[Math.floor(elapsed * 7) % 4];
   const appear = Math.min(1, elapsed / 0.17);
   const linger = Math.min(1, f.life / 0.46);
-  const floor = f.r * 2.28 * (0.88 + appear * 0.12);
   ctx.save();
   ctx.globalAlpha *= (0.48 + appear * 0.45) * linger;
-  const drawn = cel(ctx, 'fire', frame, f.x, f.y, floor, floor, 0.5, 0.64);
-  if (drawn && elapsed > 0.09) {
+  paintFireRim(ctx, f, elapsed);
+  if (elapsed > 0.09) {
     ctx.globalAlpha *= Math.min(1, (elapsed - 0.09) / 0.19);
     const turn = elapsed * TAU / 1.18;
     const far = Math.sin(turn) > 0 ? turn + Math.PI : turn;
@@ -63,11 +57,40 @@ function paintedFireDance(ctx, f, elapsed) {
     paintOrbitingFireDragon(ctx, f, far + Math.PI);
   }
   ctx.restore();
-  return drawn;
+}
+
+function paintFireRim(ctx, f, elapsed) {
+  const { x, y, r } = f;
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 12; i++) {
+    const a = i * TAU / 12;
+    const swell = 0.5 + 0.5 * Math.sin(elapsed * 9 - i * 1.7);
+    const end = a + 0.39 + swell * 0.11;
+    const inner = r * (0.974 - swell * 0.026);
+    ctx.beginPath();
+    ctx.arc(x, y, inner, a, end);
+    ctx.strokeStyle = '#9d3f25b8';
+    ctx.lineWidth = 2.6 + swell * 3.1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, inner + 1.8, a + 0.05, end - 0.07);
+    ctx.strokeStyle = '#e78947cb';
+    ctx.lineWidth = 1.1 + swell * 1.3;
+    ctx.stroke();
+    const curl = end - 0.055;
+    const px = x + Math.cos(curl) * inner, py = y + Math.sin(curl) * inner;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.quadraticCurveTo(px - 8 - swell * 4, py - 4 - swell * 11, px + 0.5, py - 7 - swell * 19);
+    ctx.strokeStyle = '#b74b29a8';
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function paintOrbitingFireDragon(ctx, f, angle) {
-  const rx = f.r * 0.64, ry = f.r * 0.29;
+  const rx = f.r * 0.73, ry = rx;
   const height = f.r * 0.19;
   const x = f.x + rx * Math.cos(angle);
   const y = f.y + ry * Math.sin(angle) - height;
@@ -148,7 +171,7 @@ export function drawPaintedSkillLob(ctx, kind, x, y, angle, progress) {
   if (kind !== 'turtleFireball' && kind !== 'bindShot' && kind !== 'spearShot') return false;
   if (kind === 'bindShot') {
     const turn = Math.min(3, Math.floor(progress * 4)) * TAU / 4;
-    paintBindingSeal(ctx, x, y, BINDING_SEAL_RADIUS, turn);
+    paintBindingSeal(ctx, x, y, BINDING_SEAL_RADIUS, turn, 0.56);
     return true;
   }
   ctx.save();
@@ -192,10 +215,10 @@ function bindingBrush(ctx, start, sweep, thickness, colors) {
   }
 }
 
-function paintBindingSeal(ctx, x, y, radius, angle) {
+function paintBindingSeal(ctx, x, y, radius, angle, squash = 1) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(radius, radius * 0.56);
+  ctx.scale(radius, radius * squash);
   ctx.rotate(angle);
   bindingBrush(ctx, 0.18, 3.39, 0.12, ['#98a6a1', '#3e5e70', '#242c40']);
   bindingBrush(ctx, 2.14, 3.97, 0.23, ['#e2bd70', '#aa752e', '#583b27']);
@@ -246,32 +269,20 @@ function energy(ctx, color, core, width) {
   ctx.stroke();
 }
 
-function paintFireDance(ctx, f, time) {
-  const { x, y, r } = f;
-  ctx.save(); ctx.translate(x, y);
-  ctx.globalAlpha = Math.min(1, f.life / 0.35);
-  ctx.fillStyle = '#61534322';
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
-  ring(ctx, 0, 0, r, '#5d473b90', 2, 0.72);
-  for (let i = 0; i < 6; i++) {
-    const a = time * 3.6 + i * TAU / 6;
-    const stretch = i % 2 ? 0.52 : 0.79;
-    const px = Math.cos(a) * r * stretch, py = Math.sin(a) * r * stretch;
-    ctx.beginPath();
-    ctx.ellipse(0, -8, r * stretch, r * stretch, 0, a - 0.57, a);
-    energy(ctx, '#58463a', '#ece1cd', 7);
-    const fire = ctx.createRadialGradient(px, py - 9, 2, px, py - 8, 17);
-    fire.addColorStop(0, '#fff1dc'); fire.addColorStop(0.37, '#c7a384'); fire.addColorStop(0.72, '#684738'); fire.addColorStop(1, '#68473800');
-    ctx.fillStyle = fire;
-    ctx.beginPath(); ctx.arc(px, py - 8, 17, 0, TAU); ctx.fill();
-  }
+export function drawGroundSkillArea(ctx, x, y, radius, alpha) {
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.strokeStyle = '#472f2799';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, TAU);
+  ctx.stroke();
   ctx.restore();
 }
 
 export function drawSkillField(ctx, f, time) {
   if (f.kind === 'fireDance') {
-    const elapsed = f.duration - f.life;
-    if (!paintedFireDance(ctx, f, elapsed)) paintFireDance(ctx, f, elapsed);
+    paintedFireDance(ctx, f, f.duration - f.life);
     return true;
   }
   if (f.kind === 'spinningSpear') {
@@ -304,13 +315,12 @@ export function drawSkillField(ctx, f, time) {
   wash.addColorStop(1, '#594a4030');
   ctx.fillStyle = wash;
   ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
-  ring(ctx, 0, 0, r, '#634f43ba');
-  ring(ctx, 0, 0, r * 0.84, '#eae0c8', 1.4, 0.65);
+  ring(ctx, 0, 0, r * 0.84, '#eae0c8', 1.4);
   const doors = '休生傷杜景死驚開';
   ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (let i = 0; i < doors.length; i++) {
     const a = i * TAU / doors.length;
-    const px = Math.cos(a) * r * 0.82, py = Math.sin(a) * r * 0.69;
+    const px = Math.cos(a) * r * 0.82, py = Math.sin(a) * r * 0.82;
     ctx.fillStyle = '#654d43';
     ctx.fillRect(px - 11, py - 14, 22, 27);
     ctx.strokeStyle = '#d7c8ae'; ctx.lineWidth = 1.4;
