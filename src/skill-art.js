@@ -46,16 +46,46 @@ function paintedFireDance(ctx, f, elapsed) {
   const appear = Math.min(1, elapsed / 0.17);
   const linger = Math.min(1, f.life / 0.46);
   const floor = f.r * 2.28 * (0.88 + appear * 0.12);
-  const head = f.r * 1.53;
   ctx.save();
   ctx.globalAlpha *= (0.48 + appear * 0.45) * linger;
   const drawn = cel(ctx, 'fire', frame, f.x, f.y, floor, floor, 0.5, 0.64);
   if (drawn && elapsed > 0.09) {
     ctx.globalAlpha *= Math.min(1, (elapsed - 0.09) / 0.19);
-    cel(ctx, 'fire', frame + 3, f.x, f.y - 20, head, head, 0.5, 0.85);
+    paintOrbitingFireDragon(ctx, f, elapsed, frame);
   }
   ctx.restore();
   return drawn;
+}
+
+function paintOrbitingFireDragon(ctx, f, elapsed, frame) {
+  const angle = elapsed * TAU / 1.18;
+  const rx = f.r * 0.64, ry = f.r * 0.29;
+  const height = f.r * 0.19, size = f.r * 0.88;
+  const x = f.x + rx * Math.cos(angle);
+  const y = f.y + ry * Math.sin(angle) - height;
+  const heading = Math.atan2(ry * Math.cos(angle), -rx * Math.sin(angle));
+  for (let i = 6; i > 0; i--) {
+    const back = angle - i * 0.16;
+    const px = f.x + rx * Math.cos(back);
+    const py = f.y + ry * Math.sin(back) - height + i * 2.4;
+    const ember = f.r * (0.083 - i * 0.009);
+    ctx.fillStyle = i > 3 ? '#a44123a6' : '#d46839d4';
+    ctx.beginPath();
+    ctx.ellipse(px, py, ember * 1.3, ember * 0.7, heading, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#f6c675aa';
+    ctx.beginPath();
+    ctx.ellipse(px, py - 1, ember * 0.64, ember * 0.36, heading, 0, TAU);
+    ctx.fill();
+  }
+  // The painted head faces left in its source cel.
+  ctx.save();
+  ctx.translate(x, y);
+  const right = Math.cos(heading) > 0;
+  ctx.rotate(right ? heading * 0.43 : Math.atan2(-Math.sin(heading), -Math.cos(heading)) * 0.43);
+  if (right) ctx.scale(-1, 1);
+  cel(ctx, 'fire', frame + 3, 0, 0, size, size, 0.41, 0.61);
+  ctx.restore();
 }
 
 function paintedInferno(ctx, f) {

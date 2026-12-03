@@ -338,13 +338,14 @@ function fireDance(A, u, L, upgraded) {
   const duration = 5, interval = 0.3, hits = Math.ceil(duration / interval);
   // Preserve the total damage per cast while matching the original field timing.
   const damage = A.dmg(u, (upgraded ? 1.75 : 1.28) * 2.6 / hits);
-  faceAttack(u, ang(u, t), 0.24);
-  A.lob(u, x, y, 0.3, () => {
+  lobAfterWindup(A, u, x, y, 0.3, () => {
     A.field({ kind: 'fireDance', x, y, r, duration, life: duration, visualOnly: true });
-    for (let i = 0; i < hits; i++) {
-      A.later(i * interval, () => {
-        for (const enemy of A.inR(x, y, r)) A.hit(enemy, damage, 0, 0, 0, u, false, interval);
-      });
+    const burn = () => {
+      for (const enemy of A.inR(x, y, r)) A.hit(enemy, damage, 0, 0, 0, u, false, interval);
+    };
+    burn();
+    for (let i = 1; i < hits; i++) {
+      A.later(i * interval, burn);
     }
   }, 'turtleFireball');
   A.text(u, '強羌水越來');
