@@ -338,7 +338,87 @@ function spawnEnemy(mon, isBoss, final) {
 }
 
 // ---------------- 單位更新 ----------------
-function slotPos(i) { const P = [[-80, -40], [80, -36], [-74, 46], [78, 52]]; return P[i] || [0, 60]; }
+const ALLY_ROAM_RADIUS = 155;
+const ALLY_RETURN_RADIUS = 185;
+const ALLY_REGROUP_RADIUS = 100;
+
+function allyWaypoint(u, hero, dt) {
+  const move = u.kit.move;
+  if (move === 'orbit') {
+    u.orbitCenter ??= { x: hero.x, y: hero.y };
+    u.ang += dt * (u.kit.orbitSpd || 1.6);
+    const r = u.kit.orbitR || 120;
+    return { x: u.orbitCenter.x + Math.cos(u.ang) * r, y: u.orbitCenter.y + Math.sin(u.ang) * r * 0.7 };
+  }
+
+  if (move === 'melee' || move === 'front') {
+    const target = move === 'front' ? A.densest(hero.x, hero.y, 220) : near(u.x, u.y, 240);
+    if (target && d2(hero, target) < (ALLY_ROAM_RADIUS + 65) ** 2) {
+      const dx = target.x - u.x, dy = target.y - u.y;
+      const distance = Math.hypot(dx, dy);
+      const step = Math.max(0, distance - target.r - (move === 'front' ? 36 : 24));
+      if (step === 0) return u;
+      return { x: u.x + dx * step / distance, y: u.y + dy * step / distance };
+    }
+  }
+
+  if (near(u.x, u.y, move === 'slow' ? 110 : 300)) {
+    u.roam = null;
+    return u;
+  }
+
+  if (!u.roam || u.roam.idleUntil <= game.t) {
+    const angle = rand(0, TAU), stride = rand(45, 105);
+    u.roam = {
+      x: u.x + Math.cos(angle) * stride,
+      y: u.y + Math.sin(angle) * stride,
+      idleUntil: game.t + rand(1.7, 3.1),
+      startAt: game.t + rand(0.3, 0.85),
+    };
+  }
+  return game.t < u.roam.startAt ? u : u.roam;
+}
+
+function moveAlly(u, hero, dt) {
+  const distance = Math.hypot(u.x - hero.x, u.y - hero.y);
+  if (distance > ALLY_RETURN_RADIUS) u.regrouping = true;
+  else if (distance <= ALLY_REGROUP_RADIUS && u.regrouping) {
+    u.regrouping = false;
+    u.roam = null;
+    u.orbitCenter = null;
+  }
+
+  const move = u.kit.move;
+  let speed = move === 'slow' ? 120 : move === 'orbit' ? 320 : move === 'front' ? 220 : 260;
+  let waypoint;
+  if (u.regrouping) {
+    waypoint = hero;
+    speed = Math.max(speed, 220, hero.speed * game.mods.move + 55);
+  } else {
+    waypoint = allyWaypoint(u, hero, dt);
+  }
+  if (waypoint === u || (waypoint === u.roam && d2(hero, waypoint) > ALLY_ROAM_RADIUS ** 2)) {
+    u.moving = false;
+    return;
+  }
+
+  const hx = waypoint.x - hero.x, hy = waypoint.y - hero.y;
+  const limit = Math.min(1, ALLY_ROAM_RADIUS / (Math.hypot(hx, hy) || 1));
+  const point = { x: hero.x + hx * limit, y: hero.y + hy * limit };
+  if (game.fieldMap) keepInField(point);
+  const dx = point.x - u.x, dy = point.y - u.y;
+  const remaining = Math.hypot(dx, dy);
+  u.moving = remaining > 6;
+  if (u.moving) {
+    const step = Math.min(remaining, speed * dt);
+    u.x += dx / remaining * step;
+    u.y += dy / remaining * step;
+    u.anim += dt * 6;
+    u.dir = dirIndex(dx, dy);
+    if (Math.abs(dx) > 2) u.face = dx < 0 ? -1 : 1;
+  }
+}
+
 function updateUnit(u, dt) {
   const g = game, h = g.hero, k = u.kit;
   if (u.down) return;
@@ -364,17 +444,7 @@ function updateUnit(u, dt) {
     if (t.dead || ds.n <= 0) u.dash = null;
     else { const dx = t.x - u.x, dy = t.y - u.y, l = Math.hypot(dx, dy) || 1; u.x += dx / l * Math.min(l, 600 * dt); u.y += dy / l * Math.min(l, 600 * dt); u.face = dx < 0 ? -1 : 1; u.dir = dirIndex(dx, dy); ds.cd -= dt; if (l < t.r + 16 && ds.cd <= 0) { hitEnemy(t, unitDmg(u, ds.m), dx, dy, 14, u); ds.n--; ds.cd = 0.15; u.x -= dx / l * 24; u.y -= dy / l * 24; } u.anim += dt * 6; return; }
   }
-  let tx, ty, spd = 260;
-  const mv = k.move;
-  if (mv === 'orbit') { u.ang += dt * (k.orbitSpd || 1.6); const R = k.orbitR || 120; tx = h.x + Math.cos(u.ang) * R; ty = h.y + Math.sin(u.ang) * R * 0.7; spd = 320; }
-  else if (mv === 'front') { const t = A.densest(h.x, h.y, 260); const [sx, sy] = slotPos(u.slot); if (t) { const dx = t.x - h.x, dy = t.y - h.y, l = Math.hypot(dx, dy) || 1; tx = h.x + dx / l * 70; ty = h.y + dy / l * 55; } else { tx = h.x + sx; ty = h.y + sy; } spd = 220; }
-  else if (mv === 'melee') { const t = near(h.x, h.y, 220); if (t) { const n2 = near(u.x, u.y, 240) || t; tx = n2.x; ty = n2.y; if (d2(u, n2) < (n2.r + 26) ** 2) { tx = u.x; ty = u.y; } } else { const [sx, sy] = slotPos(u.slot); tx = h.x + sx; ty = h.y + sy; } spd = 270; }
-  else if (mv === 'slow') { const [sx, sy] = slotPos(u.slot); tx = h.x + sx * 0.9; ty = h.y + sy * 0.9; spd = 120; }
-  else { const [sx, sy] = slotPos(u.slot); tx = h.x + sx; ty = h.y + sy; }
-  if (u.role === 'temp') { tx += Math.cos(u.ang) * 40; ty += Math.sin(u.ang) * 30; }
-  const dx = tx - u.x, dy = ty - u.y, l = Math.hypot(dx, dy);
-  u.moving = l > 6;
-  if (u.moving) { const s = Math.min(l, spd * dt * (l > 360 ? 3 : 1)); u.x += dx / l * s; u.y += dy / l * s; u.anim += dt * 6; u.dir = dirIndex(dx, dy); if (Math.abs(dx) > 2) u.face = dx < 0 ? -1 : 1; }
+  moveAlly(u, h, dt);
   const tgt = near(u.x, u.y, 300);
   if (tgt && !u.moving) { u.face = tgt.x < u.x ? -1 : 1; u.dir = dirIndex(tgt.x - u.x, tgt.y - u.y); }
 }
@@ -401,6 +471,7 @@ function downUnit(u) {
 }
 function promote(u, slot) {
   const g = game; g.reserve = g.reserve.filter(x => x !== u); u.role = 'field'; u.reserve = false; u.mul = 1; u.slot = slot; u.x = g.hero.x + rand(-30, 30); u.y = g.hero.y + rand(-30, 30);
+  u.roam = null; u.orbitCenter = null; u.regrouping = false;
   g.field.push(u); if (!g.fielded.includes(u.rec.uid)) g.fielded.push(u.rec.uid);
   g.fx.push({ k: 'ring', x: u.x, y: u.y, r: 60, col: '#ffd36a', life: 0.6, max: 0.6 });
 }

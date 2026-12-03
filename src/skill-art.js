@@ -148,8 +148,9 @@ function paintBindingHold(ctx, target, progress) {
     const width = radius * (1 - i * 0.07);
     ctx.save();
     ctx.globalAlpha *= 0.66 + Math.sin(progress * TAU - i * 0.74) * 0.25;
-    ring(ctx, target.x, y, width, '#435d70a6', 2.1, 0.33);
-    ring(ctx, target.x, y - 1, width, '#fcf2dba3', 0.85, 0.33);
+    ring(ctx, target.x, y, width, '#435d70a6', 6.2, 0.33);
+    ring(ctx, target.x, y - 1.4, width, '#a8c3c297', 3.1, 0.33);
+    ring(ctx, target.x, y - 2.7, width, '#fcf2dbc2', 1.05, 0.33);
     ctx.restore();
   }
 }
