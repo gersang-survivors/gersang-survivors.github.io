@@ -6,8 +6,8 @@ const FONT = 'bold 15px "Noto Serif TC", serif';
 const ATLAS_DIR = new URL('../assets/ink/effects/', import.meta.url);
 const CELL = 256;
 const FIRE_DRAGON_CELL = 160;
-const FIRE_DRAGON_COLUMNS = 4;
-const FIRE_DRAGON_VIEWS = 8;
+const FIRE_DRAGON_COLUMNS = 8;
+const FIRE_DRAGON_VIEWS = 16;
 const atlases = new Map();
 const loopCels = [0, 1, 2, 1];
 
@@ -31,7 +31,7 @@ export function preloadPaintedSkillArt(ids) {
   if (ids.some(id => id === 'guU95')) atlasImage('needles');
   if (ids.some(id => id === 'guU102' || id === 'guT40')) {
     atlasImage('fire');
-    atlasImage('fire-dragon-ink-views');
+    atlasImage('fire-dragon-ink-16-views');
   }
   if (ids.some(id => id === 'guU103' || id === 'guT46')) atlasImage('thunder');
   if (ids.some(id => ['guU102', 'guT40', 'guU103', 'guT46'].includes(id))) atlasImage('impacts');
@@ -116,7 +116,7 @@ function paintOrbitingFireDragon(ctx, f, angle) {
     ctx.ellipse(px, py - 1, ember * 0.64, ember * 0.36, heading, 0, TAU);
     ctx.fill();
   }
-  const head = atlasImage('fire-dragon-ink-views');
+  const head = atlasImage('fire-dragon-ink-16-views');
   if (!head.complete || head.naturalWidth !== FIRE_DRAGON_CELL * FIRE_DRAGON_COLUMNS) return;
   const view = Math.round((angle + Math.PI / 2) / TAU * FIRE_DRAGON_VIEWS) % FIRE_DRAGON_VIEWS;
   const sx = view % FIRE_DRAGON_COLUMNS * FIRE_DRAGON_CELL;
