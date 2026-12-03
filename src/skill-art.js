@@ -16,7 +16,6 @@ function atlasImage(name) {
 }
 
 export function preloadPaintedSkillArt(ids) {
-  if (ids.includes('guU30')) atlasImage('power-wave');
   if (ids.includes('guU33')) atlasImage('inferno');
   if (ids.includes('guT33')) atlasImage('spinning-spear');
   if (ids.includes('guU33') || ids.includes('guT33')) {
@@ -346,15 +345,137 @@ export function drawGroundThunder(ctx, x, y, angle, length, progress) {
   ctx.restore();
 }
 
-export function drawPaintedPowerWave(ctx, x, y, angle, width, age) {
+// Height, footprint, and white core for the 11 stages of the traveling plume.
+const POWER_WAVE_FLIGHT = [
+  [.14, .21, .85], [.60, .58, 1], [.82, .70, 1], [.96, .77, .96],
+  [1.08, .82, .90], [1.10, .89, .72], [1.05, .86, .52], [1.00, .82, .38],
+  [.93, .75, .24], [.74, .66, .15], [.18, .55, .04],
+];
+
+// Height, footprint, and white core for the impact bloom, burst, and ash.
+const POWER_WAVE_IMPACT = [
+  [.40, .56, .95], [.43, .58, 1], [.46, .62, .96], [1.04, .44, .91],
+  [.93, .50, .81], [.48, .66, .96], [.51, .59, 1], [.50, .61, .99],
+  [.38, .65, .70], [.37, .60, .55], [.22, .52, .31], [.19, .46, .13],
+];
+
+function waveWash(ctx, h, w, light, phase) {
+  const offset = Math.sin((phase + 1) * 1.9) * w * .054;
+  const tall = h > w * .83;
+  ctx.beginPath();
+  ctx.moveTo(-w * .48, -h * .16);
+  ctx.bezierCurveTo(-w * .66, -h * .33, -w * .46, -h * .40, -w * .53, -h * .62);
+  ctx.lineTo(-w * .44, -h * .59);
+  ctx.quadraticCurveTo(-w * .31, -h * .56, -w * .23, -h * .48);
+  ctx.lineTo(-w * .21, -h * .73);
+  ctx.lineTo(-w * .15, -h * .69);
+  ctx.quadraticCurveTo(-w * .13, -h * .88, offset - w * .06, -h);
+  ctx.lineTo(offset, -h * .92);
+  ctx.lineTo(offset + w * .068, -h * .95);
+  ctx.quadraticCurveTo(offset + w * .14, -h * .86, w * .22, -h * .54);
+  ctx.lineTo(w * .36, -h * .63);
+  ctx.lineTo(w * .37, -h * .59);
+  ctx.lineTo(w * .47, -h * .70);
+  ctx.quadraticCurveTo(w * .57, -h * .64, w * .43, -h * .36);
+  ctx.bezierCurveTo(w * .66, -h * .18, w * .48, h * .035, w * .22, h * .045);
+  ctx.quadraticCurveTo(-w * .13, h * .15, -w * .48, -h * .16);
+  ctx.closePath();
+  const body = ctx.createLinearGradient(0, -h, 0, h * .08);
+  body.addColorStop(0, light > .6 ? '#718da892' : '#585b5e80');
+  body.addColorStop(.70, light > .38 ? '#c3ced5d9' : '#99958bd9');
+  body.addColorStop(1, '#60564d94');
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.strokeStyle = light > .6 ? '#7192ac9c' : '#55575487';
+  ctx.lineWidth = Math.max(.6, w * .025);
+  ctx.stroke();
+
+  const core = ctx.createRadialGradient(0, -h * .22, 0, 0, -h * .22, w * .56);
+  core.addColorStop(0, light > .55 ? '#fffaf0' : '#b9b1a4');
+  core.addColorStop(.55, light > .55 ? '#eff1edcf' : '#8883799e');
+  core.addColorStop(1, '#b8b5a900');
+  ctx.globalAlpha *= .48 + light * .48;
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.ellipse(0, -h * .22, w * .50, Math.min(h * .44, w * .43), offset / w, 0, TAU);
+  ctx.fill();
+  if (tall) {
+    ctx.beginPath();
+    ctx.moveTo(-w * .12, -h * .24);
+    ctx.quadraticCurveTo(w * .02, -h * .56, offset, -h * (.79 + light * .10));
+    ctx.moveTo(w * .13, -h * .27);
+    ctx.quadraticCurveTo(w * .28, -h * .44, w * .38, -h * .57);
+    ctx.strokeStyle = light > .55 ? '#faf7edd1' : '#b6b5ac93';
+    ctx.lineWidth = Math.max(.7, w * .052);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+  for (let i = 0; i < 9; i++) {
+    const spread = (i * 13 + phase * 5) % 23 / 22;
+    const py = -h * (tall ? .14 + spread * .60 : .18 + spread * .78);
+    const px = (i % 2 ? -1 : 1) * w * (.20 + spread * .36);
+    ctx.fillStyle = i % 3 === 0 ? '#f6f1e6b8' : '#595a5796';
+    const mark = w * (.016 + (i % 3) * .010);
+    ctx.fillRect(px, py, mark, mark * (tall ? 2.1 : 1.28));
+  }
+}
+
+export function drawPaintedPowerWave(ctx, x, y, width, progress) {
+  const phase = Math.min(10, Math.max(0, Math.floor(progress * 11)));
+  const [height, spread, light] = POWER_WAVE_FLIGHT[phase];
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
   ctx.globalCompositeOperation = 'source-over';
-  const frame = loopCels[Math.floor(age * 13) % loopCels.length];
-  const drawn = cel(ctx, 'power-wave', frame, 0, 0, width * 5.2, width * 3.4, 0.93, 0.53);
+  ctx.translate(x, y + width * .62 * Math.min(1, phase / 3));
+  waveWash(ctx, width * 4.4 * height, width * 2.45 * spread, light, phase);
   ctx.restore();
-  return drawn;
+}
+
+function paintPowerWaveImpact(ctx, f, progress) {
+  const phase = Math.max(0, Math.floor(progress * 16));
+  const state = POWER_WAVE_IMPACT[phase];
+  if (!state) return;
+  const [height, spread, light] = state;
+  const burst = phase === 3 || phase === 4;
+  ctx.save();
+  ctx.translate(f.x, f.y - 9);
+  const r = 24 * spread, rise = 61 * height;
+  const cloud = ctx.createRadialGradient(0, -r * .53, 0, 0, -r * .53, r * 1.12);
+  cloud.addColorStop(0, light > .63 ? '#fffef5' : '#ada79a');
+  cloud.addColorStop(.53, light > .63 ? '#efeee3' : '#969086');
+  cloud.addColorStop(1, light > .63 ? '#718ca6b5' : '#5c575276');
+  ctx.beginPath();
+  for (let n = 0; n < 20; n++) {
+    const angle = n * TAU / 20;
+    const edge = .84 + Math.sin(n * 3.37 + phase * .84) * .13 + (n % 3) * .064;
+    const px = Math.cos(angle) * r * edge;
+    const py = Math.sin(angle) * r * edge * (burst ? .49 : .70) - r * .45;
+    if (n) ctx.lineTo(px, py);
+    else ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = cloud;
+  ctx.fill();
+  ctx.strokeStyle = light > .65 ? '#7695a984' : '#5b574b93';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+  if (burst) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const reach = (i - 2.5) * 4.7;
+      const top = rise * (.61 + i % 3 * .16);
+      ctx.moveTo(reach * .28, -r * .46);
+      ctx.quadraticCurveTo(reach * .65, -top * .38, reach, -top);
+    }
+    energy(ctx, '#8cadc387', '#fff8e6', 4.9);
+  }
+  ctx.fillStyle = light > .63 ? '#fcf2e1bb' : '#69665c99';
+  for (let i = 0; i < 10; i++) {
+    const angle = i * 2.39996;
+    const extent = r * (1.1 + (i % 4) * .14);
+    const top = burst ? rise * (.28 + (i % 3) * .24) : r * .52;
+    ctx.fillRect(Math.cos(angle) * extent, Math.sin(angle) * top - r * .42, 1.3, burst ? 2.1 : 1.3);
+  }
+  ctx.restore();
 }
 
 export function drawSpearSting(ctx, x, y, angle, flame, progress) {
@@ -482,7 +603,6 @@ const CENTERED = {
       energy(ctx, '#675047', '#f2e4c9', 5);
     }
   },
-  powerWaveHit: paintThunderImpact,
   needleImpact: paintThunderImpact,
   needleFall(ctx, f, p) {
     const at = -142 * (1 - p);
@@ -537,7 +657,8 @@ function paintedContact(ctx, f, progress) {
     case 'thunderImpact':
       return cel(ctx, 'impacts', frame, f.x, f.y - 4, 95, 81);
     case 'powerWaveHit':
-      return cel(ctx, 'power-wave', frame + 3, f.x, f.y - 12, 95, 90, 0.5, 0.61);
+      paintPowerWaveImpact(ctx, f, progress);
+      return true;
     case 'spearStingHit': {
       const impact = f.flame ? progress * 3 : progress;
       const sparks = impact < 1 && cel(ctx, 'sting-contact', celAt(impact), f.x, f.y - 7, 66, 65, 0.5, 0.68);

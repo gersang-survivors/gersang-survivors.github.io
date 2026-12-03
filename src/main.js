@@ -986,10 +986,8 @@ function drawProj(pr) {
       const phase = 1 - pr.life / pr.duration;
       const release = Math.max(0, 1 - (pr.duration - pr.life) / .20);
       const fxX = x + pr.releaseDX * release, fxY = y + pr.releaseDY * release - 10 * (1 - release);
-      if (!drawOriginalSkillArt(ctx, 'powerWave', phase, fxX, fxY, 0.61) &&
-          !drawPaintedPowerWave(ctx, fxX, fxY, a, pr.w, pr.duration - pr.life)) {
-        drawPowerWave(ctx, fxX, fxY, a, pr.w);
-      }
+      if (!drawOriginalSkillArt(ctx, 'powerWave', phase, fxX, fxY, 0.61))
+        drawPaintedPowerWave(ctx, fxX, fxY, pr.w, phase);
       break;
     }
     case 'groundThunder': {
