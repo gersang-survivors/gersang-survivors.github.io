@@ -26,7 +26,10 @@ export function preloadPaintedSkillArt(ids) {
     atlasImage('sting-contact');
   }
   if (ids.some(id => id === 'guU95')) atlasImage('needles');
-  if (ids.some(id => id === 'guU102' || id === 'guT40')) atlasImage('fire');
+  if (ids.some(id => id === 'guU102' || id === 'guT40')) {
+    atlasImage('fire');
+    atlasImage('fire-dragon-head');
+  }
   if (ids.some(id => id === 'guU103' || id === 'guT46')) atlasImage('thunder');
   if (ids.some(id => ['guU102', 'guT40', 'guU103', 'guT46'].includes(id))) atlasImage('impacts');
 }
@@ -51,16 +54,16 @@ function paintedFireDance(ctx, f, elapsed) {
   const drawn = cel(ctx, 'fire', frame, f.x, f.y, floor, floor, 0.5, 0.64);
   if (drawn && elapsed > 0.09) {
     ctx.globalAlpha *= Math.min(1, (elapsed - 0.09) / 0.19);
-    paintOrbitingFireDragon(ctx, f, elapsed, frame);
+    paintOrbitingFireDragon(ctx, f, elapsed);
   }
   ctx.restore();
   return drawn;
 }
 
-function paintOrbitingFireDragon(ctx, f, elapsed, frame) {
+function paintOrbitingFireDragon(ctx, f, elapsed) {
   const angle = elapsed * TAU / 1.18;
   const rx = f.r * 0.64, ry = f.r * 0.29;
-  const height = f.r * 0.19, size = f.r * 0.88;
+  const height = f.r * 0.19;
   const x = f.x + rx * Math.cos(angle);
   const y = f.y + ry * Math.sin(angle) - height;
   const heading = Math.atan2(ry * Math.cos(angle), -rx * Math.sin(angle));
@@ -78,13 +81,18 @@ function paintOrbitingFireDragon(ctx, f, elapsed, frame) {
     ctx.ellipse(px, py - 1, ember * 0.64, ember * 0.36, heading, 0, TAU);
     ctx.fill();
   }
-  // The painted head faces left in its source cel.
+  const head = atlasImage('fire-dragon-head');
+  if (!head.complete || !head.naturalWidth) return;
+  const bearing = Math.cos(heading);
+  const size = f.r * 0.66;
+  const width = size * (0.34 + 0.66 * Math.abs(bearing));
+  const headHeight = size * head.naturalHeight / head.naturalWidth;
+  const right = bearing > 0;
   ctx.save();
   ctx.translate(x, y);
-  const right = Math.cos(heading) > 0;
-  ctx.rotate(right ? heading * 0.43 : Math.atan2(-Math.sin(heading), -Math.cos(heading)) * 0.43);
+  ctx.rotate(Math.atan2(Math.sin(heading) * (right ? 1 : -1), Math.abs(bearing)) * 0.34);
   if (right) ctx.scale(-1, 1);
-  cel(ctx, 'fire', frame + 3, 0, 0, size, size, 0.41, 0.61);
+  ctx.drawImage(head, -width * 0.58, -headHeight * 0.63, width, headHeight);
   ctx.restore();
 }
 
