@@ -24,7 +24,6 @@ export function preloadPaintedSkillArt(ids) {
     atlasImage('sting-contact');
   }
   if (ids.some(id => id === 'guU95')) atlasImage('needles');
-  if (ids.some(id => id === 'guU36')) atlasImage('binding');
   if (ids.some(id => id === 'guU102' || id === 'guT40')) atlasImage('fire');
   if (ids.some(id => id === 'guU103' || id === 'guT46')) atlasImage('thunder');
   if (ids.some(id => ['guU102', 'guT40', 'guU103', 'guT46'].includes(id))) atlasImage('impacts');
@@ -77,6 +76,11 @@ function paintedInferno(ctx, f) {
 
 export function drawPaintedSkillLob(ctx, kind, x, y, angle, progress) {
   if (kind !== 'turtleFireball' && kind !== 'bindShot' && kind !== 'spearShot') return false;
+  if (kind === 'bindShot') {
+    const turn = Math.min(3, Math.floor(progress * 4)) * TAU / 4;
+    paintBindingSeal(ctx, x, y, 18, turn);
+    return true;
+  }
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
@@ -85,10 +89,103 @@ export function drawPaintedSkillLob(ctx, kind, x, y, angle, progress) {
     const frame = celAt(progress);
     drawn = cel(ctx, 'spinning-spear', frame, 0, 0, 128, 94, 0.82, 0.50);
   }
-  else if (kind === 'turtleFireball') drawn = cel(ctx, 'impacts', 3 + celAt(progress), 0, 0, 88, 74, 0.80, 0.5);
-  else drawn = cel(ctx, 'binding', 3, 0, 0, 84, 62, 0.52, 0.58);
+  else drawn = cel(ctx, 'impacts', 3 + celAt(progress), 0, 0, 88, 74, 0.80, 0.5);
   ctx.restore();
   return drawn;
+}
+
+function bindingBrush(ctx, start, sweep, thickness, colors) {
+  const steps = 28;
+  const edge = (index, side) => {
+    const t = index / steps;
+    const a = start + sweep * t;
+    const grain = Math.sin(index * 2.8) * 0.018 + Math.sin(index * 1.3) * 0.011;
+    const width = thickness * Math.sin(Math.PI * t) ** 0.68;
+    const r = 1 - t * 0.37 + grain + side * width;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  };
+  const wash = ctx.createLinearGradient(-0.6, -1, 0.6, 1);
+  colors.forEach((color, i) => wash.addColorStop(i / (colors.length - 1), color));
+  ctx.fillStyle = wash;
+  ctx.beginPath();
+  ctx.moveTo(...edge(0, 1));
+  for (let i = 1; i <= steps; i++) ctx.lineTo(...edge(i, 1));
+  for (let i = steps; i >= 0; i--) ctx.lineTo(...edge(i, -1));
+  ctx.fill();
+  ctx.strokeStyle = '#efd8a38c';
+  ctx.lineWidth = 0.017;
+  for (const [from, to, side] of [[3, 19, 0.5], [8, 24, -0.72], [1, 12, 0.85]]) {
+    ctx.beginPath();
+    ctx.moveTo(...edge(from, side));
+    for (let i = from + 1; i <= to; i++) ctx.lineTo(...edge(i, side));
+    ctx.stroke();
+  }
+}
+
+function paintBindingSeal(ctx, x, y, radius, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(radius, radius * 0.56);
+  ctx.rotate(angle);
+  bindingBrush(ctx, 0.18, 3.39, 0.12, ['#98a6a1', '#3e5e70', '#242c40']);
+  bindingBrush(ctx, 2.14, 3.97, 0.23, ['#e2bd70', '#aa752e', '#583b27']);
+  ctx.fillStyle = '#806130c9';
+  for (const [dx, dy, size] of [[-0.80, 0.52, 0.037], [-0.96, 0.41, 0.020], [0.44, -0.72, 0.025]]) {
+    ctx.beginPath();
+    ctx.arc(dx, dy, size, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function paintBindingHold(ctx, f, progress) {
+  const phase = Math.min(8, Math.floor(progress * 9));
+  const rise = [0.27, 0.43, 0.68, 0.87, 1, 0.96, 0.83, 0.6, 0.34][phase];
+  ctx.save();
+  ctx.translate(f.x, f.y + 1);
+  ctx.scale(19, 13);
+  bindingBrush(ctx, 0, Math.PI, 0.13, ['#cba85c', '#ab7433', '#4a3431']);
+  ctx.fillStyle = '#576977b5';
+  ctx.beginPath();
+  ctx.moveTo(-0.63, 0.57);
+  ctx.lineTo(-0.43, 0.56 - rise * 0.72);
+  ctx.lineTo(-0.35, 0.53 - rise * 0.35);
+  ctx.lineTo(-0.19, 0.64 - rise * 0.61);
+  ctx.lineTo(0.03, 0.65 - rise * 0.32);
+  ctx.lineTo(0.24, 0.57 - rise * 0.78);
+  ctx.lineTo(0.37, 0.57 - rise * 0.58);
+  ctx.lineTo(0.6, 0.48);
+  ctx.quadraticCurveTo(0.08, 1.10, -0.63, 0.57);
+  ctx.fill();
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * 0.89, 0.12);
+    ctx.scale(side, rise);
+    const wash = ctx.createLinearGradient(-0.5, -2.4, 0.34, 0.3);
+    wash.addColorStop(0, '#b7a56f');
+    wash.addColorStop(0.35, '#4d6978');
+    wash.addColorStop(0.72, '#344556');
+    wash.addColorStop(1, '#262e3d');
+    ctx.fillStyle = wash;
+    ctx.beginPath();
+    ctx.moveTo(-0.63, 0.67);
+    ctx.bezierCurveTo(-0.25, 0.32, -0.14, -0.14, -0.10, -0.76);
+    ctx.quadraticCurveTo(-0.04, -1.47, 0.19, -2.33 + (side === 1 ? 0.19 : 0));
+    ctx.lineTo(0.28, -1.4);
+    ctx.lineTo(0.37, -1.13);
+    ctx.bezierCurveTo(0.40, -0.10, 0.19, 0.60, -0.63, 0.67);
+    ctx.fill();
+    ctx.strokeStyle = '#dbc58da6';
+    ctx.lineWidth = 0.038;
+    ctx.beginPath();
+    ctx.moveTo(0.19, -1.92);
+    ctx.bezierCurveTo(0.08, -1.45, 0.19, -0.44, -0.47, 0.54);
+    ctx.moveTo(0.28, -0.83);
+    ctx.quadraticCurveTo(0.19, -0.02, -0.11, 0.26);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function ring(ctx, x, y, r, col, width = 2, squash = 1) {
@@ -513,10 +610,6 @@ const CENTERED = {
     }
     energy(ctx, '#403832', '#f3ead4', 2.8);
   },
-  binding(ctx, f, p) {
-    ring(ctx, 0, -3, 15 + p * 4, '#5c4c43', 3, 0.48);
-    ring(ctx, 0, -13, 14, '#c5b59c', 2, 0.56);
-  },
   encourage(ctx, f, p) {
     for (const [i, r] of [25, 39, 53].entries()) {
       ring(ctx, 0, -10 - i * 9 * p, r, i % 2 ? '#67584c' : '#ebe0ca', 2.5, 0.46);
@@ -569,10 +662,12 @@ function paintedContact(ctx, f, progress) {
       return sparks || embers;
     }
     case 'binding':
-      return cel(ctx, 'binding', frame, f.x, f.y + 3, 73, 77, 0.5, 0.92);
+      paintBindingHold(ctx, f, progress);
+      return true;
     case 'bind': {
-      const size = f.r * 2.35;
-      return cel(ctx, 'binding', frame + 3, f.x, f.y, size, size * 0.74, 0.5, 0.55);
+      const phase = Math.min(11, Math.floor(progress * 12));
+      paintBindingSeal(ctx, f.x, f.y, f.r * 0.58, phase * TAU / 12);
+      return true;
     }
     default:
       return false;
