@@ -3,6 +3,7 @@ const TAU = Math.PI * 2;
 const FONT = 'bold 15px "Noto Serif TC", serif';
 const ATLAS_DIR = new URL('../assets/ink/effects/', import.meta.url);
 const CELL = 256;
+const BINDING_SEAL_RADIUS = 18;
 const atlases = new Map();
 const loopCels = [0, 1, 2, 1];
 
@@ -78,7 +79,7 @@ export function drawPaintedSkillLob(ctx, kind, x, y, angle, progress) {
   if (kind !== 'turtleFireball' && kind !== 'bindShot' && kind !== 'spearShot') return false;
   if (kind === 'bindShot') {
     const turn = Math.min(3, Math.floor(progress * 4)) * TAU / 4;
-    paintBindingSeal(ctx, x, y, 18, turn);
+    paintBindingSeal(ctx, x, y, BINDING_SEAL_RADIUS, turn);
     return true;
   }
   ctx.save();
@@ -138,54 +139,35 @@ function paintBindingSeal(ctx, x, y, radius, angle) {
   ctx.restore();
 }
 
-function paintBindingHold(ctx, f, progress) {
-  const phase = Math.min(8, Math.floor(progress * 9));
-  const rise = [0.27, 0.43, 0.68, 0.87, 1, 0.96, 0.83, 0.6, 0.34][phase];
-  ctx.save();
-  ctx.translate(f.x, f.y + 1);
-  ctx.scale(19, 13);
-  bindingBrush(ctx, 0, Math.PI, 0.13, ['#cba85c', '#ab7433', '#4a3431']);
-  ctx.fillStyle = '#576977b5';
-  ctx.beginPath();
-  ctx.moveTo(-0.63, 0.57);
-  ctx.lineTo(-0.43, 0.56 - rise * 0.72);
-  ctx.lineTo(-0.35, 0.53 - rise * 0.35);
-  ctx.lineTo(-0.19, 0.64 - rise * 0.61);
-  ctx.lineTo(0.03, 0.65 - rise * 0.32);
-  ctx.lineTo(0.24, 0.57 - rise * 0.78);
-  ctx.lineTo(0.37, 0.57 - rise * 0.58);
-  ctx.lineTo(0.6, 0.48);
-  ctx.quadraticCurveTo(0.08, 1.10, -0.63, 0.57);
-  ctx.fill();
-  for (const side of [-1, 1]) {
+function paintBindingSpread(ctx, f, progress) {
+  const turn = progress * TAU * 1.65;
+  if (progress < 0.17) {
+    paintBindingSeal(ctx, f.x, f.y, BINDING_SEAL_RADIUS, turn);
+    return;
+  }
+  for (const [count, distance, begins] of [[4, 0.33, 0.17], [8, 0.63, 0.36], [12, 0.93, 0.55]]) {
+    if (progress < begins) break;
+    for (let i = 0; i < count; i++) {
+      const theta = (i + 0.5) * TAU / count;
+      const x = f.x + Math.cos(theta) * f.r * distance;
+      const y = f.y + Math.sin(theta) * f.r * distance * 0.83;
+      paintBindingSeal(ctx, x, y, BINDING_SEAL_RADIUS, turn + theta);
+    }
+  }
+}
+
+function paintBindingHold(ctx, target, progress) {
+  if (target.dead) return;
+  const radius = target.r + 6;
+  for (let i = 0; i < 3; i++) {
+    const y = target.y - 2 - radius * i * 0.61;
+    const width = radius * (1 - i * 0.07);
     ctx.save();
-    ctx.translate(side * 0.89, 0.12);
-    ctx.scale(side, rise);
-    const wash = ctx.createLinearGradient(-0.5, -2.4, 0.34, 0.3);
-    wash.addColorStop(0, '#b7a56f');
-    wash.addColorStop(0.35, '#4d6978');
-    wash.addColorStop(0.72, '#344556');
-    wash.addColorStop(1, '#262e3d');
-    ctx.fillStyle = wash;
-    ctx.beginPath();
-    ctx.moveTo(-0.63, 0.67);
-    ctx.bezierCurveTo(-0.25, 0.32, -0.14, -0.14, -0.10, -0.76);
-    ctx.quadraticCurveTo(-0.04, -1.47, 0.19, -2.33 + (side === 1 ? 0.19 : 0));
-    ctx.lineTo(0.28, -1.4);
-    ctx.lineTo(0.37, -1.13);
-    ctx.bezierCurveTo(0.40, -0.10, 0.19, 0.60, -0.63, 0.67);
-    ctx.fill();
-    ctx.strokeStyle = '#dbc58da6';
-    ctx.lineWidth = 0.038;
-    ctx.beginPath();
-    ctx.moveTo(0.19, -1.92);
-    ctx.bezierCurveTo(0.08, -1.45, 0.19, -0.44, -0.47, 0.54);
-    ctx.moveTo(0.28, -0.83);
-    ctx.quadraticCurveTo(0.19, -0.02, -0.11, 0.26);
-    ctx.stroke();
+    ctx.globalAlpha *= 0.66 + Math.sin(progress * TAU - i * 0.74) * 0.25;
+    ring(ctx, target.x, y, width, '#435d70a6', 2.1, 0.33);
+    ring(ctx, target.x, y - 1, width, '#fcf2dba3', 0.85, 0.33);
     ctx.restore();
   }
-  ctx.restore();
 }
 
 function ring(ctx, x, y, r, col, width = 2, squash = 1) {
@@ -662,13 +644,11 @@ function paintedContact(ctx, f, progress) {
       return sparks || embers;
     }
     case 'binding':
-      paintBindingHold(ctx, f, progress);
+      paintBindingHold(ctx, f.target, progress);
       return true;
-    case 'bind': {
-      const phase = Math.min(11, Math.floor(progress * 12));
-      paintBindingSeal(ctx, f.x, f.y, f.r * 0.58, phase * TAU / 12);
+    case 'bind':
+      paintBindingSpread(ctx, f, progress);
       return true;
-    }
     default:
       return false;
   }

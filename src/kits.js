@@ -294,11 +294,11 @@ def('guU36', { move: 'follow', name: '捕縛術', acts: [
     const t = dense(A, u, skillRange(u)); if (!t) return false;
     const { x, y } = t, radius = 100 + L * 10;
     lobAfterWindup(A, u, x, y, 0.28, () => {
-      A.fx({ k: 'bind', x, y, r: radius, life: 0.42 });
+      A.fx({ k: 'bind', x, y, r: radius, life: 0.68 });
       for (const enemy of A.inR(x, y, radius)) {
         if (enemy.mon.move === '空中' || enemy.boss) continue;
         enemy.stop = Math.max(enemy.stop, 2.7 + L * 0.3);
-        A.fx({ k: 'binding', x: enemy.x, y: enemy.y, life: 0.75 });
+        A.fx({ k: 'binding', target: enemy, life: 0.75 });
       }
     }, 'bindShot');
     A.text(u, '捕縛術');

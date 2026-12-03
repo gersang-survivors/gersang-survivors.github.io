@@ -944,7 +944,9 @@ function draw() {
     const angle = Math.atan2(lb.y - lb.sy, lb.x - lb.sx);
     const drawn = lb.kind === 'turtleFireball'
       ? drawDirectionalSkillArt(ctx, lb.kind, k, x, y, angle, 0.54)
-      : drawOriginalSkillArt(ctx, lb.kind, k, x, y, 0.48);
+      : lb.kind === 'bindShot'
+        ? drawPaintedSkillLob(ctx, lb.kind, x, y, angle, k)
+        : drawOriginalSkillArt(ctx, lb.kind, k, x, y, 0.48);
     if (!drawn && !drawPaintedSkillLob(ctx, lb.kind, x, y, angle, k)) {
       drawPowerWave(ctx, x, y, angle, lb.kind === 'bindShot' ? 11 : 18);
     }
@@ -1080,8 +1082,6 @@ function drawFx(f, camX, camY, vw, vh) {
   const k = clamp(1 - f.life / f.max, 0, 1);
   if (f.k === 'powerWaveBurst' && drawOriginalSkillArt(ctx, 'powerWave', k, f.x, f.y, .61, .8)) return;
   if (f.k === 'powerWaveHit' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y, .55, .75)) return;
-  if (f.k === 'binding' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 17, 0.68)) return;
-  if (f.k === 'bind' && drawOriginalSkillArt(ctx, 'bindFloor', k, f.x, f.y, f.r / 47)) return;
   if (f.k === 'heal' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 20, 0.85)) return;
   if (f.k === 'lightningHit' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 30, 0.7)) return;
   if (f.k === 'bombFall' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 188, 0.63)) return;
