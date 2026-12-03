@@ -5,6 +5,9 @@ const TAU = Math.PI * 2;
 const FONT = 'bold 15px "Noto Serif TC", serif';
 const ATLAS_DIR = new URL('../assets/ink/effects/', import.meta.url);
 const CELL = 256;
+const FIRE_DRAGON_CELL = 112;
+const FIRE_DRAGON_COLUMNS = 8;
+const FIRE_DRAGON_VIEWS = 32;
 const atlases = new Map();
 const loopCels = [0, 1, 2, 1];
 
@@ -28,7 +31,7 @@ export function preloadPaintedSkillArt(ids) {
   if (ids.some(id => id === 'guU95')) atlasImage('needles');
   if (ids.some(id => id === 'guU102' || id === 'guT40')) {
     atlasImage('fire');
-    atlasImage('fire-dragon-head');
+    atlasImage('fire-dragon-turntable');
   }
   if (ids.some(id => id === 'guU103' || id === 'guT46')) atlasImage('thunder');
   if (ids.some(id => ['guU102', 'guT40', 'guU103', 'guT46'].includes(id))) atlasImage('impacts');
@@ -54,21 +57,53 @@ function paintedFireDance(ctx, f, elapsed) {
   const drawn = cel(ctx, 'fire', frame, f.x, f.y, floor, floor, 0.5, 0.64);
   if (drawn && elapsed > 0.09) {
     ctx.globalAlpha *= Math.min(1, (elapsed - 0.09) / 0.19);
-    paintOrbitingFireDragon(ctx, f, elapsed);
+    const turn = elapsed * TAU / 1.18;
+    const far = Math.sin(turn) > 0 ? turn + Math.PI : turn;
+    paintOrbitingFireDragon(ctx, f, far);
+    paintOrbitingFireDragon(ctx, f, far + Math.PI);
   }
   ctx.restore();
   return drawn;
 }
 
-function paintOrbitingFireDragon(ctx, f, elapsed) {
-  const angle = elapsed * TAU / 1.18;
+function paintOrbitingFireDragon(ctx, f, angle) {
   const rx = f.r * 0.64, ry = f.r * 0.29;
   const height = f.r * 0.19;
   const x = f.x + rx * Math.cos(angle);
   const y = f.y + ry * Math.sin(angle) - height;
   const heading = Math.atan2(ry * Math.cos(angle), -rx * Math.sin(angle));
+  const sample = (i, side) => {
+    const t = i / 16;
+    const phase = angle - 0.20 - 1.47 * t;
+    const normal = Math.atan2(ry * Math.cos(phase), -rx * Math.sin(phase)) + Math.PI / 2;
+    const width = f.r * (1 - t) * (0.103 + 0.017 * Math.sin(i * 1.4));
+    return [
+      f.x + rx * Math.cos(phase) + side * width * Math.cos(normal),
+      f.y + ry * Math.sin(phase) - height * (1 - t * 0.71) + side * width * Math.sin(normal),
+    ];
+  };
+  const [headX, headY] = sample(0, 0);
+  const [tailX, tailY] = sample(16, 0);
+  const flame = ctx.createLinearGradient(headX, headY, tailX, tailY);
+  flame.addColorStop(0, '#8c281b');
+  flame.addColorStop(.24, '#d75629ed');
+  flame.addColorStop(.59, '#e78d34b8');
+  flame.addColorStop(1, '#a8462400');
+  ctx.fillStyle = flame;
+  ctx.beginPath();
+  ctx.moveTo(...sample(0, 1));
+  for (let i = 1; i <= 16; i++) ctx.lineTo(...sample(i, 1));
+  for (let i = 15; i >= 0; i--) ctx.lineTo(...sample(i, -1));
+  ctx.fill();
+  ctx.strokeStyle = '#f2b45eac';
+  ctx.lineWidth = Math.max(1.2, f.r * 0.018);
+  ctx.beginPath();
+  ctx.moveTo(...sample(1, 0));
+  for (let i = 2; i < 14; i++) ctx.lineTo(...sample(i, 0));
+  ctx.stroke();
+
   for (let i = 6; i > 0; i--) {
-    const back = angle - i * 0.16;
+    const back = angle - 0.37 - i * 0.22;
     const px = f.x + rx * Math.cos(back);
     const py = f.y + ry * Math.sin(back) - height + i * 2.4;
     const ember = f.r * (0.083 - i * 0.009);
@@ -81,19 +116,14 @@ function paintOrbitingFireDragon(ctx, f, elapsed) {
     ctx.ellipse(px, py - 1, ember * 0.64, ember * 0.36, heading, 0, TAU);
     ctx.fill();
   }
-  const head = atlasImage('fire-dragon-head');
-  if (!head.complete || !head.naturalWidth) return;
-  const bearing = Math.cos(heading);
-  const size = f.r * 0.66;
-  const width = size * (0.34 + 0.66 * Math.abs(bearing));
-  const headHeight = size * head.naturalHeight / head.naturalWidth;
-  const right = bearing > 0;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(Math.atan2(Math.sin(heading) * (right ? 1 : -1), Math.abs(bearing)) * 0.34);
-  if (right) ctx.scale(-1, 1);
-  ctx.drawImage(head, -width * 0.58, -headHeight * 0.63, width, headHeight);
-  ctx.restore();
+  const head = atlasImage('fire-dragon-turntable');
+  if (!head.complete || head.naturalWidth !== FIRE_DRAGON_CELL * FIRE_DRAGON_COLUMNS) return;
+  const view = Math.round((angle + Math.PI / 2) / TAU * FIRE_DRAGON_VIEWS) % FIRE_DRAGON_VIEWS;
+  const sx = view % FIRE_DRAGON_COLUMNS * FIRE_DRAGON_CELL;
+  const sy = Math.floor(view / FIRE_DRAGON_COLUMNS) * FIRE_DRAGON_CELL;
+  const size = f.r * (0.89 + 0.062 * Math.sin(angle));
+  ctx.drawImage(head, sx, sy, FIRE_DRAGON_CELL, FIRE_DRAGON_CELL,
+    x - size * 0.5, y - size * 0.55, size, size);
 }
 
 function paintedInferno(ctx, f) {

@@ -1085,10 +1085,6 @@ function drawEnemy(e) {
 function drawField(f) {
   const t = game.t;
   const elapsed = f.duration - f.life;
-  if (f.kind === 'fireDance' && drawOriginalSkillArt(ctx, 'fireFloor', (elapsed * 1.7) % 1, f.x, f.y, f.r / 120)) {
-    drawOriginalSkillArt(ctx, 'fireDragon', (elapsed * 1.7) % 1, f.x, f.y - 42, f.r / 135);
-    return;
-  }
   if (f.kind === 'inferno' && drawOriginalSkillArt(ctx, 'inferno', (elapsed * 1.4) % 1, f.x, f.y - 55, f.r / 190)) return;
   if (f.kind === 'spinningSpear' && drawOriginalSkillArt(ctx, f.kind, elapsed / f.duration, f.x, f.y - 25, f.r / 170)) return;
   if (f.kind === 'tornado' && drawOriginalSkillArt(ctx, 'cyclone', (elapsed * 1.25) % 1, f.x, f.y - 125, f.r / 215)) return;
