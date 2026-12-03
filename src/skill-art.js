@@ -196,37 +196,74 @@ function spearOrbit(f, elapsed) {
   return [f.x + Math.cos(angle) * radius, f.y + Math.sin(angle) * radius * .62];
 }
 
+const SPEAR_TRAIL_SPACING = .061;
+const SPEAR_POSE_SQUASH = .59;
+const spearAngle = elapsed => elapsed * TAU / .34;
+let spearShadow;
+
+function spearShadowImage() {
+  if (spearShadow) return spearShadow;
+  const sheet = atlasImage('spinning-spear');
+  if (!sheet.complete || sheet.naturalWidth !== 3 * CELL || sheet.naturalHeight !== 2 * CELL) return null;
+  const mask = document.createElement('canvas');
+  mask.width = mask.height = CELL;
+  const paint = mask.getContext('2d');
+  paint.drawImage(sheet, 0, 0, CELL, CELL, 0, 0, CELL, CELL);
+  paint.globalCompositeOperation = 'source-in';
+  paint.fillStyle = '#232632';
+  paint.fillRect(0, 0, CELL, CELL);
+
+  spearShadow = document.createElement('canvas');
+  spearShadow.width = spearShadow.height = CELL;
+  const shadow = spearShadow.getContext('2d');
+  shadow.filter = 'blur(2px)';
+  shadow.drawImage(mask, 0, 0);
+  shadow.filter = 'none';
+  shadow.globalAlpha = .54;
+  shadow.drawImage(mask, 0, 0);
+  return spearShadow;
+}
+
+function paintSpearAfterimages(ctx, f, elapsed, length, opacity) {
+  const image = spearShadowImage();
+  const last = Math.floor((elapsed - .024) / SPEAR_TRAIL_SPACING);
+  for (let mark = Math.max(0, last - 7); mark <= last; mark++) {
+    const markedAt = mark * SPEAR_TRAIL_SPACING;
+    const age = elapsed - markedAt;
+    const fade = Math.max(0, 1 - age / .49);
+    if (!fade) continue;
+    const [x, y] = spearOrbit(f, markedAt);
+    ctx.save();
+    ctx.translate(x, y - 7);
+    ctx.scale(1, SPEAR_POSE_SQUASH);
+    ctx.rotate(spearAngle(markedAt));
+    ctx.globalAlpha = opacity * .69 * fade ** 1.4;
+    if (image) ctx.drawImage(image, -length / 2, -length / 2, length, length);
+    else {
+      ctx.fillStyle = '#232632';
+      ctx.fillRect(-length * .41, -1.6, length * .72, 3.2);
+      ctx.beginPath();
+      ctx.moveTo(length * .46, 0);
+      ctx.lineTo(length * .28, -4);
+      ctx.lineTo(length * .24, 0);
+      ctx.lineTo(length * .28, 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
 function paintSpinningSpear(ctx, f) {
   const elapsed = Math.max(0, f.duration - f.life);
   const opacity = ctx.globalAlpha * Math.min(1, f.life / .10);
-  const newestMark = Math.floor(elapsed / .094);
-  ctx.save();
-  for (let mark = Math.max(0, newestMark - 6); mark <= newestMark; mark++) {
-    const markedAt = mark * .094;
-    const age = elapsed - markedAt;
-    const [x, y] = spearOrbit(f, markedAt);
-    ctx.globalAlpha = opacity * .79 * Math.max(0, 1 - age / .66);
-    cel(ctx, 'spinning-spear', 3 + celAt(age / .65), x, y, f.r * .92, f.r * .80);
-    const hand = mark % 2 ? 1 : -1, size = f.r * (.11 + (mark % 3) * .024);
-    ctx.beginPath();
-    ctx.moveTo(x - size, y + size * .26);
-    ctx.lineTo(x - size * .36, y - size * .15);
-    ctx.lineTo(x + size * .13, y + hand * size * .11);
-    ctx.lineTo(x + size, y - size * .51);
-    ctx.moveTo(x - size * .36, y - size * .15);
-    ctx.lineTo(x - size * .27, y - size * .54);
-    ctx.lineTo(x - size * .51, y - size * .76);
-    ctx.moveTo(x + size * .13, y + hand * size * .11);
-    ctx.lineTo(x + size * .63, y + size * .49);
-    ctx.lineTo(x + size * .88, y + size * .5);
-    energy(ctx, '#434b5b', '#9b93a0', 3.2);
-  }
-
-  const [x, y] = spearOrbit(f, elapsed);
   const length = f.r * 1.16;
+  paintSpearAfterimages(ctx, f, elapsed, length, opacity);
+  const [x, y] = spearOrbit(f, elapsed);
+  ctx.save();
   ctx.translate(x, y - 7);
-  ctx.scale(1, .59);
-  const angle = elapsed * TAU / .34;
+  ctx.scale(1, SPEAR_POSE_SQUASH);
+  const angle = spearAngle(elapsed);
   const rim = length * .30;
   const sweep = Math.min(1, elapsed / .21);
   ctx.globalAlpha = opacity * sweep;
