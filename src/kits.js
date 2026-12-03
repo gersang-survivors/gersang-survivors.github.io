@@ -2,7 +2,7 @@
 // A = 戰鬥 API（由 main.js 提供）；u = 單位；L = 局內等級 1–5
 import { TAU } from './ink.js';
 import { dirIndex } from './direction.js';
-import { M } from './rules.js';
+import { BINDING_SEAL_RADIUS, M } from './rules.js';
 
 const ang = (u, t) => Math.atan2(t.y - u.y, t.x - u.x);
 const lvM = L => 1 + 0.3 * (L - 1);
@@ -294,11 +294,28 @@ def('guU36', { move: 'follow', name: '捕縛術', acts: [
     const t = dense(A, u, skillRange(u)); if (!t) return false;
     const { x, y } = t, radius = 100 + L * 10;
     lobAfterWindup(A, u, x, y, 0.28, () => {
-      A.fx({ k: 'bind', x, y, r: radius, life: 0.68 });
-      for (const enemy of A.inR(x, y, radius)) {
-        if (enemy.mon.move === '空中' || enemy.boss) continue;
-        enemy.stop = Math.max(enemy.stop, 2.7 + L * 0.3);
-        A.fx({ k: 'binding', target: enemy, life: 0.75 });
+      const marked = new Set();
+      const placeSeal = (px, py, angle, life) => {
+        A.fx({ k: 'bindSeal', x: px, y: py, r: BINDING_SEAL_RADIUS, angle, life });
+        for (const enemy of A.inR(px, py, BINDING_SEAL_RADIUS)) {
+          if (enemy.mon.move === '空中' || enemy.boss) continue;
+          enemy.stop = Math.max(enemy.stop, 2.7 + L * 0.3);
+          if (!marked.has(enemy)) {
+            marked.add(enemy);
+            A.fx({ k: 'binding', target: enemy, life: 0.75 });
+          }
+        }
+      };
+      placeSeal(x, y, 0, 0.116);
+      for (const [count, distance, delay] of [[4, 0.33, 0.116], [8, 0.63, 0.245], [12, 0.93, 0.374]]) {
+        A.later(delay, () => {
+          for (let i = 0; i < count; i++) {
+            const theta = (i + 0.5) * TAU / count;
+            const px = x + Math.cos(theta) * radius * distance;
+            const py = y + Math.sin(theta) * radius * distance * 0.83;
+            placeSeal(px, py, theta, 0.68 - delay);
+          }
+        });
       }
     }, 'bindShot');
     A.text(u, '捕縛術');

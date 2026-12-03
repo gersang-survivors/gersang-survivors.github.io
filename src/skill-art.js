@@ -1,9 +1,10 @@
 // 原創招式筆觸。落點、半徑同方向由戰鬥判定傳入。
+import { BINDING_SEAL_RADIUS } from './rules.js';
+
 const TAU = Math.PI * 2;
 const FONT = 'bold 15px "Noto Serif TC", serif';
 const ATLAS_DIR = new URL('../assets/ink/effects/', import.meta.url);
 const CELL = 256;
-const BINDING_SEAL_RADIUS = 18;
 const atlases = new Map();
 const loopCels = [0, 1, 2, 1];
 
@@ -137,23 +138,6 @@ function paintBindingSeal(ctx, x, y, radius, angle) {
     ctx.fill();
   }
   ctx.restore();
-}
-
-function paintBindingSpread(ctx, f, progress) {
-  const turn = progress * TAU * 1.65;
-  if (progress < 0.17) {
-    paintBindingSeal(ctx, f.x, f.y, BINDING_SEAL_RADIUS, turn);
-    return;
-  }
-  for (const [count, distance, begins] of [[4, 0.33, 0.17], [8, 0.63, 0.36], [12, 0.93, 0.55]]) {
-    if (progress < begins) break;
-    for (let i = 0; i < count; i++) {
-      const theta = (i + 0.5) * TAU / count;
-      const x = f.x + Math.cos(theta) * f.r * distance;
-      const y = f.y + Math.sin(theta) * f.r * distance * 0.83;
-      paintBindingSeal(ctx, x, y, BINDING_SEAL_RADIUS, turn + theta);
-    }
-  }
 }
 
 function paintBindingHold(ctx, target, progress) {
@@ -646,8 +630,8 @@ function paintedContact(ctx, f, progress) {
     case 'binding':
       paintBindingHold(ctx, f.target, progress);
       return true;
-    case 'bind':
-      paintBindingSpread(ctx, f, progress);
+    case 'bindSeal':
+      paintBindingSeal(ctx, f.x, f.y, f.r, f.angle + (f.max - f.life) * 15.25);
       return true;
     default:
       return false;
@@ -656,7 +640,8 @@ function paintedContact(ctx, f, progress) {
 
 export function drawSkillFx(ctx, f, p) {
   const opacity = ctx.globalAlpha;
-  ctx.globalAlpha *= f.k === 'thunderFall' ? 1 - p * 0.15 : Math.min(1, (1 - p) * 2.4);
+  const fade = f.k === 'bindSeal' ? f.life / Math.min(0.18, f.max * 0.42) : (1 - p) * 2.4;
+  ctx.globalAlpha *= f.k === 'thunderFall' ? 1 - p * 0.15 : Math.min(1, fade);
   const painted = paintedContact(ctx, f, p);
   ctx.globalAlpha = opacity;
   if (painted) return true;

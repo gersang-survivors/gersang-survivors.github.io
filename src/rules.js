@@ -4,6 +4,7 @@ export { GS };
 
 export const RUN_SECONDS = 10 * 60;
 export const MID_BOSS_AT = 5 * 60;
+export const BINDING_SEAL_RADIUS = 18;
 export const SLOTS = ['W', 'A', 'H', 'G', 'B', 'S', 'R', 'P'];
 export const SLOT_NAME = { W: '武器', A: '盔甲', H: '頭盔', G: '手套', B: '腰帶', S: '鞋子', R: '戒指', P: '飾物' };
 export const HEROES = ['guC00', 'guC01'];
