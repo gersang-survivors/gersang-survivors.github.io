@@ -5,7 +5,7 @@ import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, spriteReleasePoint, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, glow, inkPortrait } from './ink.js';
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
 import { drawGroundThunder, drawPaintedPowerWave, drawPaintedSkillLob, drawPowerWave, drawSkillField, drawSkillFx, drawSpearSting, preloadPaintedSkillArt } from './skill-art.js';
-import { enemyBounds, firstGroundProjectileTarget } from './ground-thunder.js';
+import { enemyBounds, firstGroundProjectileContact } from './ground-thunder.js';
 import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { drawPaintedFigure } from './painted-figures.js';
 import { paintedReleasePoint } from './hero-motion.js';
@@ -200,10 +200,19 @@ function unitDmg(u, m) {
   return v;
 }
 function near(x, y, r, excl) { let best = null, bd = r * r; for (const e of game.enemies) { if (e.dead || e.charm > 0 || (excl && excl.has(e))) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; best = e; } } return best; }
+function farthest(x, y, r) {
+  let best = null, bestDistance = -1;
+  for (const e of game.enemies) {
+    if (e.dead || e.charm > 0) continue;
+    const distance = (e.x - x) ** 2 + (e.y - y) ** 2;
+    if (distance <= r * r && distance > bestDistance) { best = e; bestDistance = distance; }
+  }
+  return best;
+}
 function inR(x, y, r) { const out = []; for (const e of game.enemies) if (!e.dead && e.charm <= 0 && (e.x - x) ** 2 + (e.y - y) ** 2 < (r + e.r) ** 2) out.push(e); return out; }
 const A = {
   get hero() { return game.hero; },
-  dmg: unitDmg, near, inR,
+  dmg: unitDmg, near, farthest, inR,
   all: () => game.enemies.filter(e => !e.dead && e.charm <= 0),
   release(u, angle, kind, height) {
     if (u.reserve) return { x: game.hero.x, y: game.hero.y - height };
@@ -409,6 +418,36 @@ function swapIn(i) {
 }
 
 // ---------------- 主循環 ----------------
+function advancePowerWave(pr, dt, enemies) {
+  const { x, y, target } = pr;
+  const step = Math.min(dt, pr.life);
+  pr.x += pr.vx * step;
+  pr.y += pr.vy * step;
+  pr.life -= step;
+
+  const locks = target && enemies.includes(target) ? [target] : [];
+  const contact = firstGroundProjectileContact(pr, x, y, locks, enemyBounds(locks));
+  if (contact) {
+    pr.x = contact.x; pr.y = contact.y; pr.life = 0;
+  }
+  const dx = pr.x - x, dy = pr.y - y;
+  const lengthSquared = dx * dx + dy * dy;
+  for (const enemy of enemies) {
+    if (enemy === target || enemy.dead || enemy.charm > 0 || pr.hit.has(enemy)) continue;
+    const ex = enemy.x - x, ey = enemy.y - y;
+    const t = clamp((ex * dx + ey * dy) / (lengthSquared || 1), 0, 1);
+    if ((ex - dx * t) ** 2 + (ey - dy * t) ** 2 > (enemy.r + pr.w) ** 2) continue;
+    pr.hit.add(enemy);
+    A.fx({ k: 'hit', x: x + dx * t, y: y + dy * t, life: .16 });
+    hitEnemy(enemy, pr.dmg, 0, 0, 0, pr.src);
+    if (game.mode === 'over') return;
+  }
+  if (contact) {
+    A.fx({ k: 'powerWaveHit', x: contact.x, y: contact.y, life: .23 });
+    hitEnemy(target, pr.dmg, 0, 0, 0, pr.src);
+  }
+}
+
 export function update(dt) {
   const g = game, p = g.hero;
   g.t += dt; g.lootMsgT -= dt; g.shake = Math.max(0, g.shake - dt); g.swapCd = Math.max(0, g.swapCd - dt);
@@ -524,6 +563,14 @@ export function update(dt) {
 
   let targetBounds;
   for (const pr of g.projs) {
+    if (pr.kind === 'powerWave') {
+      advancePowerWave(pr, dt, g.enemies);
+      if (g.mode === 'over') {
+        g.projs = g.projs.filter(projectile => projectile.life > 0);
+        return;
+      }
+      continue;
+    }
     const flameSting = pr.kind === 'flameSting';
     const sting = flameSting || pr.kind === 'spearSting';
     if (sting || pr.kind === 'groundThunder') {
@@ -533,8 +580,9 @@ export function update(dt) {
       if (sting) pr.life -= step;
       else pr.age += dt;
       targetBounds ||= enemyBounds(g.enemies);
-      const target = firstGroundProjectileTarget(pr, x, y, g.enemies, targetBounds);
-      if (target) {
+      const contact = firstGroundProjectileContact(pr, x, y, g.enemies, targetBounds);
+      if (contact) {
+        const target = contact.enemy;
         pr.life = 0;
         if (sting) {
           A.fx({ k: 'spearStingHit', x: target.x, y: target.y, flame: flameSting, life: flameSting ? 0.62 : 0.20 });
@@ -551,15 +599,11 @@ export function update(dt) {
       continue;
     }
     if (pr.homing) { const t = near(pr.x, pr.y, 220); if (t) { const a = Math.atan2(t.y - pr.y, t.x - pr.x), v = Math.hypot(pr.vx, pr.vy), c = Math.atan2(pr.vy, pr.vx); const da = Math.atan2(Math.sin(a - c), Math.cos(a - c)); const na = c + clamp(da, -pr.homing * dt, pr.homing * dt); pr.vx = Math.cos(na) * v; pr.vy = Math.sin(na) * v; } }
-    const powerWave = pr.kind === 'powerWave';
-    const step = powerWave ? Math.min(dt, pr.life) : dt;
-    const dx = pr.vx * step, dy = pr.vy * step;
-    pr.x += dx; pr.y += dy; pr.life -= dt;
+    pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
     for (const e of g.enemies) {
       if (e.dead || e.charm > 0 || pr.hit.has(e)) continue;
-      const x = e.x - pr.x, y = e.y - pr.y - (powerWave ? 0 : e.r);
-      const t = powerWave ? clamp(-(x * dx + y * dy) / (dx * dx + dy * dy || 1), 0, 1) : 0;
-      if ((x + t * dx) ** 2 + (y + t * dy) ** 2 < (e.r + (pr.w || 6)) ** 2) {
+      const x = e.x - pr.x, y = e.y - pr.y - e.r;
+      if (x * x + y * y < (e.r + (pr.w || 6)) ** 2) {
         pr.hit.add(e);
         if (pr.splash) {
           A.fx({ k: 'boom', x: e.x, y: e.y, r: pr.splash, col: pr.col || '#c8d8ff', life: 0.25 });
@@ -573,8 +617,7 @@ export function update(dt) {
           if (pr.knock) targetBounds = null;
         }
         if (pr.stopT) e.stop = Math.max(e.stop, pr.stopT); if (pr.slowT) e.slow = Math.max(e.slow, pr.slowT); if (pr.burn) e.burn = Math.max(e.burn, pr.burn);
-        if (powerWave) A.fx({ k: 'powerWaveHit', x: e.x, y: e.y, life: 0.23 });
-        else g.fx.push({ k: 'hit', x: pr.x, y: pr.y, col: pr.col, life: 0.18, max: 0.18 });
+        g.fx.push({ k: 'hit', x: pr.x, y: pr.y, col: pr.col, life: 0.18, max: 0.18 });
         if (--pr.pierce <= 0) { pr.life = 0; break; }
       }
     }
@@ -984,10 +1027,8 @@ function drawProj(pr) {
     }
     case 'powerWave': {
       const phase = 1 - pr.life / pr.duration;
-      const release = Math.max(0, 1 - (pr.duration - pr.life) / .20);
-      const fxX = x + pr.releaseDX * release, fxY = y + pr.releaseDY * release - 10 * (1 - release);
-      if (!drawOriginalSkillArt(ctx, 'powerWave', phase, fxX, fxY, 0.61))
-        drawPaintedPowerWave(ctx, fxX, fxY, pr.w, phase);
+      if (!drawOriginalSkillArt(ctx, 'powerWave', phase, x, y, .61, .8))
+        drawPaintedPowerWave(ctx, x, y, pr.w, phase);
       break;
     }
     case 'groundThunder': {
@@ -1025,7 +1066,7 @@ function drawProj(pr) {
 }
 function drawFx(f, camX, camY, vw, vh) {
   const k = clamp(1 - f.life / f.max, 0, 1);
-  if (f.k === 'powerWaveHit' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 14, 0.55)) return;
+  if (f.k === 'powerWaveHit' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y, .55, .75)) return;
   if (f.k === 'binding' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 17, 0.68)) return;
   if (f.k === 'bind' && drawOriginalSkillArt(ctx, 'bindFloor', k, f.x, f.y, f.r / 47)) return;
   if (f.k === 'heal' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 20, 0.85)) return;

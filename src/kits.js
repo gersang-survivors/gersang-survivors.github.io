@@ -236,17 +236,18 @@ def('guU30', { move: 'follow', name: '射箭・氣功神砲', acts: [
   [L => 0.7, (A, u, L) => { const t = A.near(u.x, u.y, 340); if (!t) return false; shoot(A, u, t, { n: 2, spread: 0.08 }); }],
   [L => 7 - L * 0.6, (A, u, L) => {
     const range = skillRange(u);
-    const t = A.near(u.x, u.y, range); if (!t) return false;
+    const t = A.farthest(u.x, u.y, range); if (!t) return false;
     const speed = 520, duration = range / speed;
     faceAttack(u, ang(u, t), .32);
     A.later(u.reserve ? 0 : .12, () => {
       if (u.down) return;
-      const angle = ang(u, t);
+      const target = A.farthest(u.x, u.y, range);
+      if (!target) return;
+      const angle = ang(u, target);
       releasePose(u, angle, .32, .38);
-      const point = A.release(u, angle, 'powerWave', 36);
-      A.proj({ kind: 'powerWave', x: u.x, y: u.y, releaseDX: point.x - u.x, releaseDY: point.y - u.y,
+      A.proj({ kind: 'powerWave', x: u.x, y: u.y, target,
         vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        life: duration, duration, w: 16 + L * 3, pierce: Infinity, dmg: scaledSkillDamage(u, 15), src: u });
+        life: duration, duration, w: 16 + L * 3, dmg: scaledSkillDamage(u, 15), src: u });
     });
     A.text(u, '氣功神砲');
   }]] });

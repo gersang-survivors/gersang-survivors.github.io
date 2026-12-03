@@ -218,7 +218,7 @@ function inkSkillFrame(frame) {
   return canvas;
 }
 
-export function drawOriginalSkillArt(ctx, key, progress, x, y, scale = 1) {
+export function drawOriginalSkillArt(ctx, key, progress, x, y, scale = 1, anchorY = .5) {
   const asset = originalAsset(expeditionArt?.skillEffects?.[key]);
   if (!asset) return false;
   const frame = agfFrame(asset, Math.min(asset.count - 1, Math.floor(progress * asset.count)));
@@ -226,7 +226,7 @@ export function drawOriginalSkillArt(ctx, key, progress, x, y, scale = 1) {
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(inkSkillFrame(frame), x + (frame.x - asset.width / 2) * scale,
-    y + (frame.y - asset.height / 2) * scale, frame.canvas.width * scale, frame.canvas.height * scale);
+    y + (frame.y - asset.height * anchorY) * scale, frame.canvas.width * scale, frame.canvas.height * scale);
   ctx.restore();
   return true;
 }
