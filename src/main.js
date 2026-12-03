@@ -4,7 +4,7 @@ import { save, openCamp, applyRunResult, hasSave, openNewGame } from './camp.js'
 import { town, enterTown, updateTown, drawTown, npcAt } from './town.js';
 import { TAU, drawSprite, spriteHeight, spriteReleasePoint, mercLook, monLook, inkTheme, drawInkGround, drawInkPost, inkShadow, glow, inkPortrait } from './ink.js';
 import { ORIGINAL_SKILL_CASTS, kitOf, lvM, SUMMON_LOOK } from './kits.js';
-import { drawGroundThunder, drawPaintedPowerWave, drawPaintedSkillLob, drawPowerWave, drawSkillField, drawSkillFx, drawSpearSting, preloadPaintedSkillArt } from './skill-art.js';
+import { drawGroundThunder, drawPaintedSkillLob, drawPowerWave, drawSkillField, drawSkillFx, drawSpearSting, preloadPaintedSkillArt } from './skill-art.js';
 import { enemyBounds, firstGroundProjectileContact } from './ground-thunder.js';
 import { drawArenaPainting, drawMountainPass, loadPublishedMapPreview, paintPublishedTerrain, publishedPortrait } from './public-ink-art.js';
 import { drawPaintedFigure } from './painted-figures.js';
@@ -418,6 +418,9 @@ function swapIn(i) {
 }
 
 // ---------------- 主循環 ----------------
+const POWER_WAVE_BURST_SPACING = 32;
+const POWER_WAVE_BURST_TIME = .36;
+
 function advancePowerWave(pr, dt, enemies) {
   const { x, y, target } = pr;
   const step = Math.min(dt, pr.life);
@@ -432,6 +435,18 @@ function advancePowerWave(pr, dt, enemies) {
   }
   const dx = pr.x - x, dy = pr.y - y;
   const lengthSquared = dx * dx + dy * dy;
+  const distance = Math.sqrt(lengthSquared);
+  const speed = Math.hypot(pr.vx, pr.vy);
+  const limit = contact ? distance - 6 : distance;
+  let burstAt = pr.nextBurst ?? 0;
+  // Each ink burst stays at its ground point. Age it by the fraction of this
+  // step since the wave front reached that point, even on a long frame.
+  for (; burstAt <= limit; burstAt += POWER_WAVE_BURST_SPACING) {
+    const t = distance ? burstAt / distance : 0;
+    A.fx({ k: 'powerWaveBurst', x: x + dx * t, y: y + dy * t, width: pr.w,
+      max: POWER_WAVE_BURST_TIME, life: POWER_WAVE_BURST_TIME + burstAt / speed });
+  }
+  pr.nextBurst = burstAt - distance;
   for (const enemy of enemies) {
     if (enemy === target || enemy.dead || enemy.charm > 0 || pr.hit.has(enemy)) continue;
     const ex = enemy.x - x, ey = enemy.y - y;
@@ -443,7 +458,7 @@ function advancePowerWave(pr, dt, enemies) {
     if (game.mode === 'over') return;
   }
   if (contact) {
-    A.fx({ k: 'powerWaveHit', x: contact.x, y: contact.y, life: .23 });
+    A.fx({ k: 'powerWaveHit', x: contact.x, y: contact.y, max: .23, life: .23 + distance / speed });
     hitEnemy(target, pr.dmg, 0, 0, 0, pr.src);
   }
 }
@@ -917,7 +932,10 @@ function draw() {
   }
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const o of g.orbiters) { glow(ctx, o.x, o.y - 16, 22, 'rgba(255,210,120,.7)'); ctx.save(); ctx.translate(o.x, o.y - 16); ctx.rotate(g.t * 12); ctx.strokeStyle = o.col || '#d8b860'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(16, 0); ctx.stroke(); ctx.restore(); }
-  for (const pr of g.projs) if (pr.kind !== 'groundThunder' || inView(pr.x, pr.y, 100)) drawProj(pr);
+  for (const pr of g.projs) {
+    if (pr.kind === 'powerWave') continue;
+    if (pr.kind !== 'groundThunder' || inView(pr.x, pr.y, 100)) drawProj(pr);
+  }
   for (const b of g.eprojs) glow(ctx, b.x, b.y, 12, 'rgba(230,70,40,.9)');
   ctx.restore();
   for (const lb of g.lobs) {
@@ -1025,12 +1043,6 @@ function drawProj(pr) {
         y + pr.releaseDY * (1 - progress) - 17 * progress, a, flame, progress);
       break;
     }
-    case 'powerWave': {
-      const phase = 1 - pr.life / pr.duration;
-      if (!drawOriginalSkillArt(ctx, 'powerWave', phase, x, y, .61, .8))
-        drawPaintedPowerWave(ctx, x, y, pr.w, phase);
-      break;
-    }
     case 'groundThunder': {
       const age = pr.age;
       const progress = (age * 2.4) % 1;
@@ -1066,6 +1078,7 @@ function drawProj(pr) {
 }
 function drawFx(f, camX, camY, vw, vh) {
   const k = clamp(1 - f.life / f.max, 0, 1);
+  if (f.k === 'powerWaveBurst' && drawOriginalSkillArt(ctx, 'powerWave', k, f.x, f.y, .61, .8)) return;
   if (f.k === 'powerWaveHit' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y, .55, .75)) return;
   if (f.k === 'binding' && drawOriginalSkillArt(ctx, f.k, k, f.x, f.y - 17, 0.68)) return;
   if (f.k === 'bind' && drawOriginalSkillArt(ctx, 'bindFloor', k, f.x, f.y, f.r / 47)) return;

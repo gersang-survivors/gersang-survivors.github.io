@@ -367,7 +367,7 @@ export function drawPaintedPowerWave(ctx, x, y, width, progress) {
   const frame = Math.min(10, Math.max(0, Math.floor(progress * 11)));
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
-  if (!drawPowerWaveCel(ctx, frame, x, y, width * 6.0))
+  if (!drawPowerWaveCel(ctx, frame, x, y, width * 5.0))
     powerWavePlaceholder(ctx, x, y, width);
   ctx.restore();
 }
@@ -556,6 +556,9 @@ function paintedContact(ctx, f, progress) {
       return cel(ctx, 'thunder', frame, f.x, f.y - 165 * (1 - progress) ** 1.55, 220, 276, 0.5, 0.96);
     case 'thunderImpact':
       return cel(ctx, 'impacts', frame, f.x, f.y - 4, 95, 81);
+    case 'powerWaveBurst':
+      drawPaintedPowerWave(ctx, f.x, f.y, f.width, progress);
+      return true;
     case 'powerWaveHit':
       paintPowerWaveImpact(ctx, f, progress);
       return true;
