@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<title>巨商 Survivors</title>
+<meta name="theme-color" content="#0e0a06">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="巨商S">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="world"></canvas>
+
+<section id="boot" class="full center"><div class="spinner"></div></section>
+
+<section id="import" class="full center" hidden>
+  <div class="frame wide">
+    <div class="logo">巨商<small>SURVIVORS</small></div>
+    <p class="dim" style="margin:0">網站唔附帶巨商原圖。登入你嘅私人雲端，原圖包會自動下載，只需要一次。</p>
+    <form id="cloudForm" class="login">
+      <input id="cEmail" type="email" autocomplete="email" placeholder="電郵" required>
+      <input id="cPass" type="password" autocomplete="current-password" placeholder="密碼（最少 6 個字）" minlength="6" required>
+      <div class="row2"><button type="submit" class="btn gold big" id="cLogin">登入</button><button type="button" class="btn" id="cSignup">第一次用：註冊</button></div>
+    </form>
+    <div id="cloudUpload" hidden>
+      <p>雲端仲未有原圖包。請揀電腦 <b>GersangSurvivors</b> 資料夾入面嘅 <b>巨商原圖包.gspk</b> 上傳（只需一次，之後所有裝置登入就有）。</p>
+      <label class="btn gold big">選擇原圖包上傳<input id="upFile" type="file" hidden></label>
+    </div>
+    <div class="bar" id="cBarWrap" hidden><i id="cBar"></i></div>
+    <p id="importMsg" class="dim"></p>
+    <label class="linkish">或者直接用本機檔案<input id="packFile" type="file" hidden></label>
+  </div>
+</section>
+
+<section id="title" class="full" hidden>
+  <div id="titleArt"></div>
+  <div class="titleShade"></div>
+  <div class="titleLogo">巨商<small>SURVIVORS</small></div>
+  <div id="titleTap" class="tap">點擊畫面開始</div>
+  <div id="titleLoad" class="titleLoad" hidden><div class="bar"><i id="loadBar"></i></div><span id="loadText"></span></div>
+  <div class="ver">原圖重製版</div>
+</section>
+
+<section id="hub" hidden>
+  <div class="hubTop">
+    <div class="logo small">巨商<small>SURVIVORS</small></div>
+    <div class="chip"><i class="coin"></i><b id="silver">0</b></div>
+    <button class="icon" data-open="more" aria-label="設定">⚙</button>
+  </div>
+  <div id="hubLeader" class="hubLeader"></div>
+  <nav class="dock">
+    <button data-open="mercs"><span class="ic">兵</span>傭兵</button>
+    <button data-open="hire"><span class="ic">募</span>訓練所</button>
+    <button data-open="fuse"><span class="ic">合</span>合成所</button>
+  </nav>
+  <button class="go" data-open="go"><span>出征</span></button>
+</section>
+
+<section id="sheet" class="modal" hidden>
+  <div class="frame sheet">
+    <header><h2 id="sheetTitle"></h2><button class="icon close" id="sheetClose" aria-label="關閉">✕</button></header>
+    <div id="sheetBody" class="sheetBody"></div>
+  </div>
+</section>
+
+<section id="hud" hidden>
+  <div class="hudTop">
+    <div class="lvl"><span>Lv <b id="hLv">1</b></span><div class="xp"><i id="hXp"></i></div></div>
+    <div class="clock" id="hTime">5:00</div>
+    <div class="stat"><span>擊殺 <b id="hKills">0</b></span><span><i class="coin"></i><b id="hSilver">0</b></span></div>
+    <button id="pauseBtn" class="icon" aria-label="暫停">❚❚</button>
+  </div>
+  <div id="bossBar" hidden><span id="bossName"></span><div><i id="bossHp"></i></div></div>
+  <div id="party"></div>
+  <div id="banner"></div>
+</section>
+
+<section id="cards" class="modal" hidden>
+  <div class="frame">
+    <h2 id="cardsTitle">升級</h2>
+    <div id="cardList" class="cardList"></div>
+  </div>
+</section>
+
+<section id="pause" class="modal" hidden>
+  <div class="frame narrow">
+    <h2>暫停</h2>
+    <div id="pauseInfo" class="dim"></div>
+    <button id="resumeBtn" class="btn gold big">繼續</button>
+    <button id="quitBtn" class="btn">撤退（保留經驗同銀兩）</button>
+  </div>
+</section>
+
+<section id="result" class="modal" hidden>
+  <div class="frame">
+    <h2 id="resTitle"></h2>
+    <div id="resBody"></div>
+    <button id="resOk" class="btn gold big">返回營地</button>
+  </div>
+</section>
+
+<div id="rotate" class="full center"><div class="phone"></div><p>請將手機轉橫</p></div>
+<div id="toast"></div>
+
+<script src="js/gsdata.js"></script>
+<script src="js/atlas-data.js"></script>
+<script src="js/content.js"></script>
+<script src="js/pack.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/save.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/camp.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
