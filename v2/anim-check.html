@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>原圖動畫校正</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  html,body{overflow:auto;touch-action:auto}
+  main{max-width:1100px;margin:auto;padding:16px}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+  select,input{font:inherit;color:var(--ink);background:#0006;border:1px solid var(--line);border-radius:5px;padding:6px}
+  input[type=number]{width:72px}
+  .acts{display:grid;gap:12px}
+  .act{background:#0004;border:1px solid var(--line);border-radius:8px;padding:10px}
+  .dirs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .dirs figure{margin:0;text-align:center;font-size:12px;color:var(--dim)}
+  .dirs canvas{background:repeating-conic-gradient(#2a2016 0% 25%,#33271b 0% 50%) 0 0/16px 16px;border-radius:5px;image-rendering:pixelated}
+</style>
+</head>
+<body>
+<main>
+  <h1>原圖動畫校正</h1>
+  <p class="small">每隻角色嘅原圖有 5 個方向（另外 3 個係鏡像）。動作分段由圖集自動推算，如果方向或者動作唔啱，喺度改「第一格」同「每方向格數」，即刻儲存喺呢部電腦，遊戲會用你改嘅數值。</p>
+  <div class="tools">
+    <select id="unit"></select>
+    <button id="reset">還原自動推算</button>
+    <button id="export">匯出全部修正（JSON）</button>
+    <a href="index.html"><button>返遊戲</button></a>
+  </div>
+  <div id="acts" class="acts"></div>
+  <p id="info" class="small"></p>
+</main>
+<script src="js/gsdata.js"></script>
+<script src="js/atlas-data.js"></script>
+<script src="js/content.js"></script>
+<script src="js/assets.js"></script>
+<script>
+  const A = Assets, C = Content;
+  const DIR_NAME = ['南', '西南', '西', '西北', '北', '東北', '東', '東南'];
+  const names = {};
+  for (const [id, k] of Object.entries(C.MERC_ART)) names[k] = names[k] || C.merc(id)?.zh;
+  for (const [id, k] of Object.entries(C.MON_ART)) names[k] = names[k] || C.monster(id)?.zh;
+  const keys = Object.keys(ATLAS).filter(k => ATLAS[k].act);
+  const sel = document.getElementById('unit');
+  keys.forEach(k => sel.append(new Option((names[k] || '') + '　' + k, k)));
+  let canvases = [];
+  function build() {
+    const key = sel.value, box = document.getElementById('acts');
+    box.replaceChildren(); canvases = [];
+    A.preload([key]).then(() => {
+      const ord = document.createElement('div'); ord.className = 'act';
+      const oi = document.createElement('input'); oi.value = ((A.atlas(key).dirs) || [4, 0, 1, 2, 3]).join('');
+      const cur0 = (JSON.parse(localStorage.getItem('gsv2-anim') || '{}')[key] || {}).dirs; if (cur0) oi.value = cur0.join('');
+      oi.onchange = () => { const v = oi.value.replace(/[^0-4]/g, '').split('').map(Number); if (v.length === 5) A.setOverride(key, 'dirs', v); };
+      ord.append(Object.assign(document.createElement('b'), { textContent: '方向次序' }), '　南、西南、西、西北、北 分別用原圖第幾組（0–4）：', oi);
+      box.append(ord);
+      for (const act of ['move', 'attack', 'idle']) {
+        const cur = A.action(key, act);
+        const wrap = document.createElement('div'); wrap.className = 'act';
+        const s = document.createElement('input'); s.type = 'number'; s.value = cur[0]; s.min = 0;
+        const p = document.createElement('input'); p.type = 'number'; p.value = cur[1]; p.min = 1;
+        const save = () => { A.setOverride(key, act, [Number(s.value), Number(p.value)]); };
+        s.onchange = p.onchange = save;
+        wrap.append(Object.assign(document.createElement('b'), { textContent: { move: '行路', attack: '攻擊', idle: '待機' }[act] }), '　第一格 ', s, '　每方向格數 ', p);
+        const dirs = document.createElement('div'); dirs.className = 'dirs';
+        for (let d = 0; d < 8; d++) {
+          const f = document.createElement('figure'), c = document.createElement('canvas');
+          const a = ATLAS[key]; c.width = Math.min(150, a.w); c.height = Math.min(150, a.h);
+          f.append(c, document.createElement('br'), DIR_NAME[d]); dirs.append(f);
+          canvases.push({ c, key, act, d });
+        }
+        wrap.append(dirs); box.append(wrap);
+      }
+      const a = ATLAS[key];
+      document.getElementById('info').textContent = '共 ' + a.f.length + ' 格，畫布 ' + a.w + ' × ' + a.h;
+    });
+  }
+  sel.onchange = build;
+  document.getElementById('reset').onclick = () => { A.clearOverride(sel.value); build(); };
+  document.getElementById('export').onclick = () => {
+    const data = localStorage.getItem('gsv2-anim') || '{}';
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    link.download = 'anim-overrides.json'; link.click();
+  };
+  function tick(ts) {
+    for (const v of canvases) {
+      const g = v.c.getContext('2d'); g.clearRect(0, 0, v.c.width, v.c.height); g.imageSmoothingEnabled = false;
+      const dur = v.act === 'attack' ? .6 : v.act === 'idle' ? 1.2 : .75;
+      const fr = A.unitFrame(v.key, v.act, v.d, ts / 1000, dur, true);
+      if (fr) A.drawFrame(g, v.key, fr.idx, v.c.width / 2, v.c.height * .82, { flip: fr.flip });
+    }
+    requestAnimationFrame(tick);
+  }
+  build(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>
