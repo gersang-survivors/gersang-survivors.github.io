@@ -65,5 +65,6 @@
     await new Promise(res => { const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(KEY); t.oncomplete = res; t.onerror = res; });
     urls.clear(); info = null;
   }
-  window.Pack = { init, importFile, probeLocal, clear, url: p => urls.get(p), get info() { return info; } };
+  async function blob() { try { return await get(); } catch (e) { return null; } }
+  window.Pack = { init, importFile, blob, probeLocal, clear, url: p => urls.get(p), get info() { return info; } };
 })();

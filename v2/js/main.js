@@ -32,16 +32,40 @@
   }
   function askPack() {
     show('#import');
+    const msg = t => { $('#importMsg').textContent = t; };
+    const bar = (d, n) => { show('#cBarWrap'); $('#cBar').style.width = (n ? d / n * 100 : 0) + '%'; };
+    if (Cloud.email) $('#cEmail').value = Cloud.email;
     return new Promise(resolve => {
-      $('#packFile').onchange = async e => {
+      const done = r => { msg('完成：' + r.count + ' 張原圖'); show('#import', false); resolve(); };
+      async function afterLogin() {
+        msg('檢查雲端⋯');
+        if (await Cloud.hasPack()) {
+          msg('下載原圖包⋯');
+          const blob = await Cloud.download((d, n) => { bar(d, n); msg('下載原圖包 ' + (d / 1e6).toFixed(1) + ' / ' + (n / 1e6).toFixed(1) + ' MB'); });
+          done(await Pack.importFile(blob));
+        } else {
+          show('#cloudForm', false); show('#cloudUpload'); msg('');
+        }
+      }
+      async function guard(fn) {
+        try { await fn(); } catch (err) { msg(err.message || '出錯'); }
+      }
+      $('#cloudForm').onsubmit = e => { e.preventDefault(); guard(async () => { msg('登入中⋯'); await Cloud.signIn($('#cEmail').value.trim(), $('#cPass').value); await afterLogin(); }); };
+      $('#cSignup').onclick = () => guard(async () => {
+        if (!$('#cloudForm').reportValidity()) return;
+        msg('註冊中⋯');
+        const r = await Cloud.signUp($('#cEmail').value.trim(), $('#cPass').value);
+        if (r === 'confirm') msg('已寄確認信去你個電郵。撳信入面嘅連結（打開嘅頁面唔使理），再返嚟按「登入」。');
+        else await afterLogin();
+      });
+      $('#upFile').onchange = e => guard(async () => {
         const f = e.target.files[0]; if (!f) return;
-        $('#importMsg').textContent = '載入中⋯';
-        try {
-          const r = await Pack.importFile(f);
-          $('#importMsg').textContent = '完成：' + r.count + ' 張原圖';
-          show('#import', false); resolve();
-        } catch (err) { $('#importMsg').textContent = err.message || '載入失敗'; }
-      };
+        const r = await Pack.importFile(f);
+        msg('上傳到私人雲端⋯');
+        await Cloud.upload(f, (d, n) => { bar(d, n); msg('上傳 ' + (d / 1e6).toFixed(1) + ' / ' + (n / 1e6).toFixed(1) + ' MB'); });
+        done(r);
+      });
+      $('#packFile').onchange = e => guard(async () => { const f = e.target.files[0]; if (f) done(await Pack.importFile(f)); });
     });
   }
   function showTitle(page) {

@@ -189,6 +189,17 @@
         el('label', { class: 'btn' }, '更換原圖包', file),
         el('button', { onclick: () => { location.href = 'anim-check.html'; } }, '原圖動畫校正'),
         el('button', { onclick: () => { if (confirm('清除存檔重新開始？')) { Save.reset(); location.reload(); } } }, '重新開始')),
+      el('h3', { style: 'margin:14px 0 4px;font-family:var(--serif);color:var(--gold)' }, '私人雲端'),
+      el('p', { class: 'note' }, Cloud.signedIn ? '已登入：' + Cloud.email + '。原圖包存喺只有你帳戶讀到嘅私人儲存。' : '未登入。登入後可以將原圖包放上私人雲端，其他裝置登入就自動有原圖。'),
+      Cloud.signedIn ? el('div', { class: 'row', style: 'display:flex;gap:8px;flex-wrap:wrap' },
+        el('button', { onclick: async e => {
+          const b = await Pack.blob(); if (!b) return toast('呢部裝置冇原圖包可以上傳');
+          e.target.disabled = true;
+          try { await Cloud.upload(b, (d, n) => { e.target.textContent = '上傳 ' + Math.round(d / n * 100) + '%'; }); toast('已上傳到私人雲端'); }
+          catch (err) { toast(err.message); }
+          e.target.textContent = '上傳原圖包到雲端'; e.target.disabled = false;
+        } }, '上傳原圖包到雲端'),
+        el('button', { onclick: () => { Cloud.signOut(); toast('已登出'); render(); } }, '登出')) : null,
       el('h3', { style: 'margin:14px 0 4px;font-family:var(--serif);color:var(--gold)' }, '加到主畫面，當 App 咁玩'),
       el('p', { class: 'note' }, 'Android Chrome：右上角「⋮」→「加到主畫面」／「安裝應用程式」。iPhone Safari：分享按鈕 →「加入主畫面」。之後由主畫面圖示開，就會全螢幕、冇網址列，斷網都玩得。'),
       el('p', { class: 'note' }, '動作分段由原圖自動推算，個別角色方向可能錯，可以喺「原圖動畫校正」修正。'),

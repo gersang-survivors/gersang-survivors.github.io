@@ -10,7 +10,7 @@ canvas#world{position:fixed;inset:0;width:100%;height:100%;display:block;image-r
 button,.btn{font:inherit;color:var(--ink);cursor:pointer;touch-action:manipulation}
 .btn,.frame button:not(.icon):not(.pick){display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;border-radius:10px;border:2px solid #6d4e26;background:linear-gradient(#5b3f22,#33220f);box-shadow:inset 0 1px 0 #ffffff22,0 3px 0 #1a1007,0 4px 10px #0008;font-weight:700;letter-spacing:1px;transition:transform .06s}
 .btn:active,.frame button:active:not(:disabled){transform:translateY(2px) scale(.98);box-shadow:inset 0 1px 0 #ffffff22,0 1px 0 #1a1007}
-.btn.gold,.frame button.gold{background:linear-gradient(#f3d27c,#c08a2e 55%,#8e5c17);border-color:#ffe6a3;color:#3a1d05;text-shadow:0 1px 0 #ffeeb8}
+.btn.gold,.frame .btn.gold,.frame button.gold:not(.icon):not(.pick){background:linear-gradient(#f3d27c,#c08a2e 55%,#8e5c17);border-color:#ffe6a3;color:#3a1d05;text-shadow:0 1px 0 #ffeeb8}
 .btn.big{font-size:18px;padding:12px 28px;font-family:var(--serif)}
 button:disabled{opacity:.45;filter:grayscale(.6)}
 .icon{width:42px;height:42px;border-radius:50%;border:2px solid #8a6630;background:radial-gradient(#4b331b,#21160b);font-size:18px;display:grid;place-items:center;padding:0;box-shadow:0 3px 8px #000a}
@@ -129,3 +129,9 @@ h2{margin:0 0 10px;font:900 22px var(--serif);color:var(--gold);letter-spacing:2
   .card .pic,.card .pic canvas{width:52px;height:52px}
   .pick{min-height:0;padding:9px}
 }
+.login{display:flex;flex-direction:column;gap:8px;width:100%;max-width:380px}
+.login input{font:inherit;font-size:16px;color:var(--ink);background:#0009;border:1px solid #8a6630;border-radius:8px;padding:10px 12px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+.row2{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.linkish{font-size:13px;color:var(--dim);text-decoration:underline;cursor:pointer}
+#import .frame{max-height:96vh}
+@media (max-height:500px){#import .logo{display:none}#import .frame{max-width:min(620px,94vw)}.login{flex-direction:row;flex-wrap:wrap;max-width:none}.login input{flex:1 1 40%;min-width:0}.login .row2{flex-basis:100%}}

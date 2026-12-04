@@ -22,9 +22,19 @@
 <section id="import" class="full center" hidden>
   <div class="frame wide">
     <div class="logo">巨商<small>SURVIVORS</small></div>
-    <p>呢個遊戲用巨商原圖，但網站本身唔附帶原圖。<br>請載入你自己嘅「巨商原圖包」（<b>巨商原圖包.gspk</b>），只需要一次，之後會存喺呢部手機。</p>
-    <label class="btn gold big">選擇原圖包<input id="packFile" type="file" hidden></label>
+    <p class="dim" style="margin:0">網站唔附帶巨商原圖。登入你嘅私人雲端，原圖包會自動下載，只需要一次。</p>
+    <form id="cloudForm" class="login">
+      <input id="cEmail" type="email" autocomplete="email" placeholder="電郵" required>
+      <input id="cPass" type="password" autocomplete="current-password" placeholder="密碼（最少 6 個字）" minlength="6" required>
+      <div class="row2"><button type="submit" class="btn gold big" id="cLogin">登入</button><button type="button" class="btn" id="cSignup">第一次用：註冊</button></div>
+    </form>
+    <div id="cloudUpload" hidden>
+      <p>雲端仲未有原圖包。請揀電腦 <b>GersangSurvivors</b> 資料夾入面嘅 <b>巨商原圖包.gspk</b> 上傳（只需一次，之後所有裝置登入就有）。</p>
+      <label class="btn gold big">選擇原圖包上傳<input id="upFile" type="file" hidden></label>
+    </div>
+    <div class="bar" id="cBarWrap" hidden><i id="cBar"></i></div>
     <p id="importMsg" class="dim"></p>
+    <label class="linkish">或者直接用本機檔案<input id="packFile" type="file" hidden></label>
   </div>
 </section>
 
@@ -102,6 +112,7 @@
 <script src="js/atlas-data.js"></script>
 <script src="js/content.js"></script>
 <script src="js/pack.js"></script>
+<script src="js/cloud.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/save.js"></script>
 <script src="js/battle.js"></script>
