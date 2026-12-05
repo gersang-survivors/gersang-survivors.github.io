@@ -1,6 +1,8 @@
 'use strict'
 
 const growth = window.PROGRESSION_DATA
+// 原作比例：所有角色同怪物都用原圖大小顯示，唔再個別放大縮細
+for (const unit of Object.values(growth.units)) unit.scale = 1
 const squadBase = 3
 const squadMax = 12
 // 出戰人數：基本 3 位；信用等級每 4 級 +1（最多 +4）；孫子兵法每本 +1（最多 3 本）；兵法二十四篇生效期間 +1
@@ -17,7 +19,7 @@ const mallCatalog = [
   {id: '4005', key: 'tactics', name: '兵法二十四篇', price: 900, runs: 10,
     detail: '使用期間隊伍戰鬥可以多帶 1 位傭兵出戰 · 10 場'},
   {id: '3336', key: 'exp', name: '日積月累', price: 700, runs: 10, detail: '使用期間出戰經驗 +50% · 10 場'},
-  {id: '4479', key: 'drop', name: '七福御膳', price: 700, runs: 10, detail: '使用期間怪物掉寶率提高 · 10 場'},
+  {id: '4479', key: 'drop', name: '七福御膳', price: 700, runs: 10, detail: '使用期間出戰經驗 +50% · 10 場'},
   {id: '4750', key: 'credit', name: '一馳千里', price: 800, runs: 10, detail: '使用期間額外獲得 50% 信用度 · 10 場'},
   {id: '2266', key: 'might', name: '天下壯士-力', price: 600, runs: 5, detail: '使用期間力量提升，全隊傷害 +25% · 5 場'},
   {id: '840', key: 'phoenix', name: '不死鳥羽毛', price: 1200, stack: true, detail: '主角喺戰鬥倒下時自動原地復活，回復全部體力（每根一次）'},
@@ -28,15 +30,28 @@ const trainingRules = Object.fromEntries([
   ...growth.recipes.map(recipe => [recipe.result, recipe])
 ])
 const fusionItems = Object.fromEntries(Object.values(trainingRules).flatMap(rule => rule.items).map(item => [item.id, item.name.trim()]))
-const gearStock = [
-  {id: 'cotton', slot: 'hands', name: '棉布手套', summary: '投石傷害 +8', cost: 22, stats: {damage: 8}},
+const heroGear = [
+  {id: 'cotton', slot: 'hands', name: '棉布手套', summary: '攻擊力 +8', cost: 22, stats: {damage: 8}},
   {id: 'leather', slot: 'hands', name: '皮手套', summary: '承受傷害減少 12%', cost: 32, stats: {guard: .88}},
   {id: 'hempBelt', slot: 'waist', name: '麻布腰帶', summary: '體力上限 +18', cost: 26, stats: {health: 18}},
   {id: 'hideBelt', slot: 'waist', name: '皮腰帶', summary: '體力上限 +30', cost: 53, stats: {health: 30}},
   {id: 'grassShoes', slot: 'feet', name: '草鞋', summary: '移動速度 +14', cost: 20, stats: {speed: 14}},
   {id: 'hempShoes', slot: 'feet', name: '麻鞋', summary: '移動速度 +24', cost: 46, stats: {speed: 24}}
-]
-const gearSlots = {hands: '手套', waist: '腰帶', feet: '鞋'}
+].map(item => ({...item, id: String(growth.shopItems[item.id])}))
+const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
+const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
+const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
+  damage: '攻擊', health: '體力上限', mana: '法力上限', armor: '防禦', physical: '打擊抗性', magic: '法術抗性'}
+const troopTalents = {
+  arms: {name: '武藝', detail: '每級提升戰鬥攻擊力 5%'},
+  stamina: {name: '體魄', detail: '每級提升戰鬥體力上限 8%'},
+  focus: {name: '專注', detail: '每級縮短技能冷卻 5%'}
+}
+const activeNativeTraits = new Set([
+  'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING',
+  'AT_DASH', 'AT_ENCOURAGE', 'AT_AMBUSH_DAMAGE', 'AT_RAGE',
+  'AT_BOMBSHELL_POWER_UP'
+])
 const storyRewards = [
   {experience: 52000, credit: 16000, unit: 'M30'},
   {experience: 100000, credit: 28000, unit: 'M13'},
@@ -57,7 +72,12 @@ function readGrowth(saved) {
   if (!Object.keys(roster).length) Object.assign(roster, {U1: 0, U2: 0})
   const savedSquad = Array.isArray(saved?.squad) ? saved.squad : Object.keys(roster)
   const squad = [...new Set(savedSquad)].filter(id => Object.hasOwn(roster, id)).slice(0, squadMax)
-  return {roster, squad, creditPoints: count(saved?.creditPoints, growth.credit[0]),
+  const talents = Object.fromEntries(Object.keys(roster).filter(id => saved?.talents?.[id]).map(id => [id,
+    Object.fromEntries(Object.keys(troopTalents).map(key => [key, Math.min(5, count(saved.talents[id][key]))]))]))
+  const nativeRanks = Object.fromEntries(Object.keys(roster).filter(id => saved?.nativeRanks?.[id]).map(id => [id,
+    Object.fromEntries(Object.entries(growth.nativeTraits[id] ?? {}).filter(([key]) => activeNativeTraits.has(key))
+      .map(([key, trait]) => [key, Math.min(trait.maxRank, count(saved.nativeRanks[id][key]))]))]))
+  return {roster, squad, talents, nativeRanks, creditPoints: count(saved?.creditPoints, growth.credit[0]),
     trainingOrder: Object.hasOwn(trainingRules, saved?.trainingOrder) ? saved.trainingOrder : null,
     claimed: storyRewards.map((_, i) => saved?.claimed?.[i] === true),
     items: Object.fromEntries(Object.keys(fusionItems).map(id => [id, count(saved?.items?.[id])])),
@@ -65,39 +85,170 @@ function readGrowth(saved) {
       .filter(id => count(saved?.loot?.[id]) > 0).map(id => [id, count(saved.loot[id])]))}
 }
 
-function readEquipment(saved) {
-  const savedGear = Array.isArray(saved?.ownedGear) ? saved.ownedGear : []
-  const ownedGear = gearStock.filter(item => savedGear.includes(item.id)).map(item => item.id)
-  const equippedGear = {}
-  for (const item of gearStock) {
-    if (ownedGear.includes(item.id) && saved?.equippedGear?.[item.slot] === item.id) equippedGear[item.slot] = item.id
+function readEquipment(saved, roster) {
+  const legacy = Array.isArray(saved?.ownedGear) ? saved.ownedGear : []
+  const canonical = id => String(growth.shopItems[id] ?? id)
+  const gearInventory = {}
+  for (const id of legacy.map(canonical)) if (growth.equipment[id]) gearInventory[id] = 1
+  for (const [key, amount] of Object.entries(saved?.gearInventory ?? {})) {
+    const id = canonical(key)
+    if (growth.equipment[id] && count(amount)) gearInventory[id] = Math.max(gearInventory[id] ?? 0, amount)
   }
-  return {ownedGear, equippedGear}
+  const available = Object.fromEntries(gearStock.map(({id}) => [id, (gearInventory[id] ?? 0) + count(saved?.loot?.[id])]))
+  const readLoadout = (loadout, unitId) => Object.fromEntries(Object.entries(loadout ?? {}).flatMap(([slot, key]) => {
+    const id = canonical(key)
+    const item = growth.equipment[id]
+    if (!item || item.slot !== slot || !available[id] ||
+        (unitId ? !gearFits(unitId, item) : !heroGear.some(entry => entry.id === id))) return []
+    available[id]--
+    return [[slot, id]]
+  }))
+  const equippedGear = readLoadout(saved?.equippedGear)
+  const troopGear = {}
+  for (const id of Object.keys(roster)) {
+    const loadout = readLoadout(saved?.troopGear?.[id], id)
+    if (Object.keys(loadout).length) troopGear[id] = loadout
+  }
+  return {gearInventory, equippedGear, troopGear}
 }
 
-function equipItem(profile, id) {
-  const item = gearStock.find(entry => entry.id === id)
-  if (!item) return false
-  if (!profile.ownedGear.includes(id)) {
-    if (profile.silver < item.cost) return false
-    profile.silver -= item.cost
-    profile.ownedGear.push(id)
+function equippedLoadout(profile, unitId) {
+  return unitId ? profile.troopGear?.[unitId] : profile.equippedGear
+}
+
+function spareGear(profile, id) {
+  const equipped = [profile.equippedGear, ...Object.values(profile.troopGear)]
+    .filter(loadout => Object.values(loadout).includes(id)).length
+  return (profile.gearInventory[id] ?? 0) + (profile.loot[id] ?? 0) - equipped
+}
+
+function gearFits(unitId, item) {
+  return (!item.weaponType || item.weaponType === growth.units[unitId].weaponType) &&
+    (!item.units || item.units.includes(unitId))
+}
+
+function equipItem(profile, id, unitId) {
+  const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
+  if (!item || (unitId && !Object.hasOwn(profile.roster, unitId))) return false
+  const loadout = equippedLoadout(profile, unitId) ?? {}
+  if (loadout[item.slot] === id) delete loadout[item.slot]
+  else {
+    if (unitId && (!gearFits(unitId, item) || unitLevel(profile, unitId) < item.level)) return false
+    if (spareGear(profile, id) <= 0) {
+      if (!item.cost || profile.silver < item.cost) return false
+      profile.silver -= item.cost
+      profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
+    }
+    loadout[item.slot] = id
   }
-  if (profile.equippedGear[item.slot] === id) delete profile.equippedGear[item.slot]
-  else profile.equippedGear[item.slot] = id
+  if (unitId) profile.troopGear[unitId] = loadout
   return true
 }
 
-function gearBonuses(profile) {
+function gearBonuses(profile, unitId, battleId = unitId) {
+  const loadout = equippedLoadout(profile, unitId)
   const stats = {damage: 0, health: 0, speed: 0, guard: 1}
-  for (const item of gearStock) {
-    if (profile.equippedGear[item.slot] !== item.id) continue
-    stats.damage += item.stats.damage ?? 0
-    stats.health += item.stats.health ?? 0
-    stats.speed += item.stats.speed ?? 0
-    stats.guard *= item.stats.guard ?? 1
+  for (const id of Object.values(loadout ?? {})) {
+    const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
+    if (!item || (unitId && !gearFits(battleId, item))) continue
+    if (item.slot === 'weapon') stats.weaponDamage = item.stats.damage ?? 0
+    else stats.attackBonus = (stats.attackBonus ?? 0) + (item.stats.damage ?? 0)
+    for (const [stat, value] of Object.entries(item.stats)) {
+      if (stat === 'guard') stats.guard *= value
+      else stats[stat] = (stats[stat] ?? 0) + value
+    }
   }
   return stats
+}
+
+const combatAttributes = ['strength', 'dexterity', 'vitality', 'intelligence']
+const formulaAttributes = ['Strength', 'Dexterity', 'Vital', 'Intelligence']
+let cumulativeLevelPoints = 0
+const levelPoints = growth.levelBonuses.map((bonus, index) => {
+  if (index > 0) cumulativeLevelPoints += 4 + bonus
+  return cumulativeLevelPoints
+})
+
+function formulaValue(expr, inputs) {
+  if (typeof expr === 'number') return expr
+  if (typeof expr === 'string') return inputs[expr]
+  const [op, x, y] = expr
+  const a = formulaValue(x, inputs), b = formulaValue(y, inputs)
+  switch (op) {
+    case '+': return a + b
+    case '-': return a - b
+    case '*': return a * b
+    case '/': return a / b
+    case 'min': return Math.min(a, b)
+  }
+}
+
+function formDamageInputs(form, level, stats, gear = {}) {
+  return {Level: level, Strength: stats.strength, Dexterity: stats.dexterity,
+    Vital: stats.vitality, Intelligence: stats.intelligence, siSnatchedMP: 0,
+    AttackPower: (gear.weaponDamage ?? form.weaponDamage) + (gear.attackBonus ?? 0) + level * .6 + stats.strength * .4}
+}
+
+function preferredAttribute(form) {
+  const orders = [...form.skills, form.attack === 'stab' ? 'ORDER_MAGIC8K' : '']
+    .sort((a, b) => Number(Boolean(growth.damageFormulas[b]?.implemented)) - Number(Boolean(growth.damageFormulas[a]?.implemented)))
+  for (const order of orders) {
+    const expression = growth.damageFormulas[order]?.damage
+    if (!expression) continue
+    const inputs = formDamageInputs(form, 100, Object.fromEntries(combatAttributes.map((key, i) => [key, form.attributes[i]])))
+    const baseline = formulaValue(expression, inputs)
+    const gains = formulaAttributes.map((key, i) => formulaValue(expression,
+      {...inputs, [key]: inputs[key] + 1, AttackPower: inputs.AttackPower + (i === 0 ? .4 : 0)}) - baseline)
+    const best = Math.max(...gains)
+    if (best > 0) return combatAttributes[gains.indexOf(best)]
+  }
+  return form.skills.includes('ORDER_HEAL') ? 'intelligence' : 'strength'
+}
+
+const formPrimaryAttributes = new Map(Object.values(growth.units).map(form => [form, preferredAttribute(form)]))
+
+function troopAttributes(form, level, battleLevel = 1, gear = {}) {
+  const gained = levelPoints[Math.min(level + battleLevel - 2, levelPoints.length - 1)]
+  const primary = formPrimaryAttributes.get(form)
+  return Object.fromEntries(combatAttributes.map((name, i) =>
+    [name, form.attributes[i] + (name === primary ? gained : 0) + (gear[name] ?? 0)]))
+}
+
+function talentPoints(profile, unitId) {
+  const spent = Object.values(profile.talents[unitId] ?? {}).reduce((sum, rank) => sum + rank, 0)
+  return Math.max(0, Math.floor(unitLevel(profile, unitId) / 10) - spent)
+}
+
+function trainTalent(profile, unitId, talent) {
+  if (!Object.hasOwn(profile.roster, unitId) || !Object.hasOwn(troopTalents, talent) || !talentPoints(profile, unitId)) return false
+  const ranks = profile.talents[unitId] ??= {}
+  if ((ranks[talent] ?? 0) >= 5) return false
+  ranks[talent] = (ranks[talent] ?? 0) + 1
+  return true
+}
+
+function nativeTraitPoints(profile, id) {
+  const spent = Object.values(profile.nativeRanks[id] ?? {}).reduce((sum, rank) => sum + rank, 0)
+  return Math.max(0, Math.floor(unitLevel(profile, id) / 10) - spent)
+}
+
+function trainNativeTrait(profile, id, key) {
+  const trait = growth.nativeTraits[id]?.[key]
+  if (!Object.hasOwn(profile.roster, id) || !trait || !activeNativeTraits.has(key) || !nativeTraitPoints(profile, id)) return false
+  const ranks = profile.nativeRanks[id] ??= {}
+  if ((ranks[key] ?? 0) >= trait.maxRank) return false
+  ranks[key] = (ranks[key] ?? 0) + 1
+  return true
+}
+
+function nativeTraitEffects(profile, id) {
+  const effects = {}
+  for (const [key, rank] of Object.entries(profile.nativeRanks[id] ?? {})) {
+    const trait = growth.nativeTraits[id]?.[key]
+    if (!trait || !rank || !activeNativeTraits.has(key)) continue
+    for (const [effect, values] of Object.entries(trait.effects)) effects[effect] = values[rank - 1] ?? 0
+  }
+  return effects
 }
 
 function grade(table, points) {
@@ -152,6 +303,16 @@ function promote(profile, id) {
   spendTrainingItems(profile, items)
   profile.roster[target] = profile.roster[id]
   delete profile.roster[id]
+  if (profile.troopGear?.[id]) {
+    profile.troopGear[target] = Object.fromEntries(Object.entries(profile.troopGear[id])
+      .filter(([, item]) => gearFits(target, growth.equipment[item])))
+    delete profile.troopGear[id]
+  }
+  if (profile.talents?.[id]) {
+    profile.talents[target] = profile.talents[id]
+    delete profile.talents[id]
+  }
+  if (profile.nativeRanks) delete profile.nativeRanks[id]
   profile.squad = profile.squad.map(unit => unit === id ? target : unit)
   return true
 }
@@ -186,7 +347,12 @@ function combine(profile, recipe) {
   if (fusionBlock(profile, recipe)) return false
   const {result, units, items} = recipe
   const firstSlot = profile.squad.findIndex(id => units.includes(id))
-  for (const id of units) delete profile.roster[id]
+  for (const id of units) {
+    delete profile.roster[id]
+    if (profile.troopGear) delete profile.troopGear[id]
+    if (profile.talents) delete profile.talents[id]
+    if (profile.nativeRanks) delete profile.nativeRanks[id]
+  }
   spendTrainingItems(profile, items)
   profile.roster[result] = 0
   profile.squad = profile.squad.filter(id => !units.includes(id))

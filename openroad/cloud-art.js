@@ -4,8 +4,8 @@
   const enabled = document.documentElement.dataset.artSource === 'cloud'
   const SUPABASE = 'https://zxvmuyrbfzwrpttqwbgu.supabase.co'
   const KEY = 'sb_publishable_kqlWdDv-pC36Jl5Le_Jh9g_VHTSbZwU'
-  const BUCKET = 'gsv2-private', PREFIX = 'openroad/', SESSION = 'gsv2-cloud-session', CACHE = 'openroad-art-v1'
-  const requiredPackVersion = 2
+  const BUCKET = 'gsv2-private', PREFIX = 'openroad/', SESSION = 'gsv2-cloud-session', CACHE = 'openroad-art-v3'
+  const requiredPackVersion = 3
   let session = null
   try { session = JSON.parse(localStorage.getItem(SESSION) || 'null') } catch {}
   const urls = new Map()
@@ -193,6 +193,22 @@
     }
   }
 
-  window.CloudArt = {enabled, ready, url, hide, signOut: () => { keep(null); location.reload() },
+  // ---- 雲端存檔：跟住擁有者帳戶，換網址、換手機、邊個更新網站都唔會冇咗進度 ----
+  async function pullSave() {
+    const response = await fetch(SUPABASE + '/rest/v1/openroad_saves?select=data,saved_at', {
+      headers: {apikey: KEY, Authorization: 'Bearer ' + await token()}})
+    if (!response.ok) throw new Error('讀唔到雲端存檔（' + response.status + '）')
+    const [row] = await response.json()
+    return row ? {data: row.data, at: Number(row.saved_at) || 0} : null
+  }
+  async function pushSave(data, at) {
+    const response = await fetch(SUPABASE + '/rest/v1/openroad_saves?on_conflict=uid', {method: 'POST',
+      headers: {apikey: KEY, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal'},
+      body: JSON.stringify({data, saved_at: at}), keepalive: true})
+    if (!response.ok) throw new Error('上傳雲端存檔失敗（' + response.status + '）')
+  }
+
+  window.CloudArt = {enabled, ready, url, hide, pullSave, pushSave, signOut: () => { keep(null); location.reload() },
     get email() { return session?.email ?? null }}
 })()
