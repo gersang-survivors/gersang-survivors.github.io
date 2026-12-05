@@ -1,0 +1,10 @@
+{
+  "name": "巨商・萬里商途",
+  "short_name": "萬里商途",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0d140f",
+  "theme_color": "#17221b",
+  "lang": "zh-HK"
+}

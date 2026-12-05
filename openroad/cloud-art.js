@@ -1,0 +1,194 @@
+// 私人雲端原圖：手機版網站本身唔附任何原圖。原圖、音效同配樂放喺你自己嘅 Supabase 私人儲存桶，
+// 只有擁有者帳戶讀寫得；手機登入後按需要下載，存喺瀏覽器快取，之後離線都用得。
+;(() => {
+  const enabled = document.documentElement.dataset.artSource === 'cloud'
+  const SUPABASE = 'https://zxvmuyrbfzwrpttqwbgu.supabase.co'
+  const KEY = 'sb_publishable_kqlWdDv-pC36Jl5Le_Jh9g_VHTSbZwU'
+  const BUCKET = 'gsv2-private', PREFIX = 'openroad/', SESSION = 'gsv2-cloud-session', CACHE = 'openroad-art-v1'
+  let session = null
+  try { session = JSON.parse(localStorage.getItem(SESSION) || 'null') } catch {}
+  const urls = new Map()
+
+  const keep = value => {
+    session = value
+    try { value ? localStorage.setItem(SESSION, JSON.stringify(value)) : localStorage.removeItem(SESSION) } catch {}
+  }
+  const message = body => {
+    const text = body.msg || body.error_description || body.message || body.error || '登入失敗'
+    if (/Invalid login/i.test(text)) return '電郵或密碼唔啱'
+    if (/not confirmed/i.test(text)) return '未確認電郵：請先撳確認信入面嘅連結'
+    if (/already registered/i.test(text)) return '呢個電郵已經註冊咗，請直接登入'
+    return text
+  }
+  async function auth(path, body) {
+    const response = await fetch(SUPABASE + '/auth/v1/' + path, {method: 'POST',
+      headers: {apikey: KEY, 'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+    const json = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(message(json))
+    return json
+  }
+  const store = json => keep({access: json.access_token, refresh: json.refresh_token,
+    exp: Date.now() + (json.expires_in || 3600) * 1000 - 60000, email: json.user?.email ?? session?.email})
+  async function token() {
+    if (!session) throw new Error('未登入')
+    if (Date.now() > session.exp) {
+      try { store(await auth('token?grant_type=refresh_token', {refresh_token: session.refresh})) }
+      catch { keep(null); throw new Error('登入已過期，請再登入') }
+    }
+    return session.access
+  }
+  async function claim() {
+    const response = await fetch(SUPABASE + '/rest/v1/rpc/gsv2_claim', {method: 'POST',
+      headers: {apikey: KEY, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json'}, body: '{}'})
+    if (await response.json().catch(() => false) !== true) { keep(null); throw new Error('呢個私人雲端屬於另一個帳戶') }
+  }
+  async function objectName(key) {
+    const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(key))
+    const hex = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('').slice(0, 24)
+    const dot = key.lastIndexOf('.')
+    return hex + (dot > key.lastIndexOf('/') ? key.slice(dot).toLowerCase() : '')
+  }
+  const normalise = path => { try { return decodeURIComponent(path) } catch { return path } }
+  const cacheRequest = name => new Request('https://openroad.cache/' + name)
+
+  async function fetchObject(name) {
+    const cache = 'caches' in window ? await caches.open(CACHE).catch(() => null) : null
+    const cached = cache && await cache.match(cacheRequest(name))
+    if (cached) return cached.blob()
+    const response = await fetch(SUPABASE + '/storage/v1/object/authenticated/' + BUCKET + '/' + PREFIX + name,
+      {headers: {apikey: KEY, Authorization: 'Bearer ' + await token()}})
+    if (!response.ok) throw new Error('雲端缺少原圖（' + response.status + '）')
+    const blob = await response.blob()
+    if (cache) cache.put(cacheRequest(name), new Response(blob)).catch(() => {})
+    return blob
+  }
+  function url(path) {
+    if (!enabled) return Promise.resolve(path)
+    const key = normalise(path)
+    if (!urls.has(key)) {
+      urls.set(key, objectName(key).then(fetchObject).then(blob => URL.createObjectURL(blob)))
+      urls.get(key).catch(() => urls.delete(key))
+    }
+    return urls.get(key)
+  }
+
+  // ---- 介面：登入、上傳原圖包 ----
+  let overlay = null
+  function show(html) {
+    if (!overlay) {
+      overlay = document.createElement('div')
+      overlay.className = 'cloud-gate'
+      document.body.append(overlay)
+    }
+    overlay.innerHTML = '<section class="cloud-card"><h2>巨商・萬里商途</h2>' + html + '</section>'
+    overlay.hidden = false
+    return overlay
+  }
+  const hide = () => { if (overlay) overlay.hidden = true }
+
+  async function cloudReady() {
+    const response = await fetch(SUPABASE + '/storage/v1/object/info/authenticated/' + BUCKET + '/' + PREFIX + 'manifest.json',
+      {headers: {apikey: KEY, Authorization: 'Bearer ' + await token()}})
+    return response.ok
+  }
+
+  function loginForm(note = '') {
+    return new Promise(resolve => {
+      const gate = show(`<p>原圖只放喺你自己嘅私人雲端。請用你嘅帳戶登入（同巨商 Survivors v2 用同一個）。</p>
+        <form class="cloud-form"><input name="email" type="email" placeholder="電郵" autocomplete="username" required>
+        <input name="password" type="password" placeholder="密碼" autocomplete="current-password" required minlength="6">
+        <div class="cloud-row"><button type="submit">登入</button><button type="button" data-act="signup">註冊</button></div></form>
+        <p class="cloud-note">${note}</p>`)
+      const form = gate.querySelector('form'), note_ = gate.querySelector('.cloud-note')
+      const submit = async signup => {
+        if (!form.reportValidity()) return
+        note_.textContent = '處理緊…'
+        try {
+          const body = {email: form.email.value.trim(), password: form.password.value}
+          const json = signup ? await auth('signup', body) : await auth('token?grant_type=password', body)
+          if (!json.access_token) { note_.textContent = '已寄出確認信，撳完連結再返嚟登入。'; return }
+          store(json)
+          await claim()
+          resolve()
+        } catch (error) { note_.textContent = error.message }
+      }
+      form.addEventListener('submit', event => { event.preventDefault(); submit(false) })
+      gate.querySelector('[data-act="signup"]').addEventListener('click', () => submit(true))
+    })
+  }
+
+  function uploadForm(note = '') {
+    return new Promise(resolve => {
+      const gate = show(`<p>雲端未有原圖。請喺<strong>電腦</strong>開呢個網址，揀遊戲資料夾入面嘅 <code>openroad-art.orpk</code> 上傳一次；之後手機登入就玩得。</p>
+        <label class="cloud-file">揀原圖包（.orpk）<input type="file" accept=".orpk"></label>
+        <progress max="1" value="0" hidden></progress><p class="cloud-note">${note}</p>
+        <div class="cloud-row"><button type="button" data-act="retry">再檢查雲端</button><button type="button" data-act="logout">登出</button></div>`)
+      const note_ = gate.querySelector('.cloud-note'), bar = gate.querySelector('progress')
+      gate.querySelector('[data-act="logout"]').addEventListener('click', () => { keep(null); location.reload() })
+      gate.querySelector('[data-act="retry"]').addEventListener('click', async () => {
+        note_.textContent = '檢查緊…'
+        if (await cloudReady().catch(() => false)) resolve(); else note_.textContent = '雲端仲未有原圖包。'
+      })
+      gate.querySelector('input[type=file]').addEventListener('change', async event => {
+        const file = event.target.files[0]
+        if (!file) return
+        try {
+          bar.hidden = false
+          await uploadPack(file, (done, total) => {
+            bar.value = done / total
+            note_.textContent = '上傳緊 ' + done + ' / ' + total + ' 個檔…'
+          })
+          note_.textContent = '上傳完成！'
+          resolve()
+        } catch (error) { note_.textContent = error.message }
+      })
+    })
+  }
+
+  async function uploadPack(file, progress) {
+    const head = new Uint8Array(await file.slice(0, 10).arrayBuffer())
+    if (String.fromCharCode(...head.slice(0, 6)) !== 'ORPK1\n') throw new Error('呢個唔係萬里商途原圖包（.orpk）')
+    const length = new DataView(head.buffer).getUint32(6, true)
+    const index = JSON.parse(new TextDecoder().decode(await file.slice(10, 10 + length).arrayBuffer()))
+    const base = 10 + length
+    const entries = Object.entries(index.files)
+    let done = 0
+    const send = async ([key, entry]) => {
+      const name = await objectName(key)
+      if (name !== entry.name) throw new Error('原圖包索引唔對：' + key)
+      const body = file.slice(base + entry.o, base + entry.o + entry.n)
+      for (let attempt = 0; ; attempt++) {
+        const response = await fetch(SUPABASE + '/storage/v1/object/' + BUCKET + '/' + PREFIX + name, {method: 'POST',
+          headers: {apikey: KEY, Authorization: 'Bearer ' + await token(), 'x-upsert': 'true',
+            'Content-Type': 'application/octet-stream'}, body})
+        if (response.ok) break
+        if (attempt >= 2) throw new Error('上傳失敗（' + response.status + '）：' + key)
+      }
+      progress(++done, entries.length)
+    }
+    const queue = [...entries]
+    await Promise.all(Array.from({length: 4}, async () => { while (queue.length) await send(queue.shift()) }))
+    const manifest = new Blob([JSON.stringify({version: index.version, count: entries.length, uploaded: new Date().toISOString()})])
+    const response = await fetch(SUPABASE + '/storage/v1/object/' + BUCKET + '/' + PREFIX + 'manifest.json', {method: 'POST',
+      headers: {apikey: KEY, Authorization: 'Bearer ' + await token(), 'x-upsert': 'true', 'Content-Type': 'application/json'},
+      body: manifest})
+    if (!response.ok) throw new Error('上傳清單失敗（' + response.status + '）')
+  }
+
+  async function ready() {
+    if (!enabled) return
+    let note = ''
+    for (;;) {
+      if (!session) await loginForm(note)
+      try {
+        await token()
+        if (new URLSearchParams(location.search).has('upload') || !await cloudReady()) await uploadForm()
+        show('<p>載入原圖中…</p>')
+        return
+      } catch (error) { note = error.message; keep(null) }
+    }
+  }
+
+  window.CloudArt = {enabled, ready, url, hide, signOut: () => { keep(null); location.reload() },
+    get email() { return session?.email ?? null }}
+})()

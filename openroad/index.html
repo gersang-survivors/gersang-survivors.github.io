@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-HK" data-art-source="cloud">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17221b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>巨商・萬里商途</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="cloud-art.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="local-assets.js"></script>
+  <script defer src="monster-art.js"></script>
+  <script defer src="unit-portraits.js"></script>
+  <script defer src="progression-data.js"></script>
+  <script defer src="field-extras.js"></script>
+  <script defer src="progression.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div><h1>巨商<span>・</span>萬里商途</h1><p id="routeName">新手村 · 新手軍營</p></div>
+      <button id="soundToggle" class="sound-toggle" type="button" aria-label="聲音">♪</button><div class="player"><canvas id="portrait" width="48" height="48" aria-hidden="true"></canvas><div><strong>曹鐵西</strong><div><span id="silver" class="silver">銀兩 0</span> <span id="credit">信用 1</span></div></div></div>
+    </header>
+    <section class="playfield" aria-label="故事戰場">
+      <canvas id="field" width="1000" height="560" aria-label="戰場"></canvas>
+      <input id="promotionArtFile" type="file" accept=".json,application/json" hidden>
+      <div id="townSpots" class="town-spots" aria-label="城鎮設施" hidden></div>
+      <div id="townHint" class="town-hint" hidden>拖住行路，或撳 NPC 名牌</div>
+      <div id="hud" class="hud" hidden>
+        <div><label for="health">體力</label><progress id="health" max="100" value="100"></progress></div>
+        <div><label id="level" for="experience">Lv. 1</label><progress id="experience" max="1" value="0"></progress></div>
+        <time id="clock">0:00</time>
+        <button id="pause" type="button">暫停</button>
+      </div>
+      <p id="hint" class="hint" hidden></p>
+      <p id="battleToast" class="battle-toast" role="status" hidden></p>
+      <ul id="lootToast" class="loot-toast" aria-label="拾取道具" aria-live="polite" hidden></ul>
+      <nav id="fieldSquad" class="field-squad" aria-label="出戰傭兵同局內轉職" hidden></nav>
+      <div id="joystick" class="joystick" hidden aria-hidden="true"><span></span></div>
+      <div id="scrim" class="scrim">
+        <section class="sheet" aria-labelledby="panelTitle">
+          <canvas id="speakerPortrait" width="80" height="80" aria-hidden="true" hidden></canvas>
+          <h2 id="panelTitle">故事任務</h2>
+          <p id="panelText">載入本機原圖中…</p>
+          <div id="actions" class="actions"></div>
+        </section>
+      </div>
+      <nav id="dock" class="dock" aria-label="營地" hidden>
+        <button id="squadTab" type="button">傭兵</button>
+        <button id="bagTab" type="button">背包</button>
+      </nav>
+    </section>
+  </main>
+</body>
+</html>
