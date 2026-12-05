@@ -184,6 +184,12 @@ const purgatory = {
 }
 const spearSpin = growth.spearSpin
 const thunderArrow = growth.thunderArrow
+// Cast distance is converted at 16 world pixels per client unit. AoE radii use the existing 32-pixel scale.
+const skillTiming = order => {
+  const spec = growth.skillTimings[order]
+  return {radius: spec.radius * 32, duration: spec.durationMs / 1000, interval: spec.intervalMs / 1000}
+}
+const repeatedPulses = (center, duration, interval) => Array(Math.ceil(duration / interval)).fill(center)
 const jumongBowGrip = [[-6, -45], [-15, -50], [-9, -48], [-3, -52], [5, -47]]
 const troopAbilities = {
   ORDER_GROUNDEXP: {name: '煉獄術', detail: '喺目標位置留下 ' + purgatory.duration + ' 秒火場，每 ' + purgatory.interval + ' 秒造成傷害',
@@ -232,7 +238,12 @@ const passiveSkills = {
 
 function abilitiesFor(id) {
   return growth.units[id].skills.filter(order => troopAbilities[order])
-    .map(order => ({...troopAbilities[order], order}))
+    .map(order => {
+      const ability = troopAbilities[order]
+      const range = growth.skillRanges[order]
+      // Self skills need a proximity trigger for automatic casting even if the original range is zero.
+      return {...ability, range: range > 0 ? range * 16 : ability.range, order}
+    })
     .sort((a, b) => Number(Boolean(b.heal || b.airOnly)) - Number(Boolean(a.heal || a.airOnly)))
 }
 
@@ -1831,28 +1842,35 @@ function launchArc(sprite, origin, target, damage, label, delay = 0) {
 function castElementalSkill(unit, ability, center, power) {
   const label = ability.name
   switch (ability.order) {
-    case 'ORDER_FIRE_ROUND_DANCE':
-      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'dragonDance', start: run.time, duration: 5})
-      run.troopEffects.push({kind: 'dragonDance', anchor: unit, start: run.time, pulses: Array(17).fill(center),
-        next: 0, at: run.time, interval: .3, damage: power * .66, label})
+    case 'ORDER_FIRE_ROUND_DANCE': {
+      const {duration, interval} = skillTiming(ability.order)
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'dragonDance', start: run.time, duration})
+      run.troopEffects.push({kind: 'dragonDance', anchor: unit, start: run.time,
+        pulses: repeatedPulses(center, duration, interval),
+        next: 0, at: run.time, interval, damage: power * .66, label})
       return true
-    case 'ORDER_FURY_OF_VOLCANO':
+    }
+    case 'ORDER_FURY_OF_VOLCANO': {
+      const {radius, interval} = skillTiming(ability.order)
       run.skillBursts.push({...center, kind: 'volcano', start: run.time, duration: 3.594})
       run.skillBursts.push({...center, kind: 'volcanoDust', start: run.time + .18, duration: 3.45})
       run.troopEffects.push({kind: 'volcano', pulses: Array(4).fill(center), next: 0,
-        at: run.time + .52, interval: 1, radius: 116, damage: power * .73, label})
+        at: run.time + .52, interval, radius, damage: power * .73, label})
       return true
+    }
     case 'ORDER_MECHANIC_QUAKE_VEHICLE':
       for (let i = 0; i < 3; i++) {
         launchArc('quakeShell', {x: unit.x, y: unit.y - 26},
           {x: center.x + (i - 1) * 29, y: center.y}, power * .7, label, i * .17)
       }
       return true
-    case 'ORDER_LIGHTNING_FIELD':
-      run.skillBursts.push({...center, kind: 'susanField', start: run.time, duration: 4.2})
-      run.troopEffects.push({kind: 'susanField', pulses: Array(9).fill(center), next: 0,
-        at: run.time + .09, interval: .5, radius: 128, damage: power * .56, label})
+    case 'ORDER_LIGHTNING_FIELD': {
+      const {radius, duration, interval} = skillTiming(ability.order)
+      run.skillBursts.push({...center, kind: 'susanField', start: run.time, duration})
+      run.troopEffects.push({kind: 'susanField', pulses: repeatedPulses(center, duration, interval), next: 0,
+        at: run.time + .09, interval, radius, damage: power * .56, label})
       return true
+    }
     case 'ORDER_AROUSAL_SUSAN_LIGHTNING':
       run.troopEffects.push({kind: 'susanStrike', pulses: [center, center], next: 0,
         at: run.time + .25, interval: .5, radius: 150, damage: power * 1.35, label})
@@ -1868,13 +1886,14 @@ function castElementalSkill(unit, ability, center, power) {
       return true
     }
     case 'ORDER_AIR_BULLET': {
-      const pulses = Array.from({length: 4}, (_, i) => ({...center, variant: i}))
+      const {radius, duration, interval} = skillTiming(ability.order)
+      const pulses = repeatedPulses(center, duration, interval).map((point, i) => ({...point, variant: i}))
       for (const pulse of pulses) {
         run.skillBursts.push({...pulse, y: pulse.y - 52, kind: 'airMissile' + (pulse.variant + 1),
-          start: run.time + pulse.variant * .5, duration: 1.294})
+          start: run.time + pulse.variant * interval, duration: 1.294})
       }
       run.troopEffects.push({kind: 'airBullet', pulses, next: 0, at: run.time + .32,
-        interval: .5, radius: 76, damage: power * .78, label})
+        interval, radius, damage: power * .78, label})
       return true
     }
     case 'ORDER_ONSLAUGHT_FIREBALL':
@@ -1908,7 +1927,9 @@ function castElementalSkill(unit, ability, center, power) {
 
 function castTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (target.hp <= 0 || ability.heal || ability.extinguish) target = troopSkillTarget(unit, ability)
+  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ability.heal || ability.extinguish) {
+    target = troopSkillTarget(unit, ability)
+  }
   if (!target) return
   unit.skillReadyAt[ability.order] = run.time + ability.cooldown * (unit.skillRecovery ?? 1)
   const power = attackPower(unit) * (unit.skillPower ?? 1)
@@ -1941,10 +1962,9 @@ function castTroopSkill(unit, target, ability) {
     return
   }
   if (ability.order === 'ORDER_THORNPAIN') {
-    const duration = 7.1
-    const radius = 96
+    const {radius, duration, interval} = skillTiming(ability.order)
     run.skillBursts.push({...center, kind: 'thorn', radius, start: run.time, duration})
-    run.troopEffects.push({pulses: Array(Math.ceil(duration)).fill(center), next: 0, at: run.time, interval: 1,
+    run.troopEffects.push({pulses: repeatedPulses(center, duration, interval), next: 0, at: run.time, interval,
       radius, damage: .53 * power, kind: 'thorn'})
     return
   }

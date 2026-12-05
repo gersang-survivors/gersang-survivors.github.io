@@ -5,6 +5,7 @@
   const SUPABASE = 'https://zxvmuyrbfzwrpttqwbgu.supabase.co'
   const KEY = 'sb_publishable_kqlWdDv-pC36Jl5Le_Jh9g_VHTSbZwU'
   const BUCKET = 'gsv2-private', PREFIX = 'openroad/', SESSION = 'gsv2-cloud-session', CACHE = 'openroad-art-v1'
+  const requiredPackVersion = 2
   let session = null
   try { session = JSON.parse(localStorage.getItem(SESSION) || 'null') } catch {}
   const urls = new Map()
@@ -87,9 +88,11 @@
   const hide = () => { if (overlay) overlay.hidden = true }
 
   async function cloudReady() {
-    const response = await fetch(SUPABASE + '/storage/v1/object/info/authenticated/' + BUCKET + '/' + PREFIX + 'manifest.json',
-      {headers: {apikey: KEY, Authorization: 'Bearer ' + await token()}})
-    return response.ok
+    const response = await fetch(SUPABASE + '/storage/v1/object/authenticated/' + BUCKET + '/' + PREFIX + 'manifest.json',
+      {cache: 'no-store', headers: {apikey: KEY, Authorization: 'Bearer ' + await token()}})
+    if (!response.ok) return false
+    const manifest = await response.json().catch(() => null)
+    return (manifest?.version ?? 0) >= requiredPackVersion
   }
 
   function loginForm(note = '') {
@@ -119,7 +122,7 @@
 
   function uploadForm(note = '') {
     return new Promise(resolve => {
-      const gate = show(`<p>雲端未有原圖。請喺<strong>電腦</strong>開呢個網址，揀遊戲資料夾入面嘅 <code>openroad-art.orpk</code> 上傳一次；之後手機登入就玩得。</p>
+      const gate = show(`<p>請喺<strong>電腦</strong>揀遊戲資料夾入面最新嘅 <code>openroad-art.orpk</code> 上傳；完成後手機可以重新入遊戲。</p>
         <label class="cloud-file">揀原圖包（.orpk）<input type="file" accept=".orpk"></label>
         <progress max="1" value="0" hidden></progress><p class="cloud-note">${note}</p>
         <div class="cloud-row"><button type="button" data-act="retry">再檢查雲端</button><button type="button" data-act="logout">登出</button></div>`)
@@ -127,7 +130,7 @@
       gate.querySelector('[data-act="logout"]').addEventListener('click', () => { keep(null); location.reload() })
       gate.querySelector('[data-act="retry"]').addEventListener('click', async () => {
         note_.textContent = '檢查緊…'
-        if (await cloudReady().catch(() => false)) resolve(); else note_.textContent = '雲端仲未有原圖包。'
+        if (await cloudReady().catch(() => false)) resolve(); else note_.textContent = '雲端仲未有最新原圖包。'
       })
       gate.querySelector('input[type=file]').addEventListener('change', async event => {
         const file = event.target.files[0]
@@ -150,6 +153,7 @@
     if (String.fromCharCode(...head.slice(0, 6)) !== 'ORPK1\n') throw new Error('呢個唔係萬里商途原圖包（.orpk）')
     const length = new DataView(head.buffer).getUint32(6, true)
     const index = JSON.parse(new TextDecoder().decode(await file.slice(10, 10 + length).arrayBuffer()))
+    if (index.version !== requiredPackVersion) throw new Error('揀返最新嘅原圖包再上傳。')
     const base = 10 + length
     const entries = Object.entries(index.files)
     let done = 0
