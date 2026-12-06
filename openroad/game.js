@@ -242,6 +242,21 @@ const troopAbilities = {
   ORDER_GRIDING_WIND: {name: '風碎', detail: '大量風劍喺固定範圍旋轉 2 秒，每 0.5 秒打擊，可重疊', range: 288, cooldown: 5.2},
   ORDER_HONG_CYCLONE: {name: '召喚龍捲風', detail: '召出龍捲風持續 4 秒，攻擊地面同空中嘅怪並減速 30%', range: 384, cooldown: 9},
   ORDER_MANSEONYA_DRAGON_RAGE: {name: '龍之憤怒', detail: '神龍追住體力最高嘅敵人持續打擊 3 秒，有 20% 機會擊暈普通怪', range: 320, cooldown: 9.5},
+  ORDER_SPECIAL_TORNADO2: {name: '陣風', detail: '帶閃電嘅小風暴，中心威力最強', range: 256, cooldown: 4.2},
+  ORDER_SPECIAL_AROUSAL_KURA_SPECIAL_TORNADO2: {name: '陣風', detail: '大陣風飛向敵人，1 秒後散出最多 6 個小陣風持續打擊，可連續施放', range: 288, cooldown: 5.6},
+  ORDER_AROUSAL_BLUEDRAGON_CUT: {name: '黑龍出仕', detail: '黑龍由空中撲落噴出氣息，1.5 秒內打 3 次，有機會擊暈普通怪；唔打空中', range: 224, cooldown: 5.8},
+  ORDER_EAGLE_ANGER: {name: '地天雷', detail: '吸收全隊法力，喺目標砸落巨大雷彈；隊伍越多人越痛', range: 256, cooldown: 12},
+  ORDER_AROUSAL_OHENGI_EAGLE_ANGER: {name: '飛暴雷', detail: '地天雷強化版：法陣展開後連續爆炸 3 次，釋放快好多', range: 320, cooldown: 8},
+  ORDER_FIREATTACK: {name: '封鎖彈', detail: '炮彈落地爆炸，中心傷害最強', range: 224, cooldown: 4.6},
+  ORDER_SNAKE_TRAP: {name: '招喚蛇群', detail: '蛇群喺目標一帶亂竄 4.1 秒，每 0.4 秒咬一次', range: 240, cooldown: 9},
+  ORDER_GUJIMODARKFIRE: {name: '暗黑暴風', detail: '黑暗火焰漩渦維持 2.5 秒，每 0.5 秒打擊', range: 240, cooldown: 7.2},
+  ORDER_BULLS_RUSH: {name: '公牛突進', detail: '一群火牛向前衝刺，1.4 秒內打 2 次，可連續施放', range: 304, cooldown: 5.4},
+  ORDER_POISONING_HEAVENS: {name: '天地毒殺', detail: '寒氣同毒霧一齊爆開，有機會冰凍普通怪', range: 224, cooldown: 6.4},
+  ORDER_BOMB_OF_HEAVEN: {name: '升天炮', detail: '巨炮落地升起蘑菇雲，大範圍爆炸', range: 240, cooldown: 8},
+  ORDER_DARKFIRE: {name: '暗黑火焰風暴', detail: '黑焰由中間向周圍擴散，可疊加', range: 224, cooldown: 4.4},
+  ORDER_LONG_SPEAR: {name: '呼喚長槍', detail: '3×3 長槍群由天掉落，地面震動', range: 240, cooldown: 6.8},
+  ORDER_HANUMAN_TORNADO: {name: '旋風', detail: '身邊旋風圍繞 6 秒，打擊接近嘅地面敵人', range: 96, cooldown: 9},
+  ORDER_AWAKENING_TORNADO: {name: '鋼鐵颶風', detail: '身邊鋼鐵颶風 6 秒，打擊並減慢周圍敵人 30%', range: 96, cooldown: 9},
   ORDER_DOUBLE_SWORD: {name: '雙劍亂舞', detail: '身邊光劍旋轉 20 秒，持續打擊附近敵人，可重疊', range: 96, cooldown: 14},
   ORDER_TORNADO: {name: '風刃術', detail: '風刃沿敵人方向推進，掠過嘅怪物會受到打擊', range: 224, cooldown: 7.4},
   ORDER_ICE_BARRIER: {name: '冰釋術', detail: '向目標方向築起一條冰牆，阻擋敵人 15 秒，築起時打擊接觸嘅敵人', range: 320, cooldown: 8.4},
@@ -283,6 +298,7 @@ const troopAbilities = {
 }
 const passiveSkills = {
   ATTACKATB_STAB: '刺擊術 · 每次普攻都會向目標發出遠程刺擊',
+  ATTACKATB_FLAME_STING: '火焰刺擊術 · 每次普攻都射出火焰刺擊，命中後火焰濺射周圍',
   ATTACKATB_JUSTICEK: '麻痺術 · 普攻發出法彈，命中後令目標短暫停頓',
   ORDER_ATTACKPOWER_UP: '指揮 · 自身 Lv. 100 後提高附近隊友攻擊',
   ORDER_PHYSICALRESIST_UP: '忍耐 · 自身 Lv. 100 後提高附近隊友物理防禦',
@@ -2089,7 +2105,10 @@ const skillOverlap = {
   ORDER_SHUKRA_SHELLING: 4, ORDER_SAWTOOTH: 4, ORDER_TAEGEUKMUN: 3, ORDER_BUCKSHOT_BULLETS: 5,
   ORDER_ANIMAL_RUSH: 4, ORDER_THROW_SWORD: 10, ORDER_FROZEN_ORB: 7,
   ORDER_SNAKE_BARRIER: 10, ORDER_MAJO_PALGWAJIN: 3, ORDER_BOKUTEN_SWORD: 3, ORDER_THUNDER_EXPLOSION: 3,
-  ORDER_HIGH_TAEGEUK: 4, ORDER_GRIDING_WIND: 4, ORDER_HONG_CYCLONE: 8, ORDER_MANSEONYA_DRAGON_RAGE: 6
+  ORDER_HIGH_TAEGEUK: 4, ORDER_GRIDING_WIND: 4, ORDER_HONG_CYCLONE: 8, ORDER_MANSEONYA_DRAGON_RAGE: 6,
+  ORDER_SPECIAL_TORNADO2: 3, ORDER_SPECIAL_AROUSAL_KURA_SPECIAL_TORNADO2: 6, ORDER_AROUSAL_BLUEDRAGON_CUT: 3,
+  ORDER_AROUSAL_OHENGI_EAGLE_ANGER: 3, ORDER_SNAKE_TRAP: 10, ORDER_GUJIMODARKFIRE: 5, ORDER_BULLS_RUSH: 2,
+  ORDER_LONG_SPEAR: 3, ORDER_HANUMAN_TORNADO: 12, ORDER_AWAKENING_TORNADO: 12
 }
 
 function battleSkillDamage(unit, order, extra = {}, phase = 'damage') {
@@ -2415,11 +2434,10 @@ function castTroopSkill(unit, target, ability) {
   }
   if (ability.order === 'ORDER_LIGHTNING') {
     // 原作雷電：light.AGF 一條雷由天劈落地面，落點爆出 lightexp 地面雷閃，被劈中嘅敵人身上再閃雷花
-    run.skillBursts.push({...center, kind: 'lightningStrike', start: run.time, duration: 1.006})
-    run.skillBursts.push({...center, kind: 'lightningSpark', start: run.time + .2, duration: .72,
-      variant: Math.floor(Math.random() * 3)})
-    // 原作：20 級前 2×2 範圍、20 級後 3×3 範圍；落雷時畫面閃爍
-    const radius = (unit.rosterLevel ?? 1) >= 20 ? 72 : 48
+    // 原作：20 級前 2×2、20 級後 3×3 格；每格都有雷劈落同 lightexp 地面雷，砌成一個方形雷區；落雷時畫面閃爍
+    const size = (unit.rosterLevel ?? 1) >= 20 ? 3 : 2
+    lightningGrid(center, size, 0, true)
+    const radius = size === 3 ? 72 : 48
     run.flashAt = run.time + .2
     run.troopEffects.push({pulses: [center], next: 0, at: run.time + .2, interval: 0,
       radius, damage: power, damageKind, kind: 'lightningStrike', label: ability.name})
@@ -2464,6 +2482,7 @@ function castTroopSkill(unit, target, ability) {
   }
   if (castBatchTwo(unit, ability, target, center, power, damageKind)) return
   if (castBatchThree(unit, ability, target, center, power, damageKind)) return
+  if (castBatchFour(unit, ability, target, center, power, damageKind)) return
   if (ability.order === 'ORDER_MAGIC5J') {
     // 滿月舞：斧頭直線飛出（magic5j.spr 旋轉），沿途每隻敵人只中一次
     const dx = target.x - unit.x, dy = target.y - unit.y, length = Math.hypot(dx, dy) || 1
@@ -2527,6 +2546,23 @@ function landThunderArrow(shot) {
 }
 
 // 原作 9 方向特效（0 = 向下，8 = 向上，右邊用左邊鏡像）
+// 原作雷擊術嘅地面方形雷：按斜角地圖格（64×32）排 n×n 格，每格一個 lightexp，可選每格再劈一條雷
+function lightningGrid(center, size, delay, withBolt) {
+  for (let i = 0; i < size; i++) {
+    for (let j = 0; j < size; j++) {
+      const point = {x: center.x + (i - j) * 32, y: center.y + (i + j - (size - 1)) * 16}
+      const lag = delay + Math.random() * .14
+      if (withBolt) run.skillBursts.push({...point, kind: 'lightningStrike', start: run.time + lag, duration: 1.006})
+      run.skillBursts.push({...point, kind: 'lightningSpark', start: run.time + lag + (withBolt ? .2 : 0), duration: .72,
+        variant: Math.floor(Math.random() * 3)})
+    }
+  }
+}
+
+// 火焰刺擊術：原作 lua_SPECIAL_FLAME_STING = 攻擊力×20，按魔法比率
+growth.damageFormulas.ORDER_FLAME_STING ??= {damage: ['*', 'AttackPower', 20], implemented: true, usesMagicRate: true}
+growth.skillDamageKinds.ORDER_FLAME_STING ??= 'magic'
+
 function nineDirection(dx, dy) {
   return {group: Math.round(Math.atan2(Math.abs(dx), dy) / (Math.PI / 8)), flip: dx > 0}
 }
@@ -2700,6 +2736,132 @@ function castBatchThree(unit, ability, target, center, power, damageKind) {
   return false
 }
 
+function castBatchFour(unit, ability, target, center, power, damageKind) {
+  const label = ability.name
+  const pulse = extra => run.troopEffects.push({next: 0, interval: 0, damage: power, damageKind, label, ...extra})
+  const scatter = (reach, squash = .7) => {
+    const angle = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * reach
+    return {x: center.x + Math.cos(angle) * r, y: center.y + Math.sin(angle) * r * squash}
+  }
+  switch (ability.order) {
+    case 'ORDER_SPECIAL_TORNADO2': {
+      run.skillBursts.push({...center, kind: 'keuraTornado', start: run.time, duration: 1.2})
+      pulse({pulses: repeatedPulses(center, 1.2, .4), at: run.time + .15, interval: .4, radius: 56, coreRadius: 22, kind: 'keuraTornado'})
+      return true
+    }
+    case 'ORDER_SPECIAL_AROUSAL_KURA_SPECIAL_TORNADO2': {
+      // 原作 SkillInfo：第一個陣風出咗之後等 1 秒，再喺 4 格內散出小陣風，最多 7 個
+      run.skillBursts.push({...center, kind: 'keuraTornado', start: run.time, duration: 2})
+      pulse({pulses: repeatedPulses(center, 2, .5), at: run.time + .15, interval: .5, radius: 64, coreRadius: 24, kind: 'keuraTornado'})
+      const smalls = Array.from({length: 6}, () => scatter(128))
+      smalls.forEach((point, i) => run.skillBursts.push({...point, kind: 'keuraSmall', start: run.time + 1 + i * .08, duration: 1.2}))
+      pulse({pulses: smalls, at: run.time + 1.1, interval: .08, radius: 40, kind: 'keuraSmall'})
+      return true
+    }
+    case 'ORDER_AROUSAL_BLUEDRAGON_CUT': {
+      // 原作 SkillInfo：1.5 秒、每 0.5 秒、範圍 4；四個方向嘅黑龍圖
+      const {group, flip} = nineDirection(center.x - unit.x, center.y - unit.y)
+      run.skillBursts.push({...center, kind: 'fierceDragon' + Math.min(3, Math.floor(group / 2)), flip, start: run.time, duration: .9})
+      run.skillBursts.push({...center, kind: 'fierceLand', start: run.time + .45, duration: 1.2})
+      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .5, interval: .5, radius: 128,
+        stunPercent: 30, stunDuration: 1.5, kind: 'fierceDragon'})
+      return true
+    }
+    case 'ORDER_EAGLE_ANGER':
+    case 'ORDER_AROUSAL_OHENGI_EAGLE_ANGER': {
+      // 原作吸全隊法力；遊戲冇法力，當每個隊友交 50 點（原作 SkillInfo 嘅吸收量）
+      const snatched = 50 * run.allies.filter(ally => ally.hp > 0).length
+      const amount = battleSkillDamage(unit, ability.order, {siSnatchedMP: snatched})
+      if (ability.order === 'ORDER_EAGLE_ANGER') {
+        run.skillBursts.push({...center, kind: 'eagleAnger', start: run.time, duration: .9})
+        pulse({pulses: [center], at: run.time + .35, radius: 128, damage: amount, kind: 'eagleAnger'})
+        run.shake = {at: run.time + .35, until: run.time + .8, power: 6}
+      } else {
+        // 原作 SkillInfo：範圍 6、持續 1.5 秒、分 3 下
+        run.skillBursts.push({...center, kind: 'ohengiCircle', start: run.time, duration: 1.9})
+        for (let i = 0; i < 3; i++) run.skillBursts.push({...center, kind: 'ohengiBlast', start: run.time + .3 + i * .5, duration: .7})
+        pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .45, interval: .5, radius: 192, damage: amount, kind: 'ohengiBlast'})
+      }
+      return true
+    }
+    case 'ORDER_FIREATTACK': {
+      launchArc('quakeShell', {x: unit.x, y: unit.y - 26}, center, 0, label, damageKind)
+      run.shots.at(-1).visualOnly = true
+      const travel = clamp(.26 + distance(unit, center) / 460, .35, .95)
+      run.skillBursts.push({...center, kind: 'fireAttack', start: run.time + travel, duration: .9})
+      pulse({pulses: [center], at: run.time + travel, radius: 64, coreRadius: 24, kind: 'fireAttackBlast'})
+      return true
+    }
+    case 'ORDER_SNAKE_TRAP': {
+      // 原作 SkillInfo：範圍 4、4.1 秒、每 0.4 秒；紅雷隨機落
+      run.skillBursts.push({...center, kind: 'snakeTrap', start: run.time, duration: 4.1})
+      pulse({pulses: repeatedPulses(center, 4.1, .4), at: run.time + .3, interval: .4, radius: 128, kind: 'snakeTrap', scatter: 110})
+      return true
+    }
+    case 'ORDER_GUJIMODARKFIRE': {
+      run.skillBursts.push({...center, kind: 'gujimoFire', start: run.time, duration: 2.5})
+      pulse({pulses: repeatedPulses(center, 2.5, .5), at: run.time + .2, interval: .5, radius: 128, kind: 'gujimoFire'})
+      return true
+    }
+    case 'ORDER_BULLS_RUSH': {
+      // 原作 SkillInfo：範圍 5、每 0.7 秒、維持 1.4 秒；五個方向嘅火牛圖
+      const {group, flip} = nineDirection(center.x - unit.x, center.y - unit.y)
+      const dx = center.x - unit.x, dy = center.y - unit.y, length = Math.hypot(dx, dy) || 1
+      for (let i = -1; i <= 1; i++) {
+        run.skillBursts.push({x: center.x - dy / length * i * 48, y: center.y + dx / length * i * 34,
+          kind: 'bullRush' + Math.round(group / 2), flip, start: run.time + Math.abs(i) * .12, duration: 1.4})
+      }
+      pulse({pulses: repeatedPulses(center, 1.4, .7), at: run.time + .3, interval: .7, radius: 160, kind: 'bullRush'})
+      return true
+    }
+    case 'ORDER_POISONING_HEAVENS': {
+      // 原作 SkillInfo：範圍 5，一次過；寒氣同毒霧
+      for (let i = 0; i < 9; i++) {
+        run.skillBursts.push({...scatter(120), kind: i % 2 ? 'fogPoison' : 'fogIce', start: run.time + i * .05, duration: .9})
+      }
+      pulse({pulses: [center], at: run.time + .2, radius: 160, freezePercent: 15, freezeDuration: 2, kind: 'poisonHeaven'})
+      return true
+    }
+    case 'ORDER_BOMB_OF_HEAVEN': {
+      launchArc('catapultStone', {x: unit.x, y: unit.y - 26}, center, 0, label, damageKind)
+      run.shots.at(-1).visualOnly = true
+      const travel = clamp(.26 + distance(unit, center) / 460, .35, .95)
+      run.skillBursts.push({...center, kind: 'mushroomCloud', start: run.time + travel, duration: 1.2})
+      for (let i = 0; i < 6; i++) run.skillBursts.push({...scatter(110), kind: 'bombSmoke', variant: i % 3, start: run.time + travel + .1 + i * .06, duration: .6})
+      pulse({pulses: [center], at: run.time + travel, radius: 160, kind: 'bombHeaven'})
+      run.shake = {at: run.time + travel, until: run.time + travel + .5, power: 5}
+      return true
+    }
+    case 'ORDER_DARKFIRE': {
+      run.skillBursts.push({...center, kind: 'darkFireStorm', start: run.time, duration: .9})
+      pulse({pulses: [center], at: run.time + .3, radius: 64, kind: 'darkFireStorm'})
+      return true
+    }
+    case 'ORDER_LONG_SPEAR': {
+      // 3×3 長槍群：每支落點獨立判定，地圖震動
+      const points = [-1, 0, 1].flatMap(gx => [-1, 0, 1].map(gy => ({x: center.x + gx * 40, y: center.y + gy * 28})))
+        .sort(() => Math.random() - .5)
+      points.forEach((point, i) => {
+        run.skillBursts.push({...point, kind: 'longSpear', start: run.time + i * .07, duration: .5})
+        run.skillBursts.push({...point, kind: 'swordImpact', start: run.time + .4 + i * .07, duration: .9})
+      })
+      pulse({pulses: points, at: run.time + .4, interval: .07, radius: 34, kind: 'longSpear'})
+      run.shake = {at: run.time + .4, until: run.time + 1.1, power: 4}
+      return true
+    }
+    case 'ORDER_HANUMAN_TORNADO':
+    case 'ORDER_AWAKENING_TORNADO': {
+      // 原作 SkillInfo：以自己為中心範圍 3；鋼鐵颶風減移動 30%
+      const storm = ability.order === 'ORDER_AWAKENING_TORNADO'
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: storm ? 'hanumanStorm' : 'hanumanRing', start: run.time, duration: 6})
+      pulse({pulses: Array(12).fill(unit), attach: unit, at: run.time + .2, interval: .5, radius: 96,
+        slowPercent: storm ? 30 : 0, expires: run.time + 6.5, kind: 'hanuman'})
+      return true
+    }
+  }
+  return false
+}
+
 function tickTroopEffects() {
   for (const effect of run.troopEffects) {
     if (run.time < effect.at) continue
@@ -2731,6 +2893,12 @@ function tickTroopEffects() {
     if (effect.kind === 'susanStrike') {
       run.skillBursts.push({...center, kind: 'susanStrike', start: run.time, duration: 1.006})
       run.skillBursts.push({...center, kind: 'susanGround', start: run.time, duration: .65})
+      lightningGrid(center, 2, .12, false)
+    }
+    if (effect.kind === 'susanField') {
+      // 雷陣每次落雷都喺陣內打出一格方形地面雷
+      const angle = Math.random() * Math.PI * 2, reach = Math.random() * 120
+      lightningGrid({x: center.x + Math.cos(angle) * reach, y: center.y + Math.sin(angle) * reach * .55}, 3, 0, false)
     }
     if (effect.kind === 'fireSpear') {
       run.skillBursts.push({...center, kind: 'fireSpearImpact', start: run.time, duration: .79})
@@ -2752,6 +2920,11 @@ function tickTroopEffects() {
       start: run.time, duration: .934})
     if (effect.kind === 'needleRain') run.skillBursts.push({...center, kind: 'needleRain', start: run.time, duration: .79})
     if (effect.kind === 'stoneFall') run.skillBursts.push({...center, kind: 'stoneDust', start: run.time, duration: 1.5})
+    if (effect.kind === 'snakeTrap') {
+      const angle = Math.random() * Math.PI * 2, r = Math.random() * effect.scatter
+      run.skillBursts.push({x: center.x + Math.cos(angle) * r, y: center.y + Math.sin(angle) * r * .7,
+        kind: 'redBolt', start: run.time, duration: .6})
+    }
     if (effect.kind === 'shukraShell') run.skillBursts.push({...center, kind: 'fireAttack', start: run.time, duration: .9})
     if (effect.kind === 'taegeuk') run.skillBursts.push({...center, kind: 'taegeukBurst', start: run.time, duration: .5})
     if (effect.kind === 'throwSword' && effect.next % 3 === 0) run.skillBursts.push({...center, kind: 'throwSwordRing', start: run.time, duration: .5})
@@ -2868,6 +3041,7 @@ function flyArc(shot) {
   shot.x = origin.x + (target.x - origin.x) * progress
   shot.y = origin.y + (target.y - origin.y) * progress - 4 * height * progress * (1 - progress)
   if (progress < 1) return
+  if (shot.visualOnly) { shot.life = 0; return }
   const shell = shot.sprite === 'quakeShell'
   const radius = shell ? 47 : 39
   run.skillBursts.push({...target, kind: shell ? 'cannon' : 'volcanoHit', radius, start: run.time, duration: .575})
@@ -2909,9 +3083,12 @@ function tickAttack(unit, dt) {
         const dy = target.y - 24 - origin.y
         const angle = Math.atan2(dy, dx)
         const offset = Math.min(27, Math.hypot(dx, dy) / 2)
-        const damageValue = battleSkillDamage(unit, 'ORDER_MAGIC8K')
-        run.shots.push({sprite: 'stabFlight', x: origin.x + Math.cos(angle) * offset, y: origin.y + Math.sin(angle) * offset,
-          target, angle, damage: damageValue, damageKind: growth.skillDamageKinds.ORDER_MAGIC8K, life: .65})
+        // 金庾信原作係 ATB11_FLAME_STING（火焰刺擊術：攻擊力×20、魔法、有濺射），其他刺擊兵用刺擊術
+        const flame = growth.units[unit.battleId]?.skills.includes('ATTACKATB_FLAME_STING')
+        const order = flame ? 'ORDER_FLAME_STING' : 'ORDER_MAGIC8K'
+        run.shots.push({sprite: flame ? 'flameSting' : 'stabFlight', x: origin.x + Math.cos(angle) * offset,
+          y: origin.y + Math.sin(angle) * offset, target, angle, damage: battleSkillDamage(unit, order),
+          damageKind: growth.skillDamageKinds[order], life: .65})
       }
     } else if (swing.projectile) {
       launchRangedAttack(unit, swing)
@@ -3299,7 +3476,7 @@ function update(dt) {
     if (length > .01) shot.angle = Math.atan2(aim.y - shot.y, aim.x - shot.x)
     if (length < step) {
       const critical = shot.sprite === 'stone' && run.critChance > 0 && Math.random() < run.critChance
-      const stab = shot.sprite === 'stabFlight'
+      const stab = shot.sprite === 'stabFlight', flame = shot.sprite === 'flameSting'
       if (shot.sprite === 'thunderMissile' && !shot.basic) landThunderArrow(shot)
       else {
         const {impact, impactTime, impactFrames} = shot.basic ?? {}
@@ -3307,8 +3484,16 @@ function update(dt) {
           run.hits.push({x: aim.x, y: aim.y, sprite: impact, frames: impactFrames,
             time: impactTime, duration: impactTime, scale: 1})
         }
-        damage(shot.target, shot.damage, critical, stab ? '刺擊術' : '',
+        damage(shot.target, shot.damage, critical, stab ? '刺擊術' : flame ? '火焰刺擊術' : '',
           stab ? 'stabImpact' : impact === undefined ? 'hit' : null, shot.damageKind)
+        if (flame) {
+          run.skillBursts.push({x: aim.x, y: aim.y + 24, kind: 'fireSpearImpact', start: run.time, duration: .5, scale: .55})
+          for (const enemy of run.enemies) {
+            if (enemy !== shot.target && enemy.hp > 0 && !enemy.airHeight && distance(enemy, shot.target) < 48) {
+              damage(enemy, shot.damage * .5, false, '', 'hit', shot.damageKind)
+            }
+          }
+        }
       }
       if (shot.basic?.halt && shot.target.hp > 0 && !shot.target.boss) stopEnemy(shot.target, .45)
       if (shot.sprite === 'stone') {
@@ -3682,7 +3867,33 @@ function drawSkillBurst(burst) {
     windBreakMain: {scale: 1, loop: 1},
     windBreakSide: {scale: 1},
     hongCyclone: {scale: 1, loop: 1.2},
-    dragonRage: {scale: 1, loop: 1.5}
+    dragonRage: {scale: 1, loop: 1.5},
+    keuraTornado: {scale: 1, loop: .6},
+    keuraSmall: {scale: 1, loop: .6},
+    fierceDragon0: {scale: 1},
+    fierceDragon1: {scale: 1},
+    fierceDragon2: {scale: 1},
+    fierceDragon3: {scale: 1},
+    fierceLand: {scale: 1},
+    ohengiCircle: {scale: 1, loop: .9},
+    ohengiBlast: {scale: 1},
+    eagleAnger: {scale: 1},
+    snakeTrap: {scale: 1},
+    redBolt: {scale: 1},
+    gujimoFire: {scale: 1, loop: .9},
+    bullRush0: {scale: 1},
+    bullRush1: {scale: 1},
+    bullRush2: {scale: 1},
+    bullRush3: {scale: 1},
+    bullRush4: {scale: 1},
+    fogIce: {scale: 1},
+    fogPoison: {scale: 1},
+    bombSmoke: {scale: 1, frames: 16},
+    mushroomCloud: {scale: 1},
+    longSpear: {scale: 1},
+    hanumanRing: {scale: 1, loop: .45},
+    hanumanStorm: {scale: 1, loop: 1},
+    darkFireStorm: {scale: 1}
   }[burst.kind]
   if (effect) {
     const spriteKey = effect.sprite ?? burst.kind
@@ -3980,7 +4191,7 @@ function drawScene() {
       const count = garuda ? 16 : 12
       const animation = Math.floor((run.time - shot.born) * 18) % count
       frame(shot.sprite, Math.abs(direction) * count + animation, shot.x - camera.x,
-        shot.y - camera.y - 29, 1, garuda ? direction < 0 : direction > 0)
+        shot.y - camera.y - 29, 1, direction < 0)  // 原圖：第 0 組向上、第 4 組向右、第 8 組向下，向左用鏡像
       continue
     }
     if (shot.arc) {
@@ -3999,6 +4210,12 @@ function drawScene() {
       const count = nova ? 11 : 15
       const animation = Math.floor((nova ? run.time - shot.born : 1.2 - shot.life) * 32) % count
       frame(shot.sprite, group * count + animation, shot.x - camera.x, shot.y - camera.y, nova ? .64 : .76, direction < 0)
+      continue
+    }
+    if (shot.sprite === 'flameSting') {
+      // 原圖 16 個方向：0 向上，順時針每格 22.5°
+      const index = (Math.round((shot.angle + Math.PI / 2) / (Math.PI / 8)) % 16 + 16) % 16
+      frame('flameSting', index, shot.x - camera.x, shot.y - camera.y)
       continue
     }
     if (shot.sprite === 'stabFlight') {
