@@ -1,0 +1,35 @@
+# 萬里商途：Claude／Codex 開嘅手機版更新 PR 自動合併上線。
+# 只處理：同一個 repo 嘅 openroad- 開頭分支、只改 openroad/ 入面嘅程式（唔准有任何圖片、音效）。
+name: OpenRoad auto-merge
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+permissions:
+  contents: write
+  pull-requests: write
+  pages: write
+jobs:
+  merge:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'openroad-') &&
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check changed files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          files=$(gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --jq '.[].filename')
+          echo "$files"
+          bad=$(echo "$files" | grep -v '^openroad/' || true)
+          art=$(echo "$files" | grep -iE '\.(png|webp|jpe?g|gif|ogg|wav|mp3|orpk)$' || true)
+          if [ -n "$bad" ] || [ -n "$art" ]; then echo "只可以改 openroad/ 入面嘅程式，唔可以有原圖或音效：$bad $art"; exit 1; fi
+      - name: Merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr merge ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --merge
+      - name: Rebuild GitHub Pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
