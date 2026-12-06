@@ -214,7 +214,7 @@ const troopAbilities = {
   ORDER_EXTINGUISH: {name: '滅火術', detail: '自動撲熄附近嘅火場。可喺倭寇地區或山口驛站試用', range: 160, cooldown: 5.8, extinguish: true},
   ORDER_LIGHTNING_FIELD: {name: '雷激震', detail: '喺目標腳下形成雷區，維持 4.2 秒，每 0.5 秒打擊', range: 240, cooldown: 7.8},
   ORDER_AROUSAL_SUSAN_LIGHTNING: {name: '連雷擊', detail: '連續降下粗雷，地面分出餘電，令範圍內普通怪短暫停頓', range: 288, cooldown: 7.5},
-  ORDER_FIRE_ROUND_DANCE: {name: '強羌水越來', detail: '兩條火龍相對繞住戰車 5 秒，每條火龍各自判定命中', range: 145, cooldown: 7.4},
+  ORDER_FIRE_ROUND_DANCE: {name: '強羌水越來', detail: '遠距離喺目標腳下放出兩條火龍，繞住落點 5 秒，每 0.3 秒各自判定命中', range: 208, cooldown: 7.4},
   ORDER_FURY_OF_VOLCANO: {name: '激怒煙砲', detail: '地面湧出火山，每秒灼燒附近敵人，再向外拋出火山彈', range: 208, cooldown: 8.2},
   ORDER_MECHANIC_QUAKE_VEHICLE: {name: '連發射擊', detail: '自動連發炮彈，炮彈落地時打擊附近怪物', range: 288, cooldown: 5.6},
   ORDER_FIRE_SPEAR: {name: '火焰矛', detail: '數支火矛由上而下落到目標附近，各自造成打擊', range: 272, cooldown: 6.9},
@@ -225,8 +225,21 @@ const troopAbilities = {
     range: 288, cooldown: 6.8},
   ORDER_FIRERAIN_OF_GOD: {name: '天罰火勢', detail: '多支火箭依次落向目標周圍，逐個落點判定傷害', range: 240, cooldown: 6.7},
   ORDER_GARUDA: {name: '召喚不死鳥', detail: '召出不死鳥向前飛過敵陣，沿途打擊怪物', range: 260, cooldown: 8.1},
-  ORDER_NOVA: {name: '狂雷', detail: '雷擊落地，再向四面八方放出地面電流，每條電各自命中', range: 208, cooldown: 7.4},
-  ORDER_MECHANIC_NOVA: {name: '強化狂雷', detail: '雷擊落地後連續三波發射地面電流，每條電各自命中', range: 320, cooldown: 8.5}
+  ORDER_MANY_ARROW: {name: '百萬視', detail: '向飛行敵人落下箭雨，傷害按敏捷、攻擊力同等級計算', range: 224, cooldown: 6.5, airOnly: true},
+  ORDER_IMAGINATION: {name: '忠臣的魂', detail: '召出忠臣之魂，吸取地面敵人法力並造成傷害', range: 224, cooldown: 8.6},
+  ORDER_AROUSAL_SIHO_LIGHTNING: {name: '雷電矢', detail: '瞄準飛行敵人降落雷矢，傷害按敏捷、攻擊力同等級計算', range: 288, cooldown: 6.6, airOnly: true},
+  ORDER_RECALL_AROUSAL_ARCHER: {name: '召喚弓手', detail: '召喚高級弓兵，達 Lv. 150 同時召喚高級弓騎兵', range: 320, cooldown: 9, anyTarget: true},
+  ORDER_SWORD_DANCE: {name: '劍輪', detail: '喺目標位置持續旋轉劍輪', range: 240, cooldown: 6.6},
+  ORDER_SNOWSTORM: {name: '暴風雪', detail: '持續打擊目標範圍，有機會凍結敵人', range: 288, cooldown: 7.7},
+  ORDER_SNOW_BLIZZARD: {name: '暴雪', detail: '持續打擊並減慢範圍內嘅敵人', range: 288, cooldown: 7.7},
+  ORDER_MECHANIC_ICE_POISON: {name: '冷氣毒殺', detail: '喺目標位置引爆寒冰同毒氣，有機會凍結敵人', range: 288, cooldown: 6.8},
+  ORDER_MAGICBOMB: {name: '魔力砲', detail: '喺目標位置爆炸，削減範圍內敵人嘅法力', range: 288, cooldown: 6.6},
+  ORDER_SNOWFLOWER: {name: '冰花', detail: '冰花持續打擊地面敵人，有機會凍結 3 秒', range: 352, cooldown: 7.8},
+  ORDER_BEASTRUSH: {name: '野獸奔騰', detail: '召出野獸衝入目標範圍，傷害受體質影響', range: 352, cooldown: 8.2},
+  ORDER_DRAWINGSWORD1: {name: '襲擊', detail: '向目標方向拔刀，範圍內連打三次', range: 336, cooldown: 7.6},
+  ORDER_LIGHTNING_STRIKE: {name: '飛擊震天雷', detail: '投下震天雷，落點連續爆炸三次', range: 368, cooldown: 10},
+  ORDER_NOVA: {name: '狂雷', detail: '雷擊落地後向四面八方放出地電，每條電獨立計傷害', range: 208, cooldown: 7.4},
+  ORDER_MECHANIC_NOVA: {name: '強化狂雷', detail: '連續三波地面電流，每條電獨立計傷害，可同時疊中同一隻怪', range: 320, cooldown: 8.5}
 }
 const passiveSkills = {
   ATTACKATB_STAB: '刺擊術 · 每次普攻都會向目標發出遠程刺擊',
@@ -316,7 +329,7 @@ function loadProfile() {
   const mall = {}
   for (const entry of mallCatalog) mall[entry.key] = Number.isSafeInteger(saved?.mall?.[entry.key]) && saved.mall[entry.key] > 0
     ? Math.min(entry.max ?? 999, saved.mall[entry.key]) : 0
-  return {...profile, ...progress, ...readEquipment(saved), ...readJourney(saved), mall}
+  return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall}
 }
 
 const profile = loadProfile()
@@ -339,14 +352,47 @@ const normalProjectiles = {
   fireDragon: {sprite: 'fireDragonMissile', frames: 9, directional: true, attack2: true,
     speed: 415, impact: 'fireDragonHit', impactTime: 2.731},
   phoenix: {sprite: 'phoenixFeather', directional: true},
-  jumong: {sprite: 'thunderMissile', frames: 15, directional: true, scale: .76, speed: 690, air: true},
+  jumong: {sprite: 'thunderMissile', frames: 15, directional: true, scale: 1, speed: 690, air: true},
   dart: {sprite: 'dart', frames: 4, speed: 720, impact: null},
   needle: {sprite: 'needle', directional: true, speed: 690, impact: null},
   cannonJ: {sprite: 'cannonJBullet', first: 1, frames: 29, speed: 690, impact: null}
 }
 
+const saveTimeKey = profileKey + ':at'
+let cloudPushTimer = null
+const localSaveTime = () => Number(localStorage.getItem(saveTimeKey)) || 0
+function pushCloudSave() {
+  clearTimeout(cloudPushTimer)
+  cloudPushTimer = null
+  if (!window.CloudArt?.enabled || !window.CloudArt.email) return
+  try { window.CloudArt.pushSave(JSON.parse(localStorage.getItem(profileKey)), localSaveTime()).catch(() => {}) } catch {}
+}
+async function syncCloudSave() {
+  if (!window.CloudArt?.enabled) return
+  try {
+    const remote = await window.CloudArt.pullSave()
+    const local = localSaveTime()
+    if (remote && remote.at > local && !sessionStorage.getItem('openroad-cloud-pulled')) {
+      localStorage.setItem(profileKey, JSON.stringify(remote.data))
+      localStorage.setItem(saveTimeKey, String(remote.at))
+      sessionStorage.setItem('openroad-cloud-pulled', '1')
+      location.reload()
+      return new Promise(() => {})
+    }
+    if (localStorage.getItem(profileKey) && (!remote || local > remote.at)) {
+      if (!local) localStorage.setItem(saveTimeKey, String(Date.now()))
+      pushCloudSave()
+    }
+  } catch {}
+}
+addEventListener('visibilitychange', () => { if (document.hidden && cloudPushTimer) pushCloudSave() })
+
 function save() {
-  try { localStorage.setItem(profileKey, JSON.stringify(profile)) } catch {}
+  try {
+    localStorage.setItem(profileKey, JSON.stringify(profile))
+    localStorage.setItem(saveTimeKey, String(Date.now()))
+  } catch {}
+  if (window.CloudArt?.enabled && !cloudPushTimer) cloudPushTimer = setTimeout(pushCloudSave, 4000)
   get('silver').textContent = '銀兩 ' + profile.silver
   get('credit').textContent = '信用 ' + creditLevel(profile)
 }
@@ -813,20 +859,37 @@ function trainingHall(city = currentHall) {
     profile.squad.length + '/' + squadLimitFor(profile), choices, 'squadTab')
 }
 
-function gearShop() {
-  mode = 'gear'
-  const loadout = Object.entries(gearSlots).map(([slot, label]) => label + ' · ' +
-    (gearStock.find(item => item.id === profile.equippedGear[slot])?.name ?? '空位'))
-  const choices = gearStock.map(item => {
-    const owned = profile.ownedGear.includes(item.id)
-    const equipped = profile.equippedGear[item.slot] === item.id
-    const action = equipped ? '卸下' : owned ? '裝備' : '買入並裝備'
-    return {label: item.name + ' · ' + action, item: growth.shopItems[item.id],
-      detail: item.summary + (owned ? '' : ' · ' + item.cost + ' 銀兩'),
-      disabled: !owned && profile.silver < item.cost, click: () => {
-        if (equipItem(profile, item.id)) { save(); gearShop() }
+function equipmentSummary(unitId) {
+  const loadout = equippedLoadout(profile, unitId)
+  const slots = unitId ? Object.keys(gearSlots) : ['hands', 'waist', 'feet']
+  return slots.map(slot => gearSlots[slot] + ' · ' + (growth.equipment[loadout?.[slot]]?.name ?? '空位')).join('\n')
+}
+
+function equipmentChoices(unitId, refresh, slot) {
+  const loadout = equippedLoadout(profile, unitId)
+  const stock = unitId ? gearStock.filter(item => item.slot === slot && gearFits(unitId, item) &&
+    (item.cost || spareGear(profile, item.id) > 0 || loadout?.[slot] === item.id))
+    .sort((a, b) => a.level - b.level) : heroGear
+  return stock.map(item => {
+    const spare = spareGear(profile, item.id)
+    const equipped = loadout?.[item.slot] === item.id
+    const requirement = unitId && item.level ? '需要 Lv. ' + item.level : ''
+    const locked = Boolean(unitId && unitLevel(profile, unitId) < item.level)
+    const summary = item.summary ?? Object.entries(item.stats).filter(([stat]) => attributeNames[stat])
+      .map(([stat, value]) => attributeNames[stat] + (value > 0 ? ' +' : ' ') + value).join(' · ')
+    const action = equipped ? '卸下' : spare ? '裝備' : '買入並裝備'
+    const availability = equipped ? '' : spare ? '可用 ' + spare + ' 件' : item.cost + ' 銀兩'
+    return {label: item.name + ' · ' + action, item: item.id,
+      detail: [requirement, summary, availability].filter(Boolean).join(' · '),
+      disabled: !equipped && (locked || !spare && profile.silver < item.cost), click: () => {
+        if (equipItem(profile, item.id, unitId)) { save(); refresh() }
       }}
   })
+}
+
+function gearShop() {
+  mode = 'gear'
+  const choices = equipmentChoices(null, gearShop)
   const supplies = [{quest: 50001, field: 'chicken', cost: 350}, {quest: 50005, field: 'bamboo', cost: 500}]
   if (profile.acceptedQuest === 50008) {
     const survey = profile.marketPriceChecked
@@ -853,7 +916,7 @@ function gearShop() {
   }
   choices.push({label: '返回村莊', click: enterTown})
   choices.unshift({label: '查看背包', click: lootLedger})
-  panel('商人・元泰', loadout.join('\n'), choices, 'gearTab', townStops[2].portrait)
+  panel('商人・元泰', equipmentSummary(), choices, 'gearTab', townStops[2].portrait)
 }
 
 function recruitHall(group, nation) {
@@ -898,8 +961,34 @@ function barracks() {
     rows.push({label: '匯入轉職原圖（選用）', detail: promotionImportStatus || '只儲存喺呢部裝置',
       click: () => get('promotionArtFile').click()})
   }
+  rows.push({label: '匯出存檔', detail: '複製存檔碼，搬去另一條連結或另一部機繼續玩', click: exportSave})
+  rows.push({label: '匯入存檔', detail: '貼上存檔碼，會取代呢部機而家嘅進度', click: importSave})
   rows.push({label: '返回村莊', click: enterTown})
   panel('訓練所 · 傭兵陣容', '出戰 ' + profile.squad.length + '/' + squadLimitFor(profile) + ' · 信用 ' + creditLevel(profile), rows, 'squadTab')
+}
+
+async function exportSave() {
+  save()
+  const code = 'ORSAVE1:' + btoa(unescape(encodeURIComponent(localStorage.getItem(profileKey) || '{}')))
+  let copied = false
+  try { await navigator.clipboard.writeText(code); copied = true } catch {}
+  if (!copied) window.prompt('長按全選再複製呢段存檔碼：', code)
+  else window.alert('存檔碼已複製。去新連結打開遊戲 → 訓練所 → 匯入存檔，貼上就得。')
+}
+
+async function importSave() {
+  const code = (window.prompt('貼上存檔碼（以 ORSAVE1: 開頭）：') || '').trim()
+  if (!code) return
+  try {
+    if (!code.startsWith('ORSAVE1:')) throw new Error('format')
+    const data = JSON.parse(decodeURIComponent(escape(atob(code.slice(8)))))
+    if (!data || typeof data !== 'object' || !data.roster) throw new Error('data')
+    if (!window.confirm('匯入之後，呢部機而家嘅進度會被取代。確定？')) return
+    localStorage.setItem(profileKey, JSON.stringify(data))
+    localStorage.setItem(saveTimeKey, String(Date.now()))
+    if (window.CloudArt?.enabled) await window.CloudArt.pushSave(data, Date.now()).catch(() => {})
+    location.reload()
+  } catch { window.alert('存檔碼唔啱，請重新複製一次。') }
 }
 
 function unitDetail(id) {
@@ -915,6 +1004,11 @@ function unitDetail(id) {
       unitDetail(id)
     }
   }]
+  choices.push({label: '傭兵裝備', click: () => troopEquipment(id)})
+  choices.push({label: '傭兵天賦', detail: '可用點數 ' + talentPoints(profile, id), click: () => troopTalentDesk(id)})
+  if (growth.nativeTraits[id]) choices.push({
+    label: '原作特性', detail: '可用點數 ' + nativeTraitPoints(profile, id), click: () => nativeTraitDesk(id)
+  })
   if (route) {
     const blocker = promotionBlock(profile, id)
     const requirement = [promotionLabels[route.kind], route.level && 'Lv. ' + route.level,
@@ -930,9 +1024,65 @@ function unitDetail(id) {
   }
   choices.push(...recipeUses(id))
   choices.push({label: '返回陣容', click: barracks})
-  const description = [...unitSkillDetails(id), ...(route?.items.length ? [materialText(route.items).join(' · ')] : [])]
+  const attributes = troopAttributes(growth.units[id], unitLevel(profile, id), 1, gearBonuses(profile, id))
+  const description = [Object.entries(attributes).map(([name, value]) => attributeNames[name] + ' ' + value).join(' · '),
+    '自動加點 · ' + attributeNames[formPrimaryAttributes.get(growth.units[id])],
+    ...unitSkillDetails(id), ...(route?.items.length ? [materialText(route.items).join(' · ')] : [])]
   panel(growth.units[id].name, '局外 Lv. ' + unitLevel(profile, id) + ' · 累積經驗 ' +
     profile.roster[id].toLocaleString('zh-HK') + (description.length ? '\n' + description.join('\n') : ''), choices, 'squadTab')
+}
+
+function troopTalentDesk(id) {
+  mode = 'roster'
+  const points = talentPoints(profile, id)
+  const choices = Object.entries(troopTalents).map(([key, talent]) => {
+    const rank = profile.talents[id]?.[key] ?? 0
+    return {label: talent.name + ' Lv. ' + rank + '/5', detail: talent.detail,
+      disabled: !points || rank >= 5, click: () => {
+        if (trainTalent(profile, id, key)) { save(); troopTalentDesk(id) }
+      }}
+  })
+  panel(growth.units[id].name + ' · 天賦', '可用 ' + points + ' 點 · 局外每升 10 級得 1 點',
+    [...choices, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
+}
+
+function nativeTraitDesk(id) {
+  mode = 'roster'
+  const points = nativeTraitPoints(profile, id)
+  const options = Object.entries(growth.nativeTraits[id]).map(([key, trait]) => {
+    const rank = profile.nativeRanks[id]?.[key] ?? 0
+    const live = activeNativeTraits.has(key)
+    const next = Object.values(trait.effects).map(values => values[Math.min(rank, values.length - 1)])
+    let stat = 0
+    const detail = trait.detail.replace(/%[gd](%%|%)?/g, (_, percent) => {
+      const value = next[stat++]
+      return value === undefined ? '' : value + (percent ? '%' : '')
+    })
+    return {label: trait.name + ' Lv. ' + rank + '/' + trait.maxRank,
+      detail: (live ? rank >= trait.maxRank ? '滿級 · ' : '下一級 · ' : '待接入戰鬥 · ') + detail,
+      disabled: !live || !points || rank >= trait.maxRank, click: () => {
+        if (trainNativeTrait(profile, id, key)) { save(); nativeTraitDesk(id) }
+      }}
+  })
+  panel(growth.units[id].name + ' · 原作特性', '可用 ' + points + ' 點 · 試玩版局外每逢 10 級得 1 點',
+    [...options, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
+}
+
+function troopEquipment(id, slot) {
+  mode = 'roster'
+  if (slot) {
+    const choices = equipmentChoices(id, () => troopEquipment(id, slot), slot)
+    panel(growth.units[id].name + ' · ' + gearSlots[slot], '銀兩 ' + profile.silver + (choices.length ? '' : '\n暫時未有合用裝備'),
+      [...choices, {label: '返回裝備欄', click: () => troopEquipment(id)}], 'squadTab')
+    return
+  }
+  const loadout = equippedLoadout(profile, id)
+  const slots = Object.entries(gearSlots).map(([key, label]) => ({
+    label, item: loadout?.[key], detail: growth.equipment[loadout?.[key]]?.name ?? '空位',
+    click: () => troopEquipment(id, key)
+  }))
+  panel(growth.units[id].name + ' · 裝備', '銀兩 ' + profile.silver,
+    [...slots, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
 }
 
 function fusionHall() {
@@ -1057,20 +1207,37 @@ function makeActor(sprite, x, y, props = {}) {
 
 function updateTroopStats(unit, upgrades = run.upgrades) {
   const form = growth.units[unit.battleId]
-  const levelBonus = 1 + Math.min(1.25, (unit.rosterLevel - 1) * .018)
+  const gear = gearBonuses(profile, unit.unitId ?? unit.battleId, unit.battleId)
+  const talents = profile.talents[unit.unitId ?? unit.battleId] ?? {}
+  unit.nativeTraits = unit.unitId && unit.unitId !== unit.battleId ? {} : nativeTraitEffects(profile, unit.battleId)
+  const attributes = troopAttributes(form, unit.rosterLevel, unit.battleLevel, gear)
+  const [strength, dexterity, vitality, intelligence] = ['strength', 'dexterity', 'vitality', 'intelligence']
+    .map((name, i) => attributes[name] - form.attributes[i])
+  unit.attributes = attributes
+  const effectiveLevel = Math.min(unit.rosterLevel + unit.battleLevel - 1, growth.levelBonuses.length)
+  unit.skillInputs = formDamageInputs(form, effectiveLevel, attributes, gear)
   const bowRank = form.attack === 'arrow' ? upgrades.bowcraft ?? 0 : 0
   const meleeRank = form.attack === 'melee' ? upgrades.vanguard ?? 0 : 0
   unit.sprite = form.sprite
   loadMercenaryArt(form.sprite)
   unit.attackType = form.attack
+  unit.damageKind = form.damageKind
   unit.reach = form.reach + bowRank * 22 + meleeRank * 13
   unit.scale = form.scale
-  unit.damage = Math.round(form.damage * levelBonus) + (unit.battleLevel - 1) * 2 +
-    (upgrades.command ?? 0) * 10 + bowRank * 12 + meleeRank * 15
+  unit.damage = Math.round(form.damage + (unit.rosterLevel - 1) * .4 + (unit.battleLevel - 1) * 1.4 +
+    strength * .4 + intelligence * .2 +
+    (upgrades.command ?? 0) * 10 + bowRank * 12 + meleeRank * 15 + gear.damage
+  )
   if ((profile.mall?.might ?? 0) > 0) unit.damage = Math.round(unit.damage * 1.25)
-  unit.attackRate = 1 + .15 * (upgrades.drill ?? 0)
+  unit.damage = Math.round(unit.damage * (1 + .05 * (talents.arms ?? 0)))
+  unit.skillInputs.AttackPower *= (1 + .05 * (talents.arms ?? 0)) * ((profile.mall?.might ?? 0) > 0 ? 1.25 : 1)
+  unit.attackRate = (1 + dexterity * .004) * (1 + .15 * (upgrades.drill ?? 0))
   unit.mobility = 1 + .18 * (upgrades.march ?? 0)
-  unit.skillRecovery = .86 ** (upgrades.channel ?? 0)
+  unit.gearSpeed = gear.speed
+  unit.gearGuard = 100 / (100 + (gear.armor ?? 0) * 2)
+  unit.equipmentPhysicalResist = clamp((gear.physical ?? 0) / 100, 0, .65)
+  unit.equipmentMagicResist = clamp((gear.magic ?? 0) / 100, 0, .65)
+  unit.skillRecovery = .86 ** (upgrades.channel ?? 0) * .95 ** (talents.focus ?? 0)
   unit.skillPower = 1 + .18 * (upgrades.ritual ?? 0)
   unit.abilities = abilitiesFor(unit.battleId)
   unit.ability = unit.abilities[0] ?? null
@@ -1079,7 +1246,8 @@ function updateTroopStats(unit, upgrades = run.upgrades) {
   unit.physicalGuard = unit.rosterLevel >= 100 && form.skills.includes('ORDER_PHYSICALRESIST_UP')
   unit.magicGuard = unit.rosterLevel >= 100 && form.skills.includes('ORDER_MAGICRESIST_UP')
   // 遊戲化：傭兵體力按局外/局內等級估算，近戰較耐打
-  const maxHp = Math.round(110 + unit.rosterLevel * 3 + (unit.battleLevel - 1) * 14 + (form.attack === 'melee' ? 70 : 0))
+  const maxHp = Math.round((113 + vitality * 4 + (unit.battleLevel - 1) * 10 +
+    (form.attack === 'melee' ? 70 : 0) + gear.health) * (1 + .08 * (talents.stamina ?? 0)))
   if (!unit.maxHp) unit.hp = maxHp
   else if (unit.hp > 0) unit.hp = Math.max(1, Math.round(unit.hp * maxHp / unit.maxHp))
   unit.maxHp = maxHp
@@ -1283,12 +1451,13 @@ function start() {
     sideHunt: profile.sideState === 'accepted',
     trainingOrder: freeField ? profile.trainingOrder : null,
     level: 1, xp: 0, nextLevel: 4, haste: 1, gather: 92,
-    speed: 181 + gear.speed, split: 0, splash: 76, critChance: 0, guard: gear.guard, pierce: 0,
+    speed: 181 + gear.speed, split: 0, splash: 76, critChance: 0, guard: 1, pierce: 0,
     upgrades: {}, lastOffers: [], deployedIds: [...deployed],
     buffs: Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
     marks: chapter.markers.map(([x, y]) => ({x, y, active: false})),
     player: makeActor('hero', ...chapter.spawn,
-      {hp: 100 + gear.health, maxHp: 100 + gear.health, damage: Math.round((46 + profile.mastery * 4 + gear.damage) * ((profile.mall?.might ?? 0) > 0 ? 1.25 : 1)), reach: 122}),
+      {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard,
+        damage: Math.round((46 + profile.mastery * 4 + gear.damage) * ((profile.mall?.might ?? 0) > 0 ? 1.25 : 1)), reach: 122}),
     allies: deployed.map((id, slot) => {
       const spec = growth.units[id]
       const [dx, dy] = offsets[slot]
@@ -1353,7 +1522,7 @@ function complete(won, withdrew = false) {
   const chapter = activeChapter()
   const loot = (won ? 32 + stageIndex * 13 : 0) + Math.floor(run.kills / 3)
   profile.silver += loot
-  const expBoost = run.buffs?.exp ? 1.5 : 1
+  const expBoost = run.buffs?.exp || run.buffs?.drop ? 1.5 : 1
   const combatExperience = Math.round(run.kills * 125 * expBoost)
   const heroLevel = grade(growth.experience, profile.heroExperience)
   const heroRank = Math.min(growth.experience.length, heroLevel + 4 + stageIndex * 2)
@@ -1467,7 +1636,8 @@ function upgradeValue(card) {
   const stats = {
     power: ['飛石傷害', player.damage], haste: ['攻速', Math.round(run.haste * 100) + '%'],
     magnet: ['拾取距離', run.gather], split: ['飛石目標', 1 + run.split], splash: ['濺射半徑', run.splash],
-    critical: ['暴擊率', Math.round(run.critChance * 100) + '%'], guard: ['承受傷害', Math.round(run.guard * 100) + '%'],
+    critical: ['暴擊率', Math.round(run.critChance * 100) + '%'],
+    guard: ['承受傷害', Math.round(run.guard * run.player.gearGuard * 100) + '%'],
     stride: ['移速', run.speed], pierce: ['額外穿透', run.pierce], command: ['全隊攻擊', run.allies.reduce((sum, a) => sum + a.damage, 0)],
     drill: ['傭兵普攻速度', 100 + rank * 15 + '%'], march: ['傭兵移速', 100 + rank * 18 + '%'],
     vanguard: ['近戰額外攻擊', rank * 15], bowcraft: ['弓兵額外射程', rank * 22],
@@ -1633,6 +1803,7 @@ function shift(unit, dx, dy, chapter, turn = true) {
 }
 
 function steer(unit, target, speed, dt, chapter) {
+  if (unit.slowedUntil > (run?.time ?? 0)) speed *= unit.slowFactor
   let x = target.x, y = target.y
   if (chapter.river && Math.sign(unit.x) !== Math.sign(x)) {
     const nearest = bridges.reduce((a, b) => Math.abs(unit.y - a) < Math.abs(unit.y - b) ? a : b)
@@ -1664,12 +1835,12 @@ function moveAlly(ally, player, chapter, dt) {
     enemy => canBasicAttack(ally, enemy) && distance(enemy, player) < patrolDistance - 10)
   if (threat) {
     ally.patrolGoal = null
-    steer(ally, threat, (ally.attackType === 'melee' ? 143 : 111) * mobility, dt, chapter)
+    steer(ally, threat, (ally.attackType === 'melee' ? 143 : 111) * mobility + (ally.gearSpeed ?? 0), dt, chapter)
     return
   }
   const goal = ally.patrolGoal
   if (goal && distance(goal, player) <= patrolDistance && distance(ally, goal) > 7) {
-    steer(ally, goal, 79 * mobility, dt, chapter)
+    steer(ally, goal, 79 * mobility + (ally.gearSpeed ?? 0), dt, chapter)
     return
   }
   ally.patrolGoal = null
@@ -1706,13 +1877,35 @@ function aimHeight(target) {
   return target.y - 24 - (target.airHeight ?? 0)
 }
 
+function chooseMonsterDrop(rates) {
+  if (!rates) return null
+  let roll = Math.floor(Math.random() * 100_000)
+  for (const [item, rate] of Object.entries(rates)) {
+    if (roll < rate) return Number(item)
+    roll -= rate
+  }
+  return null
+}
+
+function monsterDamageMultiplier(code, kind) {
+  const resistance = growth.monsterResists[code]?.[kind] ?? 0
+  // Normalize the original resistance curve against a zero-resistance target.
+  // Battle damage already uses a smaller scale than the original attack power.
+  return (215 - Math.min(260, resistance) * .8) / 215
+}
+
 function damage(target, amount, critical = false, label = '', effect = 'hit', damageKind = 'physical') {
   if (target.hp <= 0) return
   const weakness = target.rush?.phase === 'recovery' || target.sweep?.phase === 'recovery' ? 1.35 : 1
   const resistance = damageKind === 'magic' ? 'magicGuard' : 'physicalGuard'
-  const protects = !target.enemy && run.allies.some(ally => ally[resistance] && distance(ally, target) <= 160)
-  const dealt = Math.max(1, Math.round(amount * (critical ? 1.6 : 1) * weakness *
-    (target.enemy ? 1 : run.guard * (protects ? .82 : 1))))
+  const guards = target.enemy ? [] : run.allies.filter(ally => ally[resistance] && ally.hp > 0 && distance(ally, target) <= 160)
+  const trait = damageKind === 'magic' ? 'AT_JM_RESIST' : 'AT_ENCOURAGE'
+  const auraResist = Math.max(0, ...guards.map(ally => ally.nativeTraits?.[trait] ?? 0))
+  const gearResist = damageKind === 'magic' ? target.equipmentMagicResist : target.equipmentPhysicalResist
+  const multiplier = typeof critical === 'number' ? critical : critical ? 1.6 : 1
+  const dealt = Math.max(1, Math.round(amount * multiplier * weakness *
+    (target.enemy ? monsterDamageMultiplier(target.monsterCode, damageKind) : run.guard * (target.gearGuard ?? 1) * (1 - (gearResist ?? 0)) *
+      (guards.length ? .82 - auraResist / 100 : 1))))
   target.hp -= dealt
   if (!target.enemy) sound('bladeHit', .7)
   else if (target.hp <= 0) sound(['dieBandit', 'diePirate', 'dieTiger', 'dieDeer'][(target.monsterCode ?? 'x').charCodeAt(1) % 4], .5)
@@ -1734,11 +1927,10 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     const [frames, count, , milliseconds] = animation
     const length = milliseconds / 1000
     run.fallen.push({sprite: target.sprite, x: target.x, y: target.y, airHeight: target.airHeight,
-      scale: target.boss ? 1.4 : target.elite ? 1.2 : target.scale ?? 1,
+      scale: target.scale ?? 1,
       death: {first: frames[0], count, length, remaining: length + .3}})
-    const pool = target.monsterCode && growth.monsterDrops[target.monsterCode]
-    if (pool?.length && Math.random() < (target.elite ? .38 : .10) * (run.buffs?.drop ? 1.6 : 1)) {
-      const item = pool[Math.floor(Math.random() * pool.length)]
+    const item = chooseMonsterDrop(growth.dropRates[target.monsterCode])
+    if (item !== null) {
       profile.loot[item] = (profile.loot[item] ?? 0) + 1
       run.loot[item] = (run.loot[item] ?? 0) + 1
       run.lootVisuals.push({id: item, x: target.x, y: target.y, until: run.time + lootVisualLifetime})
@@ -1807,7 +1999,9 @@ function troopSkillTarget(unit, ability) {
     return friends.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] ?? null
   }
   if (ability.order !== 'ORDER_MAGIC4C') {
-    return closest(unit, run.enemies, ability.range, enemy => Boolean(enemy.airHeight) === Boolean(ability.airOnly))
+    return closest(unit, run.enemies, ability.range, enemy =>
+      (ability.anyTarget || Boolean(enemy.airHeight) === Boolean(ability.airOnly)) &&
+      (ability.order !== 'ORDER_IMAGINATION' || (enemy.mana ?? growth.monsterMana[enemy.monsterCode] ?? 0) > 0))
   }
   let target = null, farthest = 0
   for (const enemy of run.enemies) {
@@ -1819,7 +2013,56 @@ function troopSkillTarget(unit, ability) {
 }
 
 function attackPower(unit) {
-  return unit.damage * (!unit.enemy && run.allies.some(ally => ally !== unit && ally.inspires && distance(ally, unit) <= 160) ? 1.18 : 1)
+  const orders = inspiresNearby(unit)
+  const bonus = Math.max(0, ...orders.map(ally => ally.nativeTraits?.AT_RAGE ?? 0))
+  return unit.damage * (orders.length ? 1.18 : 1) + bonus / 5
+}
+
+function inspiresNearby(unit) {
+  return !unit.enemy && run ? run.allies.filter(ally => ally !== unit && ally.hp > 0 && ally.inspires &&
+    distance(ally, unit) <= 160) : []
+}
+
+function skillDamage(unit, order, extra = {}, phase = 'damage') {
+  const formula = growth.damageFormulas[order]
+  const expression = formula?.[phase]
+  const inputs = unit.skillInputs ?? {AttackPower: attackPower(unit), Level: unit.rosterLevel ?? 1,
+    Strength: 0, Dexterity: 0, Vital: 0, Intelligence: 0}
+  const command = unit.skillInputs ? Math.max(0, ...inspiresNearby(unit).map(ally => ally.nativeTraits?.AT_RAGE ?? 0)) : 0
+  const amount = expression ? formulaValue(expression, {...inputs, AttackPower: inputs.AttackPower + command, ...extra}) : attackPower(unit)
+  const accuracy = formula?.usesMagicRate ? (unit.magicApplyRate ?? 70) / 70 : 1
+  const trait = {ORDER_JUMONG_LIGHTSHOT: 'AT_JM_POWER', ORDER_SNOWFLOWER: 'AT_CS_POWER',
+    ORDER_BEASTRUSH: 'AT_DASH', ORDER_DRAWINGSWORD1: 'AT_AMBUSH_DAMAGE', ORDER_LIGHTNING_STRIKE: 'AT_BOMBSHELL_POWER_UP'}[order]
+  return Math.trunc(amount * accuracy * (unit.skillPower ?? 1) * (1 + (unit.nativeTraits?.[trait] ?? 0) / 100))
+}
+
+// Equivalent hits on one target, including overlaps where projectiles spread out.
+// A hit budget changes the damage scale and leaves each hit and collision intact.
+const skillOverlap = {
+  ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
+  ORDER_NOVA: 12, ORDER_MECHANIC_NOVA: 60, ORDER_FURY_OF_VOLCANO: 6,
+  VOLCANO_PROJECTILE: 6, ORDER_AROUSAL_SUSAN_LIGHTNING: 2,
+  ORDER_FIRE_SPEAR: 4, ORDER_MECHANIC_QUAKE_VEHICLE: 3,
+  ORDER_MECHANIC_ONSLAUGHT_FIREBALL: 3, ORDER_FIRERAIN_OF_GOD: 5,
+  ORDER_MAGIC2T: 5, ORDER_FLOWER_NEEDLE_RAIN: 4
+}
+
+function battleSkillDamage(unit, order, extra = {}, phase = 'damage') {
+  const raw = skillDamage(unit, order, extra, phase)
+  if (!growth.damageFormulas[order]?.damage || raw <= 0) return raw
+  const timing = growth.skillTimings[order]
+  const timedHits = timing?.durationMs && timing.intervalMs ? Math.ceil(timing.durationMs / timing.intervalMs) : 1
+  const spread = Math.sqrt(skillOverlap[order] ?? timedHits)
+  const rawPrimary = phase === 'damage' ? raw : skillDamage(unit, order, extra)
+  const converted = rawPrimary / (12 * spread)
+  const normal = Math.max(1, attackPower(unit))
+  const threshold = normal * (order === 'ORDER_MAGIC8K' ? 1.8 : 2.6) / spread
+  // A soft threshold compresses late-game extremes while still rewarding stronger builds.
+  const adjusted = converted <= threshold ? converted :
+    threshold * (1 + .35 * Math.log1p((converted - threshold) / threshold))
+  // All 60 rays can hit a target at the impact point. Use one fixed scale for every ray.
+  const skillScale = order === 'ORDER_MECHANIC_NOVA' ? .6 : 1
+  return adjusted * skillScale * (raw / Math.max(1, rawPrimary))
 }
 
 const dragonCycle = 1.438
@@ -1832,22 +2075,22 @@ function dragonFrames(elapsed) {
   return [front, (front + 10) % dragonHeadOffsets.length]
 }
 
-function launchArc(sprite, origin, target, damage, label, delay = 0) {
+function launchArc(sprite, origin, target, damage, label, damageKind, delay = 0) {
   const distanceToTarget = distance(origin, target)
   const travel = clamp(.26 + distanceToTarget / 460, .35, .95)
   run.shots.push({sprite, x: origin.x, y: origin.y, arc: {origin, target, start: run.time + delay, travel,
-    height: 70 + distanceToTarget * .16}, damage, label, life: 1})
+    height: 70 + distanceToTarget * .16}, damage, label, damageKind, life: 1})
 }
 
-function castElementalSkill(unit, ability, center, power) {
+function castElementalSkill(unit, ability, center, power, damageKind) {
   const label = ability.name
   switch (ability.order) {
     case 'ORDER_FIRE_ROUND_DANCE': {
       const {duration, interval} = skillTiming(ability.order)
-      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'dragonDance', start: run.time, duration})
-      run.troopEffects.push({kind: 'dragonDance', anchor: unit, start: run.time,
+      run.skillBursts.push({...center, kind: 'dragonDance', start: run.time, duration})
+      run.troopEffects.push({kind: 'dragonDance', start: run.time,
         pulses: repeatedPulses(center, duration, interval),
-        next: 0, at: run.time, interval, damage: power * .66, label})
+        next: 0, at: run.time, interval, damage: power, damageKind, label})
       return true
     }
     case 'ORDER_FURY_OF_VOLCANO': {
@@ -1855,25 +2098,25 @@ function castElementalSkill(unit, ability, center, power) {
       run.skillBursts.push({...center, kind: 'volcano', start: run.time, duration: 3.594})
       run.skillBursts.push({...center, kind: 'volcanoDust', start: run.time + .18, duration: 3.45})
       run.troopEffects.push({kind: 'volcano', pulses: Array(4).fill(center), next: 0,
-        at: run.time + .52, interval, radius, damage: power * .73, label})
+        at: run.time + .52, interval, radius, damage: power, damageKind, projectileDamage: battleSkillDamage(unit, 'VOLCANO_PROJECTILE'), label})
       return true
     }
     case 'ORDER_MECHANIC_QUAKE_VEHICLE':
       for (let i = 0; i < 3; i++) {
         launchArc('quakeShell', {x: unit.x, y: unit.y - 26},
-          {x: center.x + (i - 1) * 29, y: center.y}, power * .7, label, i * .17)
+          {x: center.x + (i - 1) * 29, y: center.y}, power, label, damageKind, i * .17)
       }
       return true
     case 'ORDER_LIGHTNING_FIELD': {
       const {radius, duration, interval} = skillTiming(ability.order)
       run.skillBursts.push({...center, kind: 'susanField', start: run.time, duration})
       run.troopEffects.push({kind: 'susanField', pulses: repeatedPulses(center, duration, interval), next: 0,
-        at: run.time + .09, interval, radius, damage: power * .56, label})
+        at: run.time + .09, interval, radius, damage: power, damageKind, label})
       return true
     }
     case 'ORDER_AROUSAL_SUSAN_LIGHTNING':
       run.troopEffects.push({kind: 'susanStrike', pulses: [center, center], next: 0,
-        at: run.time + .25, interval: .5, radius: 150, damage: power * 1.35, label})
+        at: run.time + .25, interval: .5, radius: 150, damage: power, damageKind, label})
       return true
     case 'ORDER_FIRE_SPEAR': {
       const positions = [[0,0],[-42,-25],[42,-25],[-42,25],[42,25]]
@@ -1882,7 +2125,7 @@ function castElementalSkill(unit, ability, center, power) {
         run.skillBursts.push({...position, kind: 'fireSpear', start: run.time + index * .07, duration: 1.438})
       }
       run.troopEffects.push({kind: 'fireSpear', pulses: positions, next: 0,
-        at: run.time + .38, interval: .07, radius: 39, damage: power * .72, label})
+        at: run.time + .38, interval: .07, radius: 39, damage: power, damageKind, label})
       return true
     }
     case 'ORDER_AIR_BULLET': {
@@ -1893,7 +2136,7 @@ function castElementalSkill(unit, ability, center, power) {
           start: run.time + pulse.variant * interval, duration: 1.294})
       }
       run.troopEffects.push({kind: 'airBullet', pulses, next: 0, at: run.time + .32,
-        interval, radius, damage: power * .78, label})
+        interval, radius, damage: power, damageKind, label})
       return true
     }
     case 'ORDER_ONSLAUGHT_FIREBALL':
@@ -1907,7 +2150,7 @@ function castElementalSkill(unit, ability, center, power) {
         const heading = angle + lane
         run.shots.push({sprite: garuda ? 'garudaFlight' : 'fireDragonFlight',
           x: unit.x + Math.cos(angle) * 23, y: unit.y + Math.sin(angle) * 23,
-          angle: heading, born: run.time, life: Infinity, label, damage: power * (advanced ? 1.34 : 1.65),
+          angle: heading, born: run.time, life: Infinity, label, damage: power, damageKind,
           line: {distance: garuda ? 420 : advanced ? 465 : 380, radius: garuda ? 48 : 37, hit: new Set()}})
       }
       return true
@@ -1918,7 +2161,7 @@ function castElementalSkill(unit, ability, center, power) {
         run.skillBursts.push({...pulse, kind: 'phoenixFireRain', start: run.time + index * .14, duration: 1.869})
       }
       run.troopEffects.push({kind: 'fireRain', pulses, next: 0, at: run.time + .41,
-        interval: .14, radius: 53, damage: power * .72, label})
+        interval: .14, radius: 53, damage: power, damageKind, label})
       return true
     }
     default: return false
@@ -1932,7 +2175,8 @@ function castTroopSkill(unit, target, ability) {
   }
   if (!target) return
   unit.skillReadyAt[ability.order] = run.time + ability.cooldown * (unit.skillRecovery ?? 1)
-  const power = attackPower(unit) * (unit.skillPower ?? 1)
+  const power = battleSkillDamage(unit, ability.order)
+  const damageKind = growth.skillDamageKinds[ability.order] ?? 'magic'
   const center = {x: target.x, y: target.y}
   unit.abilityBanner = {name: ability.name, until: run.time + 1.15}
   sound(skillSound(ability.order))
@@ -1944,7 +2188,90 @@ function castTroopSkill(unit, target, ability) {
     }
     return
   }
-  if (castElementalSkill(unit, ability, center, power)) return
+  if (castElementalSkill(unit, ability, center, power, damageKind)) return
+  if (ability.order === 'ORDER_MANY_ARROW' || ability.order === 'ORDER_AROUSAL_SIHO_LIGHTNING') {
+    const lightning = ability.order === 'ORDER_AROUSAL_SIHO_LIGHTNING'
+    const level = unit.skillInputs?.Level ?? unit.rosterLevel ?? 1
+    const radius = (2 + Math.floor(level / (lightning ? 30 : 20))) * 32
+    const kind = lightning ? 'sihoLightning' : 'sihoArrowRain'
+    const timing = lightning ? skillTiming(ability.order) : {duration: 1, interval: 0}
+    const pulses = lightning ? repeatedPulses(center, timing.duration, timing.interval) : [center]
+    run.skillBursts.push({...center, radius, kind, start: run.time, duration: lightning ? .863 : .575})
+    run.troopEffects.push({pulses, next: 0, at: run.time + .35, interval: timing.interval,
+      radius, damage: power, damageKind, airborne: true, kind, label: ability.name,
+      freezePercent: growth.skillTimings[ability.order]?.freezePercent})
+    return
+  }
+  if (ability.order === 'ORDER_IMAGINATION') {
+    const mana = target.mana ?? growth.monsterMana[target.monsterCode] ?? 0
+    if (!mana) return
+    // The original damage function receives the amount drained from the target.
+    const drained = Math.min(mana, 300)
+    target.mana = mana - drained
+    run.skillBursts.push({...center, kind: 'sihoSpirit', start: run.time, duration: .575})
+    damage(target, battleSkillDamage(unit, ability.order, {siSnatchedMP: drained}), false, ability.name, 'hit', damageKind)
+    return
+  }
+  if (ability.order === 'ORDER_RECALL_AROUSAL_ARCHER') {
+    const level = unit.skillInputs?.Level ?? unit.rosterLevel ?? 1
+    for (const [index, id] of (level >= 150 ? ['U44', 'U45'] : ['U44']).entries()) {
+      const form = growth.units[id]
+      loadMercenaryArt(form.sprite)
+      run.summons.push(makeActor(form.sprite, unit.x + (index ? 18 : -18), unit.y + 16,
+        {battleId: id, attackType: form.attack, damage: power, damageKind, reach: form.reach, scale: form.scale,
+          until: run.time + 8, patrolAt: run.time + 1, patrolAngle: index * Math.PI}))
+    }
+    run.skillBursts.push({x: unit.x, y: unit.y, kind: 'cloneAppear', start: run.time, duration: .58})
+    return
+  }
+  const legendaryField = {
+    ORDER_SNOWFLOWER: 'snowFlower', ORDER_BEASTRUSH: 'beastRush',
+    ORDER_DRAWINGSWORD1: 'drawingSword', ORDER_LIGHTNING_STRIKE: 'moosunBlast'
+  }[ability.order]
+  if (legendaryField) {
+    const spec = growth.skillTimings[ability.order]
+    const {duration, interval, radius} = skillTiming(ability.order)
+    const delay = legendaryField === 'moosunBlast' ? .719 : .22
+    const direction = directionFor(center.x - unit.x, center.y - unit.y)
+    if (legendaryField === 'beastRush') {
+      const side = Math.atan2(center.y - unit.y, center.x - unit.x) + Math.PI / 2
+      for (const [i, kind] of ['beastBison', 'beastLeopard', 'beastBear'].entries()) {
+        const offset = (i - 1) * 35
+        run.skillBursts.push({x: unit.x + Math.cos(side) * offset, y: unit.y + Math.sin(side) * offset,
+          kind, to: center, start: run.time + i * .12, duration: .83, direction})
+      }
+    } else if (legendaryField === 'drawingSword') {
+      run.skillBursts.push({...center, kind: 'drawSword' + packedDirection[direction], start: run.time,
+        duration, flip: direction > 4})
+    } else {
+      if (legendaryField === 'moosunBlast') run.skillBursts.push({...center, kind: 'moosunBomb', start: run.time, duration: delay})
+      run.skillBursts.push({...center, kind: legendaryField, start: run.time + delay, duration})
+    }
+    run.troopEffects.push({kind: legendaryField, pulses: repeatedPulses(center, duration, interval),
+      next: 0, at: run.time + delay, interval, radius, damage: power, damageKind, label: ability.name,
+      freezePercent: spec.freezePercent, freezeDuration: legendaryField === 'snowFlower' ? 3 : undefined,
+      stunPercent: legendaryField === 'moosunBlast' ? 20 : spec.stunPercent,
+      tripleChance: legendaryField === 'drawingSword' ? unit.nativeTraits?.AT_AMBUSH_CRITICAL : 0})
+    return
+  }
+  const newField = {
+    ORDER_SWORD_DANCE: 'swordDance', ORDER_SNOWSTORM: 'snowstorm', ORDER_SNOW_BLIZZARD: 'snowBlizzard',
+    ORDER_MECHANIC_ICE_POISON: 'icePoison', ORDER_MAGICBOMB: 'magicBomb'
+  }[ability.order]
+  if (newField) {
+    const timing = growth.skillTimings[ability.order]
+    const duration = (timing.durationMs ?? 2156) / 1000
+    const interval = (timing.intervalMs ?? 0) / 1000
+    const radius = timing.radius * 32
+    if (newField === 'snowBlizzard') run.skillBursts.push({...center, radius, kind: 'snowBlizzardGround', start: run.time, duration})
+    if (newField === 'icePoison') run.skillBursts.push({...center, radius, kind: 'poisonExplosion', start: run.time + .2, duration})
+    run.skillBursts.push({...center, radius, kind: newField, start: run.time, duration})
+    run.troopEffects.push({pulses: interval ? repeatedPulses(center, duration, interval) : [center],
+      next: 0, at: run.time + .25, interval, radius, damage: power, damageKind, kind: newField, label: ability.name,
+      freezePercent: timing.freezePercent, slowPercent: timing.slowPercent,
+      expires: run.time + duration, manaDrain: timing.manaDrain})
+    return
+  }
   if (ability.heal) {
     target.hp = Math.min(target.maxHp, target.hp + Math.min(46, 12 + power * .44))
     run.skillBursts.push({...center, attach: target, kind: 'healSpell', start: run.time, duration: .7})
@@ -1954,8 +2281,8 @@ function castTroopSkill(unit, target, ability) {
     const nearby = !blocked(activeChapter(), unit.x + 22, unit.y + 13, 6)
     const clone = makeActor(unit.sprite, unit.x + (nearby ? 22 : 0), unit.y + (nearby ? 13 : 0), {
       direction: unit.direction, scale: unit.scale, reach: unit.reach, damage: Math.round(.52 * power),
-      attackRate: unit.attackRate, mobility: unit.mobility,
-      until: run.time + 8, attackType: unit.attackType, patrolAt: run.time + 1.3, patrolAngle: 1
+      attackRate: unit.attackRate, mobility: unit.mobility, gearSpeed: unit.gearSpeed, gearGuard: unit.gearGuard,
+      until: run.time + 8, damageKind: unit.damageKind, attackType: unit.attackType, patrolAt: run.time + 1.3, patrolAngle: 1
     })
     run.summons.push(clone)
     run.skillBursts.push({x: clone.x, y: clone.y, kind: 'cloneAppear', start: run.time, duration: .58})
@@ -1965,7 +2292,7 @@ function castTroopSkill(unit, target, ability) {
     const {radius, duration, interval} = skillTiming(ability.order)
     run.skillBursts.push({...center, kind: 'thorn', radius, start: run.time, duration})
     run.troopEffects.push({pulses: repeatedPulses(center, duration, interval), next: 0, at: run.time, interval,
-      radius, damage: .53 * power, kind: 'thorn'})
+      radius, damage: power, damageKind, kind: 'thorn', label: ability.name, tripleChance: unit.nativeTraits?.AT_BOMBING})
     return
   }
   if (ability.order === 'ORDER_TORNADO_SPEAR') {
@@ -1974,7 +2301,7 @@ function castTroopSkill(unit, target, ability) {
     const radius = spearSpin.rangeUnits * 32
     run.skillBursts.push({...center, kind: 'spearSpin', radius, start: run.time, duration})
     run.troopEffects.push({pulses: Array(Math.ceil(duration / interval)).fill(center), next: 0,
-      at: run.time, interval, radius, damage: .62 * power, kind: 'spearSpin', label: ability.name})
+      at: run.time, interval, radius, damage: power, damageKind, kind: 'spearSpin', label: ability.name})
     return
   }
   if (ability.order === 'ORDER_JUMONG_LIGHTSHOT') {
@@ -1982,14 +2309,15 @@ function castTroopSkill(unit, target, ability) {
     const x = unit.x + gripX * (unit.direction > 4 ? -1 : 1)
     const y = unit.y + gripY
     const angle = Math.atan2(target.y - 24 - y, target.x - x)
-    run.shots.push({sprite: 'thunderMissile', x, y, target, angle, damage: 2.4 * power, life: 1.2})
+    run.shots.push({sprite: 'thunderMissile', x, y, target, angle, damage: power, damageKind,
+      secondary: battleSkillDamage(unit, ability.order, {}, 'secondary'), life: 1.2})
     return
   }
   if (ability.order === 'ORDER_GROUNDEXP') {
     run.skillBursts.push({...center, kind: 'fire', radius: purgatory.radius, start: run.time, duration: purgatory.duration})
     run.troopEffects.push({pulses: Array(Math.ceil(purgatory.duration / purgatory.interval)).fill(center),
       next: 0, at: run.time, interval: purgatory.interval, radius: purgatory.radius,
-      damage: .55 * power, kind: 'fire'})
+      damage: power, damageKind, kind: 'fire', label: ability.name})
     return
   }
   if (ability.order === 'ORDER_NOVA' || ability.order === 'ORDER_MECHANIC_NOVA') {
@@ -1998,43 +2326,62 @@ function castTroopSkill(unit, target, ability) {
     const waves = improved ? growth.nova.waves : 1
     run.skillBursts.push({...origin, kind: 'lightningStrike', start: run.time, duration: 1.006})
     run.troopEffects.push({pulses: Array(waves).fill(origin), next: 0, at: run.time + .23,
-      interval: growth.nova.intervalMs / 1000, damage: power * 1.2, rays: improved ? 20 : 16,
+      interval: growth.nova.intervalMs / 1000, damage: power, damageKind, rays: improved ? 20 : 16,
       kind: 'nova', label: ability.name})
     return
   }
   if (ability.order === 'ORDER_MAGIC6C') {
     run.troopEffects.push({pulses: [center], next: 0, at: run.time, interval: 0, radius: 128,
-      damage: power * .76, kind: 'bind', label: ability.name})
+      damage: power, damageKind, kind: 'bind', label: ability.name})
     return
   }
   if (ability.order === 'ORDER_KIMBOMB') {
+    // 原作：KIND_SMOKE_KIMBOMB1~3 由施法者腳底開始，一圈一圈向外爆到技能範圍邊
     const center = {x: unit.x, y: unit.y}
-    for (let i = 0; i < 9; i++) {
-      const angle = i * Math.PI * 2 / 9
-      run.skillBursts.push({x: center.x + 59 * Math.cos(angle), y: center.y + 59 * Math.sin(angle),
-        kind: 'thunderCrush', start: run.time + .03 * i, duration: 1.15, variant: i % 3})
-    }
-    run.troopEffects.push({pulses: [center], next: 0, at: run.time + .27, interval: 0, radius: 145,
-      damage: power * 1.85, kind: 'thunderCrush', label: ability.name})
+    const reach = 145, step = 24, ringDelay = .075
+    const radii = []
+    for (let r = 0; r < reach; r += step) radii.push(r)
+    radii.push(reach)
+    radii.forEach((r, ring) => {
+      const count = r ? Math.max(5, Math.round(2 * Math.PI * r / 34)) : 1
+      const twist = Math.random() * Math.PI * 2
+      for (let i = 0; i < count; i++) {
+        const angle = twist + i * Math.PI * 2 / count
+        run.skillBursts.push({x: center.x + r * Math.cos(angle), y: center.y + r * Math.sin(angle) * .62,
+          kind: 'thunderCrush', start: run.time + ring * ringDelay + Math.random() * .03, duration: .9,
+          variant: Math.floor(Math.random() * 3)})
+      }
+    })
+    run.troopEffects.push({pulses: radii.map(() => center), radii: radii.map(r => r + step / 2), next: 0,
+      at: run.time, interval: ringDelay, hit: new Set(), damage: power, damageKind, kind: 'thunderCrush',
+      label: ability.name})
     return
   }
   if (ability.order === 'ORDER_MAGIC2T') {
     run.skillBursts.push({...center, kind: 'poisonMist', start: run.time, duration: 2.3})
     run.troopEffects.push({pulses: Array(5).fill(center), next: 0, at: run.time, interval: .5,
-      radius: 96, damage: power * .46, kind: 'poisonMist', label: ability.name})
+      radius: 96, damage: power, damageKind, kind: 'poisonMist', label: ability.name})
+    return
+  }
+  if (ability.order === 'ORDER_LIGHTNING') {
+    // 原作雷電：light.AGF 一條雷由天劈落地面，落點爆出 lightexp 地面雷閃，被劈中嘅敵人身上再閃雷花
+    run.skillBursts.push({...center, kind: 'lightningStrike', start: run.time, duration: 1.006})
+    run.skillBursts.push({...center, kind: 'lightningSpark', start: run.time + .2, duration: .72,
+      variant: Math.floor(Math.random() * 3)})
+    run.troopEffects.push({pulses: [center], next: 0, at: run.time + .2, interval: 0,
+      radius: 96, damage: power, damageKind, kind: 'lightningStrike', label: ability.name})
     return
   }
   const area = {
-    ORDER_LIGHTNING: {kind: 'lightningStrike', radius: 96, duration: 1.006, delay: .2, power: 1.7},
-    ORDER_EARTHQUAKE: {kind: 'earthquake', radius: 96, duration: 2.3, delay: .24, power: 1.75},
-    ORDER_ICE_BARRIER: {kind: 'iceBarrier', radius: 58, duration: 2.7, delay: .3, power: .6},
-    ORDER_STONE_MAGIC: {kind: 'stoneFall', radius: 64, duration: 1.8, delay: .42, power: 2},
-    ORDER_MONSTER_GEOSAN: {kind: 'stoneFall', radius: 64, duration: 1.8, delay: .42, power: 2}
+    ORDER_EARTHQUAKE: {kind: 'earthquake', radius: 96, duration: 2.3, delay: .24},
+    ORDER_ICE_BARRIER: {kind: 'iceBarrier', radius: 58, duration: 2.7, delay: .3},
+    ORDER_STONE_MAGIC: {kind: 'stoneFall', radius: 64, duration: 1.8, delay: .42},
+    ORDER_MONSTER_GEOSAN: {kind: 'stoneFall', radius: 64, duration: 1.8, delay: .42}
   }[ability.order]
   if (area) {
     run.skillBursts.push({...center, kind: area.kind, start: run.time, duration: area.duration})
     run.troopEffects.push({pulses: [center], next: 0, at: run.time + area.delay, interval: 0,
-      radius: area.radius, damage: power * area.power, kind: area.kind, label: ability.name})
+      radius: area.radius, damage: power, damageKind, kind: area.kind, label: ability.name})
     if (area.kind === 'iceBarrier') run.iceWalls.push({...center, radius: area.radius, until: run.time + area.duration})
     return
   }
@@ -2042,7 +2389,7 @@ function castTroopSkill(unit, target, ability) {
     const points = [[0, 0], [-48, 0], [48, 0], [0, 39], [0, -39]]
     const pulses = points.map(([x, y], i) => ({x: center.x + x, y: center.y + y, variant: i}))
     run.troopEffects.push({pulses, next: 0, at: run.time + .24, interval: .11, radius: 48,
-      damage: power * .56, kind: 'needleRain', label: ability.name})
+      damage: power, damageKind, kind: 'needleRain', label: ability.name})
     return
   }
   if (ability.order === 'ORDER_TORNADO' || ability.order === 'ORDER_MAGIC4C' || ability.order === 'ORDER_MAGIC4T') {
@@ -2058,7 +2405,7 @@ function castTroopSkill(unit, target, ability) {
     if (wind || wheel) run.skillBursts.push({x: unit.x, y: unit.y, to: pulses.at(-1), kind: wind ? 'windBlade' : 'blackDragonWheel',
       start: run.time, duration: count * interval})
     run.troopEffects.push({pulses, next: 0, at: run.time, interval, radius: wind ? 56 : 42,
-      damage: power * 1.55, hit: new Set(), kind: wind ? 'windBlade' : wheel ? 'blackDragonWheel' : 'cannon', label: ability.name})
+      damage: power, damageKind, hit: new Set(), kind: wind ? 'windBlade' : wheel ? 'blackDragonWheel' : 'cannon', label: ability.name})
   }
 }
 
@@ -2068,7 +2415,7 @@ function landThunderArrow(shot) {
   const interval = thunderArrow.intervalMs / 1000
   const radius = thunderArrow.rangeUnits * 32
   run.troopEffects.push({pulses: Array(Math.ceil(duration / interval)).fill(center), next: 0,
-    at: run.time, interval, radius, damage: shot.damage, kind: 'thunder', label: '雷電彈', stunned: new Set()})
+    at: run.time, interval, radius, damage: shot.damage, damageKind: shot.damageKind, secondary: shot.secondary, kind: 'thunder', label: '雷電彈', stunned: new Set()})
 }
 
 function tickTroopEffects() {
@@ -2078,9 +2425,9 @@ function tickTroopEffects() {
     if (effect.kind === 'dragonDance') {
       for (const index of dragonFrames(effect.at - effect.start)) {
         const [x, y] = dragonHeadOffsets[index]
-        const head = {x: effect.anchor.x + x * 1.28, y: effect.anchor.y + y * 1.28}
+        const head = {x: center.x + x * 1.28, y: center.y + y * 1.28}
         for (const enemy of run.enemies) {
-          if (enemy.hp > 0 && !enemy.airHeight && distance(enemy, head) <= 37) damage(enemy, effect.damage, false, effect.label)
+          if (enemy.hp > 0 && !enemy.airHeight && distance(enemy, head) <= 42) damage(enemy, effect.damage, false, effect.label, 'hit', effect.damageKind)
         }
       }
     }
@@ -2089,7 +2436,7 @@ function tickTroopEffects() {
         const angle = (i + effect.next * .57) * Math.PI * 2 / 5
         const length = 107 + i * 12
         launchArc('volcanoRock', center, {x: center.x + Math.cos(angle) * length,
-          y: center.y + Math.sin(angle) * length}, effect.damage * .7, effect.label, i * .065)
+          y: center.y + Math.sin(angle) * length}, effect.projectileDamage, effect.label, growth.skillDamageKinds.VOLCANO_PROJECTILE, i * .065)
       }
     }
     if (effect.kind === 'susanStrike') {
@@ -2104,7 +2451,7 @@ function tickTroopEffects() {
       for (let i = 0; i < effect.rays; i++) {
         const angle = (i + effect.next / 3) * Math.PI * 2 / effect.rays
         run.shots.push({sprite: 'novaBolt', ...center, angle, damage: effect.damage,
-          label: effect.label, life: Infinity, born: run.time})
+          label: effect.label, damageKind: effect.damageKind, life: Infinity, born: run.time})
       }
       effect.next++
       effect.at += effect.interval
@@ -2116,9 +2463,11 @@ function tickTroopEffects() {
       start: run.time, duration: .934})
     if (effect.kind === 'needleRain') run.skillBursts.push({...center, kind: 'needleRain', start: run.time, duration: .79})
     if (effect.kind === 'stoneFall') run.skillBursts.push({...center, kind: 'stoneDust', start: run.time, duration: 1.5})
+    const pulseRadius = effect.radii ? effect.radii[effect.next] : effect.radius
     for (const enemy of run.enemies) {
-      if (enemy.hp <= 0 || effect.radius === undefined || effect.hit?.has(enemy) ||
-        Boolean(enemy.airHeight) !== (effect.kind === 'airBullet') || distance(enemy, center) > effect.radius) continue
+      if (enemy.hp <= 0 || pulseRadius === undefined || effect.hit?.has(enemy) ||
+        Boolean(enemy.airHeight) !== (effect.airborne === true || effect.kind === 'airBullet') ||
+        distance(enemy, center) > pulseRadius) continue
       effect.hit?.add(enemy)
       if (effect.kind === 'bind' && !enemy.boss) {
         stopEnemy(enemy, 2.5)
@@ -2126,14 +2475,34 @@ function tickTroopEffects() {
           start: run.time, duration: 2.5})
       }
       if (effect.kind === 'susanStrike' && !enemy.boss) stopEnemy(enemy, .8)
+      if (effect.kind === 'lightningStrike' && distance(enemy, center) > 12) run.skillBursts.push({x: enemy.x, y: enemy.y,
+        kind: 'lightningSpark', start: run.time + Math.random() * .08, duration: .6, variant: Math.floor(Math.random() * 3)})
       if (effect.kind === 'thunder' && !enemy.boss && !effect.stunned.has(enemy)) {
         effect.stunned.add(enemy)
         if (Math.random() < thunderArrow.stunPercent / 100) {
           stopEnemy(enemy, 3)
         }
       }
-      const amount = effect.kind === 'thunder' && effect.next > 0 ? effect.damage * .58 : effect.damage
-      damage(enemy, amount, false, effect.label)
+      if (effect.kind === 'sihoLightning' || effect.kind === 'sihoArrowRain') {
+        run.skillBursts.push({x: enemy.x, y: enemy.y - enemy.airHeight,
+          kind: effect.kind === 'sihoLightning' ? 'sihoLightningImpact' : 'sihoArrowHit',
+          start: run.time, duration: effect.kind === 'sihoLightning' ? .863 : .575})
+      }
+      if (!enemy.boss && effect.freezePercent && Math.random() * 100 < effect.freezePercent) {
+        stopEnemy(enemy, effect.freezeDuration ?? .7)
+      }
+      if (!enemy.boss && effect.stunPercent && Math.random() * 100 < effect.stunPercent) stopEnemy(enemy, .7)
+      if (effect.slowPercent) {
+        enemy.slowFactor = 1 - effect.slowPercent / 100
+        enemy.slowedUntil = effect.expires
+      }
+      if (effect.manaDrain) {
+        const mana = enemy.mana ?? growth.monsterMana[enemy.monsterCode] ?? 0
+        enemy.mana = Math.max(0, mana - effect.manaDrain)
+      }
+      const amount = effect.next > 0 ? effect.secondary ?? effect.damage : effect.damage
+      const triple = effect.tripleChance > 0 && Math.random() * 100 < effect.tripleChance
+      damage(enemy, amount, triple ? 3 : false, effect.label, 'hit', effect.damageKind)
     }
     effect.next += 1
     effect.at += effect.interval
@@ -2166,7 +2535,7 @@ function flyNovaBolt(shot, step) {
   shot.x += dx * travel
   shot.y += dy * travel
   if (impact) {
-    damage(impact, shot.damage, false, shot.label)
+    damage(impact, shot.damage, false, shot.label, 'hit', shot.damageKind)
     run.skillBursts.push({x: shot.x, y: shot.y, kind: 'novaHit', start: run.time, duration: .28})
   }
   if (impact || Math.abs(shot.x) > bounds.x + 40 || Math.abs(shot.y) > bounds.y + 40) shot.life = 0
@@ -2182,7 +2551,7 @@ function flySkillLine(shot, step) {
     const along = clamp(x * dx + y * dy, 0, distanceToMove)
     if (Math.hypot(x - dx * along, y - dy * along) > line.radius) continue
     line.hit.add(enemy)
-    damage(enemy, shot.damage, false, shot.label)
+    damage(enemy, shot.damage, false, shot.label, 'hit', shot.damageKind)
   }
   shot.x += dx * distanceToMove
   shot.y += dy * distanceToMove
@@ -2201,7 +2570,7 @@ function flyArc(shot) {
   const radius = shell ? 47 : 39
   run.skillBursts.push({...target, kind: shell ? 'cannon' : 'volcanoHit', radius, start: run.time, duration: .575})
   for (const enemy of run.enemies) {
-    if (enemy.hp > 0 && !enemy.airHeight && distance(enemy, target) <= radius) damage(enemy, shot.damage, false, shot.label)
+    if (enemy.hp > 0 && !enemy.airHeight && distance(enemy, target) <= radius) damage(enemy, shot.damage, false, shot.label, 'hit', shot.damageKind)
   }
   shot.life = 0
 }
@@ -2238,9 +2607,9 @@ function tickAttack(unit, dt) {
         const dy = target.y - 24 - origin.y
         const angle = Math.atan2(dy, dx)
         const offset = Math.min(27, Math.hypot(dx, dy) / 2)
-        const damageValue = (attackPower(unit) * 20 + unit.rosterLevel * 15) / 10 * (unit.skillPower ?? 1)
+        const damageValue = battleSkillDamage(unit, 'ORDER_MAGIC8K')
         run.shots.push({sprite: 'stabFlight', x: origin.x + Math.cos(angle) * offset, y: origin.y + Math.sin(angle) * offset,
-          target, angle, damage: damageValue, life: .65})
+          target, angle, damage: damageValue, damageKind: growth.skillDamageKinds.ORDER_MAGIC8K, life: .65})
       }
     } else if (swing.projectile) {
       launchRangedAttack(unit, swing)
@@ -2251,7 +2620,7 @@ function tickAttack(unit, dt) {
         const nearby = run.enemies.filter(enemy => enemy !== swing.target && enemy.hp > 0 && !enemy.airHeight &&
           distance(enemy, swing.target) <= 51)
           .sort((a, b) => distance(a, swing.target) - distance(b, swing.target)).slice(0, extra)
-        for (const enemy of nearby) damage(enemy, attackPower(unit) * .5, false, '橫掃')
+        for (const enemy of nearby) damage(enemy, attackPower(unit) * .5, false, '橫掃', 'hit', unit.damageKind)
       }
     }
   }
@@ -2283,7 +2652,7 @@ function spawn(chapter, boss = false, formation = null) {
     const hp = Math.round(baseHp * (wave?.health ?? 1) * (elite ? 3 : 1))
     const trialMonster = {raccoon: 'M25', bandit: 'M06', boar: 'M41', chief: 'M18'}[sprite]
     run.enemies.push(makeActor(sprite, x, y, {enemy: true, boss, elite, monsterCode: chapter.monsters ? selected : trialMonster, hp, maxHp: hp,
-      scale: selected === 'D62' ? .62 : undefined,
+      scale: undefined,
       damageKind: selected === 'D63' ? 'magic' : 'physical',
       airHeight: selected === 'M20' ? 52 : 0,
       canRush: boss && !!chapter.wall, rushAt: run.time + 1.9,
@@ -2560,7 +2929,7 @@ function update(dt) {
     if (ally.returning) {
       ally.attack = null
       ally.patrolGoal = null
-      steer(ally, player, 219 * (ally.mobility ?? 1), dt, chapter)
+      steer(ally, player, 219 * (ally.mobility ?? 1) + (ally.gearSpeed ?? 0), dt, chapter)
       continue
     }
     if (tickAttack(ally, dt)) continue
@@ -2643,7 +3012,7 @@ function update(dt) {
       if (shot.sprite === 'stone') {
         for (const enemy of run.enemies) {
           if (enemy !== shot.target && Boolean(enemy.airHeight) === Boolean(shot.target.airHeight) &&
-            distance(enemy, shot.target) < run.splash) damage(enemy, shot.damage * .82)
+            distance(enemy, shot.target) < run.splash) damage(enemy, shot.damage * .82, false, '', 'hit', shot.damageKind)
         }
       }
       shot.life = 0
@@ -2755,7 +3124,7 @@ function heroFrame(unit) {
   return {pose, index, group, flip}
 }
 
-function drawHero(unit, x, y, scale = 1.08, surface = ctx) {
+function drawHero(unit, x, y, scale = 1, surface = ctx) {
   const {pose, index, group, flip} = heroFrame(unit)
   for (const part of pose.order[group]) frame(pose.parts[part], index, x, y, scale, flip, surface)
 }
@@ -2886,7 +3255,7 @@ function drawActor(unit) {
     ctx.stroke()
   }
   drawTroopForm(unit.battleId, unit.sprite, index, x, y,
-    unit.boss ? 1.4 : unit.elite ? 1.2 : unit.sentry ? 1.13 : unit.scale ?? 1, flip, pose)
+    unit.scale ?? 1, flip, pose)
   if (unit.boss || unit.sentry || unit.elite) {
     const top = y - (unit.boss ? 96 : 80)
     ctx.fillStyle = '#39241e'
@@ -2924,22 +3293,49 @@ function drawSkillBurst(burst) {
   const progress = clamp((run.time - burst.start) / burst.duration, 0, .999)
   const fade = 1 - progress
   const x = (burst.attach?.x ?? burst.x) - camera.x, y = (burst.attach?.y ?? burst.y) - camera.y
+  if (['beastBison', 'beastLeopard', 'beastBear'].includes(burst.kind)) {
+    const group = Math.min(3, packedDirection[burst.direction])
+    const pose = Math.floor((run.time - burst.start) * 14) % 8
+    frame(burst.kind, group * 8 + pose, x + (burst.to.x - burst.x) * progress,
+      y + (burst.to.y - burst.y) * progress, 1, burst.direction > 4)
+    return
+  }
+  if (burst.kind.startsWith('drawSword')) {
+    frame(burst.kind, Math.floor(progress * art[burst.kind].frameCount), x, y, 1, burst.flip)
+    return
+  }
   const effect = {
-    healSpell: {scale: 1.1, lift: 34},
+    snowFlower: {scale: 1, loop: 1.36},
+    moosunBomb: {scale: 1},
+    moosunBlast: {scale: 1},
+    sihoArrowRain: {scale: 1, lift: 40},
+    sihoArrowHit: {scale: 1},
+    sihoLightning: {scale: 1},
+    sihoLightningImpact: {scale: 1},
+    sihoSpirit: {scale: 1},
+    swordDance: {scale: 1, loop: 1.15, frames: 16},
+    snowstorm: {scale: 1, loop: 1.078, frames: 15},
+    snowBlizzard: {scale: 1, loop: .719},
+    snowBlizzardGround: {scale: 1, loop: .719},
+    icePoison: {scale: 1},
+    poisonExplosion: {scale: 1},
+    magicBomb: {scale: 1},
+    healSpell: {scale: 1, lift: 34},
     bindSeal: {scale: 1, lift: 14},
-    lightningStrike: {scale: .74, frames: 7},
-    novaHit: {scale: .64},
+    lightningStrike: {scale: 1, frames: 7},
+    lightningSpark: {scale: 1, frames: 10},
+    novaHit: {scale: 1},
     earthquake: {scale: 1, frames: 16},
-    iceBarrier: {scale: .67},
-    windBlade: {scale: .72},
-    needleRain: {scale: .4, frames: 11},
-    stoneFall: {scale: .92},
-    stoneDust: {scale: .73},
-    thunderCrush: {scale: 1.2, frames: 16},
-    blackDragonWheel: {scale: .75},
-    poisonMist: {scale: 1.22},
-    extinguish: {scale: 1.3},
-    susanField: {scale: .92, loop: 1.653},
+    iceBarrier: {scale: 1},
+    windBlade: {scale: 1},
+    needleRain: {scale: 1, frames: 11},
+    stoneFall: {scale: 1},
+    stoneDust: {scale: 1},
+    thunderCrush: {scale: 1, frames: 16},
+    blackDragonWheel: {scale: 1},
+    poisonMist: {scale: 1},
+    extinguish: {scale: 1},
+    susanField: {scale: 1, loop: 1.653},
     susanStrike: {scale: 1, frames: 7},
     susanGround: {scale: 1, frames: 9},
     volcano: {scale: 1},
@@ -2982,7 +3378,7 @@ function drawSkillBurst(burst) {
     const thorn = burst.kind === 'thorn'
     const key = thorn ? 'thornImpact' : burst.kind
     const phase = thorn ? (run.time - burst.start) % 1 : progress
-    frame(key, Math.floor(phase * art[key].frameCount), x, y, thorn ? .64 : 1)
+    frame(key, Math.floor(phase * art[key].frameCount), x, y)
     return
   }
   if (burst.kind === 'sweep') {
@@ -3000,7 +3396,7 @@ function drawSkillBurst(burst) {
   const name = fire ? 'purgatoryImpact' : cannon ? 'qiImpact' : null
   const source = name && art[name]
   if (source) {
-    frame(name, Math.floor(progress * source.frameCount), x, y, fire ? 2 * burst.radius / 558 : .78)
+    frame(name, Math.floor(progress * source.frameCount), x, y, fire ? 2 * burst.radius / 558 : 1)
     return
   }
   const rgb = fire ? '255,124,41' : cannon ? '124,220,255' : '254,218,140'
@@ -3044,7 +3440,7 @@ function drawSkillBurst(burst) {
 
 function drawDragonDance(burst, behind) {
   const elapsed = run.time - burst.start
-  const x = burst.attach.x - camera.x, y = burst.attach.y - camera.y
+  const x = burst.x - camera.x, y = burst.y - camera.y
   if (behind) frame('dragonFloor', Math.floor(elapsed % 1.509 / 1.509 * 21), x, y)
   for (const index of dragonFrames(elapsed)) {
     if ((dragonHeadOffsets[index][1] < 0) === behind) frame('dragonOrbit', index, x, y)
@@ -3256,12 +3652,12 @@ function draw() {
       ctx.save()
       ctx.translate(shot.x - camera.x, shot.y - camera.y)
       ctx.rotate(shot.angle)
-      frame('stabFlight', 4, 0, 0, .77)
+      frame('stabFlight', 4, 0, 0)
       ctx.restore()
       continue
     }
     if (shot.sprite === 'stone') {
-      frame('stone', Math.floor((.58 - shot.life) * 30) % 15, shot.x - camera.x, shot.y - camera.y, .65)
+      frame('stone', Math.floor((.58 - shot.life) * 30) % 15, shot.x - camera.x, shot.y - camera.y)
       continue
     }
     const [page, sx, sy, w, h] = art.arrow.frames[4]
@@ -3461,7 +3857,7 @@ get('promotionArtFile').addEventListener('change', async event => {
 
 async function ready() {
   try {
-    if (window.CloudArt?.enabled) await window.CloudArt.ready()
+    if (window.CloudArt?.enabled) { await window.CloudArt.ready(); await syncCloudSave() }
     const loaded = new Map()
     await Promise.all(Object.values(art).filter(atlas => !atlas.lazy).map(atlas => loadAtlas(atlas, loaded)))
     if (faceSheet && window.CloudArt?.enabled) artUrl(faceSheet.src).then(url => { faceSheet.image.src = url }).catch(() => {})
