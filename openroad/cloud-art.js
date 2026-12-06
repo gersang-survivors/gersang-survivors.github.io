@@ -5,10 +5,11 @@
   const SUPABASE = 'https://zxvmuyrbfzwrpttqwbgu.supabase.co'
   const KEY = 'sb_publishable_kqlWdDv-pC36Jl5Le_Jh9g_VHTSbZwU'
   const BUCKET = 'gsv2-private', PREFIX = 'openroad/', SESSION = 'gsv2-cloud-session', CACHE = 'openroad-art-v3'
-  const requiredPackVersion = 3
+  const requiredPackVersion = 4  // v4：檔名跟內容雜湊，之後更新只會上傳有改過嘅檔
   let session = null
   try { session = JSON.parse(localStorage.getItem(SESSION) || 'null') } catch {}
   const urls = new Map()
+  let packIndex = {}
 
   const keep = value => {
     session = value
@@ -67,7 +68,7 @@
     if (!enabled) return Promise.resolve(path)
     const key = normalise(path)
     if (!urls.has(key)) {
-      urls.set(key, objectName(key).then(fetchObject).then(blob => URL.createObjectURL(blob)))
+      urls.set(key, (packIndex[key] ? Promise.resolve(packIndex[key]) : objectName(key)).then(fetchObject).then(blob => URL.createObjectURL(blob)))
       urls.get(key).catch(() => urls.delete(key))
     }
     return urls.get(key)
@@ -92,7 +93,24 @@
       {cache: 'no-store', headers: {apikey: KEY, Authorization: 'Bearer ' + await token()}})
     if (!response.ok) return false
     const manifest = await response.json().catch(() => null)
-    return (manifest?.version ?? 0) >= requiredPackVersion
+    if ((manifest?.version ?? 0) < requiredPackVersion) return false
+    const index = await fetch(SUPABASE + '/storage/v1/object/authenticated/' + BUCKET + '/' + PREFIX + 'index.json',
+      {cache: 'no-store', headers: {apikey: KEY, Authorization: 'Bearer ' + await token()}})
+    if (!index.ok) return false
+    packIndex = await index.json()
+    return true
+  }
+  async function existingObjects() {
+    const names = new Set()
+    for (let offset = 0; ; offset += 1000) {
+      const response = await fetch(SUPABASE + '/storage/v1/object/list/' + BUCKET, {method: 'POST',
+        headers: {apikey: KEY, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json'},
+        body: JSON.stringify({prefix: PREFIX.slice(0, -1), limit: 1000, offset})})
+      if (!response.ok) return names
+      const rows = await response.json()
+      rows.forEach(row => names.add(row.name))
+      if (rows.length < 1000) return names
+    }
   }
 
   function loginForm(note = '') {
@@ -122,7 +140,7 @@
 
   function uploadForm(note = '') {
     return new Promise(resolve => {
-      const gate = show(`<p>請喺<strong>電腦</strong>揀遊戲資料夾入面最新嘅 <code>openroad-art.orpk</code> 上傳；完成後手機可以重新入遊戲。</p>
+      const gate = show(`<p>請喺<strong>電腦</strong>揀遊戲資料夾入面最新嘅 <code>openroad-art.orpk</code> 上傳（只會上傳新增或改咗嘅檔）；完成後手機可以重新入遊戲。</p>
         <label class="cloud-file">揀原圖包（.orpk）<input type="file" accept=".orpk"></label>
         <progress max="1" value="0" hidden></progress><p class="cloud-note">${note}</p>
         <div class="cloud-row"><button type="button" data-act="retry">再檢查雲端</button><button type="button" data-act="logout">登出</button></div>`)
@@ -138,7 +156,7 @@
         try {
           bar.hidden = false
           await uploadPack(file, (done, total) => {
-            bar.value = done / total
+            bar.value = total ? done / total : 1
             note_.textContent = '上傳緊 ' + done + ' / ' + total + ' 個檔…'
           })
           note_.textContent = '上傳完成！'
@@ -155,11 +173,13 @@
     const index = JSON.parse(new TextDecoder().decode(await file.slice(10, 10 + length).arrayBuffer()))
     if (index.version !== requiredPackVersion) throw new Error('揀返最新嘅原圖包再上傳。')
     const base = 10 + length
-    const entries = Object.entries(index.files)
+    const existing = await existingObjects()
+    const all = Object.entries(index.files)
+    const entries = all.filter(([, entry]) => !existing.has(entry.name))
     let done = 0
+    progress(0, entries.length)
     const send = async ([key, entry]) => {
-      const name = await objectName(key)
-      if (name !== entry.name) throw new Error('原圖包索引唔對：' + key)
+      const name = entry.name
       const body = file.slice(base + entry.o, base + entry.o + entry.n)
       for (let attempt = 0; ; attempt++) {
         const response = await fetch(SUPABASE + '/storage/v1/object/' + BUCKET + '/' + PREFIX + name, {method: 'POST',
@@ -172,7 +192,13 @@
     }
     const queue = [...entries]
     await Promise.all(Array.from({length: 4}, async () => { while (queue.length) await send(queue.shift()) }))
-    const manifest = new Blob([JSON.stringify({version: index.version, count: entries.length, uploaded: new Date().toISOString()})])
+    const map = Object.fromEntries(all.map(([key, entry]) => [key, entry.name]))
+    const saved = await fetch(SUPABASE + '/storage/v1/object/' + BUCKET + '/' + PREFIX + 'index.json', {method: 'POST',
+      headers: {apikey: KEY, Authorization: 'Bearer ' + await token(), 'x-upsert': 'true', 'Content-Type': 'application/json'},
+      body: JSON.stringify(map)})
+    if (!saved.ok) throw new Error('上傳索引失敗（' + saved.status + '）')
+    packIndex = map
+    const manifest = new Blob([JSON.stringify({version: index.version, count: all.length, uploaded: new Date().toISOString()})])
     const response = await fetch(SUPABASE + '/storage/v1/object/' + BUCKET + '/' + PREFIX + 'manifest.json', {method: 'POST',
       headers: {apikey: KEY, Authorization: 'Bearer ' + await token(), 'x-upsert': 'true', 'Content-Type': 'application/json'},
       body: manifest})
