@@ -52,7 +52,9 @@ const expeditionMonsters = {
   E82: 'madHyunmu', E96: 'nagaHunter', E97: 'blackLancer', E83: 'madDragon', E89: 'fireLizard', E91: 'fireWoman',
   E81: 'madRedBird', E99: 'treeMan', E100: 'blackAxer', E84: 'honma',
   M29: 'jiangshi', M134: 'ghostSkeleton', M135: 'ghostWarrior', M136: 'ghostShaman',
-  M130: 'hellPython', M127: 'hellKing', M128: 'hellMessenger'
+  M130: 'hellPython', M127: 'hellKing', M128: 'hellMessenger',
+  M66: 'scorpion', M85: 'willOWisp', M79: 'lavaMonster', M69: 'sorcerer', M68: 'tengu', M87: 'curseMage', M78: 'amakusa',
+  D191: 'stoneLion', D192: 'nangjangSoul', D193: 'chilsukSoul', D194: 'isabuSoul'
 }
 const riverTerrain = {rocks: [[-305, -24, 58], [193, -58, 63], [-237, -233, 51], [245, 236, 63]], river: true}
 const valleyTerrain = {rocks: [[-107, 78, 49], [130, 58, 52], [-142, -67, 65], [159, -141, 60], [-76, -227, 48]],
@@ -94,6 +96,19 @@ const expeditionFields = [
     palette: ['valleyFloor', 'valleyRough'], ...valleyTerrain},
   {map: 19, tier: 2, duration: 390, monsters: ['M33', 'M41'], spawn: [0, 175],
     palette: ['valleyRough', 'valleyFloor'], rocks: [[-210, 30, 60], [215, 10, 58], [-40, -150, 70], [140, -240, 52]]},
+  // 填補 Lv. 20~70：大屯山、鬼曲城、桂林庭園（怪物跟原作怪物圖鑑出現地點）
+  {map: 30, tier: 2, duration: 390, monsters: ['M66'], spawn: [0, 175],
+    palette: ['caveFloor', 'caveRough'], rocks: [[-170, 50, 60], [175, 40, 58], [-80, -150, 64], [150, -200, 55]]},
+  {map: 31, tier: 2, duration: 390, monsters: ['M85', 'M79'], spawn: [0, 175],
+    palette: ['caveRough', 'caveFloor'], rocks: [[-190, 70, 62], [185, 60, 60], [-30, -140, 66]],
+    fires: [[-150, -60, 40], [160, -110, 40]]},
+  {map: 32, tier: 2, duration: 420, monsters: ['M69', 'M68'], spawn: [0, 180],
+    palette: ['tombFloor', 'tombRough'], rocks: [[-160, 60, 58], [160, 60, 58], [-110, -150, 56], [110, -150, 56]]},
+  {map: 42, tier: 3, duration: 420, monsters: ['M87'], captain: {code: 'M78', at: [0, -215]}, spawn: [0, 180],
+    palette: ['tombRough', 'tombFloor'], rocks: [[-150, 60, 60], [150, 60, 60], [-120, -140, 56], [120, -140, 56]],
+    fires: [[-200, -40, 40], [200, -40, 40]]},
+  {map: 170, tier: 3, duration: 450, monsters: ['D191', 'D192', 'D193'], captain: {code: 'D194', at: [0, -215]}, spawn: [0, 182],
+    palette: ['valleyFloor', 'valleyRough'], ...valleyTerrain},
   {map: 61, tier: 3, duration: 450, monsters: ['E33', 'E34'], spawn: [0, 186],
     palette: ['caveFloor', 'caveRough'], rocks: [[-150, 70, 60], [150, 70, 60], [-90, -120, 58], [95, -120, 58]]},
   // 幽冥界：怪物跟原作怪物圖鑑（1層 地圖47、3層 地圖52）
@@ -119,7 +134,7 @@ const expeditionFields = [
 // 推薦等級：按原作怪物經驗值，對照原版升級經驗表推算（遊戲設定）。同一地圖等差太大就拆開。
 const monsterLevels = {M25: 1, M07: 1, M26: 1, M27: 2, M18: 3, M08: 3, M02: 2, M01: 4, M57: 8, M63: 9, M20: 9, M13: 10,
   N42: 6, N43: 10, M40: 47, D63: 118, D62: 124, D54: 150, M33: 11, M43: 17, M30: 18, M41: 29, E33: 78, E34: 100,
-  M134: 36, M29: 38, M136: 43, M135: 44, M128: 73, M130: 76, M127: 93,
+  M134: 36, M29: 38, M85: 23, M66: 25, M79: 30, M69: 30, M68: 30, M87: 35, M78: 72, D191: 49, D192: 57, D193: 64, D194: 71, M136: 43, M135: 44, M128: 73, M130: 76, M127: 93,
   ...Object.fromEntries(['E86', 'E88', 'E87', 'E49', 'E92', 'E94', 'E82', 'E96', 'E97', 'E83', 'E89', 'E91', 'E81', 'E99', 'E100', 'E84'].map(code => [code, 120]))}
 function fieldLevel(field) {
   const levels = field.monsters.map(code => monsterLevels[code] ?? 1)
@@ -150,7 +165,12 @@ const expeditionMapArt = {
   94: ['white-tiger-forest-minimap.png', 'whitetigerwildwood.AGF.png'],
   95: ['north-ice-cave-minimap.png', 'northicecave.AGF.png'],
   96: ['blue-dragon-pond-minimap.png', 'bluedragonpond.AGF.png'],
-  97: ['red-bird-peak-minimap.png', 'volcano.AGF.png']
+  97: ['red-bird-peak-minimap.png', 'volcano.AGF.png'],
+  30: ['daidun-1f-minimap.png', 'daidunm1minimap.AGF.png'],
+  31: ['daidun-2f-minimap.png', 'daidunm2minimap.AGF.png'],
+  32: ['ghost-castle-minimap.png', 'castleofghostminimap.AGF.png'],
+  42: ['ghost-castle-2f-minimap.png', 'castleofghostminimap2.AGF.png'],
+  170: ['guyirim-garden-minimap.png', 'GUYIRIM-MADANG.AGF.png']
 }
 const recruitStock = {
   soldier: growth.recruits.map(unit => ({...unit, cost: {U3: 120, U5: 200, U8: 150}[unit.id] ?? unit.cost})),
@@ -1348,7 +1368,7 @@ function drawUnitPortrait(portrait, unit, fill = 78) {
 // 原作音效對應（音效及配樂索引）
 const sound = (key, volume) => key && window.GameAudio?.sfx(key, volume)
 const bgm = (key, loop = true) => window.GameAudio?.music(key, loop)
-const fieldMusic = {366: 'battle', 5: 'gosu', 1: 'gosu', 45: 'sea', 22: 'sea', 13: 'battle', 19: 'battle', 23: 'muryung', 121: 'muryung', 61: 'muryung', 47: 'muryung', 52: 'muryung', 93: 'muryung', 94: 'gosu', 95: 'sea', 96: 'sea', 97: 'gosu'}
+const fieldMusic = {366: 'battle', 5: 'gosu', 1: 'gosu', 45: 'sea', 22: 'sea', 13: 'battle', 19: 'battle', 23: 'muryung', 121: 'muryung', 61: 'muryung', 47: 'muryung', 52: 'muryung', 93: 'muryung', 94: 'gosu', 95: 'sea', 96: 'sea', 97: 'gosu', 30: 'gosu', 31: 'gosu', 32: 'muryung', 42: 'muryung', 170: 'battle'}
 const attackSounds = {melee: 'sword', arrow: 'arrow', thunder: 'arrow', jumong: 'arrow', dart: 'arrow', needle: 'arrow',
   shot: 'gun', farangi: 'gun', cannon: 'gun', cannonJ: 'gun', catapult: 'stone', stab: 'spear', turtle: 'gun',
   budaFire: 'magic6c', paralysis: 'magic4c', quake: 'quake', fireDragon: 'magic6c', phoenix: 'magic6c', poisonIce: 'magic4c'}
