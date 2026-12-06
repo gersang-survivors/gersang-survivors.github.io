@@ -234,6 +234,14 @@ const troopAbilities = {
   ORDER_ANIMAL_RUSH: {name: '猛獸突進', detail: '五隻猛獸直線衝過目標範圍，2 秒內持續打擊', range: 256, cooldown: 8},
   ORDER_THROW_SWORD: {name: '投擲大劍', detail: '大劍由天落下，落地擊暈普通怪，再連續發出衝擊波 3 秒', range: 240, cooldown: 8.4},
   ORDER_FROZEN_ORB: {name: '寒氣暴風', detail: '寒氣暴風持續 2.8 秒，攻擊 7 次，有機會冰凍普通怪', range: 288, cooldown: 7.6},
+  ORDER_SNAKE_BARRIER: {name: '蛇壁術', detail: '目標前方召出一排蛇叢擋住敵人 10 秒，蛇每秒咬附近 2 格嘅敵人', range: 320, cooldown: 12},
+  ORDER_MAJO_PALGWAJIN: {name: '八卦陣', detail: '將敵人困喺八卦陣入面 1.5 秒持續傷害，陣內普通怪無法移動', range: 352, cooldown: 9},
+  ORDER_BOKUTEN_SWORD: {name: '神道流', detail: '超遠程喺地面掀起刀風，1.5 秒內打 3 次，可連續施放', range: 368, cooldown: 4.8},
+  ORDER_THUNDER_EXPLOSION: {name: '雷鳴爆炸', detail: '對空專屬：喺飛行怪身邊引爆雷鳴，1.5 秒內打 3 次', range: 368, cooldown: 5.4, airOnly: true},
+  ORDER_HIGH_TAEGEUK: {name: '太極陣', detail: '生成太極陣 2 秒，每 0.6 秒攻擊，有機會冰凍普通怪；施放快', range: 288, cooldown: 4.6},
+  ORDER_GRIDING_WIND: {name: '風碎', detail: '大量風劍喺固定範圍旋轉 2 秒，每 0.5 秒打擊，可重疊', range: 288, cooldown: 5.2},
+  ORDER_HONG_CYCLONE: {name: '召喚龍捲風', detail: '召出龍捲風持續 4 秒，攻擊地面同空中嘅怪並減速 30%', range: 384, cooldown: 9},
+  ORDER_MANSEONYA_DRAGON_RAGE: {name: '龍之憤怒', detail: '神龍追住體力最高嘅敵人持續打擊 3 秒，有 20% 機會擊暈普通怪', range: 320, cooldown: 9.5},
   ORDER_DOUBLE_SWORD: {name: '雙劍亂舞', detail: '身邊光劍旋轉 20 秒，持續打擊附近敵人，可重疊', range: 96, cooldown: 14},
   ORDER_TORNADO: {name: '風刃術', detail: '風刃沿敵人方向推進，掠過嘅怪物會受到打擊', range: 224, cooldown: 7.4},
   ORDER_ICE_BARRIER: {name: '冰釋術', detail: '向目標方向築起一條冰牆，阻擋敵人 15 秒，築起時打擊接觸嘅敵人', range: 320, cooldown: 8.4},
@@ -2079,7 +2087,9 @@ const skillOverlap = {
   ORDER_MAGIC2T: 5, ORDER_FLOWER_NEEDLE_RAIN: 25, ORDER_MAGIC4T: 12, ORDER_DOUBLE_SWORD: 40, ORDER_MAGIC5J: 3,
   // 第二批：按原作 SkillInfo 嘅次數（炮彈數、持續時間 ÷ 間隔）
   ORDER_SHUKRA_SHELLING: 4, ORDER_SAWTOOTH: 4, ORDER_TAEGEUKMUN: 3, ORDER_BUCKSHOT_BULLETS: 5,
-  ORDER_ANIMAL_RUSH: 4, ORDER_THROW_SWORD: 10, ORDER_FROZEN_ORB: 7
+  ORDER_ANIMAL_RUSH: 4, ORDER_THROW_SWORD: 10, ORDER_FROZEN_ORB: 7,
+  ORDER_SNAKE_BARRIER: 10, ORDER_MAJO_PALGWAJIN: 3, ORDER_BOKUTEN_SWORD: 3, ORDER_THUNDER_EXPLOSION: 3,
+  ORDER_HIGH_TAEGEUK: 4, ORDER_GRIDING_WIND: 4, ORDER_HONG_CYCLONE: 8, ORDER_MANSEONYA_DRAGON_RAGE: 6
 }
 
 function battleSkillDamage(unit, order, extra = {}, phase = 'damage') {
@@ -2453,6 +2463,7 @@ function castTroopSkill(unit, target, ability) {
     return
   }
   if (castBatchTwo(unit, ability, target, center, power, damageKind)) return
+  if (castBatchThree(unit, ability, target, center, power, damageKind)) return
   if (ability.order === 'ORDER_MAGIC5J') {
     // 滿月舞：斧頭直線飛出（magic5j.spr 旋轉），沿途每隻敵人只中一次
     const dx = target.x - unit.x, dy = target.y - unit.y, length = Math.hypot(dx, dy) || 1
@@ -2612,9 +2623,92 @@ function castBatchTwo(unit, ability, target, center, power, damageKind) {
   return false
 }
 
+function castBatchThree(unit, ability, target, center, power, damageKind) {
+  const label = ability.name
+  const pulse = extra => run.troopEffects.push({next: 0, interval: 0, damage: power, damageKind, label, ...extra})
+  switch (ability.order) {
+    case 'ORDER_SNAKE_BARRIER': {
+      // 原作 SkillInfo：範圍 4、每 1 秒咬一次；蛇牆維持 10 秒擋住地面怪
+      const dx = target.x - unit.x, dy = target.y - unit.y, length = Math.hypot(dx, dy) || 1
+      const nx = -dy / length, ny = dx / length
+      const points = Array.from({length: 5}, (_, i) => ({x: center.x + nx * (i - 2) * 38, y: center.y + ny * (i - 2) * 38}))
+      points.forEach((point, i) => {
+        run.skillBursts.push({...point, kind: 'snakeGrow', start: run.time + i * .05, duration: .55})
+        run.skillBursts.push({...point, kind: 'snakeBite', start: run.time + .55 + i * .05, duration: 9.4})
+        run.iceWalls.push({...point, radius: 26, until: run.time + 10})
+      })
+      pulse({pulses: repeatedPulses(center, 10, 1), at: run.time + .6, interval: 1, radius: 110, kind: 'snakeBite'})
+      return true
+    }
+    case 'ORDER_MAJO_PALGWAJIN': {
+      // 原作 SkillInfo：範圍 5、1.5 秒、每 0.5 秒；被困嘅普通怪動唔到
+      run.skillBursts.push({...center, kind: 'baguaGround', start: run.time, duration: 1.6})
+      run.skillBursts.push({...center, kind: 'baguaCircle', start: run.time, duration: 1.6})
+      run.skillBursts.push({...center, kind: 'baguaUpper', start: run.time + .1, duration: 1.5})
+      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 160, kind: 'bagua'})
+      return true
+    }
+    case 'ORDER_BOKUTEN_SWORD': {
+      // 原作 SkillInfo：範圍 5、1.5 秒、每 0.5 秒
+      run.skillBursts.push({...center, kind: 'bokutenStart', start: run.time, duration: .5})
+      run.skillBursts.push({...center, kind: 'bokutenMain', start: run.time + .35, duration: 1.5})
+      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .45, interval: .5, radius: 160, kind: 'bokuten'})
+      return true
+    }
+    case 'ORDER_THUNDER_EXPLOSION': {
+      // 原作：判定只限空中；範圍 7、1.5 秒、每 0.5 秒
+      run.skillBursts.push({x: center.x, y: center.y - (target.airHeight ?? 0), kind: 'thunderExplosion', start: run.time, duration: 1.6})
+      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 224, airborne: true, kind: 'thunderExplosion'})
+      return true
+    }
+    case 'ORDER_HIGH_TAEGEUK': {
+      // 原作 SkillInfo：範圍 4、2 秒、每 0.6 秒、冰凍 5%
+      run.skillBursts.push({...center, kind: 'highTaegeuk', start: run.time, duration: 2})
+      pulse({pulses: repeatedPulses(center, 2, .6), at: run.time + .4, interval: .6, radius: 128,
+        freezePercent: 5, freezeDuration: 2, kind: 'highTaegeuk'})
+      return true
+    }
+    case 'ORDER_GRIDING_WIND': {
+      // 原作 SkillInfo：範圍 4、每 0.4 秒加一團風劍、傷害維持 2 秒、每 0.5 秒
+      run.skillBursts.push({...center, kind: 'windBreakMain', start: run.time, duration: 2})
+      for (let i = 1; i < 5; i++) {
+        const angle = Math.random() * Math.PI * 2
+        run.skillBursts.push({x: center.x + Math.cos(angle) * 50, y: center.y + Math.sin(angle) * 34,
+          kind: 'windBreakSide', start: run.time + i * .4, duration: .8})
+      }
+      pulse({pulses: repeatedPulses(center, 2, .5), at: run.time + .2, interval: .5, radius: 128, kind: 'windBreak'})
+      return true
+    }
+    case 'ORDER_HONG_CYCLONE': {
+      // 原作判定 2 = 地面同空中都打；遊戲用 4 秒代替「直到法力用完」
+      run.skillBursts.push({...center, kind: 'hongCyclone', start: run.time, duration: 4})
+      pulse({pulses: repeatedPulses(center, 4, .5), at: run.time + .3, interval: .5, radius: 160, airborne: 'both',
+        slowPercent: 30, expires: run.time + 4.5, kind: 'hongCyclone'})
+      return true
+    }
+    case 'ORDER_MANSEONYA_DRAGON_RAGE': {
+      // 原作：追住體力最高嘅敵人；範圍 5、擊暈 20%；第二段起用原作副公式
+      const prey = run.enemies.filter(enemy => enemy.hp > 0 && distance(unit, enemy) <= ability.range + 160)
+        .sort((a, b) => b.hp - a.hp)[0] ?? target
+      const burst = {x: prey.x, y: prey.y, attach: prey, kind: 'dragonRage', start: run.time, duration: 3}
+      run.skillBursts.push(burst)
+      pulse({pulses: Array(6).fill(prey), attach: prey, retarget: true, burst, at: run.time + .3, interval: .5, radius: 160,
+        stunPercent: 20, stunDuration: 1.5, secondary: battleSkillDamage(unit, ability.order, {}, 'secondary'), kind: 'dragonRage'})
+      return true
+    }
+  }
+  return false
+}
+
 function tickTroopEffects() {
   for (const effect of run.troopEffects) {
     if (run.time < effect.at) continue
+    if (effect.retarget && effect.attach.hp <= 0) {
+      // 龍之憤怒：目標死咗就轉追附近體力最高嘅敵人
+      const next = run.enemies.filter(enemy => enemy.hp > 0 && distance(enemy, effect.attach) <= 320)
+        .sort((a, b) => b.hp - a.hp)[0]
+      if (next) { effect.attach = next; if (effect.burst) effect.burst.attach = next }
+    }
     if (effect.attach && effect.attach.hp <= 0) { effect.next = effect.pulses.length; continue }
     const center = effect.attach ? {x: effect.attach.x, y: effect.attach.y} : effect.pulses[effect.next]
     if (effect.kind === 'dragonDance') {
@@ -2671,7 +2765,7 @@ function tickTroopEffects() {
     const pulseRadius = effect.radii ? effect.radii[effect.next] : effect.radius
     for (const enemy of run.enemies) {
       if (enemy.hp <= 0 || pulseRadius === undefined || effect.hit?.has(enemy) ||
-        Boolean(enemy.airHeight) !== (effect.airborne === true || effect.kind === 'airBullet') ||
+        (effect.airborne !== 'both' && Boolean(enemy.airHeight) !== (effect.airborne === true || effect.kind === 'airBullet')) ||
         distance(enemy, center) > pulseRadius) continue
       effect.hit?.add(enemy)
       if (effect.kind === 'bind' && !enemy.boss) {
@@ -2681,6 +2775,7 @@ function tickTroopEffects() {
       }
       if (effect.kind === 'susanStrike' && !enemy.boss) stopEnemy(enemy, .8)
       if (effect.kind === 'stoneFall') stopEnemy(enemy, enemy.boss ? 2 : 8)
+      if (effect.kind === 'bagua' && !enemy.boss) stopEnemy(enemy, .6)
       if (effect.kind === 'lightningStrike' && distance(enemy, center) > 12) run.skillBursts.push({x: enemy.x, y: enemy.y,
         kind: 'lightningSpark', start: run.time + Math.random() * .08, duration: .6, variant: Math.floor(Math.random() * 3)})
       if (effect.kind === 'thunder' && !enemy.boss && !effect.stunned.has(enemy)) {
@@ -3574,7 +3669,20 @@ function drawSkillBurst(burst) {
     throwSword: {scale: 1},
     throwSwordRing: {scale: 1},
     swordImpact: {scale: 1, loop: 1.2},
-    frozenOrb: {scale: 1}
+    frozenOrb: {scale: 1},
+    snakeGrow: {scale: 1, frames: 11, sprite: 'snakeBush'},
+    snakeBite: {scale: 1, loop: .8, frames: 8, offset: 11, sprite: 'snakeBush'},
+    baguaGround: {scale: 1},
+    baguaCircle: {scale: 1, loop: .9},
+    baguaUpper: {scale: 1},
+    bokutenStart: {scale: 1},
+    bokutenMain: {scale: 1, loop: .75},
+    thunderExplosion: {scale: 1},
+    highTaegeuk: {scale: 1},
+    windBreakMain: {scale: 1, loop: 1},
+    windBreakSide: {scale: 1},
+    hongCyclone: {scale: 1, loop: 1.2},
+    dragonRage: {scale: 1, loop: 1.5}
   }[burst.kind]
   if (effect) {
     const spriteKey = effect.sprite ?? burst.kind
@@ -3585,7 +3693,7 @@ function drawSkillBurst(burst) {
       : burst.kind === 'bindSeal' ? ((run.time - burst.start) / 1.581) % 1
       : burst.kind === 'iceBarrier' ? Math.min(.999, (run.time - burst.start) / 1.3)
       : burst.kind === 'taegeukMark' ? Math.min(.999, (run.time - burst.start) / .45) : progress
-    const index = Math.floor(phase * count) + (burst.variant ?? 0) * count
+    const index = Math.floor(phase * count) + (burst.variant ?? 0) * count + (effect.offset ?? 0)
     const travel = burst.pingpong ? (t => t < 1 ? t : 2 - t)(((run.time - burst.start) / burst.pingpong) % 2) : progress
     const px = burst.to ? x + (burst.to.x - burst.x) * travel : x
     const py = burst.to ? y + (burst.to.y - burst.y) * travel : y
