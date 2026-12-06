@@ -214,7 +214,7 @@ const jumongBowGrip = [[-6, -45], [-15, -50], [-9, -48], [-3, -52], [5, -47]]
 const troopAbilities = {
   ORDER_GROUNDEXP: {name: '煉獄術', detail: '喺目標位置留下 ' + purgatory.duration + ' 秒火場，每 ' + purgatory.interval + ' 秒造成傷害',
     range: 225, cooldown: 5.8},
-  ORDER_MAGIC4C: {name: '氣功神砲', detail: '瞄準射程內最遠嘅怪，沿地面一路爆到目標', range: 340, cooldown: 6.4},
+  ORDER_MAGIC4C: {name: '氣功神砲', detail: '一條直線聚氣發炮，擊中目標後再向四周濺射', range: 340, cooldown: 6.4},
   ORDER_TORNADO_SPEAR: {name: '迴旋矛', detail: '喺目標位置旋轉長矛，每 0.2 秒打擊範圍內嘅怪', range: 272, cooldown: 6.2},
   ORDER_JUMONG_LIGHTSHOT: {name: '雷電彈', detail: '射出雷箭，命中後連續電擊附近敵人，有機會擊暈', range: 480, cooldown: 5.6},
   ORDER_CLON: {name: '分身術', detail: '召出一個會自動攻擊附近怪物嘅分身', range: 145, cooldown: 14},
@@ -222,14 +222,16 @@ const troopAbilities = {
   ORDER_HEAL: {name: '治療', detail: '主角受傷時，自動喺施法距離內回復體力', range: 150, cooldown: 7.2, heal: true},
   ORDER_MAGIC6C: {name: '捕縛術', detail: '封住目標附近怪物嘅行動，每隻怪獨立判定', range: 224, cooldown: 7.6},
   ORDER_LIGHTNING: {name: '雷電術', detail: '閃電由上面打落目標位置，打擊附近怪物', range: 288, cooldown: 5.1},
-  ORDER_EARTHQUAKE: {name: '地震術', detail: '震裂目標附近嘅地面，打擊範圍內敵人', range: 288, cooldown: 6.2},
+  ORDER_EARTHQUAKE: {name: '地震術', detail: '4×4 範圍地震，打擊範圍內敵人，畫面會震動', range: 288, cooldown: 6.2},
+  ORDER_MAGIC5J: {name: '滿月舞', detail: '擲出旋轉斧頭直線飛出，沿途打擊敵人，可連續釋放', range: 272, cooldown: 3.6},
+  ORDER_DOUBLE_SWORD: {name: '雙劍亂舞', detail: '身邊光劍旋轉 20 秒，持續打擊附近敵人，可重疊', range: 96, cooldown: 14},
   ORDER_TORNADO: {name: '風刃術', detail: '風刃沿敵人方向推進，掠過嘅怪物會受到打擊', range: 224, cooldown: 7.4},
-  ORDER_ICE_BARRIER: {name: '冰釋術', detail: '召喚冰塊短暫擋住敵人，接觸時造成傷害', range: 320, cooldown: 8.4},
-  ORDER_FLOWER_NEEDLE_RAIN: {name: '滿天花雨', detail: '飛針從上面落到目標四周，每個落點獨立判定', range: 224, cooldown: 6.5},
-  ORDER_STONE_MAGIC: {name: '石塊術', detail: '巨石落地，命中後會出現砂塵', range: 224, cooldown: 6.8},
-  ORDER_MONSTER_GEOSAN: {name: '石塊術', detail: '巨石落地，命中後會出現砂塵', range: 224, cooldown: 6.8},
+  ORDER_ICE_BARRIER: {name: '冰釋術', detail: '向目標方向築起一條冰牆，阻擋敵人 15 秒，築起時打擊接觸嘅敵人', range: 320, cooldown: 8.4},
+  ORDER_FLOWER_NEEDLE_RAIN: {name: '滿天花雨', detail: '飛針喺目標一帶不規則落下，維持 10 秒，可重疊', range: 224, cooldown: 6.5},
+  ORDER_STONE_MAGIC: {name: '石塊術', detail: '巨石落地造成傷害，命中嘅怪物 8 秒無法動彈（首領 2 秒）', range: 224, cooldown: 6.8},
+  ORDER_MONSTER_GEOSAN: {name: '石塊術', detail: '巨石落地造成傷害，命中嘅怪物 8 秒無法動彈（首領 2 秒）', range: 224, cooldown: 6.8},
   ORDER_KIMBOMB: {name: '暴雷擊', detail: '近敵接近時，由施法者身邊向外爆開', range: 145, cooldown: 6.9},
-  ORDER_MAGIC4T: {name: '黑龍大車輪', detail: '向目標推出旋轉車輪，沿途打擊怪物', range: 224, cooldown: 6.1},
+  ORDER_MAGIC4T: {name: '黑龍大車輪', detail: '向敵人投出大車輪，持續 8 秒來回扣血', range: 224, cooldown: 9},
   ORDER_MAGIC2T: {name: '毒霧術', detail: '喺目標位置放出毒霧，持續打擊留喺霧入面嘅怪', range: 224, cooldown: 7.3},
   ORDER_EXTINGUISH: {name: '滅火術', detail: '自動撲熄附近嘅火場。可喺倭寇地區或山口驛站試用', range: 160, cooldown: 5.8, extinguish: true},
   ORDER_LIGHTNING_FIELD: {name: '雷激震', detail: '喺目標腳下形成雷區，維持 4.2 秒，每 0.5 秒打擊', range: 240, cooldown: 7.8},
@@ -2064,7 +2066,7 @@ const skillOverlap = {
   VOLCANO_PROJECTILE: 6, ORDER_AROUSAL_SUSAN_LIGHTNING: 2,
   ORDER_FIRE_SPEAR: 4, ORDER_MECHANIC_QUAKE_VEHICLE: 3,
   ORDER_MECHANIC_ONSLAUGHT_FIREBALL: 3, ORDER_FIRERAIN_OF_GOD: 5,
-  ORDER_MAGIC2T: 5, ORDER_FLOWER_NEEDLE_RAIN: 4
+  ORDER_MAGIC2T: 5, ORDER_FLOWER_NEEDLE_RAIN: 25, ORDER_MAGIC4T: 12, ORDER_DOUBLE_SWORD: 40, ORDER_MAGIC5J: 3
 }
 
 function battleSkillDamage(unit, order, extra = {}, phase = 'damage') {
@@ -2388,8 +2390,11 @@ function castTroopSkill(unit, target, ability) {
     run.skillBursts.push({...center, kind: 'lightningStrike', start: run.time, duration: 1.006})
     run.skillBursts.push({...center, kind: 'lightningSpark', start: run.time + .2, duration: .72,
       variant: Math.floor(Math.random() * 3)})
+    // 原作：20 級前 2×2 範圍、20 級後 3×3 範圍；落雷時畫面閃爍
+    const radius = (unit.rosterLevel ?? 1) >= 20 ? 72 : 48
+    run.flashAt = run.time + .2
     run.troopEffects.push({pulses: [center], next: 0, at: run.time + .2, interval: 0,
-      radius: 96, damage: power, damageKind, kind: 'lightningStrike', label: ability.name})
+      radius, damage: power, damageKind, kind: 'lightningStrike', label: ability.name})
     return
   }
   const area = {
@@ -2398,24 +2403,74 @@ function castTroopSkill(unit, target, ability) {
     ORDER_STONE_MAGIC: {kind: 'stoneFall', radius: 64, duration: 1.8, delay: .42},
     ORDER_MONSTER_GEOSAN: {kind: 'stoneFall', radius: 64, duration: 1.8, delay: .42}
   }[ability.order]
+  if (ability.order === 'ORDER_ICE_BARRIER') {
+    // 原作：一條線冰牆，阻礙敵人 15 秒，可連續釋放
+    const dx = target.x - unit.x, dy = target.y - unit.y, length = Math.hypot(dx, dy) || 1
+    const nx = -dy / length, ny = dx / length
+    const pulses = Array.from({length: 7}, (_, i) => ({x: target.x + nx * (i - 3) * 30, y: target.y + ny * (i - 3) * 30}))
+    pulses.forEach((point, i) => {
+      run.skillBursts.push({...point, kind: 'iceBarrier', start: run.time + i * .04, duration: 15})
+      run.iceWalls.push({...point, radius: 24, until: run.time + 15})
+    })
+    run.troopEffects.push({pulses, next: 0, at: run.time + .3, interval: 0, radius: 28, damage: power, damageKind,
+      hit: new Set(), kind: 'iceBarrier', label: ability.name})
+    return
+  }
   if (area) {
     run.skillBursts.push({...center, kind: area.kind, start: run.time, duration: area.duration})
     run.troopEffects.push({pulses: [center], next: 0, at: run.time + area.delay, interval: 0,
       radius: area.radius, damage: power, damageKind, kind: area.kind, label: ability.name})
+    if (area.kind === 'earthquake') run.shake = {at: run.time + area.delay, until: run.time + area.duration, power: 7}
     if (area.kind === 'iceBarrier') run.iceWalls.push({...center, radius: area.radius, until: run.time + area.duration})
     return
   }
   if (ability.order === 'ORDER_FLOWER_NEEDLE_RAIN') {
-    const points = [[0, 0], [-48, 0], [48, 0], [0, 39], [0, -39]]
-    const pulses = points.map(([x, y], i) => ({x: center.x + x, y: center.y + y, variant: i}))
-    run.troopEffects.push({pulses, next: 0, at: run.time + .24, interval: .11, radius: 48,
+    // 原作：飛針不規則飛落，維持 10 秒，可重疊使用
+    const pulses = Array.from({length: 25}, (_, i) => {
+      const angle = Math.random() * Math.PI * 2, reach = Math.sqrt(Math.random()) * 80
+      return {x: center.x + Math.cos(angle) * reach, y: center.y + Math.sin(angle) * reach * .7, variant: i % 5}
+    })
+    run.troopEffects.push({pulses, next: 0, at: run.time + .24, interval: .4, radius: 48,
       damage: power, damageKind, kind: 'needleRain', label: ability.name})
+    return
+  }
+  if (ability.order === 'ORDER_MAGIC5J') {
+    // 滿月舞：斧頭直線飛出（magic5j.spr 旋轉），沿途每隻敵人只中一次
+    const dx = target.x - unit.x, dy = target.y - unit.y, length = Math.hypot(dx, dy) || 1
+    const reach = Math.max(length, 240)
+    const end = {x: unit.x + dx / length * reach, y: unit.y + dy / length * reach}
+    const count = Math.ceil(reach / 30), interval = .045
+    const pulses = Array.from({length: count}, (_, i) => ({x: unit.x + (end.x - unit.x) * (i + 1) / count,
+      y: unit.y + (end.y - unit.y) * (i + 1) / count}))
+    run.skillBursts.push({x: unit.x, y: unit.y - 30, to: {x: end.x, y: end.y - 30}, kind: 'magicAxe', start: run.time, duration: count * interval})
+    run.troopEffects.push({pulses, next: 0, at: run.time, interval, radius: 34, damage: power, damageKind,
+      hit: new Set(), kind: 'magicAxe', label: ability.name})
+    return
+  }
+  if (ability.order === 'ORDER_DOUBLE_SWORD') {
+    // 雙劍亂舞：光劍喺施法者身邊旋轉 20 秒，可重疊
+    run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'doubleSword', start: run.time, duration: 20})
+    run.troopEffects.push({pulses: Array(40).fill(unit), attach: unit, next: 0, at: run.time + .2, interval: .5, radius: 88,
+      damage: power, damageKind, kind: 'doubleSword', label: ability.name})
     return
   }
   if (ability.order === 'ORDER_TORNADO' || ability.order === 'ORDER_MAGIC4C' || ability.order === 'ORDER_MAGIC4T') {
     const wind = ability.order === 'ORDER_TORNADO'
     const wheel = ability.order === 'ORDER_MAGIC4T'
     const count = Math.max(1, Math.ceil(distance(unit, target) / 39))
+    if (wheel) {
+      // 原作黑龍大車輪：持續 8 秒，車輪喺施法者同目標之間來回扣血
+      const start = {x: unit.x, y: unit.y}, end = {x: target.x, y: target.y}
+      const period = Math.max(.5, count * .085), interval = .17
+      const pulses = Array.from({length: Math.round(8 / interval)}, (_, i) => {
+        const t = (i * interval / period) % 2, k = t < 1 ? t : 2 - t
+        return {x: start.x + (end.x - start.x) * k, y: start.y + (end.y - start.y) * k}
+      })
+      run.skillBursts.push({...start, to: end, pingpong: period, kind: 'blackDragonWheel', start: run.time, duration: 8})
+      run.troopEffects.push({pulses, next: 0, at: run.time, interval, radius: 42, damage: power, damageKind,
+        kind: 'blackDragonWheel', label: ability.name})
+      return
+    }
     const length = wind ? 1.4 : 1
     const interval = wind ? .12 : .085
     const pulses = Array.from({length: count}, (_, i) => {
@@ -2426,6 +2481,9 @@ function castTroopSkill(unit, target, ability) {
       start: run.time, duration: count * interval})
     run.troopEffects.push({pulses, next: 0, at: run.time, interval, radius: wind ? 56 : 42,
       damage: power, damageKind, hit: new Set(), kind: wind ? 'windBlade' : wheel ? 'blackDragonWheel' : 'cannon', label: ability.name})
+    // 氣功神砲：擊中後有濺射傷害
+    if (!wind && !wheel) run.troopEffects.push({pulses: [pulses.at(-1)], next: 0, at: run.time + count * interval, interval: 0,
+      radius: 72, damage: power * .5, damageKind, kind: 'cannon', label: ability.name})
   }
 }
 
@@ -2441,7 +2499,8 @@ function landThunderArrow(shot) {
 function tickTroopEffects() {
   for (const effect of run.troopEffects) {
     if (run.time < effect.at) continue
-    const center = effect.pulses[effect.next]
+    if (effect.attach && effect.attach.hp <= 0) { effect.next = effect.pulses.length; continue }
+    const center = effect.attach ? {x: effect.attach.x, y: effect.attach.y} : effect.pulses[effect.next]
     if (effect.kind === 'dragonDance') {
       for (const index of dragonFrames(effect.at - effect.start)) {
         const [x, y] = dragonHeadOffsets[index]
@@ -2495,6 +2554,7 @@ function tickTroopEffects() {
           start: run.time, duration: 2.5})
       }
       if (effect.kind === 'susanStrike' && !enemy.boss) stopEnemy(enemy, .8)
+      if (effect.kind === 'stoneFall') stopEnemy(enemy, enemy.boss ? 2 : 8)
       if (effect.kind === 'lightningStrike' && distance(enemy, center) > 12) run.skillBursts.push({x: enemy.x, y: enemy.y,
         kind: 'lightningSpark', start: run.time + Math.random() * .08, duration: .6, variant: Math.floor(Math.random() * 3)})
       if (effect.kind === 'thunder' && !enemy.boss && !effect.stunned.has(enemy)) {
@@ -3353,6 +3413,8 @@ function drawSkillBurst(burst) {
     stoneDust: {scale: 1},
     thunderCrush: {scale: 1, frames: 16},
     blackDragonWheel: {scale: 1},
+    magicAxe: {scale: 1, loop: .32, frames: 16},
+    doubleSword: {scale: 1, loop: .9, frames: 11},
     poisonMist: {scale: 1},
     extinguish: {scale: 1},
     susanField: {scale: 1, loop: 1.653},
@@ -3375,10 +3437,11 @@ function drawSkillBurst(burst) {
     const phase = effect.loop ? ((run.time - burst.start) / effect.loop) % 1
       : burst.kind === 'blackDragonWheel' ? ((run.time - burst.start) / .288) % 1
       : burst.kind === 'bindSeal' ? ((run.time - burst.start) / 1.581) % 1
-      : burst.kind === 'iceBarrier' ? Math.min(.999, progress * 2.1) : progress
+      : burst.kind === 'iceBarrier' ? Math.min(.999, (run.time - burst.start) / 1.3) : progress
     const index = Math.floor(phase * count) + (burst.variant ?? 0) * count
-    const px = burst.to ? x + (burst.to.x - burst.x) * progress : x
-    const py = burst.to ? y + (burst.to.y - burst.y) * progress : y
+    const travel = burst.pingpong ? (t => t < 1 ? t : 2 - t)(((run.time - burst.start) / burst.pingpong) % 2) : progress
+    const px = burst.to ? x + (burst.to.x - burst.x) * travel : x
+    const py = burst.to ? y + (burst.to.y - burst.y) * travel : y
     if (burst.kind === 'poisonMist') {
       for (let i = 0; i < 7; i++) {
         const angle = i * Math.PI * 2 / 7
@@ -3561,6 +3624,21 @@ function drawTown() {
 
 function draw() {
   if (!run) { drawTown(); return }
+  const shaking = run.shake && run.time >= run.shake.at && run.time < run.shake.until
+  const sx = shaking ? (Math.random() - .5) * 2 * run.shake.power : 0, sy = shaking ? (Math.random() - .5) * 2 * run.shake.power : 0
+  camera.x += sx; camera.y += sy
+  try { drawScene() } finally { camera.x -= sx; camera.y -= sy }
+  // 雷擊術：閃爍效果
+  const flash = run.flashAt ? run.time - run.flashAt : -1
+  if (flash >= 0 && flash < .22) {
+    ctx.save()
+    ctx.fillStyle = 'rgba(235, 240, 255, ' + (.42 * (1 - flash / .22)).toFixed(3) + ')'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.restore()
+  }
+}
+
+function drawScene() {
   const chapter = activeChapter()
   drawGround(chapter)
   const objects = chapter.rocks.map(([x, y, r]) => ({sprite: 'rock', x, y: y + 18, static: true, scale: r / 94}))
