@@ -244,8 +244,8 @@ const troopAbilities = {
   ORDER_MAGIC4T: {name: '黑龍大車輪', detail: '向敵人投出大車輪，持續 8 秒來回扣血', range: 224, cooldown: 9},
   ORDER_MAGIC2T: {name: '毒霧術', detail: '喺目標位置放出毒霧，持續打擊留喺霧入面嘅怪', range: 224, cooldown: 7.3},
   ORDER_EXTINGUISH: {name: '滅火術', detail: '自動撲熄附近嘅火場。可喺倭寇地區或山口驛站試用', range: 160, cooldown: 5.8, extinguish: true},
-  ORDER_LIGHTNING_FIELD: {name: '雷激震', detail: '喺目標腳下形成雷區，維持 4.2 秒，每 0.5 秒打擊', range: 240, cooldown: 7.8},
-  ORDER_AROUSAL_SUSAN_LIGHTNING: {name: '連雷擊', detail: '連續降下粗雷，地面分出餘電，令範圍內普通怪短暫停頓', range: 288, cooldown: 7.5},
+  ORDER_LIGHTNING_FIELD: {name: '雷激震', detail: '目標腳下形成雷陣，空中持續落雷 4.2 秒，每 0.5 秒打擊，可疊加，唔打空中', range: 240, cooldown: 7.8},
+  ORDER_AROUSAL_SUSAN_LIGHTNING: {name: '連雷擊', detail: 'X 字同十字輪流落兩輪粗雷，地面分出餘電，令普通怪短暫停頓，唔打空中', range: 288, cooldown: 7.5},
   ORDER_FIRE_ROUND_DANCE: {name: '強羌水越來', detail: '遠距離喺目標腳下放出兩條火龍，繞住落點 5 秒，每 0.3 秒各自判定命中', range: 208, cooldown: 7.4},
   ORDER_FURY_OF_VOLCANO: {name: '激怒煙砲', detail: '地面湧出火山，每秒灼燒附近敵人，再向外拋出火山彈', range: 208, cooldown: 8.2},
   ORDER_MECHANIC_QUAKE_VEHICLE: {name: '連發射擊', detail: '自動連發炮彈，炮彈落地時打擊附近怪物', range: 288, cooldown: 5.6},
@@ -2073,7 +2073,7 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 const skillOverlap = {
   ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
   ORDER_NOVA: 12, ORDER_MECHANIC_NOVA: 60, ORDER_FURY_OF_VOLCANO: 6,
-  VOLCANO_PROJECTILE: 6, ORDER_AROUSAL_SUSAN_LIGHTNING: 2,
+  VOLCANO_PROJECTILE: 6, ORDER_AROUSAL_SUSAN_LIGHTNING: 3,
   ORDER_FIRE_SPEAR: 4, ORDER_MECHANIC_QUAKE_VEHICLE: 3,
   ORDER_MECHANIC_ONSLAUGHT_FIREBALL: 3, ORDER_FIRERAIN_OF_GOD: 5,
   ORDER_MAGIC2T: 5, ORDER_FLOWER_NEEDLE_RAIN: 25, ORDER_MAGIC4T: 12, ORDER_DOUBLE_SWORD: 40, ORDER_MAGIC5J: 3,
@@ -2143,16 +2143,21 @@ function castElementalSkill(unit, ability, center, power, damageKind) {
       }
       return true
     case 'ORDER_LIGHTNING_FIELD': {
-      const {radius, duration, interval} = skillTiming(ability.order)
+      // 原作雷陣圖：地上光環約 475 像素闊，傷害範圍跟返光環（原作 1:1 比例）
+      const {duration, interval} = skillTiming(ability.order), radius = 200
       run.skillBursts.push({...center, kind: 'susanField', start: run.time, duration})
       run.troopEffects.push({kind: 'susanField', pulses: repeatedPulses(center, duration, interval), next: 0,
         at: run.time + .09, interval, radius, damage: power, damageKind, label})
       return true
     }
-    case 'ORDER_AROUSAL_SUSAN_LIGHTNING':
-      run.troopEffects.push({kind: 'susanStrike', pulses: [center, center], next: 0,
-        at: run.time + .25, interval: .5, radius: 150, damage: power, damageKind, label})
+    case 'ORDER_AROUSAL_SUSAN_LIGHTNING': {
+      // 原作連雷擊：先 X 字、再十字輪換兩次落雷，每 0.5 秒一輪，唔打空中
+      const waves = [[[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]], [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0]]]
+      waves.forEach((wave, i) => run.troopEffects.push({kind: 'susanStrike', next: 0, interval: 0,
+        pulses: wave.map(([dx, dy]) => ({x: center.x + dx * 80, y: center.y + dy * 58})),
+        at: run.time + .25 + i * .5, radius: 64, damage: power, damageKind, label}))
       return true
+    }
     case 'ORDER_FIRE_SPEAR': {
       const positions = [[0,0],[-42,-25],[42,-25],[-42,25],[42,25]]
         .map(([x,y]) => ({x: center.x + x, y: center.y + y}))
