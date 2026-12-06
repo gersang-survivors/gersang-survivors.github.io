@@ -4137,3 +4137,9 @@ async function ready() {
   }
 }
 ready()
+
+// iOS Safari 唔理 user-scalable=no：連續撳或者雙指會令成個畫面放大，打鬥中誤觸好難縮返
+for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(type, event => event.preventDefault(), {passive: false})
+}
+document.addEventListener('touchmove', event => { if (event.touches.length > 1) event.preventDefault() }, {passive: false})
