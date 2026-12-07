@@ -42,19 +42,23 @@ const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
   damage: '攻擊', health: '體力上限', mana: '法力上限', armor: '防禦', physical: '打擊抗性', magic: '法術抗性'}
-// 天賦樹（遊戲設定）：三層，下層要喺上面層投入夠點數先解鎖；總上限 36 點，局外滿級 261 只得 26 點，要揀
+// 天賦樹（遊戲設定）：三條樹枝，每條要由頭點起，前一格點滿先可以點下一格
+// 每格「cost」係每級要用幾多點；三條全部點滿要 33 點，局外滿級 261 只得 26 點，一定要取捨
 const troopTalents = {
-  arms: {name: '武藝', tier: 1, max: 5, detail: '每級提升戰鬥攻擊力 5%'},
-  stamina: {name: '體魄', tier: 1, max: 5, detail: '每級提升戰鬥體力上限 8%'},
-  focus: {name: '專注', tier: 1, max: 5, detail: '每級縮短技能冷卻 5%'},
-  swift: {name: '迅捷', tier: 2, max: 5, detail: '每級普攻速度 +5%'},
-  armor: {name: '鐵甲', tier: 2, max: 5, detail: '每級承受傷害 −4%'},
-  mastery: {name: '精通', tier: 2, max: 5, detail: '每級技能傷害 +6%'},
-  legacy: {name: '傳承', tier: 3, max: 3, detail: '每級開局局內 Lv. +1（轉職更快）'},
-  insight: {name: '悟性', tier: 3, max: 3, detail: '每級局內經驗 +25%'}
+  arms: {name: '武藝', branch: 'A', step: 1, max: 3, cost: 1, glyph: '武', detail: '每級傭兵攻擊力 +5%'},
+  swift: {name: '迅捷', branch: 'A', step: 2, max: 3, cost: 1, glyph: '疾', detail: '每級普攻速度 +6%'},
+  combo: {name: '連擊', branch: 'A', step: 3, max: 2, cost: 1, glyph: '連', detail: '每級普攻 10% 機會即刻再出一擊'},
+  crit: {name: '必殺', branch: 'A', step: 4, max: 1, cost: 3, glyph: '殺', detail: '普攻 12% 機會造成 3 倍傷害'},
+  stamina: {name: '體魄', branch: 'B', step: 1, max: 3, cost: 1, glyph: '體', detail: '每級戰鬥體力上限 +8%'},
+  armor: {name: '鐵甲', branch: 'B', step: 2, max: 3, cost: 1, glyph: '甲', detail: '每級承受傷害 −5%'},
+  regen: {name: '回春', branch: 'B', step: 3, max: 2, cost: 1, glyph: '春', detail: '每級每秒回復 1% 體力'},
+  undying: {name: '不屈', branch: 'B', step: 4, max: 1, cost: 3, glyph: '魂', detail: '每局第一次倒低即刻以一半體力復活'},
+  focus: {name: '專注', branch: 'C', step: 1, max: 3, cost: 1, glyph: '專', detail: '每級技能冷卻 −5%'},
+  mastery: {name: '精通', branch: 'C', step: 2, max: 3, cost: 1, glyph: '精', detail: '每級技能傷害 +8%'},
+  insight: {name: '悟性', branch: 'C', step: 3, max: 2, cost: 1, glyph: '悟', detail: '每級局內經驗 +25%（轉職更快）'},
+  legacy: {name: '傳承', branch: 'C', step: 4, max: 1, cost: 3, glyph: '承', detail: '開局局內 Lv. +2，一開波就轉得職'}
 }
-// 解鎖第 2 層要喺第 1 層投入 10 點；第 3 層要喺第 1、2 層合共投入 20 點
-const talentTierNeeds = {1: 0, 2: 10, 3: 20}
+const talentBranches = {A: '攻 · 武道', B: '守 · 金剛', C: '術 · 兵法'}
 const activeNativeTraits = new Set([
   'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING',
   'AT_DASH', 'AT_ENCOURAGE', 'AT_AMBUSH_DAMAGE', 'AT_RAGE',
@@ -81,7 +85,7 @@ function readGrowth(saved) {
   const savedSquad = Array.isArray(saved?.squad) ? saved.squad : Object.keys(roster)
   const squad = [...new Set(savedSquad)].filter(id => Object.hasOwn(roster, id)).slice(0, squadMax)
   const talents = Object.fromEntries(Object.keys(roster).filter(id => saved?.talents?.[id]).map(id => [id,
-    Object.fromEntries(Object.keys(troopTalents).map(key => [key, Math.min(troopTalents[key].max, count(saved.talents[id][key]))]))]))
+    cleanTalentChain(Object.fromEntries(Object.keys(troopTalents).map(key => [key, Math.min(troopTalents[key].max, count(saved.talents[id][key]))])))]))
   const nativeRanks = Object.fromEntries(Object.keys(roster).filter(id => saved?.nativeRanks?.[id]).map(id => [id,
     Object.fromEntries(Object.entries(growth.nativeTraits[id] ?? {}).filter(([key]) => activeNativeTraits.has(key))
       .map(([key, trait]) => [key, Math.min(trait.maxRank, count(saved.nativeRanks[id][key]))]))]))
@@ -222,24 +226,33 @@ function troopAttributes(form, level, battleLevel = 1, gear = {}) {
     [name, form.attributes[i] + (name === primary ? gained : 0) + (gear[name] ?? 0)]))
 }
 
+// 舊存檔或者唔合規則嘅：前一格未滿，後面嘅就清走（點數自動退返）
+function cleanTalentChain(ranks) {
+  for (const [key, talent] of Object.entries(troopTalents)) {
+    const before = Object.entries(troopTalents).find(([, t]) => t.branch === talent.branch && t.step === talent.step - 1)
+    if (before && (ranks[before[0]] ?? 0) < before[1].max) ranks[key] = 0
+  }
+  return ranks
+}
+
+function talentSpent(profile, unitId) {
+  return Object.entries(profile.talents[unitId] ?? {}).reduce((sum, [key, rank]) => sum + rank * (troopTalents[key]?.cost ?? 1), 0)
+}
+
 function talentPoints(profile, unitId) {
-  const spent = Object.values(profile.talents[unitId] ?? {}).reduce((sum, rank) => sum + rank, 0)
+  const spent = talentSpent(profile, unitId)
   return Math.max(0, Math.floor(unitLevel(profile, unitId) / 10) - spent)
 }
 
-function talentTierSpent(profile, unitId, belowTier) {
-  const ranks = profile.talents[unitId] ?? {}
-  return Object.entries(troopTalents).filter(([, talent]) => talent.tier < belowTier)
-    .reduce((sum, [key]) => sum + (ranks[key] ?? 0), 0)
-}
-
 function talentUnlocked(profile, unitId, talent) {
-  const tier = troopTalents[talent].tier
-  return talentTierSpent(profile, unitId, tier) >= talentTierNeeds[tier]
+  const {branch, step} = troopTalents[talent]
+  const before = Object.entries(troopTalents).find(([, t]) => t.branch === branch && t.step === step - 1)
+  return !before || (profile.talents[unitId]?.[before[0]] ?? 0) >= before[1].max
 }
 
 function trainTalent(profile, unitId, talent) {
-  if (!Object.hasOwn(profile.roster, unitId) || !Object.hasOwn(troopTalents, talent) || !talentPoints(profile, unitId)) return false
+  if (!Object.hasOwn(profile.roster, unitId) || !Object.hasOwn(troopTalents, talent) ||
+    talentPoints(profile, unitId) < troopTalents[talent].cost) return false
   if (!talentUnlocked(profile, unitId, talent)) return false
   const ranks = profile.talents[unitId] ??= {}
   if ((ranks[talent] ?? 0) >= troopTalents[talent].max) return false
