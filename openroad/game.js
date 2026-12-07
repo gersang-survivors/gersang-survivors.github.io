@@ -371,8 +371,46 @@ const passiveSkills = {
   ORDER_ATTACKPOWER_UP: '指揮 · 自身 Lv. 100 後提高附近隊友攻擊',
   ORDER_PHYSICALRESIST_UP: '忍耐 · 自身 Lv. 100 後提高附近隊友物理防禦',
   ORDER_MAGICRESIST_UP: '激勵 · 自身 Lv. 100 後提高附近隊友魔法防禦',
-  ORDER_MANA_UP: '智慧 · 遊戲設定：原作全員回法力改為全隊技能冷卻加快（Lv. 100 時 10%，之後每 2 級 +1%）'
+  ORDER_MANA_UP: '智慧 · 遊戲設定：原作全員回法力改為全隊技能冷卻加快（Lv. 100 時 10%，之後每 2 級 +1%）',
+  ORDER_COURAGE: '勇猛 · 原作 Lv. 100 起提高友軍攻擊，最高 16%（遊戲設定：Lv. 100 時 8%，每 10 級 +1%）',
+  ORDER_AROUSAL: '精密 · 遊戲設定：Lv. 100 起全隊傷害 +5%，每 10 級再 +0.5%（原作 200 級起計）',
+  ORDER_CHIYOME_PASSIVE: '主人的領域（水） · 遊戲設定：身邊 180 範圍內嘅隊友傷害 +10%（唔分屬性）',
+  ORDER_MANSEONYA_DRAGON_RALLY: '主人的領域（雷） · 遊戲設定：身邊 180 範圍內嘅隊友傷害 +10%（唔分屬性）',
+  ORDER_SULTANA_PASSIVE: '主人的領域（地） · 遊戲設定：身邊 180 範圍內嘅隊友傷害 +10%（唔分屬性）',
+  ORDER_YEOPO_HWAJU_PASSIVE: '主人的領域（火） · 遊戲設定：身邊 180 範圍內嘅隊友傷害 +10%（唔分屬性）',
+  ORDER_WIND_BLESS_BUF: '主人的領域（風） · 遊戲設定：身邊 180 範圍內嘅隊友傷害 +10%（唔分屬性）'
 }
+const domainSkills = ['ORDER_CHIYOME_PASSIVE', 'ORDER_MANSEONYA_DRAGON_RALLY', 'ORDER_SULTANA_PASSIVE', 'ORDER_YEOPO_HWAJU_PASSIVE', 'ORDER_WIND_BLESS_BUF']
+
+// 第六批：召喚、護盾、控制、自身強化、治療（數值有「遊戲設定」標記嘅係萬里商途自訂）
+Object.assign(troopAbilities, {
+  ORDER_FILING_OFF: {name: '熊貓召喚術', detail: '原作：召喚熊貓，被打死會分裂（最多分 3 次、同時最多 8 隻）。遊戲設定：熊貓有施術者 1.5 倍體力、1.2 倍攻擊，出場挑撥附近怪 4 秒，維持 15 秒', range: 240, cooldown: 16, pick: 'spot'},
+  ORDER_NINJARECALL: {name: '召喚女忍者', detail: '原作：召喚女忍者用連發炮彈（濺射）；100 級 2 隻、150 級 3 隻。遊戲設定：維持 12 秒，覺醒阿莫嘅女忍者命中令怪受傷 +10%', range: 240, cooldown: 15, pick: 'spot'},
+  ORDER_CATAPULT_RECALL: {name: '召喚鐵弩', detail: '原作：弩車發射猛毒箭，5 秒內減敵物抗 Lv/10%。遊戲設定：弩車原地唔郁，維持 15 秒', range: 240, cooldown: 15, pick: 'spot'},
+  ORDER_STRONGER_CATAPULT_RECALL: {name: '召喚弩車', detail: '原作：強化弩車同時射 3 隻怪，猛毒箭減物抗 Lv/10%（5 秒）。遊戲設定：原地唔郁，維持 15 秒', range: 240, cooldown: 15, pick: 'spot'},
+  ORDER_SUMMONS: {name: '將軍的召喚', detail: '遊戲設定：召喚足輕刀兵同鐵砲兵各 1 名助戰 12 秒（原作係瞬間召回一個單位）', range: 200, cooldown: 21, pick: 'spot'},
+  ORDER_CONDUCTING: {name: '將軍的指揮', detail: '原作：將我軍移動到指定位置。遊戲設定：主角被圍或者隊友散開時，全隊即時集合到主角身邊，攻速 +20%（8 秒）', range: 400, cooldown: 21, pick: 'rally'},
+  ORDER_SUMMON_DOLL: {name: '娃娃招喚術', detail: '原作：造出冰娃娃（反射傷害）；100 級起加冰鳥（冷氣攻擊）。遊戲設定：娃娃反彈近身傷害 30%，冰鳥命中有機會凍住怪 1 秒，維持 14 秒', range: 220, cooldown: 15, pick: 'spot'},
+  ORDER_SHIELD_DAMAGE: {name: '防護罩', detail: '原作：保護膜抵擋攻擊 15 秒。遊戲設定：俾最危險嘅隊友一個護盾，吸收 = 施術者體力 60%', range: 240, cooldown: 15, pick: 'shield'},
+  ORDER_SHIELD_RANGE: {name: '多重防護罩', detail: '原作：範圍內我軍（包括自己）一齊上保護膜，持續 15 秒。遊戲設定：每人吸收 = 施術者體力 40%', range: 240, cooldown: 15, pick: 'shield'},
+  ORDER_PROTECTIVE_MEMBRANE: {name: '神聖的祝福', detail: '原作：自己為中心上保護膜，打抗同法抗 +5%，維持 15 秒。遊戲設定：每人吸收 = 施術者體力 50%', range: 200, cooldown: 15, pick: 'shield'},
+  ORDER_PERFECT_DEFENSE: {name: '鐵壁', detail: '原作：無敵並向四周發出小型爆雷擊。遊戲設定：體力低過 60% 時發動，無敵 4 秒，每 0.5 秒爆雷一次', range: 130, cooldown: 18, pick: 'hurt'},
+  ORDER_STEALTH_ON: {name: '隱身術', detail: '原作：透明，普通攻擊打唔中（範圍技能照中）。遊戲設定：受傷時隱身 6 秒，期間普攻 +30%', range: 130, cooldown: 16, pick: 'hurt'},
+  ORDER_MADNESS_BEAST: {name: '野獸的狂氣', detail: '原作：體力同力量 +50%。遊戲設定：15 秒內最大體力 +50%、攻擊 +30%', range: 150, cooldown: 24, pick: 'self'},
+  ORDER_UPGRADE_MADNESS_BEAST: {name: '狂暴化', detail: '原作：力量同體質 +50%。遊戲設定：18 秒內最大體力 +50%、攻擊 +40%', range: 150, cooldown: 24, pick: 'self'},
+  ORDER_SOUL: {name: '野獸之魂', detail: '原作：力量同敏捷雙倍 15 秒（隨等級延長）。遊戲設定：攻擊 +40%、攻速 +40%，15 秒 + 每 20 級 1 秒', range: 150, cooldown: 26, pick: 'self'},
+  ORDER_CHAOS_MADNESS: {name: '混沌的狂氣', detail: '原作：將自己敏捷 10% 轉俾隊友。遊戲設定：最強隊友攻速 +25%，12 秒', range: 288, cooldown: 18, pick: 'ally'},
+  ORDER_PERCENT_HEAL: {name: '恢復', detail: '原作：回復 (Lv/2.5+10)% 體力並解除負面狀態', range: 240, cooldown: 8, pick: 'heal'},
+  ORDER_CHIYOME_ZAI_HEAL: {name: '號令箴言', detail: '原作：恢復周圍我軍體力（體質/7+智力/5）。遊戲設定：5 秒內每秒回復附近我軍', range: 200, cooldown: 12, pick: 'heal'},
+  ORDER_REMOVE_MEESIL: {name: '淨化', detail: '原作：取消我軍異常狀態，即時恢復等同美室智力嘅體力（遊戲設定：最多回復 35% 體力）', range: 320, cooldown: 20, pick: 'heal'},
+  ORDER_SILENCE: {name: '沉默', detail: '原作：敵人無法使用法術。遊戲設定：目標同附近怪 4 秒唔可以攻擊（首領 2 秒），仍然識行', range: 288, cooldown: 18, pick: 'strong'},
+  ORDER_PEACE: {name: '休戰符', detail: '遊戲設定：範圍內所有怪 3 秒唔可以攻擊（首領 1.5 秒）', range: 240, cooldown: 20, pick: 'crowd'},
+  ORDER_FASTEN: {name: '誘惑', detail: '原作：敵人無法動彈，自己亦不能行動，被定住嘅敵人無敵。遊戲設定：優先定首領 3 秒，普通怪 5 秒', range: 300, cooldown: 30, pick: 'strong'},
+  ORDER_DAMAGE_PUBLIC: {name: '生死界', detail: '原作：生死決，同一範圍嘅怪共享體力。遊戲設定：連住目標附近最多 6 隻怪 8 秒，打其中一隻，其他會一齊受 35% 傷害', range: 256, cooldown: 16, pick: 'crowd'},
+  ORDER_TEMPTATION_MEESIL: {name: '魅惑', detail: '原作：操縱 9 級以下怪物，每次戰鬥只可以操縱 1 隻，無法控制首領。遊戲設定：被操縱嘅怪幫手打 20 秒後消失', range: 260, cooldown: 30, pick: 'charm'},
+  ORDER_SOUL_CHANGE: {name: '憑依術', detail: '原作：一定機率控制敵人。遊戲設定：50% 機率控制一隻普通怪 10 秒，之後消失', range: 240, cooldown: 15, pick: 'charm'},
+  ORDER_TELEPORT: {name: '影子移動', detail: '原作：瞬間移動，移動後恢復智力×7 體力。遊戲設定：體力低過 50% 時閃返主角身邊，回復 35% 體力', range: 150, cooldown: 22, pick: 'hurt', hurtAt: .5}
+})
 
 // 遊戲設定：靠捱打同反擊嘅坦克型近戰傭兵加「挑撥」（原作只有黑熊、金剛夜叉明王等有，遊戲未有呢啲兵種）
 // 刀手系（刀手→高級刀手→權慄→宣武功臣→覺醒宣武功臣）、斧頭巨漢系、忍耐系、哈奴曼、覺醒梵天丸（回旋斬受擊反擊）、那羅延天、巨山
@@ -388,7 +426,8 @@ function abilitiesFor(id) {
       // Self skills need a proximity trigger for automatic casting even if the original range is zero.
       return {...ability, range: range > 0 ? range * 16 : ability.range, order}
     })
-    .sort((a, b) => Number(Boolean(b.heal || b.supply || b.airOnly)) - Number(Boolean(a.heal || a.supply || a.airOnly)))
+    .sort((a, b) => Number(Boolean(b.heal || b.supply || b.airOnly || /heal|shield|hurt/.test(b.pick))) -
+      Number(Boolean(a.heal || a.supply || a.airOnly || /heal|shield|hurt/.test(a.pick))))
 }
 
 function unitSkillDetails(id, abilities = abilitiesFor(id), recovery) {
@@ -1794,6 +1833,7 @@ function updateTroopStats(unit, upgrades = run.upgrades) {
   // 遊戲化：傭兵體力按局外/局內等級估算，近戰較耐打
   const maxHp = Math.round((113 + vitality * 4 + (unit.battleLevel - 1) * 10 +
     (form.attack === 'melee' ? 70 : 0) + gear.health) * (1 + .08 * (talents.stamina ?? 0)))
+  unit.hpBoost = null
   if (!unit.maxHp) unit.hp = maxHp
   else if (unit.hp > 0) unit.hp = Math.max(1, Math.round(unit.hp * maxHp / unit.maxHp))
   unit.maxHp = maxHp
@@ -2642,8 +2682,10 @@ function monsterDamageMultiplier(code, kind) {
   return (215 - Math.min(260, resistance) * .8) / 215
 }
 
+let linkSpreading = false
 function damage(target, amount, critical = false, label = '', effect = 'hit', damageKind = 'physical') {
   if (target.hp <= 0) return
+  if (target.invulnerableUntil > run.time) return
   const weakness = target.rush?.phase === 'recovery' || target.sweep?.phase === 'recovery' ? 1.35 : 1
   const resistance = damageKind === 'magic' ? 'magicGuard' : 'physicalGuard'
   const guards = target.enemy ? [] : run.allies.filter(ally => ally[resistance] && ally.hp > 0 && distance(ally, target) <= 160)
@@ -2657,7 +2699,22 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   const dealt = Math.max(1, Math.round(amount * multiplier * weakness *
     (target.enemy ? monsterDamageMultiplier(target.monsterCode, damageKind) : run.guard * (target.gearGuard ?? 1) * (target.talentGuard ?? 1) * (1 - (gearResist ?? 0)) *
       (guards.length ? .82 - auraResist / 100 : 1))))
-  target.hp -= dealt
+  if (!target.enemy && target.shield && run.time < target.shield.until && target.shield.amount > 0) {
+    // 護盾先食傷害
+    const soaked = Math.min(target.shield.amount, dealt)
+    target.shield.amount -= soaked
+    if (target.shield.amount <= 0) target.shield = null
+    if (soaked >= dealt) return
+    target.hp -= dealt - soaked
+  } else target.hp -= dealt
+  if (target.enemy && target.link && run.time < target.link.until && !linkSpreading) {
+    // 生死界：連住嘅怪一齊受傷
+    linkSpreading = true
+    for (const other of target.link.members) {
+      if (other !== target && other.hp > 0 && run.enemies.includes(other)) damage(other, dealt * .35, false, '生死界', 'hit', damageKind)
+    }
+    linkSpreading = false
+  }
   if (!target.enemy && target.hp <= 0 && target.talentRevive && !target.revived && run.allies.includes(target)) {
     // 天賦不屈：第一次倒低即刻復活
     target.revived = true
@@ -2772,7 +2829,7 @@ function startAttack(unit, target, skill = null) {
   const alternate = ranged?.attack2 && actions?.attack2 && distance(unit, target) > 82
   const action = skill && actions?.cast ? 'cast' : alternate ? 'attack2' : 'attack'
   const data = actions?.[action]
-  const attackRate = skill ? 1 : unit.attackRate ?? 1
+  const attackRate = skill ? 1 : rateOf(unit)
   const duration = data ? data[3] / 1000 / attackRate : .54 / run.haste
   const contact = data ? duration * data[2] / data[1] : duration * .48
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -2782,6 +2839,7 @@ function startAttack(unit, target, skill = null) {
 }
 
 function troopSkillTarget(unit, ability) {
+  if (ability.pick && ability.pick !== 'spot') return pickSkillTarget(unit, ability)
   if (ability.extinguish) {
     return run.hostileFires.find(fire => !fire.extinguished && distance(unit, fire) <= ability.range) ?? null
   }
@@ -2819,7 +2877,8 @@ function attackPower(unit, normal = false) {
   const bonus = Math.max(0, ...orders.map(ally => ally.nativeTraits?.AT_RAGE ?? 0))
   // 天賦必殺：普攻 12% 機會 3 倍
   const crit = normal && unit.talentCrit && Math.random() < .12 ? 3 : 1
-  return (unit.damage * (orders.length ? 1.18 : 1) + bonus / 5) * crit
+  const stealth = normal && unit.stealthUntil > run?.time ? 1.3 : 1
+  return (unit.damage * (orders.length ? 1.18 : 1) + bonus / 5) * crit * auraMultiplier(unit) * boostOf(unit) * stealth
 }
 
 // 智慧（原作全員回法力）：遊戲改為全隊技能冷卻加快
@@ -2844,7 +2903,8 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
   const accuracy = formula?.usesMagicRate ? (unit.magicApplyRate ?? 70) / 70 : 1
   const trait = {ORDER_JUMONG_LIGHTSHOT: 'AT_JM_POWER', ORDER_SNOWFLOWER: 'AT_CS_POWER',
     ORDER_BEASTRUSH: 'AT_DASH', ORDER_DRAWINGSWORD1: 'AT_AMBUSH_DAMAGE', ORDER_LIGHTNING_STRIKE: 'AT_BOMBSHELL_POWER_UP'}[order]
-  return Math.trunc(amount * accuracy * (unit.skillPower ?? 1) * (1 + (unit.nativeTraits?.[trait] ?? 0) / 100))
+  const aura = unit.skillInputs ? auraMultiplier(unit) * boostOf(unit) : 1
+  return Math.trunc(amount * accuracy * aura * (unit.skillPower ?? 1) * (1 + (unit.nativeTraits?.[trait] ?? 0) / 100))
 }
 
 // Equivalent hits on one target, including overlaps where projectiles spread out.
@@ -3013,7 +3073,8 @@ function castElementalSkill(unit, ability, center, power, damageKind) {
 
 function castTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ability.heal || ability.supply || ability.extinguish) {
+  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ability.heal || ability.supply || ability.extinguish ||
+      (ability.pick && ability.pick !== 'spot')) {
     target = troopSkillTarget(unit, ability)
   }
   if (!target) return
@@ -3031,6 +3092,7 @@ function castTroopSkill(unit, target, ability) {
     }
     return
   }
+  if (castBatchSix(unit, ability, target, center, power, damageKind)) return
   if (castElementalSkill(unit, ability, center, power, damageKind)) return
   if (ability.order === 'ORDER_MANY_ARROW' || ability.order === 'ORDER_AROUSAL_SIHO_LIGHTNING') {
     const lightning = ability.order === 'ORDER_AROUSAL_SIHO_LIGHTNING'
@@ -3877,6 +3939,400 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
   return false
 }
 
+// ===== 第六批技能：召喚、護盾、控制、自身強化、治療 =====
+// 全隊被動光環（勇猛、精密、主人的領域）：每秒重算一次
+function squadAuras() {
+  if (!run) return {global: 1, domains: []}
+  if (run.auraCache && run.time - run.auraCache.at < 1) return run.auraCache
+  let global = 1
+  const domains = []
+  for (const ally of run.allies) {
+    if (ally.hp <= 0 || ally.downedAt != null) continue
+    const skills = growth.units[ally.battleId]?.skills ?? []
+    const level = ally.rosterLevel ?? 1
+    if (skills.includes('ORDER_COURAGE') && level >= 100) global *= 1 + Math.min(16, 8 + Math.floor((level - 100) / 10)) / 100
+    if (skills.includes('ORDER_AROUSAL') && level >= 100) global *= 1 + (5 + Math.floor((level - 100) / 10) * .5) / 100
+    if (skills.some(order => domainSkills.includes(order))) domains.push(ally)
+  }
+  run.auraCache = {at: run.time, global, domains}
+  return run.auraCache
+}
+
+function auraMultiplier(unit) {
+  if (unit.enemy || !run) return 1
+  const {global, domains} = squadAuras()
+  return global * (domains.some(owner => distance(owner, unit) <= 180) ? 1.1 : 1)
+}
+
+function boostOf(unit) {
+  return unit.boost && run && run.time < unit.boost.until ? unit.boost.damage : 1
+}
+
+function rateOf(unit) {
+  const rate = unit.attackRate ?? 1
+  return unit.haste && run && run.time < unit.haste.until ? rate * unit.haste.rate : rate
+}
+
+function pickSkillTarget(unit, ability) {
+  const range = ability.range
+  const friends = [run.player, ...run.allies].filter(friend => friend.hp > 0 && friend.downedAt == null)
+  const enemyNear = (point, reach) => closest(point, run.enemies, reach, enemy => enemy.hp > 0)
+  switch (ability.pick) {
+    case 'self':
+      return enemyNear(unit, range) ? unit : null
+    case 'hurt':
+      return unit.hp < unit.maxHp * (ability.hurtAt ?? .6) && enemyNear(unit, range) ? unit : null
+    case 'heal': {
+      const hurt = friends.filter(friend => friend.hp < friend.maxHp * .75 && distance(unit, friend) <= range)
+      return hurt.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] ?? null
+    }
+    case 'shield': {
+      // 揀身邊有怪、又未有護盾嘅隊友，體力比例最低優先
+      const exposed = friends.filter(friend => distance(unit, friend) <= range && !friend.shield &&
+        enemyNear(friend, 120))
+      return exposed.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] ?? null
+    }
+    case 'ally': {
+      if (!enemyNear(unit, 320)) return null
+      const options = run.allies.filter(friend => friend !== unit && friend.hp > 0 && friend.downedAt == null &&
+        distance(unit, friend) <= range && !(friend.haste && run.time < friend.haste.until))
+      return options.sort((a, b) => b.damage - a.damage)[0] ?? null
+    }
+    case 'rally':
+      // 主角被圍（身邊 90 內有 3 隻或以上）或者有隊友行散咗
+      return run.enemies.filter(enemy => enemy.hp > 0 && distance(enemy, run.player) <= 90).length >= 3 ||
+        (run.allies.some(friend => friend.hp > 0 && friend.downedAt == null && distance(friend, run.player) > 150) &&
+          enemyNear(run.player, 260)) ? run.player : null
+    case 'strong': {
+      const inRange = run.enemies.filter(enemy => enemy.hp > 0 && !enemy.airHeight && distance(unit, enemy) <= range &&
+        !(enemy.invulnerableUntil > run.time) && !(enemy.silencedUntil > run.time))
+      return inRange.find(enemy => enemy.boss) ?? inRange.sort((a, b) => b.maxHp - a.maxHp)[0] ?? null
+    }
+    case 'crowd': {
+      // 揀附近怪最密嘅一隻
+      let best = null, most = 1
+      for (const enemy of run.enemies) {
+        if (enemy.hp <= 0 || enemy.airHeight || distance(unit, enemy) > range) continue
+        const count = run.enemies.filter(other => other.hp > 0 && distance(other, enemy) <= 110).length
+        if (count > most || (!best && count >= 1)) { best = enemy; most = count }
+      }
+      return best
+    }
+    case 'charm': {
+      if (ability.order === 'ORDER_TEMPTATION_MEESIL' && run.charmUsed) return null
+      const prey = run.enemies.filter(enemy => enemy.hp > 0 && !enemy.boss && !enemy.finalBoss && distance(unit, enemy) <= range)
+      return prey.sort((a, b) => b.hp - a.hp)[0] ?? null
+    }
+  }
+  return null
+}
+
+function callSummon(owner, sprite, at, props = {}) {
+  loadMercenaryArt(sprite)
+  const chapter = activeChapter()
+  const spot = blocked(chapter, at.x, at.y, 8) ? {x: owner.x, y: owner.y + 12} : at
+  const summon = makeActor(sprite, spot.x, spot.y, {direction: owner.direction ?? 0, scale: 1, reach: 40,
+    attackType: 'melee', damageKind: 'physical', attackRate: 1, mobility: 1, until: run.time + 12,
+    patrolAt: run.time + 1, patrolAngle: Math.random() * 6, summoner: owner, ...props})
+  if (summon.hp) summon.maxHp = summon.hp
+  run.summons.push(summon)
+  run.skillBursts.push({x: summon.x, y: summon.y, kind: 'cloneAppear', start: run.time, duration: .58})
+  return summon
+}
+
+function tauntAround(unit, radius, duration) {
+  unit.tauntUntil = run.time + duration
+  for (const enemy of run.enemies) {
+    if (enemy.hp <= 0 || enemy.airHeight || distance(enemy, unit) > radius) continue
+    enemy.taunter = unit
+    enemy.tauntUntil = run.time + duration * (enemy.finalBoss ? .7 : 1)
+  }
+  run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'tauntRing', radius, start: run.time, duration: .5})
+}
+
+// 熊貓被打死會分裂：最多分 3 代、同時最多 8 隻
+function splitPanda(panda) {
+  const alive = run.summons.filter(other => other.splits && other.hp > 0).length
+  if (panda.generation >= 3 || alive >= 7) return []
+  return [-1, 1].slice(0, Math.min(2, 8 - alive)).map(side => {
+    const child = makeActor(panda.sprite, panda.x + side * 16, panda.y + 6, {...panda,
+      hp: Math.max(20, Math.round(panda.maxHp * .5)), maxHp: Math.max(20, Math.round(panda.maxHp * .5)),
+      scale: panda.scale * .85, generation: panda.generation + 1, attack: null, action: 'idle', clock: 0,
+      cooldown: .4, until: Math.max(panda.until, run.time + 5)})
+    run.skillBursts.push({x: child.x, y: child.y, kind: 'cloneAppear', start: run.time, duration: .58})
+    return child
+  })
+}
+
+function charmEnemy(unit, enemy, duration, label) {
+  run.enemies = run.enemies.filter(other => other !== enemy)
+  for (const other of run.enemies) if (other.taunter === enemy) other.taunter = null
+  const thrall = callSummon(unit, enemy.sprite, {x: enemy.x, y: enemy.y}, {
+    scale: enemy.scale ?? 1, reach: Math.max(34, enemy.reach ?? 34), attackType: enemy.attackType,
+    damage: Math.max(enemy.damage ?? 6, attackPower(unit) * .8), damageKind: enemy.damageKind ?? 'physical',
+    hp: Math.max(30, enemy.hp), airHeight: enemy.airHeight, until: run.time + duration, charmed: true,
+    mobility: (enemy.speed ?? 70) / 140})
+  run.skillBursts.push({x: thrall.x, y: thrall.y, attach: thrall, kind: 'statusRing', color: '#ff7ad9', radius: 30,
+    start: run.time, duration})
+  showBattleToast(label, '控制咗一隻怪幫手打')
+}
+
+function shieldFriend(friend, amount, duration) {
+  friend.shield = {amount: Math.round(amount), until: run.time + duration}
+  run.skillBursts.push({x: friend.x, y: friend.y, attach: friend, kind: 'shieldBubble', start: run.time, duration})
+}
+
+function castBatchSix(unit, ability, target, center, power, damageKind) {
+  const label = ability.name
+  const level = unit.skillInputs?.Level ?? unit.rosterLevel ?? 1
+  const inputs = unit.skillInputs ?? {}
+  const normal = Math.max(1, attackPower(unit))
+  const around = (point, count, spread = 22) => Array.from({length: count}, (_, i) => {
+    const angle = i * Math.PI * 2 / Math.max(1, count) + Math.random() * .4
+    return {x: point.x + Math.cos(angle) * spread * (count > 1 ? 1 : 0), y: point.y + Math.sin(angle) * spread * .7 * (count > 1 ? 1 : 0)}
+  })
+  switch (ability.order) {
+    case 'ORDER_FILING_OFF': {
+      // 一次一隻；覺醒吉祥天 100 級起有機會出超級熊貓（大隻、挑撥範圍大啲）
+      const old = run.summons.filter(other => other.summoner === unit && other.splits)
+      for (const panda of old) panda.until = run.time
+      const awakened = unit.battleId === 'T55'
+      const superPanda = awakened && level >= 100 && Math.random() < (level >= 150 ? .5 : .2)
+      const panda = callSummon(unit, 'summonPanda', center, {hp: Math.round(unit.maxHp * (superPanda ? 2.2 : 1.5)),
+        damage: Math.round(normal * (superPanda ? 1.8 : 1.2)), scale: superPanda ? 1.35 : 1.05, reach: 42,
+        until: run.time + 15, splits: true, generation: 0, mobility: 1.1})
+      tauntAround(panda, superPanda ? 150 : 110, 4)
+      run.skillBursts.push({x: panda.x, y: panda.y - 40, attach: panda, kind: 'tauntShout', start: run.time, duration: .8})
+      if (superPanda) showBattleToast('超級熊貓', '大隻熊貓出場挑撥附近嘅怪')
+      return true
+    }
+    case 'ORDER_NINJARECALL': {
+      const count = level >= 150 ? 3 : level >= 100 ? 2 : 1
+      const awakened = unit.battleId === 'T69'
+      const near = {x: unit.x + (center.x - unit.x) * .4, y: unit.y + (center.y - unit.y) * .4}
+      for (const spot of around(near, awakened ? 3 : count)) {
+        callSummon(unit, 'summonKunoichi', spot, {attackType: 'arrow', reach: 210, damage: Math.round(normal * .9),
+          damageKind: 'physical', hp: Math.round(unit.maxHp * .6), until: run.time + 12, attackRate: 1.2,
+          onShotHit: enemy => {
+            for (const other of run.enemies) {
+              if (other !== enemy && other.hp > 0 && distance(other, enemy) < 44) damage(other, normal * .4, false, '', 'hit', 'physical')
+            }
+            if (awakened) { enemy.vulnerable = .1; enemy.vulnerableUntil = run.time + 5 }
+          }})
+      }
+      return true
+    }
+    case 'ORDER_CATAPULT_RECALL':
+    case 'ORDER_STRONGER_CATAPULT_RECALL': {
+      const stronger = ability.order === 'ORDER_STRONGER_CATAPULT_RECALL'
+      for (const old of run.summons) if (old.summoner === unit && old.fixed) old.until = run.time
+      const venom = Math.min(.3, level / 1000)
+      const near = {x: unit.x + (center.x - unit.x) * .25, y: unit.y + (center.y - unit.y) * .25 + 14}
+      callSummon(unit, stronger ? 'summonBallistaUp' : 'summonBallista', near, {fixed: true, attackType: 'arrow',
+        reach: 300, damage: Math.round(normal * (stronger ? 1.3 : 1.5)), hp: Math.round(unit.maxHp * 1.2),
+        until: run.time + 15, multiShot: stronger ? 3 : 1, attackRate: .9, scale: 1,
+        onShotHit: enemy => {
+          enemy.vulnerable = Math.max(enemy.vulnerableUntil > run.time ? enemy.vulnerable : 0, venom)
+          enemy.vulnerableUntil = run.time + 5
+        }})
+      return true
+    }
+    case 'ORDER_SUMMONS': {
+      const [left, right] = around(center, 2, 26)
+      callSummon(unit, 'summonAshigaru', left, {reach: 40, damage: Math.round(normal * 1.1), hp: Math.round(unit.maxHp * .8),
+        until: run.time + 12, mobility: 1.1})
+      callSummon(unit, 'summonGunner', right, {attackType: 'shot', reach: 200, damage: Math.round(normal * 1.1),
+        hp: Math.round(unit.maxHp * .5), until: run.time + 12})
+      return true
+    }
+    case 'ORDER_CONDUCTING': {
+      const hub = run.player
+      const squad = run.allies.filter(friend => friend.hp > 0 && friend.downedAt == null)
+      squad.forEach((friend, i) => {
+        const angle = i * Math.PI * 2 / Math.max(1, squad.length)
+        run.skillBursts.push({x: friend.x, y: friend.y, kind: 'cloneVanish', start: run.time, duration: .48})
+        const x = hub.x + Math.cos(angle) * 46, y = hub.y + Math.sin(angle) * 32
+        if (!blocked(activeChapter(), x, y, 8)) { friend.x = x; friend.y = y }
+        friend.returning = false
+        friend.attack = null
+        friend.haste = {rate: 1.2, until: run.time + 8}
+        run.skillBursts.push({x: friend.x, y: friend.y, kind: 'cloneAppear', start: run.time, duration: .58})
+      })
+      showBattleToast(label, '全隊集合，攻速 +20%')
+      return true
+    }
+    case 'ORDER_SUMMON_DOLL': {
+      callSummon(unit, 'summonIceDoll', center, {reach: 40, damage: Math.round(normal * 1.1), damageKind: 'magic',
+        hp: Math.round(unit.maxHp * 1.4), reflect: .3, until: run.time + 14, mobility: .9})
+      if (level >= 100) {
+        const bird = around(center, 2, 30)[1]
+        callSummon(unit, 'summonIceBird', bird, {scale: .55, attackType: 'paralysis', reach: 190, damage: Math.round(normal * .9),
+          damageKind: 'magic', hp: Math.round(unit.maxHp * .5), until: run.time + 14, onShotHit: enemy => {
+            if (!enemy.boss && Math.random() < .25) stopEnemy(enemy, 1)
+          }})
+      }
+      return true
+    }
+    case 'ORDER_SHIELD_DAMAGE': {
+      shieldFriend(target, unit.maxHp * .6, 15)
+      return true
+    }
+    case 'ORDER_SHIELD_RANGE':
+    case 'ORDER_PROTECTIVE_MEMBRANE': {
+      const membrane = ability.order === 'ORDER_PROTECTIVE_MEMBRANE'
+      const hub = membrane ? unit : target
+      for (const friend of [run.player, ...run.allies]) {
+        if (friend.hp <= 0 || friend.downedAt != null || (distance(friend, hub) > 150 && friend !== unit)) continue
+        shieldFriend(friend, unit.maxHp * (membrane ? .5 : .4), 15)
+      }
+      run.skillBursts.push({x: hub.x, y: hub.y, kind: 'statusRing', color: '#8fd8ff', radius: 150, start: run.time, duration: .6})
+      return true
+    }
+    case 'ORDER_PERFECT_DEFENSE': {
+      unit.invulnerableUntil = run.time + 4
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'shieldBubble', gold: true, start: run.time, duration: 4})
+      const blast = Math.round(normal * (level * 2 + 80) / 65 * .5)
+      run.troopEffects.push({pulses: Array(8).fill(unit), attach: unit, next: 0, at: run.time + .2, interval: .5,
+        radius: 96, damage: blast, damageKind: 'physical', label, kind: 'perfectDefense', onPulse: () => {
+          for (let i = 0; i < 5; i++) {
+            const angle = Math.random() * Math.PI * 2, reach = 20 + Math.random() * 70
+            run.skillBursts.push({x: unit.x + Math.cos(angle) * reach, y: unit.y + Math.sin(angle) * reach * .62,
+              kind: 'thunderCrush', start: run.time + Math.random() * .1, duration: .9, variant: i % 3})
+          }
+        }})
+      return true
+    }
+    case 'ORDER_STEALTH_ON': {
+      unit.stealthUntil = run.time + 6
+      for (const enemy of run.enemies) {
+        if (enemy.taunter === unit) enemy.taunter = null
+        if (enemy.attack?.target === unit) { enemy.attack = null; setAction(enemy, 'idle') }
+      }
+      run.skillBursts.push({x: unit.x, y: unit.y, kind: 'cloneVanish', start: run.time, duration: .48})
+      return true
+    }
+    case 'ORDER_MADNESS_BEAST':
+    case 'ORDER_UPGRADE_MADNESS_BEAST': {
+      const upgraded = ability.order === 'ORDER_UPGRADE_MADNESS_BEAST'
+      const duration = upgraded ? 18 : 15
+      unit.boost = {damage: upgraded ? 1.4 : 1.3, until: run.time + duration}
+      if (!unit.hpBoost) {
+        unit.hpBoost = {factor: 1.5, until: run.time + duration}
+        unit.maxHp = Math.round(unit.maxHp * 1.5)
+        unit.hp = Math.min(unit.maxHp, unit.hp + unit.maxHp / 3)
+      } else unit.hpBoost.until = run.time + duration
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'statusRing', color: '#ff5a3a', radius: 46, start: run.time, duration})
+      return true
+    }
+    case 'ORDER_SOUL': {
+      const duration = 15 + Math.floor(level / 20)
+      unit.boost = {damage: 1.4, until: run.time + duration}
+      unit.haste = {rate: 1.4, until: run.time + duration}
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'statusRing', color: '#ffb347', radius: 46, start: run.time, duration})
+      return true
+    }
+    case 'ORDER_CHAOS_MADNESS': {
+      target.haste = {rate: 1.25, until: run.time + 12}
+      run.skillBursts.push({x: target.x, y: target.y, attach: target, kind: 'statusRing', color: '#c77dff', radius: 40, start: run.time, duration: 12})
+      return true
+    }
+    case 'ORDER_PERCENT_HEAL': {
+      const amount = target.maxHp * Math.min(.9, (level / 2.5 + 10) / 100)
+      target.hp = Math.min(target.maxHp, target.hp + amount)
+      cleanse(target)
+      run.skillBursts.push({x: target.x, y: target.y, attach: target, kind: 'healSpell', start: run.time, duration: .7})
+      return true
+    }
+    case 'ORDER_CHIYOME_ZAI_HEAL': {
+      const tick = Math.max(6, (inputs.Vital ?? 0) / 7 + (inputs.Intelligence ?? 0) / 5) * (unit.skillPower ?? 1) * .25
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'statusRing', color: '#7dffb0', radius: 180, start: run.time, duration: 5})
+      run.troopEffects.push({pulses: Array(5).fill(unit), attach: unit, next: 0, at: run.time + .2, interval: 1, radius: 0,
+        damage: 0, noDamage: true, label, kind: 'zaiHeal', onPulse: () => {
+          for (const friend of [run.player, ...run.allies]) {
+            if (friend.hp <= 0 || friend.downedAt != null || distance(friend, unit) > 180) continue
+            friend.hp = Math.min(friend.maxHp, friend.hp + Math.min(friend.maxHp * .08, tick))
+          }
+        }})
+      return true
+    }
+    case 'ORDER_REMOVE_MEESIL': {
+      const amount = Math.max(20, (inputs.Intelligence ?? 0) * .5 * (unit.skillPower ?? 1))
+      for (const friend of [run.player, ...run.allies]) {
+        if (friend.hp <= 0 || friend.downedAt != null || distance(friend, unit) > ability.range) continue
+        friend.hp = Math.min(friend.maxHp, friend.hp + Math.min(friend.maxHp * .35, amount))
+        cleanse(friend)
+        run.skillBursts.push({x: friend.x, y: friend.y, attach: friend, kind: 'healSpell', start: run.time, duration: .7})
+      }
+      return true
+    }
+    case 'ORDER_SILENCE':
+    case 'ORDER_PEACE': {
+      const peace = ability.order === 'ORDER_PEACE'
+      const radius = peace ? 160 : 64, duration = peace ? 3 : 4
+      for (const enemy of run.enemies) {
+        if (enemy.hp <= 0 || distance(enemy, center) > radius) continue
+        enemy.silencedUntil = Math.max(enemy.silencedUntil ?? 0, run.time + duration * (enemy.boss ? .5 : 1))
+        if (enemy.attack && !enemy.rush) { enemy.attack = null; setAction(enemy, 'idle') }
+        run.skillBursts.push({x: enemy.x, y: enemy.y, attach: enemy, kind: 'statusRing', color: peace ? '#fff2a8' : '#9aa7ff',
+          radius: 22, start: run.time, duration: duration * (enemy.boss ? .5 : 1)})
+      }
+      run.skillBursts.push({...center, kind: 'statusRing', color: peace ? '#fff2a8' : '#9aa7ff', radius, start: run.time, duration: .6})
+      return true
+    }
+    case 'ORDER_FASTEN': {
+      const duration = target.boss ? 3 : 5
+      stopEnemy(target, duration)
+      target.invulnerableUntil = run.time + duration
+      unit.lockedUntil = run.time + duration
+      unit.lockAction = 'idle'
+      unit.attack = null
+      run.skillBursts.push({x: target.x, y: target.y, attach: target, kind: 'statusRing', color: '#ff9ad5', radius: 34, start: run.time, duration})
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'statusRing', color: '#ff9ad5', radius: 26, start: run.time, duration})
+      return true
+    }
+    case 'ORDER_DAMAGE_PUBLIC': {
+      const members = run.enemies.filter(enemy => enemy.hp > 0 && distance(enemy, center) <= 120)
+        .sort((a, b) => distance(a, center) - distance(b, center)).slice(0, 6)
+      const link = {members, until: run.time + 8}
+      for (const enemy of members) {
+        enemy.link = link
+        run.skillBursts.push({x: enemy.x, y: enemy.y, attach: enemy, kind: 'statusRing', color: '#d44', radius: 20, start: run.time, duration: 8})
+      }
+      damage(target, Math.max(power, normal * 1.5), false, label, 'hit', damageKind)
+      return true
+    }
+    case 'ORDER_TEMPTATION_MEESIL': {
+      run.charmUsed = true
+      charmEnemy(unit, target, 20, label)
+      return true
+    }
+    case 'ORDER_SOUL_CHANGE': {
+      if (Math.random() < .5 * ((unit.magicApplyRate ?? 70) / 70)) charmEnemy(unit, target, 10, label)
+      else run.skillBursts.push({x: target.x, y: target.y, kind: 'statusRing', color: '#777', radius: 26, start: run.time, duration: .5})
+      return true
+    }
+    case 'ORDER_TELEPORT': {
+      run.skillBursts.push({x: unit.x, y: unit.y, kind: 'cloneVanish', start: run.time, duration: .48})
+      const spots = [[-40, 28], [40, 28], [0, 40], [-46, -10], [46, -10]].map(([dx, dy]) => ({x: run.player.x + dx, y: run.player.y + dy}))
+      const spot = spots.find(point => !blocked(activeChapter(), point.x, point.y, 8)) ?? run.player
+      unit.x = spot.x
+      unit.y = spot.y
+      unit.attack = null
+      for (const enemy of run.enemies) if (enemy.attack?.target === unit) { enemy.attack = null; setAction(enemy, 'idle') }
+      unit.hp = Math.min(unit.maxHp, unit.hp + unit.maxHp * .35)
+      run.skillBursts.push({x: unit.x, y: unit.y, kind: 'cloneAppear', start: run.time, duration: .58})
+      return true
+    }
+  }
+  return false
+}
+
+// 解除負面狀態：遊戲入面隊友會受嘅只有被定身同減速
+function cleanse(friend) {
+  friend.stunnedUntil = 0
+  friend.slowUntil = 0
+}
+
 // 暴流鐵壁：宣武功臣受傷時喺附近敵人頭上掉火球
 function ironwallCounter(unit) {
   const wall = unit.ironwall
@@ -4153,7 +4609,13 @@ function tickAttack(unit, dt) {
     } else if (swing.projectile) {
       launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
+      const before = swing.target.hp
       damage(swing.target, attackPower(unit, true), false, '', 'hit', unit.damageKind)
+      // 冰娃娃：反彈近身傷害
+      if (unit.enemy && swing.target.reflect && before > swing.target.hp) {
+        damage(unit, (before - swing.target.hp) * swing.target.reflect, false, '反射', 'hit', 'magic')
+      }
+      unit.onShotHit?.(swing.target)
       const extra = run.upgrades.cleave ?? 0
       if (extra && !unit.enemy && unit.attackType === 'melee') {
         const nearby = run.enemies.filter(enemy => enemy !== swing.target && enemy.hp > 0 && !enemy.airHeight &&
@@ -4165,7 +4627,7 @@ function tickAttack(unit, dt) {
   }
   if (swing.elapsed >= swing.duration) {
     unit.attack = null
-    unit.cooldown = unit.enemy ? .52 : unit.sprite === 'hero' ? .23 / run.haste : .25 / (unit.attackRate ?? 1)
+    unit.cooldown = unit.enemy ? .52 : unit.sprite === 'hero' ? .23 / run.haste : .25 / rateOf(unit)
     // 天賦連擊：機會即刻再出一擊
     if (unit.talentCombo && Math.random() < unit.talentCombo) unit.cooldown *= .15
     setAction(unit, 'idle')
@@ -4373,7 +4835,14 @@ function launchRangedAttack(unit, swing) {
   const angle = Math.atan2(aimY, aimX)
   const sprite = basic.sprite ?? 'arrow'
   const shot = {sprite, basic, x, y, target, angle, damage: attackPower(unit, true), damageKind: unit.damageKind,
-    life: Math.max(.6, Math.hypot(aimX, aimY) / (basic.speed ?? 505) + .25), born: run.time}
+    life: Math.max(.6, Math.hypot(aimX, aimY) / (basic.speed ?? 505) + .25), born: run.time, onHit: unit.onShotHit}
+  if (unit.multiShot > 1) {
+    // 強化弩車：一次射多隻
+    const others = run.enemies.filter(enemy => enemy !== target && enemy.hp > 0 && canBasicAttack(unit, enemy) &&
+      distance(unit, enemy) <= unit.reach).sort((a, b) => distance(unit, a) - distance(unit, b)).slice(0, unit.multiShot - 1)
+    for (const enemy of others) run.shots.push({...shot, target: enemy,
+      angle: Math.atan2(aimHeight(enemy) - y, enemy.x - x)})
+  }
   if (sprite === 'arrow' && run.pierce && !unit.enemy) {
     shot.flight = {
       dx: Math.cos(angle), dy: Math.sin(angle), travel: 0,
@@ -4494,11 +4963,23 @@ function update(dt) {
   for (const ally of allies) if (ally.talentRegen && ally.hp > 0 && ally.hp < ally.maxHp) {
     ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * ally.talentRegen * dt)
   }
+  const born = []
   run.summons = run.summons.filter(clone => {
-    if (run.time < clone.until) return true
+    const slain = clone.hp != null && clone.hp <= 0
+    if (run.time < clone.until && !slain) return true
+    if (slain && clone.splits) born.push(...splitPanda(clone))
     run.skillBursts.push({x: clone.x, y: clone.y, kind: 'cloneVanish', start: run.time, duration: .48})
     return false
   })
+  run.summons.push(...born)
+  for (const unit of [player, ...allies]) {
+    if (unit.hpBoost && run.time >= unit.hpBoost.until) {
+      unit.maxHp = Math.round(unit.maxHp / unit.hpBoost.factor)
+      unit.hp = Math.min(unit.hp, unit.maxHp)
+      unit.hpBoost = null
+    }
+    if (unit.shield && run.time >= unit.shield.until) unit.shield = null
+  }
   const [dx, dy] = movement()
   const step = run.speed * dt * (muddy(chapter, player.x, player.y) ? .59 : 1) / Math.max(1, Math.hypot(dx, dy))
   shift(player, dx * step, dy * step, chapter, !player.attack)
@@ -4527,6 +5008,15 @@ function update(dt) {
     run.skillBursts.push({x: ally.x, y: ally.y, radius: 40, kind: 'promotion', start: run.time, duration: .6})
   }
   for (const ally of [...allies.filter(unit => unit.downedAt == null), ...run.summons]) {
+    if (ally.lockedUntil > run.time) { setAction(ally, ally.lockAction ?? 'idle'); continue }
+    if (ally.fixed) {
+      // 弩車：原地唔郁，射程內有怪就射
+      if (tickAttack(ally, dt)) continue
+      const aim = closest(ally, run.enemies, ally.reach, enemy => canBasicAttack(ally, enemy))
+      if (aim && ally.cooldown <= 0) startAttack(ally, aim)
+      else setAction(ally, 'idle')
+      continue
+    }
     const separation = distance(ally, player)
     if (separation > regroupDistance) ally.returning = true
     if (ally.returning && separation <= stopRegroupDistance) {
@@ -4573,14 +5063,14 @@ function update(dt) {
     const taunted = enemy.taunter && enemy.taunter.hp > 0 && run.time < enemy.tauntUntil
     if (taunted) prey = enemy.taunter
     else if (!enemy.boss) {
-      const guard = closest(enemy, run.allies, Math.min(distance(enemy, player), enemy.reach + 70),
-        ally => ally.hp > 0 && ally.downedAt == null)
+      const guard = closest(enemy, [...run.allies, ...run.summons], Math.min(distance(enemy, player), enemy.reach + 70),
+        ally => ally.hp > 0 && ally.downedAt == null && !(ally.stealthUntil > run.time))
       if (guard) prey = guard
     }
     if (run.iceWalls.some(wall => distance(enemy, wall) <= wall.radius && distance(prey, wall) > wall.radius)) {
       setAction(enemy, 'idle')
     } else if (distance(enemy, prey) > enemy.reach) steer(enemy, prey, enemy.speed, dt, chapter)
-    else if (enemy.cooldown <= 0) startAttack(enemy, prey)
+    else if (enemy.cooldown <= 0 && !(enemy.silencedUntil > run.time)) startAttack(enemy, prey)
     else setAction(enemy, 'idle')
   }
   for (const shot of run.shots) {
@@ -4616,6 +5106,7 @@ function update(dt) {
         }
         damage(shot.target, shot.damage, critical, stab ? '刺擊術' : flame ? '火焰刺擊術' : '',
           stab ? 'stabImpact' : impact === undefined ? 'hit' : null, shot.damageKind)
+        if (shot.onHit && shot.target.hp > 0) shot.onHit(shot.target, shot)
         if (flame) {
           // 原作：命中後目標身上爆火（KIND_SMOKE_FIRE，0-5 格，加亮混色）
           run.skillBursts.push({x: aim.x, y: aim.y + 10, kind: 'flameHit', start: run.time, duration: .55})
@@ -5223,6 +5714,37 @@ function drawSkillBurst(burst) {
     frame(key, Math.floor(phase * art[key].frameCount), x, y)
     return
   }
+  if (burst.kind === 'statusRing') {
+    // 第六批狀態圈：短嘅（< 1 秒）係擴散圈，長嘅係持續嘅腳底圈
+    ctx.save()
+    ctx.strokeStyle = burst.color ?? '#fff'
+    ctx.lineWidth = 2.5
+    const pulsing = burst.duration <= 1
+    ctx.globalAlpha = pulsing ? fade : .55 + .25 * Math.sin(run.time * 6)
+    const r = pulsing ? burst.radius * progress : burst.radius
+    ctx.beginPath()
+    ctx.ellipse(x, y, r, r * .55, 0, 0, 2 * Math.PI)
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
+  if (burst.kind === 'shieldBubble') {
+    // 護盾：盾破咗就唔畫
+    if (!burst.gold && !burst.attach?.shield) return
+    if (burst.gold && !(burst.attach?.invulnerableUntil > run.time)) return
+    ctx.save()
+    ctx.globalAlpha = .28 + .1 * Math.sin(run.time * 5)
+    ctx.fillStyle = burst.gold ? '#ffd76a' : '#8fd8ff'
+    ctx.strokeStyle = burst.gold ? '#fff0b0' : '#d8f4ff'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.ellipse(x, y - 26, 24, 34, 0, 0, 2 * Math.PI)
+    ctx.fill()
+    ctx.globalAlpha = .7
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
   if (burst.kind === 'tauntRing') {
     // 挑撥：紅圈由身邊擴散到挑撥範圍
     ctx.save()
@@ -5461,6 +5983,13 @@ function drawScene() {
   const actors = run ? [run.player, ...run.allies, ...run.summons, ...run.fallen, ...run.enemies]
     : [makeActor('hero', 173, 38, {direction: 1})]
   for (const unit of [...objects, ...actors].sort((a, b) => a.y - b.y)) {
+    if (unit.stealthUntil > run?.time) {
+      ctx.save()
+      ctx.globalAlpha = .38
+      drawActor(unit)
+      ctx.restore()
+      continue
+    }
     if (unit.downedAt == null) { drawActor(unit); continue }
     ctx.save()
     ctx.globalAlpha = .32
