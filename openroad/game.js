@@ -3039,7 +3039,7 @@ function flySkillLine(shot, step) {
 const groundBursts = new Set(['groundFire', 'baguaGround', 'snakeTrap', 'gujimoFire'])
 
 function leaveGroundFire(point, amount, label, damageKind) {
-  run.skillBursts.push({...point, kind: 'groundFire', start: run.time, duration: 3})
+  run.skillBursts.push({...point, kind: 'groundFire', lag: Math.random() * 1.2, start: run.time, duration: 3})
   run.troopEffects.push({kind: 'groundFire', pulses: repeatedPulses(point, 3, .5), next: 0, at: run.time + .5,
     interval: .5, radius: 34, damage: amount, damageKind, label: label + '・灼燒'})
 }
@@ -3790,6 +3790,17 @@ function drawSkillBurst(burst) {
   const progress = clamp((run.time - burst.start) / burst.duration, 0, .999)
   const fade = 1 - progress
   const x = (burst.attach?.x ?? burst.x) - camera.x, y = (burst.attach?.y ?? burst.y) - camera.y
+  if (burst.kind === 'groundFire') {
+    // 對照 ref 火箭圖：一片火苗（火鳥燒地圖）加右下一撮餘燼（manfire），用加亮混色（原作 smoke 混色 2）
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = clamp((burst.start + burst.duration - run.time) / .4, 0, 1)
+    const age = run.time - burst.start + burst.lag
+    frame('groundFire', Math.floor(age / 1.2 * 30) % 30, x, y, 1)
+    frame('manFire', Math.floor(age / 1.44 * 24) % 24, x + 22, y + 16, 1)
+    ctx.restore()
+    return
+  }
   if (['beastBison', 'beastLeopard', 'beastBear'].includes(burst.kind)) {
     const group = Math.min(3, packedDirection[burst.direction])
     const pose = Math.floor((run.time - burst.start) * 14) % 8
@@ -3865,7 +3876,6 @@ function drawSkillBurst(burst) {
     throwSwordRing: {scale: 1},
     swordImpact: {scale: 1, loop: 1.2},
     frozenOrb: {scale: 1},
-    groundFire: {scale: 1, loop: 1.2},
     snakeGrow: {scale: 1, frames: 11, sprite: 'snakeBush'},
     snakeBite: {scale: 1, loop: .8, frames: 8, offset: 11, sprite: 'snakeBush'},
     baguaGround: {scale: 1},
