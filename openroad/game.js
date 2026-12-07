@@ -266,7 +266,7 @@ const troopAbilities = {
   ORDER_THORNPAIN: {name: '痛苦的刺', detail: '喺目標腳下留下 7.1 秒刺陣，每秒判定傷害', range: 265, cooldown: 11},
   ORDER_MANA_SUPPLY: {name: '補給術', detail: '遊戲設定：原作補法力改為減技能冷卻，替技能冷卻最長嘅隊友即時減少冷卻', range: 150, cooldown: 6, supply: true},
   ORDER_HEAL: {name: '治療', detail: '主角受傷時，自動喺施法距離內回復體力', range: 150, cooldown: 7.2, heal: true},
-  ORDER_MAGIC6C: {name: '捕縛術', detail: '封住目標附近怪物嘅行動，每隻怪獨立判定', range: 224, cooldown: 7.6},
+  ORDER_MAGIC6C: {name: '捕縛術', detail: '拋一粒落目標，再一圈圈向外擴散，每粒獨立命中，封住普通怪 2.5 秒', range: 224, cooldown: 7.6},
   ORDER_LIGHTNING: {name: '雷電術', detail: '閃電由上面打落目標位置，打擊附近怪物', range: 288, cooldown: 5.1},
   ORDER_EARTHQUAKE: {name: '地震術', detail: '4×4 範圍地震，打擊範圍內敵人，畫面會震動', range: 288, cooldown: 6.2},
   ORDER_MAGIC5J: {name: '滿月舞', detail: '擲出旋轉斧頭直線飛出，沿途打擊敵人，可連續釋放', range: 272, cooldown: 3.6},
@@ -2365,6 +2365,7 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 // Equivalent hits on one target, including overlaps where projectiles spread out.
 // A hit budget changes the damage scale and leaves each hit and collision intact.
 const skillOverlap = {
+  ORDER_MAGIC6C: 2,
   ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
   ORDER_NOVA: 12, ORDER_MECHANIC_NOVA: 60, ORDER_FURY_OF_VOLCANO: 6,
   VOLCANO_PROJECTILE: 6, ORDER_AROUSAL_SUSAN_LIGHTNING: 3,
@@ -2695,12 +2696,30 @@ function castTroopSkill(unit, target, ability) {
     return
   }
   if (ability.order === 'ORDER_MAGIC6C') {
-    run.troopEffects.push({pulses: [center], next: 0, at: run.time, interval: 0, radius: 128,
-      damage: power, damageKind, kind: 'bind', label: ability.name})
+    // 捕縛術：先拋一粒去目標，落地後好似暴雷擊咁一圈圈向外擴散；每粒獨立判定命中（原作範圍 8）
+    const travel = clamp(distance(unit, center) / 480, .15, .5)
+    run.skillBursts.push({x: unit.x, y: unit.y - 28, to: {x: center.x, y: center.y}, kind: 'bindBall', start: run.time, duration: travel})
+    const reach = 128, step = 24, ringDelay = .075
+    for (let r = 0, ring = 0; r <= reach; r += step, ring++) {
+      const count = r ? Math.max(5, Math.round(2 * Math.PI * r / 34)) : 1
+      const twist = Math.random() * Math.PI * 2
+      const points = Array.from({length: count}, (_, i) => ({x: center.x + r * Math.cos(twist + i * Math.PI * 2 / count),
+        y: center.y + r * Math.sin(twist + i * Math.PI * 2 / count) * .62}))
+      const at = run.time + travel + ring * ringDelay
+      for (const point of points) run.skillBursts.push({...point, kind: 'bindPop', start: at + Math.random() * .03, duration: .55})
+      run.troopEffects.push({pulses: points, next: 0, at, interval: 0, radius: 22, damage: power, damageKind,
+        kind: 'bindBall', label: ability.name, onHit: enemy => {
+          if (enemy.boss || enemy.boundUntil > run.time) return
+          enemy.boundUntil = run.time + 2.5
+          stopEnemy(enemy, 2.5)
+          run.skillBursts.push({x: enemy.x, y: enemy.y, attach: enemy, kind: 'bindSeal', start: run.time, duration: 2.5})
+        }})
+    }
     return
   }
   if (ability.order === 'ORDER_KIMBOMB') {
     // 原作：KIND_SMOKE_KIMBOMB1~3 由施法者腳底開始，一圈一圈向外爆到技能範圍邊
+    // 跟住施法者行：每圈都以施法者當時位置為中心
     const center = {x: unit.x, y: unit.y}
     const reach = 145, step = 24, ringDelay = .075
     const radii = []
@@ -2711,12 +2730,12 @@ function castTroopSkill(unit, target, ability) {
       const twist = Math.random() * Math.PI * 2
       for (let i = 0; i < count; i++) {
         const angle = twist + i * Math.PI * 2 / count
-        run.skillBursts.push({x: center.x + r * Math.cos(angle), y: center.y + r * Math.sin(angle) * .62,
-          kind: 'thunderCrush', start: run.time + ring * ringDelay + Math.random() * .03, duration: .9,
+        run.skillBursts.push({x: center.x + r * Math.cos(angle), y: center.y + r * Math.sin(angle) * .62, attach: unit,
+          ox: r * Math.cos(angle), oy: r * Math.sin(angle) * .62, kind: 'thunderCrush', start: run.time + ring * ringDelay + Math.random() * .03, duration: .9,
           variant: Math.floor(Math.random() * 3)})
       }
     })
-    run.troopEffects.push({pulses: radii.map(() => center), radii: radii.map(r => r + step / 2), next: 0,
+    run.troopEffects.push({pulses: radii.map(() => center), radii: radii.map(r => r + step / 2), next: 0, attach: unit,
       at: run.time, interval: ringDelay, hit: new Set(), damage: power, damageKind, kind: 'thunderCrush',
       label: ability.name})
     return
@@ -4357,7 +4376,8 @@ function drawSkillBurst(burst) {
   if (burst.attach?.hp <= 0) return
   const progress = clamp((run.time - burst.start) / burst.duration, 0, .999)
   const fade = 1 - progress
-  const x = (burst.attach?.x ?? burst.x) - camera.x, y = (burst.attach?.y ?? burst.y) - camera.y
+  const x = (burst.attach ? burst.attach.x + (burst.ox ?? 0) : burst.x) - camera.x,
+    y = (burst.attach ? burst.attach.y + (burst.oy ?? 0) : burst.y) - camera.y
   if (burst.kind === 'flameHit') {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
@@ -4516,7 +4536,9 @@ function drawSkillBurst(burst) {
     siegeHit: {scale: 1},
     thunderBall: {scale: 1, loop: 1},
     energyFire: {scale: .8, sprite: 'flameHit', loop: .3, frames: 6},
-    deathVirus: {scale: 1}
+    deathVirus: {scale: 1},
+    bindBall: {scale: .7, sprite: 'bindSeal', loop: .3},
+    bindPop: {scale: .8, sprite: 'bindSeal'}
   }[burst.kind]
   if (effect) {
     const spriteKey = effect.sprite ?? burst.kind
