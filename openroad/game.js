@@ -254,7 +254,7 @@ const troopAbilities = {
   ORDER_POISONING_HEAVENS: {name: '天地毒殺', detail: '寒氣同毒霧一齊爆開，有機會冰凍普通怪', range: 224, cooldown: 6.4},
   ORDER_BOMB_OF_HEAVEN: {name: '升天炮', detail: '巨炮落地升起蘑菇雲，大範圍爆炸', range: 240, cooldown: 8},
   ORDER_DARKFIRE: {name: '暗黑火焰風暴', detail: '黑焰由中間向周圍擴散，可疊加', range: 224, cooldown: 4.4},
-  ORDER_LONG_SPEAR: {name: '呼喚長槍', detail: '3×3 長槍群由天掉落，地面震動', range: 240, cooldown: 6.8},
+  ORDER_LONG_SPEAR: {name: '呼喚長槍', detail: '天上跌落一把長槍，插地爆出一排槍陣，地面震動', range: 240, cooldown: 6.8},
   ORDER_HANUMAN_TORNADO: {name: '旋風', detail: '身邊旋風圍繞 6 秒，打擊接近嘅地面敵人', range: 96, cooldown: 9},
   ORDER_AWAKENING_TORNADO: {name: '鋼鐵颶風', detail: '身邊鋼鐵颶風 6 秒，打擊並減慢周圍敵人 30%', range: 96, cooldown: 9},
   ORDER_DOUBLE_SWORD: {name: '雙劍亂舞', detail: '身邊光劍旋轉 20 秒，持續打擊附近敵人，可重疊', range: 96, cooldown: 14},
@@ -2108,7 +2108,7 @@ const skillOverlap = {
   ORDER_HIGH_TAEGEUK: 4, ORDER_GRIDING_WIND: 4, ORDER_HONG_CYCLONE: 8, ORDER_MANSEONYA_DRAGON_RAGE: 6,
   ORDER_SPECIAL_TORNADO2: 3, ORDER_SPECIAL_AROUSAL_KURA_SPECIAL_TORNADO2: 6, ORDER_AROUSAL_BLUEDRAGON_CUT: 3,
   ORDER_AROUSAL_OHENGI_EAGLE_ANGER: 3, ORDER_SNAKE_TRAP: 10, ORDER_GUJIMODARKFIRE: 5, ORDER_BULLS_RUSH: 2,
-  ORDER_LONG_SPEAR: 3, ORDER_HANUMAN_TORNADO: 12, ORDER_AWAKENING_TORNADO: 12
+  ORDER_HANUMAN_TORNADO: 12, ORDER_AWAKENING_TORNADO: 12
 }
 
 function battleSkillDamage(unit, order, extra = {}, phase = 'damage') {
@@ -2840,15 +2840,11 @@ function castBatchFour(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_LONG_SPEAR': {
-      // 3×3 長槍群：每支落點獨立判定，地圖震動
-      const points = [-1, 0, 1].flatMap(gx => [-1, 0, 1].map(gy => ({x: center.x + gx * 40, y: center.y + gy * 28})))
-        .sort(() => Math.random() - .5)
-      points.forEach((point, i) => {
-        run.skillBursts.push({...point, kind: 'longSpear', start: run.time + i * .07, duration: .5})
-        run.skillBursts.push({...point, kind: 'swordImpact', start: run.time + .4 + i * .07, duration: .9})
-      })
-      pulse({pulses: points, at: run.time + .4, interval: .07, radius: 34, kind: 'longSpear'})
-      run.shake = {at: run.time + .4, until: run.time + 1.1, power: 4}
+      // 原作：天上跌落一把長槍，插落地面先爆出一排槍陣（longspearhit），範圍 3×3，地面震動
+      run.skillBursts.push({...center, kind: 'longSpear', start: run.time, duration: .5})
+      run.skillBursts.push({...center, kind: 'swordImpact', start: run.time + .45, duration: 1.2})
+      pulse({pulses: [center], at: run.time + .45, radius: 64, kind: 'longSpear'})
+      run.shake = {at: run.time + .45, until: run.time + .9, power: 4}
       return true
     }
     case 'ORDER_HANUMAN_TORNADO':
@@ -2896,13 +2892,6 @@ function tickTroopEffects() {
       run.skillBursts.push({...center, kind: 'susanStrike', start: run.time, duration: 1.006})
       run.skillBursts.push({...center, kind: 'susanGround', start: run.time, duration: .65})
       lightningGrid(center, 3, .12)  // 每條主雷配一個 3×3 地面雷
-    }
-    if (effect.kind === 'susanField') {
-      // 雷陣每次由天劈落一條主雷，落點有 3×3 方形地面雷
-      const angle = Math.random() * Math.PI * 2, reach = Math.random() * 120
-      const point = {x: center.x + Math.cos(angle) * reach, y: center.y + Math.sin(angle) * reach * .55}
-      run.skillBursts.push({...point, kind: 'lightningStrike', start: run.time, duration: 1.006})
-      lightningGrid(point, 3, .2)
     }
     if (effect.kind === 'fireSpear') {
       run.skillBursts.push({...center, kind: 'fireSpearImpact', start: run.time, duration: .79})
