@@ -4,6 +4,51 @@ const get = id => document.getElementById(id)
 const canvas = get('field')
 const ctx = canvas.getContext('2d')
 const art = window.LOCAL_ART
+// 減 lag：技能圖（skill-art）唔再開機全部載入（全部解碼要 700MB），用到先載，戰鬥開始預載最近用過嘅
+const coreAttackArt = new Set(['arrow', 'stone', 'hit', 'stabFlight', 'stabImpact', 'flameSting', 'flameHit', 'paralysisShot'])
+const skillArtKeys = Object.keys(art).filter(key => !art[key].lazy && !coreAttackArt.has(key) &&
+  art[key].pages?.some(page => page.startsWith('skill-art/') || page.includes('/Textures/Skills/')))
+for (const key of skillArtKeys) {
+  art[key].skillLazy = true
+  art[key].frameCount = Object.keys(art[key].frames).length
+}
+const skillArtUsageKey = 'openroad-skill-art-usage'
+let skillArtUsed = new Set()
+
+function requestSkillArt(key) {
+  const atlas = art[key]
+  if (!atlas?.skillLazy || atlas.bitmaps || atlas.pending) return atlas?.pending
+  // 先喺背景解碼好先交畀畫面用，避免第一次畫嗰下卡
+  const temp = {pages: atlas.pages, frames: atlas.frames}
+  atlas.pending = loadAtlas(temp, new Map())
+    .then(() => Promise.all(temp.bitmaps.map(img => img.decode?.().catch(() => {}))))
+    .then(() => { atlas.bitmaps = temp.bitmaps })
+    .catch(() => {})
+    .finally(() => { atlas.pending = null })
+  return atlas.pending
+}
+
+// 戰鬥開始：放走上一局用過但今局唔太可能用嘅技能圖，再預載最近三局用過嘅
+function prepareSkillArt() {
+  rememberSkillArt()
+  let recent = []
+  try { recent = JSON.parse(localStorage.getItem(skillArtUsageKey)) ?? [] } catch {}
+  const wanted = new Set(recent.flat())
+  for (const key of skillArtKeys) {
+    if (!wanted.has(key) && art[key].bitmaps && !art[key].pending) art[key].bitmaps = null
+  }
+  for (const key of wanted) requestSkillArt(key)
+  skillArtUsed = new Set()
+}
+
+function rememberSkillArt() {
+  if (!skillArtUsed.size) return
+  let recent = []
+  try { recent = JSON.parse(localStorage.getItem(skillArtUsageKey)) ?? [] } catch {}
+  recent = [[...skillArtUsed], ...recent].slice(0, 3)
+  try { localStorage.setItem(skillArtUsageKey, JSON.stringify(recent)) } catch {}
+  skillArtUsed = new Set()
+}
 const heroArt = window.HERO_ART
 const keys = new Set()
 const controlKeys = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'])
@@ -539,6 +584,7 @@ function panel(title, text, options = [], tab = null, speaker = null) {
 }
 
 function enterTown() {
+  rememberSkillArt()
   bgm('camp')
   if (run) {
     Object.assign(town.player, townSpawn)
@@ -1691,6 +1737,7 @@ function updateFieldSquad() {
 }
 
 function start() {
+  prepareSkillArt()
   const chapter = activeChapter()
   const gear = gearBonuses(profile)
   const deployed = profile.squad.slice(0, squadLimitFor(profile))
@@ -2175,7 +2222,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   run.damageNumbers.push({value: dealt, x: target.x + (slot - 1) * 10,
     y: aimHeight(target) - (target.boss ? 84 : 37) - slot * 6,
     kind: !target.enemy ? 'player' : critical ? 'critical' : 'hit', label, time: damageNumberLifetime})
-  if (run.damageNumbers.length > 140) run.damageNumbers.shift()
+  if (run.damageNumbers.length > 80) run.damageNumbers.shift()
   if (effect) {
     const duration = effect === 'stabImpact' ? .52 : .26
     run.hits.push({x: target.x, y: aimHeight(target), time: duration, duration, sprite: effect,
@@ -2225,7 +2272,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (target.elite) run.survival.elites += 1
     const heal = run.survival && (target.boss || target.elite) ? Math.round(run.player.maxHp * .2) : 0
     run.gems.push({x: target.x, y: target.y, amount: target.boss && run.survival ? 8 : target.boss || target.elite ? 5 : 1, heal})
-    if (run.survival && run.gems.length > 240) {
+    if (run.survival && run.gems.length > 120) {
       const older = run.gems.shift()
       const nearby = closest(older, run.gems, Infinity)
       nearby.amount += older.amount
@@ -4042,12 +4089,26 @@ function frame(name, index, x, y, scale = 1, flip = false, surface = ctx) {
     frame('mercenaryPreview', name, x, y - 35, scale * 1.3, flip, surface)
     return
   }
+  if (atlas.skillLazy) {
+    skillArtUsed.add(name)
+    if (!atlas.bitmaps) { requestSkillArt(name); return }
+  }
   const [page, sx, sy, w, h, fx, fy] = crop
   if (!w || !h || !atlas.bitmaps?.[page]) return
   const [ax, ay] = atlas.anchor
+  // 畫面外嘅唔畫（只限主畫布）
+  if (surface === ctx && (x || y)) {
+    const left = flip ? x - (fx - ax + w) * scale : x + (fx - ax) * scale, top = y + (fy - ay) * scale
+    if (left > canvas.width + 40 || top > canvas.height + 40 || left + w * scale < -40 || top + h * scale < -40) return
+  }
+  if (!flip) {
+    // 唔使反轉就直接計位置畫，慳返 save/translate/restore
+    surface.drawImage(atlas.bitmaps[page], sx, sy, w, h, x + (fx - ax) * scale, y + (fy - ay) * scale, w * scale, h * scale)
+    return
+  }
   surface.save()
   surface.translate(x, y)
-  surface.scale(flip ? -scale : scale, scale)
+  surface.scale(-scale, scale)
   surface.drawImage(atlas.bitmaps[page], sx, sy, w, h, fx - ax, fy - ay, w, h)
   surface.restore()
 }
@@ -4105,12 +4166,44 @@ function hash(x, y) {
   return ((Math.imul(x, 1597334677) ^ Math.imul(y, 3812015801)) >>> 0) % 36
 }
 
+// 減 lag：地面每格都係固定圖，砌成 512×512 嘅區塊快取，每幀只貼幾塊，唔使每幀畫一千幾格
+const groundChunkSize = 512
+let groundChunks = {chapter: null, map: new Map()}
+
 function drawGround(chapter) {
+  if (groundChunks.chapter !== chapter) groundChunks = {chapter, map: new Map()}
+  const size = groundChunkSize
+  const shakeX = camera.x, shakeY = camera.y
+  for (let cy = Math.floor(shakeY / size); cy * size < shakeY + canvas.height; cy++) {
+    for (let cx = Math.floor(shakeX / size); cx * size < shakeX + canvas.width; cx++) {
+      const key = cx + ',' + cy
+      let chunk = groundChunks.map.get(key)
+      if (!chunk) {
+        chunk = document.createElement('canvas')
+        chunk.width = chunk.height = size
+        const surface = chunk.getContext('2d')
+        surface.imageSmoothingEnabled = ctx.imageSmoothingEnabled
+        paintGround(chapter, surface, cx * size, cy * size, size, size)
+        groundChunks.map.set(key, chunk)
+        if (groundChunks.map.size > 40) groundChunks.map.delete(groundChunks.map.keys().next().value)
+      } else {
+        groundChunks.map.delete(key)
+        groundChunks.map.set(key, chunk)
+      }
+      ctx.drawImage(chunk, Math.round(cx * size - shakeX), Math.round(cy * size - shakeY))
+    }
+  }
+}
+
+function paintGround(chapter, paint, originX, originY, width, height) {
+  const camera = {x: originX, y: originY}
+  const ctx = paint
+  const canvas = {width, height}
   ctx.fillStyle = '#3d4c33'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
-  const left = Math.floor((camera.x - 32) / 32), top = Math.floor((camera.y - 16) / 16)
-  const right = Math.ceil((camera.x + canvas.width + 32) / 32)
-  const bottom = Math.ceil((camera.y + canvas.height + 16) / 16)
+  const left = Math.floor((camera.x - 64) / 32), top = Math.floor((camera.y - 32) / 16)
+  const right = Math.ceil((camera.x + canvas.width + 64) / 32)
+  const bottom = Math.ceil((camera.y + canvas.height + 32) / 16)
   for (let r = top; r <= bottom; r++) {
     for (let c = left; c <= right; c++) {
       if ((r + c) % 2) continue
@@ -4121,12 +4214,12 @@ function drawGround(chapter) {
         const name = surface === 'grass' && seed < 5 ? 'lightGrass' : surface
         const atlas = art[name] ?? art.road
         frame(art[name] ? name : 'road', atlas.frameCount === 108 ? 72 + seed : seed % atlas.frameCount,
-          x - camera.x, y - camera.y)
+          x - camera.x, y - camera.y, 1, false, paint)
         continue
       }
       if (chapter.palette) {
         const name = chapter.palette[Number(Boolean(muddy(chapter, x, y)))]
-        frame(name, 72 + seed, x - camera.x, y - camera.y)
+        frame(name, 72 + seed, x - camera.x, y - camera.y, 1, false, paint)
         continue
       }
       const water = chapter.river && Math.abs(x) <= 98
@@ -4137,7 +4230,7 @@ function drawGround(chapter) {
       const name = bridge ? 'bridge' : water ? 'water' : muddy(chapter, x, y) ? 'swamp'
         : road ? 'road' : seed < 5 ? 'lightGrass' : 'grass'
       const count = art[name].frameCount
-      frame(name, count === 108 ? 72 + seed : seed % count, x - camera.x, y - camera.y)
+      frame(name, count === 108 ? 72 + seed : seed % count, x - camera.x, y - camera.y, 1, false, paint)
     }
   }
 }
@@ -4965,7 +5058,7 @@ async function ready() {
   try {
     if (window.CloudArt?.enabled) { await window.CloudArt.ready(); await syncCloudSave() }
     const loaded = new Map()
-    await Promise.all(Object.values(art).filter(atlas => !atlas.lazy).map(atlas => loadAtlas(atlas, loaded)))
+    await Promise.all(Object.values(art).filter(atlas => !atlas.lazy && !atlas.skillLazy).map(atlas => loadAtlas(atlas, loaded)))
     if (faceSheet && window.CloudArt?.enabled) artUrl(faceSheet.src).then(url => { faceSheet.image.src = url }).catch(() => {})
     window.CloudArt?.hide()
     if (needsPromotionArt()) {
