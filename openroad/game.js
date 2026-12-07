@@ -4198,13 +4198,13 @@ function drawScene() {
     }
     if (shot.line) {
       const garuda = shot.sprite === 'garudaFlight'
-      const offset = (garuda ? Math.PI / 2 : -Math.PI / 2)
+      const offset = Math.PI / 2  // 火龍同火鳥原圖：第 0 組向下、第 4 組向左、第 8 組向上，向右用鏡像
       const angle = shot.angle - offset
       const direction = Math.round(Math.atan2(Math.sin(angle), Math.cos(angle)) / (Math.PI / 8))
       const count = garuda ? 16 : 12
       const animation = Math.floor((run.time - shot.born) * 18) % count
       frame(shot.sprite, Math.abs(direction) * count + animation, shot.x - camera.x,
-        shot.y - camera.y - 29, 1, direction < 0)  // 原圖：第 0 組向上、第 4 組向右、第 8 組向下，向左用鏡像
+        shot.y - camera.y - 29, 1, direction < 0)
       continue
     }
     if (shot.arc) {
