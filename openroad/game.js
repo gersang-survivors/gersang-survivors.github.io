@@ -1082,7 +1082,7 @@ function expeditionDesk(filterQuest, section) {
     const [low, high] = fieldLevel(field)
     const levelText = '推薦 Lv. ' + (low === high ? low : low + '–' + high) + (teamLevel + 5 < low ? ' · 等級不足' : '')
     return {label: fieldName(field), field, detail: levelText + ' · ' + codes.map(code => growth.expeditionMonsterNames[code]).join('、') +
-      ' · 生存 ' + clockText(field.duration) + (relevant || sideRelevant || boardRelevant ? ' · 有任務目標' : '') +
+      ' · ' + clockText(field.duration) + ' · 最後首領' + (relevant || sideRelevant || boardRelevant ? ' · 有任務目標' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.includes('M20') ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -1520,28 +1520,58 @@ function unitDetail(id) {
 function troopTalentDesk(id) {
   mode = 'roster'
   const points = talentPoints(profile, id)
-  const tierNames = {1: '第一層 · 基礎', 2: '第二層 · 進階（第一層投入 10 點解鎖）', 3: '第三層 · 專精（前兩層合共 20 點解鎖）'}
+  const spent = talentSpent(profile, id)
   const choices = []
-  for (const tier of [1, 2, 3]) {
-    const open = talentTierSpent(profile, id, tier) >= talentTierNeeds[tier]
-    for (const [key, talent] of Object.entries(troopTalents).filter(([, t]) => t.tier === tier)) {
-      const rank = profile.talents[id]?.[key] ?? 0
-      choices.push({label: (tier > 1 ? '〔' + tier + '〕' : '') + talent.name + ' Lv. ' + rank + '/' + talent.max,
-        detail: open ? talent.detail : '未解鎖 · ' + tierNames[tier].split('（')[1].replace('）', ''),
-        cardGroup: 'talent-' + tier,
-        disabled: !open || !points || rank >= talent.max, click: () => {
-          if (trainTalent(profile, id, key)) { save(); troopTalentDesk(id) }
-        }})
-    }
-  }
-  const spent = Object.values(profile.talents[id] ?? {}).reduce((sum, rank) => sum + rank, 0)
   if (spent) choices.push({label: '重置天賦', detail: '退返 ' + spent + ' 點，可以重新分配', click: () => {
     resetTalents(profile, id)
     save()
     troopTalentDesk(id)
   }})
-  panel(growth.units[id].name + ' · 天賦', '可用 ' + points + ' 點 · 局外每升 10 級得 1 點\n' +
-    '第一層投入 10 點開第二層；前兩層合共 20 點開第三層。', [...choices, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
+  choices.push({label: '返回傭兵資料', click: () => unitDetail(id)})
+  panel(growth.units[id].name + ' · 天賦樹', '可用 ' + points + ' 點 · 局外每升 10 級得 1 點\n每條樹枝由上面點起，前一格點滿先開下一格。最尾一格每級要 3 點。',
+    choices, 'squadTab')
+  get('actions').prepend(talentTree(id, points))
+}
+
+// 天賦樹圖：三條直行樹枝，每格係圖案按鈕，有線連住，點滿會發光
+function talentTree(id, points) {
+  const tree = document.createElement('div')
+  tree.className = 'talent-tree'
+  for (const [branch, title] of Object.entries(talentBranches)) {
+    const column = document.createElement('div')
+    column.className = 'talent-branch'
+    column.dataset.branch = branch
+    const heading = document.createElement('h3')
+    heading.textContent = title
+    column.append(heading)
+    const nodes = Object.entries(troopTalents).filter(([, t]) => t.branch === branch).sort((a, b) => a[1].step - b[1].step)
+    for (const [key, talent] of nodes) {
+      const rank = profile.talents[id]?.[key] ?? 0
+      const open = talentUnlocked(profile, id, key)
+      const node = document.createElement('button')
+      node.type = 'button'
+      node.className = 'talent-node'
+      node.dataset.state = rank >= talent.max ? 'full' : rank ? 'some' : open ? 'open' : 'locked'
+      const glyph = document.createElement('b')
+      glyph.textContent = talent.glyph
+      const name = document.createElement('span')
+      name.textContent = talent.name + ' ' + rank + '/' + talent.max
+      const pips = document.createElement('i')
+      pips.textContent = '●'.repeat(rank) + '○'.repeat(talent.max - rank)
+      node.append(glyph, name, pips)
+      node.disabled = !open || rank >= talent.max || points < talent.cost
+      node.title = talent.detail + (talent.cost > 1 ? '（每級 ' + talent.cost + ' 點）' : '')
+      node.addEventListener('click', () => {
+        sound('click')
+        if (trainTalent(profile, id, key)) { save(); troopTalentDesk(id) }
+      })
+      const info = document.createElement('small')
+      info.textContent = talent.detail + (talent.cost > 1 ? ' · 3 點' : '')
+      column.append(node, info)
+    }
+    tree.append(column)
+  }
+  return tree
 }
 
 function nativeTraitDesk(id) {
@@ -1731,17 +1761,21 @@ function updateTroopStats(unit, upgrades = run.upgrades) {
   unit.skillInputs.AttackPower *= 1 + .12 * (upgrades.command ?? 0)
   if ((profile.mall?.might ?? 0) > 0) unit.damage = Math.round(unit.damage * 1.25)
   unit.damage = Math.round(unit.damage * (1 + .05 * (talents.arms ?? 0)))
+  unit.talentCombo = .1 * (talents.combo ?? 0)
+  unit.talentCrit = (talents.crit ?? 0) > 0
+  unit.talentRegen = .01 * (talents.regen ?? 0)
+  unit.talentRevive = (talents.undying ?? 0) > 0
   unit.skillInputs.AttackPower *= (1 + .05 * (talents.arms ?? 0)) * ((profile.mall?.might ?? 0) > 0 ? 1.25 : 1)
-  unit.attackRate = (1 + dexterity * .004) * (1 + .15 * (upgrades.drill ?? 0)) * (1 + .05 * (talents.swift ?? 0))
+  unit.attackRate = (1 + dexterity * .004) * (1 + .15 * (upgrades.drill ?? 0)) * (1 + .06 * (talents.swift ?? 0))
   unit.mobility = 1 + .18 * (upgrades.march ?? 0)
   unit.gearSpeed = gear.speed
   unit.gearGuard = 100 / (100 + (gear.armor ?? 0) * 2)
   unit.equipmentPhysicalResist = clamp((gear.physical ?? 0) / 100, 0, .65)
   unit.equipmentMagicResist = clamp((gear.magic ?? 0) / 100, 0, .65)
   unit.skillRecovery = .86 ** (upgrades.channel ?? 0) * .95 ** (talents.focus ?? 0)
-  unit.skillPower = (1 + .2 * (upgrades.ritual ?? 0)) * (1 + .06 * (talents.mastery ?? 0))
+  unit.skillPower = (1 + .2 * (upgrades.ritual ?? 0)) * (1 + .08 * (talents.mastery ?? 0))
   // 天賦鐵甲同升級卡鐵壁陣：傭兵自己承受傷害減少
-  unit.talentGuard = (1 - .04 * (talents.armor ?? 0)) * .88 ** (upgrades.shield ?? 0)
+  unit.talentGuard = (1 - .05 * (talents.armor ?? 0)) * .88 ** (upgrades.shield ?? 0)
   unit.experienceRate = (1 + .25 * (talents.insight ?? 0)) * (1 + .5 * (upgrades.tactics ?? 0))
   unit.abilities = abilitiesFor(unit.battleId)
   unit.ability = unit.abilities[0] ?? null
@@ -2009,8 +2043,8 @@ function start() {
       const spec = growth.units[id]
       const [dx, dy] = offsets[slot]
       const ally = makeActor(spec.sprite, chapter.spawn[0] + dx, chapter.spawn[1] + dy,
-        {unitId: id, battleId: id, rosterLevel: unitLevel(profile, id), battleLevel: 1 + (profile.talents[id]?.legacy ?? 0),
-          battleExperience: battlefieldExperience(1 + (profile.talents[id]?.legacy ?? 0)),
+        {unitId: id, battleId: id, rosterLevel: unitLevel(profile, id), battleLevel: 1 + 2 * (profile.talents[id]?.legacy ?? 0),
+          battleExperience: battlefieldExperience(1 + 2 * (profile.talents[id]?.legacy ?? 0)),
           patrolAt: 1.3 + slot * .84, patrolAngle: slot * 2.1, patrolGoal: null})
       updateTroopStats(ally, {})
       return ally
@@ -2021,7 +2055,7 @@ function start() {
     damageNumbers: [], troopEffects: [], skillBursts: [], iceWalls: [],
     hostileFires: (chapter.fires ?? []).map(([x, y, radius]) => ({x, y, radius, at: 0, extinguished: false}))
   }
-  if (chapter.captain) {
+  if (chapter.captain && !freeField) {
     const {code, at} = chapter.captain
     const seaCaptain = code === 'N43'
     // 神獸地下城首領（遊戲化數值）：體力同傷害按地圖難度放大
@@ -2616,6 +2650,20 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     (target.enemy ? monsterDamageMultiplier(target.monsterCode, damageKind) : run.guard * (target.gearGuard ?? 1) * (target.talentGuard ?? 1) * (1 - (gearResist ?? 0)) *
       (guards.length ? .82 - auraResist / 100 : 1))))
   target.hp -= dealt
+  if (!target.enemy && target.hp <= 0 && target.talentRevive && !target.revived && run.allies.includes(target)) {
+    // 天賦不屈：第一次倒低即刻復活
+    target.revived = true
+    target.hp = Math.round(target.maxHp * .5)
+    run.skillBursts.push({x: target.x, y: target.y, radius: 56, kind: 'promotion', start: run.time, duration: .8})
+    showBattleToast('不屈', growth.units[target.battleId].name + ' 重新企返起身')
+  }
+  if (target.enemy && run.survival) {
+    // 記低隊伍輸出（每秒一格），計首領體力用
+    const bucket = Math.floor(run.time)
+    const log = run.recentDamage ??= []
+    if (log.at(-1)?.[0] === bucket) log.at(-1)[1] += dealt
+    else { log.push([bucket, dealt]); if (log.length > 70) log.shift() }
+  }
   if (!target.enemy && target.ironwall) ironwallCounter(target)
   if (!target.enemy) sound('bladeHit', .7)
   else if (target.hp <= 0) sound(['dieBandit', 'diePirate', 'dieTiger', 'dieDeer'][(target.monsterCode ?? 'x').charCodeAt(1) % 4], .5)
@@ -2679,6 +2727,22 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     }
     trainDeployedTroops()
     if (target.boss) run.bossBeaten = true
+    if (target.finalBoss) {
+      // 首領掉寶：額外 6 次掉落判定，至少一件
+      const rates = growth.dropRates[target.monsterCode]
+      let got = 0
+      for (let roll = 0; roll < 6 || (!got && roll < 40); roll++) {
+        const bonus = chooseMonsterDrop(rates)
+        if (bonus === null) continue
+        got += 1
+        profile.loot[bonus] = (profile.loot[bonus] ?? 0) + 1
+        run.loot[bonus] = (run.loot[bonus] ?? 0) + 1
+        announcePickup(bonus)
+      }
+      save()
+      showBattleToast('擊敗首領', target.name ?? '')
+      run.finalBossDown = true
+    }
     if (target.sentry) run.sentriesDefeated += 1
     if (target.elite) run.survival.elites += 1
     const heal = run.survival && (target.boss || target.elite) ? Math.round(run.player.maxHp * .2) : 0
@@ -2742,10 +2806,12 @@ function troopSkillTarget(unit, ability) {
   return target
 }
 
-function attackPower(unit) {
+function attackPower(unit, normal = false) {
   const orders = inspiresNearby(unit)
   const bonus = Math.max(0, ...orders.map(ally => ally.nativeTraits?.AT_RAGE ?? 0))
-  return unit.damage * (orders.length ? 1.18 : 1) + bonus / 5
+  // 天賦必殺：普攻 12% 機會 3 倍
+  const crit = normal && unit.talentCrit && Math.random() < .12 ? 3 : 1
+  return (unit.damage * (orders.length ? 1.18 : 1) + bonus / 5) * crit
 }
 
 // 智慧（原作全員回法力）：遊戲改為全隊技能冷卻加快
@@ -4067,7 +4133,7 @@ function tickAttack(unit, dt) {
     } else if (swing.projectile) {
       launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
-      damage(swing.target, attackPower(unit), false, '', 'hit', unit.damageKind)
+      damage(swing.target, attackPower(unit, true), false, '', 'hit', unit.damageKind)
       const extra = run.upgrades.cleave ?? 0
       if (extra && !unit.enemy && unit.attackType === 'melee') {
         const nearby = run.enemies.filter(enemy => enemy !== swing.target && enemy.hp > 0 && !enemy.airHeight &&
@@ -4080,6 +4146,8 @@ function tickAttack(unit, dt) {
   if (swing.elapsed >= swing.duration) {
     unit.attack = null
     unit.cooldown = unit.enemy ? .52 : unit.sprite === 'hero' ? .23 / run.haste : .25 / (unit.attackRate ?? 1)
+    // 天賦連擊：機會即刻再出一擊
+    if (unit.talentCombo && Math.random() < unit.talentCombo) unit.cooldown *= .15
     setAction(unit, 'idle')
   }
   return true
@@ -4094,28 +4162,78 @@ function spawn(chapter, boss = false, formation = null) {
     const y = clamp(center.y + Math.sin(angle) * radius, -bounds.y + 12, bounds.y - 12)
     if (blocked(chapter, x, y, 12) || Math.hypot(x - center.x, y - center.y) < 210) continue
     const candidates = chapter.monsters ?? chapter.mobs
-    const selected = candidates[run.survival ? run.survival.spawnCursor++ % candidates.length :
-      Math.floor(Math.random() * candidates.length)]
+    const selected = formation?.code ?? (freeField && run.survival ? weightedFieldMonster(chapter) :
+      candidates[run.survival ? run.survival.spawnCursor++ % candidates.length : Math.floor(Math.random() * candidates.length)])
     const sprite = boss ? 'chief' : expeditionMonsters[selected] ?? selected
     loadMercenaryArt(sprite)
     const wave = formation?.wave
     const elite = formation?.elite ?? false
     const hardy = /^E(8\d|9\d|100)$/.test(selected) ? 28 : selected === 'D54' ? 62 : selected === 'D63' ? 25 : selected === 'E34' ? 40 : selected === 'E33' ? 30 : sprite === 'boar' ? 9 : 0
     const baseHp = boss ? 215 + stageIndex * 60 : 38 + stageIndex * 11 + hardy
-    const hp = Math.round(baseHp * (wave?.health ?? 1) * (elite ? 3 : 1))
+    // 強怪（地圖入面等級高嘅）血同攻擊多少少
+    const [lowLevel, highLevel] = freeField ? fieldLevel({monsters: fieldStrengthOrder(chapter)}) : [1, 1]
+    const strength = freeField ? 1 + .5 * clamp(((monsterLevels[selected] ?? 1) - lowLevel) / Math.max(1, highLevel - lowLevel), 0, 1) : 1
+    const hp = formation?.finalBoss ? formation.finalBoss.hp : Math.round(baseHp * (wave?.health ?? 1) * (elite ? 3 : 1) * strength)
     const trialMonster = {raccoon: 'M25', bandit: 'M06', boar: 'M41', chief: 'M18'}[sprite]
-    run.enemies.push(makeActor(sprite, x, y, {enemy: true, boss, elite, monsterCode: chapter.monsters ? selected : trialMonster, hp, maxHp: hp,
-      scale: undefined,
+    const finalBoss = formation?.finalBoss
+    run.enemies.push(makeActor(sprite, x, y, {enemy: true, boss: boss || Boolean(finalBoss), finalBoss: Boolean(finalBoss), elite,
+      monsterCode: chapter.monsters ? selected : trialMonster, hp, maxHp: hp,
+      scale: finalBoss ? 1.9 : undefined, rushAt: finalBoss ? run.time + 3 : run.time + 1.9,
       damageKind: selected === 'D63' ? 'magic' : 'physical',
       airHeight: selected === 'M20' ? 52 : 0,
-      canRush: boss && !!chapter.wall, rushAt: run.time + 1.9,
+      canRush: (boss && !!chapter.wall) || Boolean(finalBoss),
       attackType: ({chief: 'arrow', gunPirate: 'shot'})[sprite],
-      damage: (boss ? 14 : 7 + stageIndex) * (wave?.damage ?? 1) * (elite ? 1.4 : 1),
+      damage: finalBoss ? finalBoss.damage : (boss ? 14 : 7 + stageIndex) * (wave?.damage ?? 1) * (elite ? 1.4 : 1) * Math.sqrt(strength),
       reach: boss || selected === 'D54' ? 51 : (sprite === 'gunPirate' || sprite === 'chief') ? 104 : 34,
-      speed: (boss ? 85 : 65 + stageIndex * 9) * (wave?.speed ?? 1) * (elite ? 1.08 : 1)}))
+      speed: finalBoss ? 78 + stageIndex * 6 : (boss ? 85 : 65 + stageIndex * 9) * (wave?.speed ?? 1) * (elite ? 1.08 : 1)}))
+    if (finalBoss) run.finalBoss = run.enemies.at(-1)
     return true
   }
   return false
+}
+
+// 地圖怪物按強度出：開頭多數係弱怪，愈打到後面強怪比例愈高；首領原形（最強嗰隻）後半段都會零星出現
+function fieldStrengthOrder(chapter) {
+  return chapter.strengthOrder ??= [...new Set([...chapter.monsters, ...(chapter.captain ? [chapter.captain.code] : [])])]
+    .sort((a, b) => (monsterLevels[a] ?? 1) - (monsterLevels[b] ?? 1))
+}
+
+function weightedFieldMonster(chapter) {
+  const order = fieldStrengthOrder(chapter)
+  const captain = chapter.captain?.code
+  const progress = clamp(run.time / chapter.duration, 0, 1)
+  const weights = order.map((code, i) => {
+    if (code === captain && !chapter.monsters.includes(code)) return progress < .4 ? 0 : .25 + progress * .6
+    const weak = order.length - i, strong = (i + 1) ** 2
+    return (1 - progress) * weak + progress * strong
+  })
+  let roll = Math.random() * weights.reduce((sum, w) => sum + w, 0)
+  for (let i = 0; i < order.length; i++) {
+    roll -= weights[i]
+    if (roll <= 0) return order[i]
+  }
+  return order.at(-1)
+}
+
+// 最後首領：用地圖最強嗰隻怪做原形，放大、長血條、更硬更痛
+// 遊戲設定：首領體力 = 隊伍最高每秒輸出 × 5（最高每秒輸出包埋範圍技能打中一大堆怪，實際落到首領身上大約十分之一），大約要打半分鐘
+function spawnFinalBoss(chapter, wave) {
+  const order = fieldStrengthOrder(chapter)
+  const code = chapter.captain?.code ?? order.at(-1)
+  // 隊伍輸出用最近 70 秒入面最高嗰 5 秒嘅平均（小怪唔夠打時實際輸出會被低估）
+  const peaks = (run.recentDamage ?? []).map(([, amount]) => amount).sort((a, b) => b - a).slice(0, 5)
+  const peak = peaks.length ? peaks.reduce((sum, amount) => sum + amount, 0) / peaks.length : 0
+  const floor = (900 + stageIndex * 900) * (wave?.health ?? 1)
+  const hp = Math.round(Math.max(floor, peak * 5))
+  const damage = (12 + stageIndex * 4) * (wave?.damage ?? 1) * 1.3
+  for (let tries = 0; tries < 4 && !run.finalBoss; tries++) {
+    spawn(chapter, false, {heading: Math.random() * Math.PI * 2, wave, code, finalBoss: {hp, damage}})
+  }
+  if (!run.finalBoss) return
+  run.finalBoss.name = growth.expeditionMonsterNames[code] ?? '首領'
+  run.bossSpawned = true
+  showBattleToast('首領出現', run.finalBoss.name + ' · 打低佢就過關')
+  run.shake = {at: run.time, until: run.time + .6, power: 6}
 }
 
 function updateSurvivalWaves(chapter) {
@@ -4126,10 +4244,13 @@ function updateSurvivalWaves(chapter) {
     pressure.wave = phase
     if (phase > 0) showBattleToast(wave.label, '第 ' + (phase + 1) + ' 波')
   }
+  if (freeField && !run.finalBoss && run.time >= chapter.duration * .85) spawnFinalBoss(chapter, wave)
   if (run.time < run.nextWave) return
   const rotation = Math.random() * Math.PI * 2
   let eliteDue = wave.eliteEvery && run.time >= pressure.nextElite && !run.enemies.some(enemy => enemy.elite)
-  for (let n = 0; n < wave.count + stageIndex && run.enemies.length < wave.cap; n++) {
+  // 首領出咗場：小怪少啲，等玩家專心打首領
+  const cap = run.finalBoss?.hp > 0 ? Math.round(wave.cap * .6) : wave.cap
+  for (let n = 0; n < wave.count + stageIndex && run.enemies.length < cap; n++) {
     const heading = rotation + (n % wave.fronts) * 2 * Math.PI / wave.fronts
     if (spawn(chapter, false, {heading, elite: Boolean(eliteDue), wave}) && eliteDue) {
       pressure.nextElite = run.time + wave.eliteEvery
@@ -4231,7 +4352,7 @@ function launchRangedAttack(unit, swing) {
   const aimX = target.x - x, aimY = aimHeight(target) - y
   const angle = Math.atan2(aimY, aimX)
   const sprite = basic.sprite ?? 'arrow'
-  const shot = {sprite, basic, x, y, target, angle, damage: attackPower(unit), damageKind: unit.damageKind,
+  const shot = {sprite, basic, x, y, target, angle, damage: attackPower(unit, true), damageKind: unit.damageKind,
     life: Math.max(.6, Math.hypot(aimX, aimY) / (basic.speed ?? 505) + .25), born: run.time}
   if (sprite === 'arrow' && run.pierce && !unit.enemy) {
     shot.flight = {
@@ -4308,11 +4429,17 @@ function updateHud() {
   get('experience').value = run.xp
   get('level').textContent = 'Lv. ' + run.level
   get('reportNow').hidden = !run.questReady
+  const boss = run.finalBoss, bossBar = get('bossBar')
+  bossBar.hidden = !boss || boss.hp <= 0
+  if (!bossBar.hidden) {
+    bossBar.querySelector('span').textContent = '首領 · ' + boss.name
+    bossBar.querySelector('i').style.width = (100 * Math.max(0, boss.hp) / boss.maxHp).toFixed(1) + '%'
+  }
   const pendingButton = get('upgradeNow'), pending = run.pendingUpgrades ?? 0
   pendingButton.hidden = !pending
   if (pending && pendingButton.textContent !== '強化 ×' + pending) pendingButton.textContent = '強化 ×' + pending
   const sec = freeField ? Math.max(0, Math.ceil(chapter.duration - run.time)) : Math.floor(run.time)
-  get('clock').textContent = clockText(sec)
+  get('clock').textContent = freeField && run.time >= chapter.duration && run.finalBoss?.hp > 0 ? '首領戰' : clockText(sec)
   const objective = chapter.sentries ? '守關精英 ' + run.sentriesDefeated + '/' + chapter.sentries.length
     : chapter.goal ? '擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal
       : (chapter.river ? '點亮烽火 ' : '調查哨塔 ') + run.marks.filter(m => m.active).length + '/' + run.marks.length
@@ -4344,6 +4471,9 @@ function update(dt) {
   const chapter = activeChapter()
   const {player, allies} = run
   run.time += dt
+  for (const ally of allies) if (ally.talentRegen && ally.hp > 0 && ally.hp < ally.maxHp) {
+    ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * ally.talentRegen * dt)
+  }
   run.summons = run.summons.filter(clone => {
     if (run.time < clone.until) return true
     run.skillBursts.push({x: clone.x, y: clone.y, kind: 'cloneVanish', start: run.time, duration: .48})
@@ -4518,7 +4648,7 @@ function update(dt) {
     showBattleToast('不死鳥羽毛', '主角原地復活 · 剩餘 ' + profile.mall.phoenix)
   }
   if (player.hp <= 0) complete(false)
-  else if (freeField ? run.time >= chapter.duration : run.bossBeaten && objectiveMet(chapter)) complete(true)
+  else if (freeField ? run.finalBossDown || (run.time >= chapter.duration && !run.finalBoss) : run.bossBeaten && objectiveMet(chapter)) complete(true)
   else if (run.xp >= run.nextLevel) levelUp()
 }
 
@@ -5398,6 +5528,17 @@ function drawScene() {
   for (const enemy of run?.enemies ?? []) drawRushWarning(enemy)
   for (const enemy of run?.enemies ?? []) drawSweepWarning(enemy)
   if (run) drawHeroMarker(run.player)
+  if (run?.finalBoss?.hp > 0) {
+    // 首領腳下紅圈，喺一堆特效入面都搵到佢
+    const boss = run.finalBoss, x = boss.x - camera.x, y = boss.y - camera.y
+    ctx.save()
+    ctx.lineWidth = 3
+    ctx.strokeStyle = 'rgba(235, 70, 50, ' + (.6 + Math.sin(run.time * 5) * .3).toFixed(2) + ')'
+    ctx.beginPath()
+    ctx.ellipse(x, y + 4, 46, 18, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+  }
   for (const hit of run?.hits ?? []) {
     const sprite = hit.sprite ?? 'hit', atlas = art[sprite]
     const fraction = clamp(1 - hit.time / (hit.duration ?? .21), 0, .999)

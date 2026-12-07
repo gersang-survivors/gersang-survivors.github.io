@@ -139,18 +139,21 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 }
 .sheet h2 { font-size: clamp(25px, 6vw, 39px); color: var(--gold); }
 .sheet p { font-size: 15px; line-height: 1.5; margin: 8px 0 14px; white-space: pre-line; color: var(--muted); }
-.actions { display: grid; gap: 7px; }
+/* 選單掣：細粒啲，兩欄排，唔再一個掣佔一行 */
+.actions { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.actions > :not(button), .actions .destination-card,
+.actions button[data-card-group="troop"], .actions button[data-card-group="hero"] { grid-column: 1 / -1; }
 .actions button {
-  border: 1px solid #736f4a; border-radius: 8px; min-height: 46px; padding: 8px 11px;
-  display: flex; align-items: center; gap: 10px; text-align: left;
-  background: #304838; cursor: pointer; font-size: 16px;
+  border: 1px solid #736f4a; border-radius: 7px; min-height: 38px; padding: 6px 9px;
+  display: flex; align-items: center; gap: 8px; text-align: left;
+  background: #304838; cursor: pointer; font-size: 14px; line-height: 1.25;
 }
 .actions button:disabled { opacity: .65; background: #232e24; cursor: default; }
 .actions button:not(:disabled):active, #pause:active { background: #455940; }
-.actions button small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.actions button small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
 .actions button[data-card-group="troop"] { border-left: 4px solid #dbbd79; }
 .actions button[data-card-group="hero"] { border-left: 4px solid #97b6ad; }
-.actions canvas { display: block; width: 44px; height: 44px; background: #18251b; border: 1px solid #8a7954; border-radius: 5px; }
+.actions canvas { display: block; width: 36px; height: 36px; flex: 0 0 auto; background: #18251b; border: 1px solid #8a7954; border-radius: 5px; }
 .loot-list { display: grid; gap: 6px; padding: 0; margin: 0 0 5px; list-style: none; }
 .loot-list li { display: flex; align-items: center; gap: 11px; }
 .loot-list canvas { flex: 0 0 44px; }
@@ -291,3 +294,38 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 .result-quest > i { display: block; height: 7px; background: #0e1611; border-radius: 4px; overflow: hidden; }
 .result-quest > i > i { display: block; height: 100%; background: linear-gradient(90deg, #c89b45, #ffd56a); }
 .result-quest small { color: var(--muted); font-size: 11px; }
+
+/* 最後首領長血條 */
+.boss-bar { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 104px);
+  width: min(92%, 560px); pointer-events: none; text-align: center; }
+.boss-bar span { display: inline-block; padding: 1px 10px; font-weight: 800; font-size: 14px; color: #ffd9a0;
+  text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+.boss-bar b { display: block; height: 12px; border: 1px solid #c9a35a; border-radius: 6px; background: #1b0e0c; overflow: hidden; }
+.boss-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #8e1a16, #e0482c); transition: width .15s; }
+
+/* 天賦樹：三條直行樹枝，格仔之間有連線 */
+.talent-tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.talent-branch { display: grid; justify-items: center; align-content: start; gap: 2px; position: relative; }
+.talent-branch h3 { margin: 0 0 4px; font-size: 13px; color: var(--gold); }
+.talent-branch[data-branch="A"] { --tone: #e2785a; }
+.talent-branch[data-branch="B"] { --tone: #6fb6d8; }
+.talent-branch[data-branch="C"] { --tone: #b493e0; }
+.actions .talent-node {
+  display: grid; justify-items: center; gap: 1px; width: 76px; min-height: 0; padding: 6px 2px 4px;
+  border-radius: 12px; border: 2px solid #3c473a; background: #18221b; color: var(--muted); text-align: center; font-size: 11px;
+}
+.talent-node b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  font-size: 18px; color: #1a140b; background: #59604f; }
+.talent-node i { font-style: normal; font-size: 9px; letter-spacing: 1px; color: var(--tone); }
+.talent-node[data-state="open"] { border-color: var(--tone); color: var(--white); }
+.talent-node[data-state="open"] b { background: color-mix(in srgb, var(--tone) 55%, #2a2a2a); }
+.talent-node[data-state="some"] { border-color: var(--tone); color: var(--white); }
+.talent-node[data-state="some"] b { background: var(--tone); }
+.talent-node[data-state="full"] { border-color: var(--tone); color: var(--white); box-shadow: 0 0 10px var(--tone); }
+.talent-node[data-state="full"] b { background: var(--tone); box-shadow: 0 0 8px var(--tone); }
+.talent-node[data-state="locked"] { opacity: .45; }
+.actions .talent-node:disabled { opacity: 1; background: #18221b; }
+.talent-node[data-state="locked"]:disabled { opacity: .45; }
+.talent-branch small { font-size: 10px; color: var(--muted); text-align: center; line-height: 1.25; padding: 0 2px 2px; }
+.talent-branch small::after { content: ''; display: block; width: 2px; height: 10px; margin: 2px auto 0; background: #4d5a3f; }
+.talent-branch small:last-child::after { display: none; }
