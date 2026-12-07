@@ -452,7 +452,8 @@ function loadProfile() {
   const mall = {}
   for (const entry of mallCatalog) mall[entry.key] = Number.isSafeInteger(saved?.mall?.[entry.key]) && saved.mall[entry.key] > 0
     ? Math.min(entry.max ?? 999, saved.mall[entry.key]) : 0
-  return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall, board: readBoard(saved)}
+  return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall, board: readBoard(saved),
+    deferUpgrades: saved?.deferUpgrades === true}
 }
 
 const profile = loadProfile()
@@ -508,7 +509,11 @@ async function syncCloudSave() {
     }
   } catch {}
 }
-addEventListener('visibilitychange', () => { if (document.hidden && cloudPushTimer) pushCloudSave() })
+addEventListener('visibilitychange', () => {
+  if (document.hidden && cloudPushTimer) pushCloudSave()
+  // 切去背景自動暫停，返嚟唔會蝕時間
+  if (document.hidden && mode === 'play') pause()
+})
 
 function save() {
   try {
@@ -974,13 +979,42 @@ function clockText(seconds) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
-function expeditionDesk(filterQuest) {
+function fieldHasQuestTarget(field) {
+  const codes = allFieldMonsters(field)
+  const quest = activeHunt()
+  const open = (counts, mob, quantity = mob.quantity) => codes.includes(mob.code) && (counts[mob.code] ?? 0) < quantity
+  return Boolean(quest && huntTargets(quest).some(mob => open(profile.huntCounts, mob))) ||
+    (profile.sideState === 'accepted' && growth.sideQuest.monsters.some(mob => open(profile.sideCounts, mob))) ||
+    Object.entries(profile.board.active).some(([id, counts]) => boardQuest(id)?.monsters.some(mob => open(counts, mob)))
+}
+
+function expeditionDesk(filterQuest, section) {
   mode = 'expedition'
+  if (!filterQuest?.monsters && !section) {
+    // 先揀類別：城鎮（招募、轉職）／狩獵地圖（開戰）／任務目標
+    get('routeName').textContent = townStops[1].label
+    const targets = expeditionFields.filter(fieldHasQuestTarget)
+    panel('傳送地圖', '揀去邊度。', [
+      {label: '城鎮', detail: '招募傭兵、合成、轉職', click: () => expeditionDesk(null, 'towns')},
+      {label: '狩獵地圖', detail: expeditionFields.length + ' 張地圖 · 按推薦等級排列', click: () => expeditionDesk(null, 'hunt')},
+      {label: '任務目標', detail: targets.length ? targets.length + ' 張地圖有你接咗嘅任務目標' : '而家冇接住要殺怪嘅任務',
+        disabled: !targets.length, click: () => expeditionDesk(null, 'quest')},
+      {label: '返回村莊', click: enterTown}
+    ], 'travelTab', townStops[1].portrait)
+    return
+  }
+  if (section === 'towns') {
+    const towns = Object.entries(cityHalls).map(([city, hall]) => ({label: hall.name + ' · ' + troopNations[hall.nation] + '訓練所',
+      detail: hall.extra ? '招募、怪物、合成、轉職' : '招募' + troopNations[hall.nation] + '傭兵', click: () => trainingHall(Number(city))}))
+    panel('傳送地圖 · 城鎮', '', [...towns, {label: '返回傳送地圖', click: () => expeditionDesk()}], 'travelTab', townStops[1].portrait)
+    return
+  }
   get('routeName').textContent = townStops[1].label
   const quest = activeHunt()
   const filtered = Boolean(filterQuest?.monsters)
   const fields = (filtered ? expeditionFields.filter(field => huntTargets(filterQuest).some(target =>
-    allFieldMonsters(field).includes(target.code))) : [...expeditionFields]).sort((a, b) => fieldLevel(a)[0] - fieldLevel(b)[0])
+    allFieldMonsters(field).includes(target.code))) : section === 'quest' ? expeditionFields.filter(fieldHasQuestTarget)
+    : [...expeditionFields]).sort((a, b) => fieldLevel(a)[0] - fieldLevel(b)[0])
   const heroLevel = grade(growth.experience, profile.heroExperience)
   const squadLevels = profile.squad.map(id => unitLevel(profile, id))
   const teamLevel = Math.max(heroLevel, squadLevels.length ? Math.round(squadLevels.reduce((s, v) => s + v, 0) / squadLevels.length) : 1)
@@ -1015,12 +1049,9 @@ function expeditionDesk(filterQuest) {
       onBoard ? profile.board.active[filterQuest.id] ?? {} : profile.huntCounts),
       choices, 'travelTab', townStops[1].portrait)
   } else {
-    const towns = Object.entries(cityHalls).map(([city, hall]) => ({label: hall.name + ' · ' + troopNations[hall.nation] + '訓練所',
-      detail: hall.extra ? '招募、怪物、合成、轉職' : '招募' + troopNations[hall.nation] + '傭兵', click: () => trainingHall(Number(city))}))
-    choices.unshift(...towns)
-    choices.push({label: '返回村莊', click: enterTown})
-    panel('傳送地圖', (quest ? quest.title + ' · ' + huntSummary(quest) + '\n' : '') + '隊伍等級約 Lv. ' + teamLevel + '。城鎮喺上面，狩獵地圖按推薦等級排列。',
-      choices, 'travelTab', townStops[1].portrait)
+    choices.push({label: '返回傳送地圖', click: () => expeditionDesk()})
+    panel(section === 'quest' ? '傳送地圖 · 任務目標' : '傳送地圖 · 狩獵', (quest ? quest.title + ' · ' + huntSummary(quest) + '\n' : '') +
+      '隊伍等級約 Lv. ' + teamLevel + '。地圖按推薦等級排列。', choices, 'travelTab', townStops[1].portrait)
   }
 }
 
@@ -1251,7 +1282,9 @@ function recruitHall(group, nation) {
 
 function barracks() {
   mode = 'roster'
-  const rows = Object.keys(profile.roster).map(id => ({
+  // 先列出戰隊（按出戰次序），再列後備
+  const ordered = [...profile.squad, ...Object.keys(profile.roster).filter(id => !profile.squad.includes(id))]
+  const rows = ordered.map(id => ({
     label: growth.units[id].name, detail: '局外 Lv. ' + unitLevel(profile, id) + ' · ' + (profile.squad.includes(id) ? '出戰' : '後備') +
       (growth.units[id].visualPreview ? ' · 試玩版造型' : ''),
     unit: id, click: () => unitDetail(id)
@@ -1739,6 +1772,7 @@ function updateFieldSquad() {
 
 function start() {
   prepareSkillArt()
+  const questStart = snapshotQuestProgress()
   const chapter = activeChapter()
   const gear = gearBonuses(profile)
   const deployed = profile.squad.slice(0, squadLimitFor(profile))
@@ -1749,6 +1783,7 @@ function start() {
     return [Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius * .78)]
   })
   run = {
+    questStart,
     time: 0, nextWave: .5, bossSpawned: false, bossBeaten: false, kills: 0,
     hunt: activeHunt(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
     sideHunt: profile.sideState === 'accepted',
@@ -1818,6 +1853,35 @@ function reportChoices() {
   return choices
 }
 
+// 結算用：今局每個任務實際推進咗幾多（開局時記低進度再比較）
+function snapshotQuestProgress() {
+  const hunt = activeHunt()
+  return {hunt: hunt ? {...profile.huntCounts} : null, side: profile.sideState === 'accepted' ? {...profile.sideCounts} : null,
+    board: Object.fromEntries(Object.entries(profile.board.active).map(([id, counts]) => [id, {...counts}]))}
+}
+
+function runQuestProgress() {
+  const before = run.questStart ?? {board: {}}
+  const lines = []
+  const describe = (quest, counts, start) => {
+    const parts = quest.monsters.map(mob => {
+      const target = quest === activeHunt() ? huntTargets(quest).find(t => t.code === mob.code) : mob
+      const now = counts[mob.code] ?? 0, gained = now - (start?.[mob.code] ?? 0)
+      return {text: mob.name + ' ' + now + '/' + target.quantity + (gained > 0 ? '（今局 +' + gained + '）' : ''), gained,
+        done: now >= target.quantity}
+    })
+    const gained = parts.reduce((sum, part) => sum + Math.max(0, part.gained), 0)
+    const done = parts.every(part => part.done)
+    lines.push({quest, gained, done, text: quest.title + ' · ' + parts.map(part => part.text).join('、') +
+      (done ? ' · 可以覆命' : gained ? '' : ' · 今局冇推進')})
+  }
+  const hunt = activeHunt()
+  if (hunt) describe(hunt, profile.huntCounts, before.hunt)
+  if (profile.sideState === 'accepted') describe(growth.sideQuest, profile.sideCounts, before.side)
+  for (const [id, counts] of Object.entries(profile.board.active)) describe(boardQuest(id), counts, before.board[id])
+  return lines
+}
+
 function complete(won, withdrew = false) {
   if (mode !== 'play' && !(withdrew && mode === 'paused')) return
   mode = 'result'
@@ -1830,7 +1894,8 @@ function complete(won, withdrew = false) {
   const heroLevel = grade(growth.experience, profile.heroExperience)
   const heroRank = Math.min(growth.experience.length, heroLevel + 4 + stageIndex * 2)
   const heroTraining = won && freeField ? growth.experience[heroRank - 1] - profile.heroExperience : 0
-  profile.heroExperience += Math.max(combatExperience, heroTraining)
+  const heroGain = Math.max(combatExperience, heroTraining)
+  profile.heroExperience += heroGain
   const found = Object.entries(run.loot).map(([id, amount]) => growth.dropNames[id] + ' ×' + amount).join(' · ')
   if (freeField) {
     // 遊戲設定：精英每隻 +1500 信用經驗（輸咗都計），鼓勵打精英
@@ -1847,20 +1912,30 @@ function complete(won, withdrew = false) {
       return growth.units[id].name + ' Lv. ' + level + ' → ' + unitLevel(profile, id)
     })
     const supplies = trainingSupplies(profile, run.trainingOrder, stageIndex, won)
-    const quest = activeHunt()
     save()
     get('hud').hidden = true
     get('hint').hidden = true
-    const choices = [...reportChoices(), {label: '返回新手村', click: enterTown}]
-    choices.push({label: '再打一局', click: start})
-    choices.push({label: '揀其他地圖', click: () => { enterTown(); expeditionDesk() }})
-    const result = '生存 ' + clockText(Math.floor(run.time)) + ' · 擊倒 ' + run.kills + ' · 精英 ' + run.survival.elites +
-      '\n銀兩 +' + loot + ' · 信用經驗 +' + credit +
-      (trained.length ? '\n' + trained.join(' · ') : '') + (supplies.length ? '\n軍需訓練 · ' + supplies.join(' · ') : '')
-    panel(won ? '生存成功' : withdrew ? '已撤退' : '戰鬥結束', result + (found ? '\n戰利品 · ' + found : '') +
-      (quest ? '\n' + quest.title + ' · ' + huntSummary(quest) : '') +
-      (run.sideHunt ? '\n' + growth.sideQuest.title + ' · ' + huntSummary(growth.sideQuest, profile.sideCounts) : '') +
-      boardProgressText(), choices)
+    const field = freeField
+    const progress = runQuestProgress()
+    const showResult = () => {
+      const choices = [...reportChoices()]
+      // 任務冇推進：俾個掣直接去有目標嘅地圖
+      for (const line of progress.filter(line => !line.gained && !line.done && line.quest)) {
+        choices.push({label: '去' + line.quest.title + '嘅目標地圖', detail: line.text, click: () => { enterTown(); expeditionDesk(line.quest) }})
+      }
+      choices.push({label: '傭兵升級明細（' + trained.length + ' 位）', click: () =>
+        panel('傭兵升級明細', trained.join('\n') + (supplies.length ? '\n\n軍需訓練 · ' + supplies.join(' · ') : ''),
+          [{label: '返回結算', click: showResult}])})
+      choices.push({label: '再打一局', click: () => { freeField = field; start() }})
+      choices.push({label: '揀其他地圖', click: () => { enterTown(); expeditionDesk() }})
+      choices.push({label: '返回新手村', click: enterTown})
+      const lines = ['生存 ' + clockText(Math.floor(run.time)) + ' · 擊倒 ' + run.kills + ' · 精英 ' + run.survival.elites,
+        '今局收益 · 銀兩 +' + loot + ' · 信用經驗 +' + credit + ' · 主角經驗 +' + heroGain]
+      if (found) lines.push('重要掉落 · ' + found)
+      if (progress.length) lines.push('', '任務今局推進：', ...progress.map(line => line.text))
+      panel(won ? '生存成功' : withdrew ? '已撤退' : '戰鬥結束', lines.join('\n'), choices)
+    }
+    showResult()
     return
   }
   if (won) profile.unlocked = Math.max(profile.unlocked, Math.min(stageIndex + 1, chapters.length - 1))
@@ -1887,13 +1962,20 @@ function pause() {
   mode = 'paused'
   const active = upgradeCards.filter(card => run.upgrades[card.id]).map(card => card.label + ' ' + run.upgrades[card.id])
   const canReport = reportChoices().length > 0
+  const ready = run.allies.filter(ally => { const route = trialPromotion(ally); return route && ally.battleLevel >= route.level })
   panel('暫停', '本局卡片：' + (active.length ? active.join('、') : '未揀卡'), [
     {label: '繼續', click: resume},
+    ...(run.pendingUpgrades ? [{label: '揀強化（待選 ' + run.pendingUpgrades + ' 張）', click: () => { mode = 'play'; openUpgrade() }}] : []),
+    ...ready.map(ally => ({label: '可轉職 · ' + growth.units[ally.battleId].name, detail: '戰 Lv. ' + ally.battleLevel + ' · 撳入去逐個確認',
+      click: () => { mode = 'play'; openTroop(ally) }})),
+    {label: profile.deferUpgrades ? '升級時彈出揀卡' : '升級自動暫存', detail: profile.deferUpgrades ? '而家：升級唔截停，有空先揀' : '而家：每次升級即刻揀',
+      click: () => { profile.deferUpgrades = !profile.deferUpgrades; save(); mode = 'play'; pause() }},
     freeField || canReport ? {label: canReport ? '結算並覆命' : '撤退並結算', click: () => complete(false, true)}
       : {label: '放棄本局並回城', click: enterTown}
   ])
 }
 get('pause').addEventListener('click', pause)
+get('upgradeNow').addEventListener('click', () => { if (mode === 'play') openUpgrade() })
 
 const upgradeCards = [
   {id: 'power', label: '飛石精研', detail: '主角傷害 +12，射程 +9', max: 4, apply: state => {
@@ -1983,11 +2065,23 @@ function levelUp() {
   run.xp -= run.nextLevel
   run.level += 1
   run.nextLevel += 3
+  run.pendingUpgrades = (run.pendingUpgrades ?? 0) + 1
+  // 暫存模式：唔截停戰鬥，等玩家搵安全位先一次過揀（一張都唔會吞）
+  if (profile.deferUpgrades || run.deferThisRun) {
+    showBattleToast('強化待選 ' + run.pendingUpgrades + ' 張', '撳上面「強化」一次過揀')
+    return
+  }
+  openUpgrade()
+}
+
+function openUpgrade() {
+  if (!run.pendingUpgrades) return
   const cards = drawUpgrades(run)
-  if (!cards.length) return
+  if (!cards.length) { run.pendingUpgrades = 0; return }
   mode = 'upgrade'
   run.lastOffers = cards.map(card => card.id)
-  panel('升到 Lv. ' + run.level, '揀一張今局強化。', cards.map(card => {
+  const waiting = run.pendingUpgrades
+  const choices = cards.map(card => {
     const rank = (run.upgrades[card.id] ?? 0) + 1
     const isTroop = card.group === 'troop'
     return {label: card.label + '　' + rank + '/' + card.max,
@@ -2012,9 +2106,18 @@ function levelUp() {
       for (const ally of affected) {
         run.skillBursts.push({x: ally.x, y: ally.y, radius: 45, kind: 'upgrade', start: run.time, duration: .5})
       }
+      run.pendingUpgrades = Math.max(0, run.pendingUpgrades - 1)
       resume()
+      // 仲有待選就即刻再揀，一次過揀晒
+      if (run.pendingUpgrades > 0) openUpgrade()
     }}
-  }))
+  })
+  choices.push({label: '暫存，遲啲揀', detail: '戰鬥繼續；待選 ' + waiting + ' 張，撳上面「強化」再揀',
+    click: () => { run.deferThisRun = true; resume() }})
+  choices.push({label: profile.deferUpgrades ? '升級時彈出揀卡' : '以後升級都自動暫存',
+    detail: profile.deferUpgrades ? '改返每次升級即刻揀' : '升級唔再截停戰鬥，有空先揀',
+    click: () => { profile.deferUpgrades = !profile.deferUpgrades; save(); openUpgrade() }})
+  panel('升到 Lv. ' + run.level + (waiting > 1 ? ' · 待選 ' + waiting + ' 張' : ''), '揀一張今局強化。', choices)
 }
 
 function blocked(chapter, x, y, pad = 0) {
@@ -2219,9 +2322,17 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   if (!target.enemy && target.ironwall) ironwallCounter(target)
   if (!target.enemy) sound('bladeHit', .7)
   else if (target.hp <= 0) sound(['dieBandit', 'diePirate', 'dieTiger', 'dieDeer'][(target.monsterCode ?? 'x').charCodeAt(1) % 4], .5)
+  // 同一目標、同一招喺 0.4 秒內嘅傷害字合併成一個，唔會一堆重複數字遮住隊伍
+  const merged = run.damageNumbers.find(number => number.target === target && number.label === label &&
+    damageNumberLifetime - number.time < .4)
+  if (merged) {
+    merged.value += dealt
+    merged.hits = (merged.hits ?? 1) + 1
+    if (critical) merged.kind = 'critical'
+  }
   const slot = target.damageSlot ?? 0
-  target.damageSlot = (slot + 1) % 3
-  run.damageNumbers.push({value: dealt, x: target.x + (slot - 1) * 10,
+  if (!merged) target.damageSlot = (slot + 1) % 3
+  if (!merged) run.damageNumbers.push({target, value: dealt, x: target.x + (slot - 1) * 10,
     y: aimHeight(target) - (target.boss ? 84 : 37) - slot * 6,
     kind: !target.enemy ? 'player' : critical ? 'critical' : 'hit', label, time: damageNumberLifetime})
   if (run.damageNumbers.length > 80) run.damageNumbers.shift()
@@ -3898,6 +4009,9 @@ function updateHud() {
   get('experience').max = run.nextLevel
   get('experience').value = run.xp
   get('level').textContent = 'Lv. ' + run.level
+  const pendingButton = get('upgradeNow'), pending = run.pendingUpgrades ?? 0
+  pendingButton.hidden = !pending
+  if (pending && pendingButton.textContent !== '強化 ×' + pending) pendingButton.textContent = '強化 ×' + pending
   const sec = freeField ? Math.max(0, Math.ceil(chapter.duration - run.time)) : Math.floor(run.time)
   get('clock').textContent = clockText(sec)
   const objective = chapter.sentries ? '守關精英 ' + run.sentriesDefeated + '/' + chapter.sentries.length
@@ -4399,6 +4513,188 @@ function drawActor(unit) {
   }
 }
 
+function drawHeroMarker(player) {
+  if (player.hp <= 0) return
+  const x = player.x - camera.x, y = player.y - camera.y
+  const pulse = .8 + Math.sin(run.time * 6) * .2
+  ctx.save()
+  ctx.lineWidth = 4.5
+  ctx.strokeStyle = '#141008'
+  ctx.beginPath()
+  ctx.ellipse(x, y + 2, 25, 10, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.lineWidth = 2.6
+  ctx.strokeStyle = 'rgba(255, 223, 132, ' + pulse.toFixed(2) + ')'
+  ctx.stroke()
+  // 頭頂小箭咀，同腳下圈一齊指出主角
+  ctx.fillStyle = '#ffdf84'
+  ctx.strokeStyle = '#141008'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(x, y - 78)
+  ctx.lineTo(x - 7, y - 90)
+  ctx.lineTo(x + 7, y - 90)
+  ctx.closePath()
+  ctx.stroke()
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawGroundFires() {
+  const embers = []
+  let open = false
+  for (const burst of run.skillBursts) {
+    if (burst.kind !== 'groundFire' || run.time < burst.start || run.time >= burst.start + burst.duration) continue
+    const x = burst.x - camera.x, y = burst.y - camera.y
+    if (x < -80 || x > canvas.width + 80 || y < -80 || y > canvas.height + 80) continue
+    if (!open) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; open = true }
+    ctx.globalAlpha = clamp((burst.start + burst.duration - run.time) / .4, 0, 1)
+    const age = run.time - burst.start + burst.lag
+    frame('groundFire', Math.floor(age / 1.2 * 30) % 30, x, y, 1)
+    // 餘燼：附近 40px 已經有一撮就唔再畫
+    if (!embers.some(e => Math.abs(e.x - x) < 40 && Math.abs(e.y - y) < 28)) {
+      embers.push({x, y})
+      frame('manFire', Math.floor(age / 1.44 * 24) % 24, x + 22, y + 16, 1)
+    }
+  }
+  if (open) ctx.restore()
+}
+
+// 減 lag：131 項特效設定只建立一次，唔再每格每個特效重新砌
+const burstEffects = {
+  snowFlower: {scale: 1, loop: 1.36},
+  moosunBomb: {scale: 1},
+  moosunBlast: {scale: 1},
+  sihoArrowRain: {scale: 1, lift: 40},
+  sihoArrowHit: {scale: 1},
+  sihoLightning: {scale: 1},
+  sihoLightningImpact: {scale: 1},
+  sihoSpirit: {scale: 1},
+  swordDance: {scale: 1, loop: 1.15, frames: 16},
+  snowstorm: {scale: 1, loop: 1.078, frames: 15},
+  snowBlizzard: {scale: 1, loop: .719},
+  snowBlizzardGround: {scale: 1, loop: .719},
+  icePoison: {scale: 1},
+  poisonExplosion: {scale: 1},
+  magicBomb: {scale: 1},
+  healSpell: {scale: 1, lift: 34},
+  bindSeal: {scale: 1, lift: 14},
+  lightningStrike: {scale: 1, frames: 7},
+  lightningSpark: {scale: 1, frames: 10},
+  novaHit: {scale: 1},
+  earthquake: {scale: 1, frames: 16},
+  iceBarrier: {scale: 1},
+  windBlade: {scale: 1},
+  needleRain: {scale: 1, frames: 11},
+  stoneFall: {scale: 1},
+  stoneDust: {scale: 1},
+  thunderCrush: {scale: 1, frames: 16},
+  blackDragonWheel: {scale: 1},
+  magicAxe: {scale: 1, loop: .32, frames: 16},
+  doubleSword: {scale: 1, loop: .9, frames: 11},
+  poisonMist: {scale: 1},
+  extinguish: {scale: 1},
+  susanField: {scale: 1, loop: 1.653},
+  susanStrike: {scale: 1, frames: 7},
+  susanGround: {scale: 1, frames: 9},
+  volcano: {scale: 1},
+  volcanoDust: {scale: 1},
+  volcanoHit: {scale: 1},
+  fireSpear: {scale: 1},
+  fireSpearImpact: {scale: 1},
+  phoenixFireRain: {scale: 1, frames: 13},
+  airMissile1: {scale: 1},
+  airMissile2: {scale: 1},
+  airMissile3: {scale: 1},
+  airMissile4: {scale: 1},
+  blueDragonCut: {scale: 1, frames: 18},
+  blueDragonGround: {scale: 1, frames: 8},
+  shukraShell: {scale: 1},
+  fireAttack: {scale: 1},
+  novaBullet: {scale: .8, loop: .5},
+  magicOrbFlight: {scale: .8, loop: .3, frames: 4, sprite: 'magicOrb'},
+  magicOrb: {scale: 1.3},
+  taegeukMark: {scale: 1, frames: 12},
+  taegeukBurst: {scale: 1},
+  sawBlade: {scale: 1, loop: .3, frames: 6},
+  buckshotHit: {scale: 1},
+  rushTiger: {scale: 1, frames: 16},
+  rushBear: {scale: 1, frames: 16},
+  rushLeopard: {scale: 1, frames: 16},
+  throwSword: {scale: 1},
+  throwSwordRing: {scale: 1},
+  swordImpact: {scale: 1, loop: 1.2},
+  frozenOrb: {scale: 1},
+  snakeGrow: {scale: 1, frames: 11, sprite: 'snakeBush'},
+  snakeBite: {scale: 1, loop: .8, frames: 8, offset: 11, sprite: 'snakeBush'},
+  baguaGround: {scale: 1},
+  baguaCircle: {scale: 1, loop: .9},
+  baguaUpper: {scale: 1},
+  bokutenStart: {scale: 1},
+  bokutenMain: {scale: 1, loop: .75},
+  thunderExplosion: {scale: 1},
+  highTaegeuk: {scale: 1},
+  windBreakMain: {scale: 1, loop: 1},
+  windBreakSide: {scale: 1},
+  hongCyclone: {scale: 1, loop: 1.2},
+  dragonRage: {scale: 1, loop: 1.5},
+  keuraTornado: {scale: 1, loop: .6},
+  keuraSmall: {scale: 1, loop: .6},
+  fierceDragon0: {scale: 1},
+  fierceDragon1: {scale: 1},
+  fierceDragon2: {scale: 1},
+  fierceDragon3: {scale: 1},
+  fierceLand: {scale: 1},
+  ohengiCircle: {scale: 1, loop: .9},
+  ohengiBlast: {scale: 1},
+  eagleAnger: {scale: 1},
+  snakeTrap: {scale: 1},
+  redBolt: {scale: 1},
+  gujimoFire: {scale: 1, loop: .9},
+  bullRush0: {scale: 1},
+  bullRush1: {scale: 1},
+  bullRush2: {scale: 1},
+  bullRush3: {scale: 1},
+  bullRush4: {scale: 1},
+  fogIce: {scale: 1},
+  fogPoison: {scale: 1},
+  bombSmoke: {scale: 1, frames: 16},
+  mushroomCloud: {scale: 1},
+  longSpear: {scale: 1},
+  hanumanRing: {scale: 1, loop: .45},
+  hanumanStorm: {scale: 1, loop: 1},
+  darkFireStorm: {scale: 1},
+  madnessBlade: {scale: 1},
+  madnessDebuff: {scale: 1, loop: .6},
+  shogunCast: {scale: 1},
+  shogunSpread: {scale: 1},
+  shogunPillar: {scale: 1},
+  snakeStoneBegin: {scale: 1, frames: 40},
+  snakeStoneLoop: {scale: 1, loop: 1.2, frames: 30},
+  snakeStoneDebuff: {scale: 1, loop: 1, frames: 60},
+  ironwallReady: {scale: 1},
+  ironwallBottom: {scale: 1, loop: .8},
+  ironwallUpper: {scale: 1, loop: .8},
+  seonmuMeteor: {scale: 1},
+  seonmuBlast: {scale: 1},
+  yeopoZone: {scale: 1, loop: 2},
+  yeopoFury: {scale: 1},
+  yeopoFloor: {scale: 1},
+  chiyomeKai: {scale: 1},
+  kaiDown: {scale: 1},
+  sandAppear: {scale: 1},
+  sandStand: {scale: 1, loop: 2},
+  sandStorm: {scale: 1, loop: 2},
+  mpBurn: {scale: 1},
+  mpBurnHit: {scale: 1},
+  siegeHit: {scale: 1},
+  thunderBall: {scale: 1, loop: 1},
+  energyFire: {scale: .8, sprite: 'flameHit', loop: .3, frames: 6},
+  deathVirus: {scale: 1},
+  bindBall: {scale: .7, sprite: 'bindSeal', loop: .3},
+  bindPop: {scale: .8, sprite: 'bindSeal'}
+}
+
 function drawSkillBurst(burst) {
   if (run.time < burst.start) return
   if (burst.attach?.hp <= 0) return
@@ -4406,6 +4702,9 @@ function drawSkillBurst(burst) {
   const fade = 1 - progress
   const x = (burst.attach ? burst.attach.x + (burst.ox ?? 0) : burst.x) - camera.x,
     y = (burst.attach ? burst.attach.y + (burst.oy ?? 0) : burst.y) - camera.y
+  // 畫面外嘅特效直接略過（會移動嘅特效睇埋終點）
+  const offscreen = (px, py) => px < -420 || px > canvas.width + 420 || py < -520 || py > canvas.height + 420
+  if (offscreen(x, y) && (!burst.to || offscreen(burst.to.x - camera.x, burst.to.y - camera.y))) return
   if (burst.kind === 'flameHit') {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
@@ -4435,139 +4734,7 @@ function drawSkillBurst(burst) {
     frame(burst.kind, Math.floor(progress * art[burst.kind].frameCount), x, y, 1, burst.flip)
     return
   }
-  const effect = {
-    snowFlower: {scale: 1, loop: 1.36},
-    moosunBomb: {scale: 1},
-    moosunBlast: {scale: 1},
-    sihoArrowRain: {scale: 1, lift: 40},
-    sihoArrowHit: {scale: 1},
-    sihoLightning: {scale: 1},
-    sihoLightningImpact: {scale: 1},
-    sihoSpirit: {scale: 1},
-    swordDance: {scale: 1, loop: 1.15, frames: 16},
-    snowstorm: {scale: 1, loop: 1.078, frames: 15},
-    snowBlizzard: {scale: 1, loop: .719},
-    snowBlizzardGround: {scale: 1, loop: .719},
-    icePoison: {scale: 1},
-    poisonExplosion: {scale: 1},
-    magicBomb: {scale: 1},
-    healSpell: {scale: 1, lift: 34},
-    bindSeal: {scale: 1, lift: 14},
-    lightningStrike: {scale: 1, frames: 7},
-    lightningSpark: {scale: 1, frames: 10},
-    novaHit: {scale: 1},
-    earthquake: {scale: 1, frames: 16},
-    iceBarrier: {scale: 1},
-    windBlade: {scale: 1},
-    needleRain: {scale: 1, frames: 11},
-    stoneFall: {scale: 1},
-    stoneDust: {scale: 1},
-    thunderCrush: {scale: 1, frames: 16},
-    blackDragonWheel: {scale: 1},
-    magicAxe: {scale: 1, loop: .32, frames: 16},
-    doubleSword: {scale: 1, loop: .9, frames: 11},
-    poisonMist: {scale: 1},
-    extinguish: {scale: 1},
-    susanField: {scale: 1, loop: 1.653},
-    susanStrike: {scale: 1, frames: 7},
-    susanGround: {scale: 1, frames: 9},
-    volcano: {scale: 1},
-    volcanoDust: {scale: 1},
-    volcanoHit: {scale: 1},
-    fireSpear: {scale: 1},
-    fireSpearImpact: {scale: 1},
-    phoenixFireRain: {scale: 1, frames: 13},
-    airMissile1: {scale: 1},
-    airMissile2: {scale: 1},
-    airMissile3: {scale: 1},
-    airMissile4: {scale: 1},
-    blueDragonCut: {scale: 1, frames: 18},
-    blueDragonGround: {scale: 1, frames: 8},
-    shukraShell: {scale: 1},
-    fireAttack: {scale: 1},
-    novaBullet: {scale: .8, loop: .5},
-    magicOrbFlight: {scale: .8, loop: .3, frames: 4, sprite: 'magicOrb'},
-    magicOrb: {scale: 1.3},
-    taegeukMark: {scale: 1, frames: 12},
-    taegeukBurst: {scale: 1},
-    sawBlade: {scale: 1, loop: .3, frames: 6},
-    buckshotHit: {scale: 1},
-    rushTiger: {scale: 1, frames: 16},
-    rushBear: {scale: 1, frames: 16},
-    rushLeopard: {scale: 1, frames: 16},
-    throwSword: {scale: 1},
-    throwSwordRing: {scale: 1},
-    swordImpact: {scale: 1, loop: 1.2},
-    frozenOrb: {scale: 1},
-    snakeGrow: {scale: 1, frames: 11, sprite: 'snakeBush'},
-    snakeBite: {scale: 1, loop: .8, frames: 8, offset: 11, sprite: 'snakeBush'},
-    baguaGround: {scale: 1},
-    baguaCircle: {scale: 1, loop: .9},
-    baguaUpper: {scale: 1},
-    bokutenStart: {scale: 1},
-    bokutenMain: {scale: 1, loop: .75},
-    thunderExplosion: {scale: 1},
-    highTaegeuk: {scale: 1},
-    windBreakMain: {scale: 1, loop: 1},
-    windBreakSide: {scale: 1},
-    hongCyclone: {scale: 1, loop: 1.2},
-    dragonRage: {scale: 1, loop: 1.5},
-    keuraTornado: {scale: 1, loop: .6},
-    keuraSmall: {scale: 1, loop: .6},
-    fierceDragon0: {scale: 1},
-    fierceDragon1: {scale: 1},
-    fierceDragon2: {scale: 1},
-    fierceDragon3: {scale: 1},
-    fierceLand: {scale: 1},
-    ohengiCircle: {scale: 1, loop: .9},
-    ohengiBlast: {scale: 1},
-    eagleAnger: {scale: 1},
-    snakeTrap: {scale: 1},
-    redBolt: {scale: 1},
-    gujimoFire: {scale: 1, loop: .9},
-    bullRush0: {scale: 1},
-    bullRush1: {scale: 1},
-    bullRush2: {scale: 1},
-    bullRush3: {scale: 1},
-    bullRush4: {scale: 1},
-    fogIce: {scale: 1},
-    fogPoison: {scale: 1},
-    bombSmoke: {scale: 1, frames: 16},
-    mushroomCloud: {scale: 1},
-    longSpear: {scale: 1},
-    hanumanRing: {scale: 1, loop: .45},
-    hanumanStorm: {scale: 1, loop: 1},
-    darkFireStorm: {scale: 1},
-    madnessBlade: {scale: 1},
-    madnessDebuff: {scale: 1, loop: .6},
-    shogunCast: {scale: 1},
-    shogunSpread: {scale: 1},
-    shogunPillar: {scale: 1},
-    snakeStoneBegin: {scale: 1, frames: 40},
-    snakeStoneLoop: {scale: 1, loop: 1.2, frames: 30},
-    snakeStoneDebuff: {scale: 1, loop: 1, frames: 60},
-    ironwallReady: {scale: 1},
-    ironwallBottom: {scale: 1, loop: .8},
-    ironwallUpper: {scale: 1, loop: .8},
-    seonmuMeteor: {scale: 1},
-    seonmuBlast: {scale: 1},
-    yeopoZone: {scale: 1, loop: 2},
-    yeopoFury: {scale: 1},
-    yeopoFloor: {scale: 1},
-    chiyomeKai: {scale: 1},
-    kaiDown: {scale: 1},
-    sandAppear: {scale: 1},
-    sandStand: {scale: 1, loop: 2},
-    sandStorm: {scale: 1, loop: 2},
-    mpBurn: {scale: 1},
-    mpBurnHit: {scale: 1},
-    siegeHit: {scale: 1},
-    thunderBall: {scale: 1, loop: 1},
-    energyFire: {scale: .8, sprite: 'flameHit', loop: .3, frames: 6},
-    deathVirus: {scale: 1},
-    bindBall: {scale: .7, sprite: 'bindSeal', loop: .3},
-    bindPop: {scale: .8, sprite: 'bindSeal'}
-  }[burst.kind]
+  const effect = burstEffects[burst.kind]
   if (effect) {
     const spriteKey = effect.sprite ?? burst.kind
     const sprites = art[spriteKey]
@@ -4816,16 +4983,15 @@ function drawScene() {
       ctx.fillRect(x - 6, y - 1, 13, 3)
     }
   }
-  for (const enemy of run?.enemies ?? []) drawRushWarning(enemy)
-  for (const enemy of run?.enemies ?? []) drawSweepWarning(enemy)
   for (const fire of run?.hostileFires ?? []) {
     if (fire.extinguished) continue
     const effect = art.purgatoryImpact
     frame('purgatoryImpact', Math.floor(run.time * 15) % effect.frameCount,
       fire.x - camera.x, fire.y - camera.y, fire.radius * 2 / 558)
   }
-  // 貼地嘅特效（地面火、法陣）畫喺人物下面
-  for (const burst of run?.skillBursts ?? []) if (groundBursts.has(burst.kind)) drawSkillBurst(burst)
+  // 貼地嘅特效（地面火、法陣）畫喺人物下面；地面火一次過畫，重疊嘅餘燼同光效合併
+  if (run) drawGroundFires()
+  for (const burst of run?.skillBursts ?? []) if (groundBursts.has(burst.kind) && burst.kind !== 'groundFire') drawSkillBurst(burst)
   const dragonDances = run?.skillBursts.filter(burst => burst.kind === 'dragonDance') ?? []
   for (const dance of dragonDances) drawDragonDance(dance, true)
   const actors = run ? [run.player, ...run.allies, ...run.summons, ...run.fallen, ...run.enemies]
@@ -4929,6 +5095,10 @@ function drawScene() {
     ctx.drawImage(art.arrow.bitmaps[page], sx, sy, w, h, -w / 2, -h / 2, w, h)
     ctx.restore()
   }
+  // 敵方危險提示畫喺友方特效上面；主角腳下標記永遠睇得到
+  for (const enemy of run?.enemies ?? []) drawRushWarning(enemy)
+  for (const enemy of run?.enemies ?? []) drawSweepWarning(enemy)
+  if (run) drawHeroMarker(run.player)
   for (const hit of run?.hits ?? []) {
     const sprite = hit.sprite ?? 'hit', atlas = art[sprite]
     const fraction = clamp(1 - hit.time / (hit.duration ?? .21), 0, .999)
@@ -4947,7 +5117,7 @@ function drawScene() {
       ctx.globalAlpha = Math.min(1, number.time / .23)
       const x = number.x - camera.x
       const y = number.y - camera.y - (damageNumberLifetime - number.time) * 44
-      const text = number.label ? number.label + ' ' + number.value : number.value
+      const text = (number.label ? number.label + ' ' : '') + number.value + (number.hits > 1 ? ' ×' + number.hits : '')
       ctx.strokeText(text, x, y)
       ctx.fillText(text, x, y)
     }
@@ -5139,10 +5309,20 @@ async function ready() {
     enterTown()
     let previous = performance.now()
     const tick = now => {
-      const dt = Math.min(.045, (now - previous) / 1000)
+      const elapsed = (now - previous) / 1000
+      const dt = Math.min(.045, elapsed)
       refitIfResized()
       previous = now
-      if (mode === 'play') update(dt)
+      if (mode === 'play') {
+        // 倒數跟實際遊玩時間：慢機一格超過 0.045 秒就分幾步行（最多 4 步），
+        // 隔咗超過 0.5 秒（切去背景、卡死）唔計
+        let remaining = elapsed > .5 ? .045 : elapsed
+        for (let step = 0; step < 4 && remaining > 1e-4 && mode === 'play'; step++) {
+          const slice = Math.min(.045, remaining)
+          update(slice)
+          remaining -= slice
+        }
+      }
       else if (mode === 'result' && run) animateHitsAndDeaths(dt)
       else if (mode === 'town') updateTown(dt)
       draw()
