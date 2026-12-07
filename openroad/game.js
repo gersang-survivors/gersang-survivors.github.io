@@ -2434,9 +2434,10 @@ function castTroopSkill(unit, target, ability) {
   }
   if (ability.order === 'ORDER_LIGHTNING') {
     // 原作雷電：light.AGF 一條雷由天劈落地面，落點爆出 lightexp 地面雷閃，被劈中嘅敵人身上再閃雷花
-    // 原作：20 級前 2×2、20 級後 3×3 格；每格都有雷劈落同 lightexp 地面雷，砌成一個方形雷區；落雷時畫面閃爍
+    // 原作：天上只劈落一條主雷，落點地面爆出方形地面雷（20 級前 2×2、20 級後 3×3 格）；落雷時畫面閃爍
     const size = (unit.rosterLevel ?? 1) >= 20 ? 3 : 2
-    lightningGrid(center, size, 0, true)
+    run.skillBursts.push({...center, kind: 'lightningStrike', start: run.time, duration: 1.006})
+    lightningGrid(center, size, .2)
     const radius = size === 3 ? 72 : 48
     run.flashAt = run.time + .2
     run.troopEffects.push({pulses: [center], next: 0, at: run.time + .2, interval: 0,
@@ -2546,14 +2547,13 @@ function landThunderArrow(shot) {
 }
 
 // 原作 9 方向特效（0 = 向下，8 = 向上，右邊用左邊鏡像）
-// 原作雷擊術嘅地面方形雷：按斜角地圖格（64×32）排 n×n 格，每格一個 lightexp，可選每格再劈一條雷
-function lightningGrid(center, size, delay, withBolt) {
+// 原作雷擊術嘅地面方形雷：按斜角地圖格（64×32）排 n×n 格，每格一個 lightexp（主雷只得中間一條）
+function lightningGrid(center, size, delay) {
   for (let i = 0; i < size; i++) {
     for (let j = 0; j < size; j++) {
       const point = {x: center.x + (i - j) * 32, y: center.y + (i + j - (size - 1)) * 16}
       const lag = delay + Math.random() * .14
-      if (withBolt) run.skillBursts.push({...point, kind: 'lightningStrike', start: run.time + lag, duration: 1.006})
-      run.skillBursts.push({...point, kind: 'lightningSpark', start: run.time + lag + (withBolt ? .2 : 0), duration: .72,
+      run.skillBursts.push({...point, kind: 'lightningSpark', start: run.time + lag, duration: .72,
         variant: Math.floor(Math.random() * 3)})
     }
   }
@@ -2893,12 +2893,14 @@ function tickTroopEffects() {
     if (effect.kind === 'susanStrike') {
       run.skillBursts.push({...center, kind: 'susanStrike', start: run.time, duration: 1.006})
       run.skillBursts.push({...center, kind: 'susanGround', start: run.time, duration: .65})
-      lightningGrid(center, 2, .12, false)
+      lightningGrid(center, 3, .12)  // 每條主雷配一個 3×3 地面雷
     }
     if (effect.kind === 'susanField') {
-      // 雷陣每次落雷都喺陣內打出一格方形地面雷
+      // 雷陣每次由天劈落一條主雷，落點有 3×3 方形地面雷
       const angle = Math.random() * Math.PI * 2, reach = Math.random() * 120
-      lightningGrid({x: center.x + Math.cos(angle) * reach, y: center.y + Math.sin(angle) * reach * .55}, 3, 0, false)
+      const point = {x: center.x + Math.cos(angle) * reach, y: center.y + Math.sin(angle) * reach * .55}
+      run.skillBursts.push({...point, kind: 'lightningStrike', start: run.time, duration: 1.006})
+      lightningGrid(point, 3, .2)
     }
     if (effect.kind === 'fireSpear') {
       run.skillBursts.push({...center, kind: 'fireSpearImpact', start: run.time, duration: .79})
