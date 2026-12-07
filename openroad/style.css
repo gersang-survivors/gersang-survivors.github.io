@@ -329,3 +329,18 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 .talent-branch small { font-size: 10px; color: var(--muted); text-align: center; line-height: 1.25; padding: 0 2px 2px; }
 .talent-branch small::after { content: ''; display: block; width: 2px; height: 10px; margin: 2px auto 0; background: #4d5a3f; }
 .talent-branch small:last-child::after { display: none; }
+
+/* 原作技能／特性圖示 */
+.skill-list { list-style: none; margin: -6px 0 14px; padding: 0; display: grid; gap: 6px; }
+.skill-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.skill-list li span { flex: 1; }
+.skill-icon { width: 34px; height: 34px; flex: none; image-rendering: pixelated; border-radius: 6px;
+  background: rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 1px rgba(255, 220, 150, .25); }
+.actions button canvas.skill-icon { width: 34px; height: 34px; }
+.element-badge { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  font-size: 16px; color: #fff; background: #555; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .25); }
+.element-火 { background: #c2412a; }
+.element-水 { background: #2a78c2; }
+.element-雷 { background: #8a5cc8; }
+.element-地 { background: #8a6a32; }
+.element-風 { background: #2f9a6a; }
