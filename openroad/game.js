@@ -301,6 +301,8 @@ const troopAbilities = {
   ORDER_POISONING_HEAVENS: {name: '天地毒殺', detail: '寒氣同毒霧一齊爆開，有機會冰凍普通怪', range: 224, cooldown: 6.4},
   ORDER_BOMB_OF_HEAVEN: {name: '升天炮', detail: '巨炮落地升起蘑菇雲，大範圍爆炸', range: 240, cooldown: 8},
   ORDER_DARKFIRE: {name: '暗黑火焰風暴', detail: '黑焰由中間向周圍擴散，可疊加', range: 224, cooldown: 4.4},
+  ORDER_PROVOCATION: {name: '挑撥', detail: '原作：範圍 4 內嘅怪（包括首領）10 秒內只打自己', range: 200, cooldown: 12, taunt: {radius: 180, duration: 10}},
+  ORDER_TAUNT_TANK: {name: '挑撥', detail: '遊戲設定：附近嘅怪（包括首領）6 秒內集中打自己，坦克型傭兵專用', range: 150, cooldown: 14, taunt: {radius: 130, duration: 6}},
   ORDER_LONG_SPEAR: {name: '呼喚長槍', detail: '天上跌落一把長槍，插地爆出一排槍陣，地面震動', range: 240, cooldown: 6.8},
   // 第五批：之前未接入嘅武將技能（數值跟原作 SkillInfo／傷害公式；冇原作數值嘅位標明遊戲設定）
   ORDER_MADNESS_BLADE: {name: '狂氣刀刃', detail: '刀刃風暴打 3 下，5% 擊暈；中招 10 秒內受傷 +10%（遊戲設定）', range: 320, cooldown: 7.2},
@@ -372,8 +374,14 @@ const passiveSkills = {
   ORDER_MANA_UP: '智慧 · 遊戲設定：原作全員回法力改為全隊技能冷卻加快（Lv. 100 時 10%，之後每 2 級 +1%）'
 }
 
+// 遊戲設定：靠捱打同反擊嘅坦克型近戰傭兵加「挑撥」（原作只有黑熊、金剛夜叉明王等有，遊戲未有呢啲兵種）
+// 刀手系（刀手→高級刀手→權慄→宣武功臣→覺醒宣武功臣）、斧頭巨漢系、忍耐系、哈奴曼、覺醒梵天丸（回旋斬受擊反擊）、那羅延天、巨山
+const tankUnits = new Set(['U86', 'U115', 'U87', 'T1', 'V1', 'U55', 'U64', 'U70', 'T36', 'T92', 'T45', 'T96', 'T57', 'T26', 'T78', 'E33', 'M30'])
+
 function abilitiesFor(id) {
-  return growth.units[id].skills.filter(order => troopAbilities[order])
+  const orders = [...growth.units[id].skills, ...(tankUnits.has(id) ? ['ORDER_TAUNT_TANK'] : []),
+    ...(growth.units[id].skills.some(order => /PROVOCATION/.test(order)) ? ['ORDER_PROVOCATION'] : [])]
+  return [...new Set(orders)].filter(order => troopAbilities[order])
     .map(order => {
       const ability = troopAbilities[order]
       const range = growth.skillRanges[order]
@@ -3275,6 +3283,18 @@ function castTroopSkill(unit, target, ability) {
   if (castBatchThree(unit, ability, target, center, power, damageKind)) return
   if (castBatchFour(unit, ability, target, center, power, damageKind)) return
   if (castBatchFive(unit, ability, target, center, power, damageKind)) return
+  if (ability.taunt) {
+    const {radius, duration} = ability.taunt
+    unit.tauntUntil = run.time + duration
+    for (const enemy of run.enemies) {
+      if (enemy.hp <= 0 || enemy.airHeight || distance(enemy, unit) > radius) continue
+      enemy.taunter = unit
+      enemy.tauntUntil = run.time + duration * (enemy.finalBoss ? .7 : 1)
+    }
+    run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'tauntShout', start: run.time, duration})
+    run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'tauntRing', radius, start: run.time, duration: .5})
+    return
+  }
   if (ability.order === 'ORDER_MAGIC5J') {
     // 滿月舞：斧頭直線飛出（magic5j.spr 旋轉），沿途每隻敵人只中一次
     const dx = target.x - unit.x, dy = target.y - unit.y, length = Math.hypot(dx, dy) || 1
@@ -4550,7 +4570,9 @@ function update(dt) {
     if (enemy.sentry && distance(enemy, player) > 255) { setAction(enemy, 'idle'); continue }
     // 近身嘅傭兵會被纏住；首領照追主角
     let prey = player
-    if (!enemy.boss) {
+    const taunted = enemy.taunter && enemy.taunter.hp > 0 && run.time < enemy.tauntUntil
+    if (taunted) prey = enemy.taunter
+    else if (!enemy.boss) {
       const guard = closest(enemy, run.allies, Math.min(distance(enemy, player), enemy.reach + 70),
         ally => ally.hp > 0 && ally.downedAt == null)
       if (guard) prey = guard
@@ -5120,6 +5142,7 @@ const burstEffects = {
   thunderBall: {scale: 1, loop: 1},
   energyFire: {scale: .8, sprite: 'flameHit', loop: .3, frames: 6},
   deathVirus: {scale: 1},
+  tauntShout: {scale: 1, loop: .9, lift: 72},
   bindBall: {scale: .7, sprite: 'bindSeal', loop: .3},
   bindPop: {scale: .8, sprite: 'bindSeal'}
 }
@@ -5198,6 +5221,18 @@ function drawSkillBurst(burst) {
     const key = thorn ? 'thornImpact' : burst.kind
     const phase = thorn ? (run.time - burst.start) % 1 : progress
     frame(key, Math.floor(phase * art[key].frameCount), x, y)
+    return
+  }
+  if (burst.kind === 'tauntRing') {
+    // 挑撥：紅圈由身邊擴散到挑撥範圍
+    ctx.save()
+    ctx.globalAlpha = fade
+    ctx.strokeStyle = '#ff6a4a'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.ellipse(x, y, burst.radius * progress, burst.radius * progress * .55, 0, 0, 2 * Math.PI)
+    ctx.stroke()
+    ctx.restore()
     return
   }
   if (burst.kind === 'sweep') {
