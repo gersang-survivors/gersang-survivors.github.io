@@ -3497,7 +3497,8 @@ function update(dt) {
         damage(shot.target, shot.damage, critical, stab ? '刺擊術' : flame ? '火焰刺擊術' : '',
           stab ? 'stabImpact' : impact === undefined ? 'hit' : null, shot.damageKind)
         if (flame) {
-          run.skillBursts.push({x: aim.x, y: aim.y + 24, kind: 'fireSpearImpact', start: run.time, duration: .5, scale: .55})
+          // 原作：命中後目標身上爆火（KIND_SMOKE_FIRE，0-5 格，加亮混色）
+          run.skillBursts.push({x: aim.x, y: aim.y + 10, kind: 'flameHit', start: run.time, duration: .55})
           for (const enemy of run.enemies) {
             if (enemy !== shot.target && enemy.hp > 0 && !enemy.airHeight && distance(enemy, shot.target) < 48) {
               damage(enemy, shot.damage * .5, false, '', 'hit', shot.damageKind)
@@ -3790,6 +3791,13 @@ function drawSkillBurst(burst) {
   const progress = clamp((run.time - burst.start) / burst.duration, 0, .999)
   const fade = 1 - progress
   const x = (burst.attach?.x ?? burst.x) - camera.x, y = (burst.attach?.y ?? burst.y) - camera.y
+  if (burst.kind === 'flameHit') {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    frame('flameHit', Math.min(5, Math.floor(progress * 6)), x, y, 1)
+    ctx.restore()
+    return
+  }
   if (burst.kind === 'groundFire') {
     // 對照 ref 火箭圖：一片火苗（火鳥燒地圖）加右下一撮餘燼（manfire），用加亮混色（原作 smoke 混色 2）
     ctx.save()
@@ -4238,7 +4246,10 @@ function drawScene() {
     if (shot.sprite === 'flameSting') {
       // 原圖 16 個方向：0 向上，順時針每格 22.5°
       const index = (Math.round((shot.angle + Math.PI / 2) / (Math.PI / 8)) % 16 + 16) % 16
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'  // 原圖外圈係發光，要加亮混色先唔會變黑邊
       frame('flameSting', index, shot.x - camera.x, shot.y - camera.y)
+      ctx.restore()
       continue
     }
     if (shot.sprite === 'stabFlight') {
