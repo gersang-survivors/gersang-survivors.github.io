@@ -2925,6 +2925,8 @@ function tickTroopEffects() {
       run.skillBursts.push({x: center.x + Math.cos(angle) * r, y: center.y + Math.sin(angle) * r * .7,
         kind: 'redBolt', start: run.time, duration: .6})
     }
+    // 鳳凰火雨落地後留低地面火
+    if (effect.kind === 'fireRain') leaveGroundFire(center, effect.damage * .12, effect.label, effect.damageKind)
     if (effect.kind === 'shukraShell') run.skillBursts.push({...center, kind: 'fireAttack', start: run.time, duration: .9})
     if (effect.kind === 'taegeuk') run.skillBursts.push({...center, kind: 'taegeukBurst', start: run.time, duration: .5})
     if (effect.kind === 'throwSword' && effect.next % 3 === 0) run.skillBursts.push({...center, kind: 'throwSwordRing', start: run.time, duration: .5})
@@ -3031,7 +3033,22 @@ function flySkillLine(shot, step) {
   shot.x += dx * distanceToMove
   shot.y += dy * distanceToMove
   line.distance -= distanceToMove
+  // 火龍、火鳥飛過嘅路會燒起地面火
+  line.burnGap = (line.burnGap ?? 0) - distanceToMove
+  if (line.burnGap <= 0) {
+    line.burnGap = 44
+    leaveGroundFire({x: shot.x, y: shot.y}, shot.damage * .12, shot.label, shot.damageKind)
+  }
   if (line.distance <= 0) shot.life = 0
+}
+
+// 地面火：維持 3 秒，每 0.5 秒燒附近地面敵人（遊戲設定：每下 = 技能傷害 12%）
+const groundBursts = new Set(['groundFire', 'baguaGround', 'snakeTrap', 'gujimoFire'])
+
+function leaveGroundFire(point, amount, label, damageKind) {
+  run.skillBursts.push({...point, kind: 'groundFire', start: run.time, duration: 3})
+  run.troopEffects.push({kind: 'groundFire', pulses: repeatedPulses(point, 3, .5), next: 0, at: run.time + .5,
+    interval: .5, radius: 34, damage: amount, damageKind, label: label + '・灼燒'})
 }
 
 function flyArc(shot) {
@@ -3855,6 +3872,7 @@ function drawSkillBurst(burst) {
     throwSwordRing: {scale: 1},
     swordImpact: {scale: 1, loop: 1.2},
     frozenOrb: {scale: 1},
+    groundFire: {scale: 1, loop: 1.2},
     snakeGrow: {scale: 1, frames: 11, sprite: 'snakeBush'},
     snakeBite: {scale: 1, loop: .8, frames: 8, offset: 11, sprite: 'snakeBush'},
     baguaGround: {scale: 1},
@@ -4150,6 +4168,8 @@ function drawScene() {
     frame('purgatoryImpact', Math.floor(run.time * 15) % effect.frameCount,
       fire.x - camera.x, fire.y - camera.y, fire.radius * 2 / 558)
   }
+  // 貼地嘅特效（地面火、法陣）畫喺人物下面
+  for (const burst of run?.skillBursts ?? []) if (groundBursts.has(burst.kind)) drawSkillBurst(burst)
   const dragonDances = run?.skillBursts.filter(burst => burst.kind === 'dragonDance') ?? []
   for (const dance of dragonDances) drawDragonDance(dance, true)
   const actors = run ? [run.player, ...run.allies, ...run.summons, ...run.fallen, ...run.enemies]
@@ -4169,7 +4189,7 @@ function drawScene() {
   }
   for (const burst of run?.skillBursts ?? []) {
     if (burst.kind === 'dragonDance') drawDragonDance(burst, false)
-    else drawSkillBurst(burst)
+    else if (!groundBursts.has(burst.kind)) drawSkillBurst(burst)
   }
   for (const shot of run?.shots ?? []) {
     if (shot.basic?.sprite) {
