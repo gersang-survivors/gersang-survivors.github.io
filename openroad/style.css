@@ -52,7 +52,7 @@ header p { color: var(--muted); margin: 5px 0 0; font-size: 12px; }
 #clock { font-variant-numeric: tabular-nums; color: var(--gold); }
 progress { width: 100%; height: 8px; accent-color: #d8b068; }
 #health { accent-color: #a2bb92; }
-#upgradeNow {
+#upgradeNow, #reportNow {
   border: 1px solid var(--gold); color: #1d160b; background: var(--gold); border-radius: 5px;
   padding: 5px 8px; font-size: 13px; font-weight: 700; white-space: nowrap;
 }
@@ -186,6 +186,13 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
   box-shadow: 0 3px 8px #14201ab5; font-size: 14px;
 }
 .town-spots button[data-going="true"] { color: var(--ink); background: var(--gold); }
+.town-spots button[data-mark="！"]::before, .town-spots button[data-mark="？"]::before {
+  content: attr(data-mark); position: absolute; left: 50%; top: -30px; transform: translateX(-50%);
+  color: #ffe08a; font-size: 24px; font-weight: 900; text-shadow: 0 2px 0 #3b2a08, 0 0 6px #000;
+  animation: npcBob 1s ease-in-out infinite;
+}
+@keyframes npcBob { 50% { transform: translate(-50%, -5px); } }
+.actions button[data-card-group="quest"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .town-hint {
   position: absolute; z-index: 1; inset: auto auto calc(env(safe-area-inset-bottom) + 71px) 50%;
   transform: translateX(-50%); margin: 0; padding: 5px 10px; white-space: nowrap;
@@ -239,3 +246,48 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
   .field-squad .hp { height: 4px; bottom: 3px; left: 3px; right: 3px; }
   .field-squad em { width: 16px; height: 16px; font-size: 10px; right: -5px; top: -5px; }
 }
+
+#reportNow { background: #8fd17a; border-color: #8fd17a; }
+
+/* 可轉職嘅傭兵頭像會閃，提示撳佢轉職 */
+.field-squad button[data-ready="true"] { animation: readyGlow 1s ease-in-out infinite; }
+@keyframes readyGlow { 50% { box-shadow: 0 0 0 3px #ffd56a, 0 0 14px #ffd56a; } }
+.field-squad em { animation: npcBob 1s ease-in-out infinite; }
+/* 窄屏：頁首標題唔好擠斷兩行 */
+@media (max-width: 420px) { header h1 { font-size: clamp(18px, 6vw, 26px); white-space: nowrap; } }
+
+/* 背包格仔 */
+.bag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.bag-cell { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; min-height: 0;
+  background: #1d2a22; border: 1px solid #4d5a3f; border-radius: 8px; color: var(--white); }
+.bag-cell canvas { width: 44px; height: 44px; }
+.bag-cell b { position: absolute; right: 5px; top: 3px; font-size: 12px; color: var(--gold); }
+.bag-cell span { font-size: 11px; line-height: 1.2; text-align: center; max-height: 2.4em; overflow: hidden; }
+.actions:has([data-card-group="bag-tab"]) { grid-template-columns: repeat(4, 1fr); }
+.actions:has([data-card-group="bag-tab"]) > :not([data-card-group="bag-tab"]) { grid-column: 1 / -1; }
+.actions button[data-card-group="bag-tab"] { min-height: 40px; padding: 6px 4px; justify-content: center; text-align: center; font-size: 14px; }
+.actions button[data-card-group="bag-tab"] small { font-size: 11px; }
+.actions .bag-cell { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; min-height: 0; text-align: center; font-size: 11px; }
+.actions .bag-cell canvas { width: 44px; height: 44px; }
+.actions .bag-cell span { display: block; width: 100%; }
+.item-hero { float: left; width: 56px; height: 56px; margin: 0 10px 4px 0; }
+
+/* 結算畫面 */
+.result-board { display: grid; gap: 8px; margin-bottom: 8px; }
+.result-board h3 { margin: 4px 0 0; font-size: 14px; color: var(--gold); }
+.result-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.result-tiles div { display: grid; justify-items: center; padding: 8px 4px; background: #1d2a22; border: 1px solid #4d5a3f; border-radius: 8px; }
+.result-tiles b { font-size: 18px; color: var(--white); }
+.result-tiles [data-tone="gold"] b { color: var(--gold); }
+.result-tiles [data-tone="good"] b { color: #9fe08a; }
+.result-tiles small { font-size: 11px; color: var(--muted); }
+.result-units { display: flex; flex-wrap: wrap; gap: 6px; }
+.result-units div { display: grid; justify-items: center; width: 56px; }
+.result-units canvas { width: 50px; height: 50px; border-radius: 6px; border: 1px solid #4d5a3f; background: #14201a; }
+.result-units div[data-up="true"] canvas { border-color: var(--gold); }
+.result-units small { font-size: 10px; color: var(--muted); }
+.result-units div[data-up="true"] small { color: var(--gold); }
+.result-quest { display: grid; grid-template-columns: 1fr; gap: 3px; font-size: 13px; }
+.result-quest > i { display: block; height: 7px; background: #0e1611; border-radius: 4px; overflow: hidden; }
+.result-quest > i > i { display: block; height: 100%; background: linear-gradient(90deg, #c89b45, #ffd56a); }
+.result-quest small { color: var(--muted); font-size: 11px; }

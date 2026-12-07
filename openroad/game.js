@@ -437,7 +437,8 @@ const chapters = [
 ]
 
 function loadProfile() {
-  const profile = {silver: 0, unlocked: 0, mastery: 0}
+  // 遊戲設定：新存檔起始銀兩 2000，夠請兵同買雞肉
+  const profile = {silver: 2000, unlocked: 0, mastery: 0}
   let saved
   try {
     saved = JSON.parse(localStorage.getItem(profileKey))
@@ -453,7 +454,8 @@ function loadProfile() {
   for (const entry of mallCatalog) mall[entry.key] = Number.isSafeInteger(saved?.mall?.[entry.key]) && saved.mall[entry.key] > 0
     ? Math.min(entry.max ?? 999, saved.mall[entry.key]) : 0
   return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall, board: readBoard(saved),
-    deferUpgrades: saved?.deferUpgrades === true}
+    deferUpgrades: saved?.deferUpgrades === true, autoPromote: saved?.autoPromote === true, seenPromoteTip: saved?.seenPromoteTip === true,
+    seenTutorial: saved?.seenTutorial === true}
 }
 
 const profile = loadProfile()
@@ -618,10 +620,51 @@ function enterTown() {
       spots.append(button)
     }
   }
+  markNextStation(spots)
   spots.hidden = false
   get('townHint').hidden = false
   fit()
   save()
+}
+
+// 下一步要搵嘅 NPC 名牌頂加「！」；告示板有任務可以覆命就加「？」
+function markNextStation(spots) {
+  const quest = growth.quests[profile.journeyStep]
+  let next = null
+  if (quest) {
+    const status = profile.acceptedQuest === quest.id ? questStatus(quest) : null
+    next = !status || status.done ? townStops[instructorIndex(quest)] : townStops[status.station ?? instructorIndex(quest)]
+  }
+  const boardReady = growth.boardQuests.some(boardQuestDone)
+  ;[...spots.children].forEach((button, i) => {
+    const stop = townStops[i]
+    button.dataset.mark = stop === next ? '！' : stop.id === 'MAPNPC1199' && boardReady ? '？' : ''
+  })
+}
+
+const tutorialPages = [
+  ['行路同戰鬥', '拖住畫面任何位置就係搖桿，主角會行向你拖嘅方向。\n主角會自動擲石，傭兵會自動攻擊同放技能，你主要負責走位同執經驗珠（藍色小點）。'],
+  ['傭兵同局內轉職', '傭兵頭像喺畫面底。局內升級夠咗，頭像右上角會出「轉」字，撳頭像就可以轉職。\n轉職後攻擊、體力同技能都會大升，係過關嘅關鍵；暫停畫面可以開「夠級自動轉職」。'],
+  ['升級同強化卡', '執夠經驗珠就升級，揀一張今局強化卡（大部分係強化傭兵）。\n唔想被截停，可以揀「暫存，遲啲揀」，之後撳上面「強化」一次過揀。'],
+  ['任務同傳送', '同韓逸傾偈接任務，殺怪任務會寫明去邊張地圖。\n打夠目標，上面會出「覆命」掣，撳咗就結算返村。下一步要搵嘅 NPC 名牌頂會有「！」。']
+]
+
+function recruitTutorial() {
+  const free = squadLimitFor(profile) - profile.squad.length
+  panel('出戰前 · 請兵', '第一場戰鬥之前，先將隊伍請滿。\n而家出戰隊伍 ' + profile.squad.length + '/' + squadLimitFor(profile) +
+    '，仲可以請 ' + free + ' 個傭兵。請兵每個大約 80～200 銀兩，你而家有 ' + profile.silver + ' 銀兩。\n' +
+    '近戰兵企前擋怪，遠程兵（弓手）喺後面輸出，兩樣都要有。請完撳「返回任務」去北郊。', [
+    {label: '去請兵', detail: '朝鮮傭兵', click: () => recruitHall('soldier', 1)},
+    {label: '遲啲先，返回任務', click: () => journeyDesk()}], 'storyTab', townStops[0].portrait)
+}
+
+function showTutorial(page = 0, done = () => journeyDesk()) {
+  const [title, text] = tutorialPages[page]
+  panel('玩法講解 ' + (page + 1) + '/' + tutorialPages.length + ' · ' + title, text, [
+    page + 1 < tutorialPages.length ? {label: '下一頁', click: () => showTutorial(page + 1, done)}
+      : {label: '明白，開始', click: () => { profile.seenTutorial = true; save(); done() }},
+    ...(page ? [{label: '上一頁', click: () => showTutorial(page - 1, done)}] : [])
+  ], 'storyTab', townStops[0].portrait)
 }
 
 function visitStation(station) {
@@ -720,6 +763,7 @@ function journeyDesk(station) {
   const quest = growth.quests[profile.journeyStep]
   const choices = [{label: '白七嘅委託', detail: growth.sideQuest.title, click: tombQuestDesk},
     {label: '玄旭嘅告示板', detail: '每日、每週任務 · 信用經驗', click: () => boardDesk()},
+    {label: '玩法講解', detail: '操作、轉職、強化卡、任務', click: () => showTutorial(0, () => journeyDesk())},
     {label: '返回村莊', click: enterTown}]
   const index = instructorIndex(quest ?? growth.quests.at(-1))
   const contact = townStops[Number.isInteger(station) ? station : index]
@@ -737,7 +781,16 @@ function journeyDesk(station) {
   const status = questStatus(quest)
   let action
   if (profile.acceptedQuest !== quest.id) {
-    action = {label: '接受任務', click: () => { profile.acceptedQuest = quest.id; profile.huntCounts = {}; save(); journeyDesk() }}
+    action = {label: '接受任務', click: () => {
+      profile.acceptedQuest = quest.id
+      profile.huntCounts = {}
+      save()
+      // 第一個任務「聽韓逸講解」：真係講解玩法
+      if (quest.id === 50000) showTutorial()
+      // 第一場戰鬥之前：隊伍未滿就先教請兵
+      else if (quest.id === 50002 && profile.squad.length < squadLimitFor(profile)) recruitTutorial()
+      else journeyDesk()
+    }}
   } else if (status.done) {
     action = {label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => finishJourney(quest)}
   } else if (quest.monsters.length) {
@@ -1044,9 +1097,11 @@ function expeditionDesk(filterQuest, section) {
     const side = filterQuest === growth.sideQuest
     const onBoard = Boolean(boardQuest(filterQuest.id))
     choices.push({label: '查看所有傳送地圖', click: expeditionDesk},
-      {label: '返回任務', click: side ? tombQuestDesk : onBoard ? () => boardQuestDesk(filterQuest.id) : () => journeyDesk()})
-    panel(filterQuest.title + ' · 目標地點', huntSummary(filterQuest, side ? profile.sideCounts :
-      onBoard ? profile.board.active[filterQuest.id] ?? {} : profile.huntCounts),
+      String(filterQuest.id).startsWith('item-') ? {label: '返回背包', click: () => lootLedger()} :
+        {label: '返回任務', click: side ? tombQuestDesk : onBoard ? () => boardQuestDesk(filterQuest.id) : () => journeyDesk()})
+    panel(filterQuest.title + ' · 目標地點', String(filterQuest.id).startsWith('item-')
+      ? '掉落怪物：' + filterQuest.monsters.map(mob => mob.name).join('、')
+      : huntSummary(filterQuest, side ? profile.sideCounts : onBoard ? profile.board.active[filterQuest.id] ?? {} : profile.huntCounts),
       choices, 'travelTab', townStops[1].portrait)
   } else {
     choices.push({label: '返回傳送地圖', click: () => expeditionDesk()})
@@ -1098,23 +1153,114 @@ function itemIcon(id) {
   return canvas
 }
 
-function lootLedger() {
+// 背包：圖示格仔，撳道具睇詳情、用途、邊度掉，同埋可以裝備或者賣
+let bagFilter = 'all'
+function lootLedger(filter = bagFilter) {
   mode = 'gear'
+  bagFilter = filter
   const names = {...growth.dropNames, ...fusionItems}
+  for (const item of gearStock) names[item.id] ??= item.name
   const owned = Object.entries(names).filter(([id]) => fusionItemCount(profile, id) > 0)
-  panel('背包', owned.length ? '' : '怪物掉落嘅道具會自動放入背包。',
-    [{label: '返回村莊', click: enterTown}], 'bagTab')
-  if (!owned.length) return
-  const list = document.createElement('ul')
-  list.className = 'loot-list'
-  for (const [id, name] of owned) {
-    const item = document.createElement('li')
+  const kind = id => growth.equipment[id] ? 'gear' : itemUses(id).length ? 'material' : 'other'
+  const shown = owned.filter(([id]) => filter === 'all' || kind(id) === filter)
+  const tabs = {all: '全部', gear: '裝備', material: '合成材料', other: '其他'}
+  panel('背包', owned.length ? '撳道具睇用途、去邊度打，或者裝備、賣出。' : '怪物掉落嘅道具會自動放入背包。', [
+    ...Object.entries(tabs).map(([key, label]) => ({label: label + (key === filter ? ' ✓' : ''), cardGroup: 'bag-tab',
+      detail: owned.filter(([id]) => key === 'all' || kind(id) === key).length + ' 種', click: () => lootLedger(key)})),
+    {label: '返回村莊', click: enterTown}], 'bagTab')
+  if (!shown.length) return
+  const grid = document.createElement('div')
+  grid.className = 'bag-grid'
+  for (const [id, name] of shown) {
+    const cell = document.createElement('button')
+    cell.type = 'button'
+    cell.className = 'bag-cell'
+    const count = document.createElement('b')
+    count.textContent = fusionItemCount(profile, id)
     const label = document.createElement('span')
-    label.textContent = name + ' ×' + fusionItemCount(profile, id)
-    item.append(itemIcon(id), label)
-    list.append(item)
+    label.textContent = name
+    cell.append(itemIcon(id), count, label)
+    cell.addEventListener('click', () => { sound('click'); itemDetail(id) })
+    grid.append(cell)
   }
-  get('actions').prepend(list)
+  // 分類掣喺上面，格仔跟住
+  get('actions').children[Object.keys(tabs).length - 1].after(grid)
+}
+
+// 道具用途：傭兵合成配方、訓練材料
+function itemUses(id) {
+  const uses = []
+  for (const [key, rule] of Object.entries(trainingRules)) {
+    const need = rule.items?.find(item => item.id === id)
+    if (need) uses.push((rule.kind ? '轉職' : '合成') + (growth.units[key]?.name ?? key) + ' 要 ' + need.quantity + ' 個')
+  }
+  return uses
+}
+
+// 邊隻怪掉呢樣嘢、喺邊張地圖
+function itemSources(id) {
+  return Object.entries(growth.monsterDrops).filter(([, pool]) => pool.includes(id))
+    .map(([code]) => ({code, name: growth.expeditionMonsterNames[code] ?? code}))
+    .filter(source => expeditionFields.some(field => allFieldMonsters(field).includes(source.code)))
+}
+
+// 遊戲設定：賣價 = 裝備 10 × 需求等級（最少 10），其他道具每個 5 兩
+function itemPrice(id) {
+  const gear = growth.equipment[id]
+  return gear ? Math.max(10, (gear.level ?? 1) * 10) : 5
+}
+
+function itemDetail(id) {
+  const names = {...growth.dropNames, ...fusionItems}
+  const gear = growth.equipment[id]
+  const name = names[id] ?? gear?.name ?? id
+  const owned = fusionItemCount(profile, id)
+  const spare = gear ? spareGear(profile, id) : owned
+  const lines = ['持有 ' + owned + ' 個' + (gear && spare < owned ? '（' + (owned - spare) + ' 個裝備緊）' : '')]
+  if (gear) {
+    lines.push(gearSlots[gear.slot] + ' · 需要 Lv. ' + gear.level + (gear.weaponType ? ' · 限' + gear.weaponType : ''))
+    const summary = gear.summary ?? Object.entries(gear.stats).filter(([stat]) => attributeNames[stat])
+      .map(([stat, value]) => attributeNames[stat] + (value > 0 ? ' +' : ' ') + value).join(' · ')
+    if (summary) lines.push(summary)
+  }
+  const uses = itemUses(id)
+  if (uses.length) lines.push('', '用途：', ...uses.slice(0, 6), ...(uses.length > 6 ? ['…等 ' + uses.length + ' 項'] : []))
+  const sources = itemSources(id)
+  if (sources.length) lines.push('', '掉落：' + sources.slice(0, 5).map(source => source.name).join('、'))
+  const choices = []
+  if (gear && spare > 0) {
+    const fits = [...profile.squad, ...Object.keys(profile.roster).filter(unit => !profile.squad.includes(unit))]
+      .filter(unit => gearFits(unit, gear) && unitLevel(profile, unit) >= gear.level).slice(0, 8)
+    for (const unit of fits) {
+      const current = profile.troopGear[unit]?.[gear.slot]
+      choices.push({label: '裝備畀 ' + growth.units[unit].name, unit, detail: current ? '換走 ' + growth.equipment[current].name : '空位',
+        click: () => { if (equipItem(profile, id, unit)) { save(); itemDetail(id) } }})
+    }
+    if (!fits.length) choices.push({label: '冇傭兵用得', detail: '要合武器類型同等級', disabled: true, click: () => {}})
+  }
+  if (sources.length) {
+    const quest = {id: 'item-' + id, title: name, monsters: sources.map(source => ({...source, quantity: 1}))}
+    choices.push({label: '去打' + name, detail: '列出有呢啲怪嘅地圖', click: () => expeditionDesk(quest)})
+  }
+  if (spare > 0) {
+    const price = itemPrice(id)
+    const sell = amount => {
+      const fromLoot = Math.min(amount, profile.loot[id] ?? 0)
+      profile.loot[id] = (profile.loot[id] ?? 0) - fromLoot
+      if (amount > fromLoot) profile.items[id] = Math.max(0, (profile.items[id] ?? 0) - (amount - fromLoot))
+      if (!profile.loot[id]) delete profile.loot[id]
+      profile.silver += price * amount
+      save()
+      fusionItemCount(profile, id) > 0 ? itemDetail(id) : lootLedger()
+    }
+    choices.push({label: '賣 1 個', detail: '+' + price + ' 銀兩' + (uses.length ? ' · 留意：合成要用' : ''), click: () => sell(1)})
+    if (spare > 1) choices.push({label: '賣晒（' + spare + ' 個）', detail: '+' + price * spare + ' 銀兩', click: () => sell(spare)})
+  }
+  choices.push({label: '返回背包', click: () => lootLedger()})
+  panel(name, lines.join('\n'), choices, 'bagTab')
+  const icon = itemIcon(id)
+  icon.className = 'item-hero'
+  get('panelText').prepend(icon)
 }
 
 // 敬辰傳送：原作新手軍營捷徑嘅四個城市，各有自己國家嘅訓練所
@@ -1227,12 +1373,13 @@ function gearShop() {
         save()
         gearShop()
       }}
-    choices.unshift(survey)
+    choices.unshift({...survey, cardGroup: 'quest'})
   }
+  const questItems = []
   for (const {quest, field, cost} of supplies) {
     if (profile.acceptedQuest !== quest) continue
     const {target, quantity} = growth.quests[profile.journeyStep]
-    choices.unshift({label: '買' + target, item: growth.shopItems[field],
+    questItems.push({label: '任務 · 買' + target, item: growth.shopItems[field], cardGroup: 'quest',
       detail: profile[field] >= quantity ? '已買齊' : cost + ' 銀兩',
       disabled: profile.silver < cost || profile[field] >= quantity, click: () => {
         if (profile.silver < cost || profile[field] >= quantity) return
@@ -1244,8 +1391,11 @@ function gearShop() {
   }
   choices.push({label: '返回村莊', click: enterTown})
   choices.unshift({label: '查看背包', click: lootLedger})
-  choices.unshift({label: '全隊自動裝備', detail: '只用背包已有嘅裝備，唔會自動買',
+  // 背包有未裝嘅裝備先顯示自動裝備
+  const spare = [...gearStock, ...heroGear].some(item => spareGear(profile, item.id) > 0)
+  if (spare) choices.unshift({label: '全隊自動裝備', detail: '只用背包已有嘅裝備，唔會自動買',
     click: () => autoEquipAll([null, ...profile.squad, ...Object.keys(profile.roster).filter(id => !profile.squad.includes(id))], gearShop)})
+  choices.unshift(...questItems)
   panel('商人・元泰', equipmentSummary(), choices, 'gearTab', townStops[2].portrait)
 }
 
@@ -1274,6 +1424,7 @@ function recruitHall(group, nation) {
         recruitHall(group, nation)
       }}
   })
+  if (profile.acceptedQuest === 50002) choices.push({label: '返回任務', detail: '請完兵就出發', click: () => journeyDesk()})
   choices.push({label: '出戰陣容', click: barracks}, {label: '返回訓練所', click: () => trainingHall()})
   panel(group === 'soldier' ? troopNations[nation] + ' · 招募傭兵' : '招募怪物',
     '銀兩 ' + profile.silver + ' · 出戰 ' + profile.squad.length + '/' + squadLimitFor(profile) +
@@ -1369,15 +1520,28 @@ function unitDetail(id) {
 function troopTalentDesk(id) {
   mode = 'roster'
   const points = talentPoints(profile, id)
-  const choices = Object.entries(troopTalents).map(([key, talent]) => {
-    const rank = profile.talents[id]?.[key] ?? 0
-    return {label: talent.name + ' Lv. ' + rank + '/5', detail: talent.detail,
-      disabled: !points || rank >= 5, click: () => {
-        if (trainTalent(profile, id, key)) { save(); troopTalentDesk(id) }
-      }}
-  })
-  panel(growth.units[id].name + ' · 天賦', '可用 ' + points + ' 點 · 局外每升 10 級得 1 點',
-    [...choices, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
+  const tierNames = {1: '第一層 · 基礎', 2: '第二層 · 進階（第一層投入 10 點解鎖）', 3: '第三層 · 專精（前兩層合共 20 點解鎖）'}
+  const choices = []
+  for (const tier of [1, 2, 3]) {
+    const open = talentTierSpent(profile, id, tier) >= talentTierNeeds[tier]
+    for (const [key, talent] of Object.entries(troopTalents).filter(([, t]) => t.tier === tier)) {
+      const rank = profile.talents[id]?.[key] ?? 0
+      choices.push({label: (tier > 1 ? '〔' + tier + '〕' : '') + talent.name + ' Lv. ' + rank + '/' + talent.max,
+        detail: open ? talent.detail : '未解鎖 · ' + tierNames[tier].split('（')[1].replace('）', ''),
+        cardGroup: 'talent-' + tier,
+        disabled: !open || !points || rank >= talent.max, click: () => {
+          if (trainTalent(profile, id, key)) { save(); troopTalentDesk(id) }
+        }})
+    }
+  }
+  const spent = Object.values(profile.talents[id] ?? {}).reduce((sum, rank) => sum + rank, 0)
+  if (spent) choices.push({label: '重置天賦', detail: '退返 ' + spent + ' 點，可以重新分配', click: () => {
+    resetTalents(profile, id)
+    save()
+    troopTalentDesk(id)
+  }})
+  panel(growth.units[id].name + ' · 天賦', '可用 ' + points + ' 點 · 局外每升 10 級得 1 點\n' +
+    '第一層投入 10 點開第二層；前兩層合共 20 點開第三層。', [...choices, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
 }
 
 function nativeTraitDesk(id) {
@@ -1561,19 +1725,24 @@ function updateTroopStats(unit, upgrades = run.upgrades) {
   unit.scale = form.scale
   unit.damage = Math.round(form.damage + (unit.rosterLevel - 1) * .4 + (unit.battleLevel - 1) * 1.4 +
     strength * .4 + intelligence * .2 +
-    (upgrades.command ?? 0) * 10 + bowRank * 12 + meleeRank * 15 + gear.damage
+    bowRank * 12 + meleeRank * 15 + gear.damage
   )
+  unit.damage = Math.round(unit.damage * (1 + .12 * (upgrades.command ?? 0)))
+  unit.skillInputs.AttackPower *= 1 + .12 * (upgrades.command ?? 0)
   if ((profile.mall?.might ?? 0) > 0) unit.damage = Math.round(unit.damage * 1.25)
   unit.damage = Math.round(unit.damage * (1 + .05 * (talents.arms ?? 0)))
   unit.skillInputs.AttackPower *= (1 + .05 * (talents.arms ?? 0)) * ((profile.mall?.might ?? 0) > 0 ? 1.25 : 1)
-  unit.attackRate = (1 + dexterity * .004) * (1 + .15 * (upgrades.drill ?? 0))
+  unit.attackRate = (1 + dexterity * .004) * (1 + .15 * (upgrades.drill ?? 0)) * (1 + .05 * (talents.swift ?? 0))
   unit.mobility = 1 + .18 * (upgrades.march ?? 0)
   unit.gearSpeed = gear.speed
   unit.gearGuard = 100 / (100 + (gear.armor ?? 0) * 2)
   unit.equipmentPhysicalResist = clamp((gear.physical ?? 0) / 100, 0, .65)
   unit.equipmentMagicResist = clamp((gear.magic ?? 0) / 100, 0, .65)
   unit.skillRecovery = .86 ** (upgrades.channel ?? 0) * .95 ** (talents.focus ?? 0)
-  unit.skillPower = 1 + .18 * (upgrades.ritual ?? 0)
+  unit.skillPower = (1 + .2 * (upgrades.ritual ?? 0)) * (1 + .06 * (talents.mastery ?? 0))
+  // 天賦鐵甲同升級卡鐵壁陣：傭兵自己承受傷害減少
+  unit.talentGuard = (1 - .04 * (talents.armor ?? 0)) * .88 ** (upgrades.shield ?? 0)
+  unit.experienceRate = (1 + .25 * (talents.insight ?? 0)) * (1 + .5 * (upgrades.tactics ?? 0))
   unit.abilities = abilitiesFor(unit.battleId)
   unit.ability = unit.abilities[0] ?? null
   unit.skillReadyAt ??= {}
@@ -1595,10 +1764,12 @@ function battlefieldExperience(level) {
 
 function trainDeployedTroops() {
   for (const ally of run.allies) {
-    ally.battleExperience += 1
-    if (ally.battleExperience < battlefieldExperience(ally.battleLevel + 1)) continue
-    ally.battleLevel += 1
-    updateTroopStats(ally)
+    ally.battleExperience += ally.experienceRate ?? 1
+    while (ally.battleExperience >= battlefieldExperience(ally.battleLevel + 1)) {
+      ally.battleLevel += 1
+      updateTroopStats(ally)
+      notifyPromotion(ally)
+    }
   }
 }
 
@@ -1608,6 +1779,50 @@ function trialPromotion(unit) {
   const level = {advancedSoldier: 2, firstPromotion: 4, generalPromotion: 6, factionPromotion: 6,
     awakening: 8, remodel: 8, india: 6}[route.kind]
   return {target: route.target, level}
+}
+
+function promoteInBattle(unit) {
+  const route = trialPromotion(unit)
+  if (!route || unit.battleLevel < route.level) return false
+  const target = growth.units[route.target]
+  unit.battleId = route.target
+  unit.attack = null
+  unit.skillReadyAt = {}
+  unit.promoteNotified = false
+  setAction(unit, 'idle')
+  updateTroopStats(unit)
+  showBattleToast('轉職 · ' + target.name, unit.ability?.name ?? '普攻強化')
+  run.skillBursts.push({x: unit.x, y: unit.y, radius: 56, kind: 'promotion', start: run.time, duration: .8})
+  notifyPromotion(unit)
+  return true
+}
+
+// 傭兵夠級轉職：自動轉職就即刻轉；否則提示，第一次仲會停低講解
+function notifyPromotion(unit) {
+  const route = trialPromotion(unit)
+  if (!route || unit.battleLevel < route.level || unit.promoteNotified || unit.hp <= 0) return
+  unit.promoteNotified = true
+  if (profile.autoPromote) { promoteInBattle(unit); return }
+  const name = growth.units[unit.battleId].name, target = growth.units[route.target].name
+  if (!profile.seenPromoteTip && mode === 'play') {
+    profile.seenPromoteTip = true
+    save()
+    mode = 'troop'
+    panel('傭兵可以轉職！', name + ' 夠級轉職做「' + target + '」。\n\n局內轉職係過關嘅關鍵：轉職後攻擊、體力同技能都會大幅提升，' +
+      '只維持到今局結束。\n頭像右上角有「轉」字就代表可以轉職，撳頭像就轉。', [
+      {label: '即刻轉職', click: () => { mode = 'troop'; promoteInBattle(unit); resume() }},
+      {label: '以後夠級自動轉職', detail: '暫停畫面可以隨時改返', click: () => {
+        profile.autoPromote = true
+        save()
+        mode = 'troop'
+        promoteInBattle(unit)
+        for (const ally of run.allies) { ally.promoteNotified = false; notifyPromotion(ally) }
+        resume()
+      }},
+      {label: '遲啲先', click: resume}])
+    return
+  }
+  showBattleToast(name + ' 可以轉職', '撳頭像轉做' + target)
 }
 
 function openTroop(unit) {
@@ -1626,13 +1841,7 @@ function openTroop(unit) {
       detail: '局內 Lv. ' + route.level + ' · ' + (abilitiesFor(route.target)[0]?.name ?? '強化普攻'),
       disabled: unit.battleLevel < route.level, click: () => {
         if (mode !== 'troop' || unit.battleLevel < route.level) return
-        unit.battleId = route.target
-        unit.attack = null
-        unit.skillReadyAt = {}
-        setAction(unit, 'idle')
-        updateTroopStats(unit)
-        showBattleToast('轉職 · ' + target.name, unit.ability?.name ?? '普攻強化')
-        run.skillBursts.push({x: unit.x, y: unit.y, radius: 56, kind: 'promotion', start: run.time, duration: .8})
+        promoteInBattle(unit)
         resume()
       }})
   }
@@ -1788,7 +1997,7 @@ function start() {
     hunt: activeHunt(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
     sideHunt: profile.sideState === 'accepted',
     trainingOrder: freeField ? profile.trainingOrder : null,
-    level: 1, xp: 0, nextLevel: 4, haste: 1, gather: 92,
+    level: 1, xp: 0, nextLevel: 8, haste: 1, gather: 92,
     speed: 181 + gear.speed, split: 0, splash: 76, critChance: 0, guard: 1, pierce: 0,
     upgrades: {}, lastOffers: [], deployedIds: [...deployed],
     buffs: Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
@@ -1800,7 +2009,8 @@ function start() {
       const spec = growth.units[id]
       const [dx, dy] = offsets[slot]
       const ally = makeActor(spec.sprite, chapter.spawn[0] + dx, chapter.spawn[1] + dy,
-        {unitId: id, battleId: id, rosterLevel: unitLevel(profile, id), battleLevel: 1, battleExperience: 0,
+        {unitId: id, battleId: id, rosterLevel: unitLevel(profile, id), battleLevel: 1 + (profile.talents[id]?.legacy ?? 0),
+          battleExperience: battlefieldExperience(1 + (profile.talents[id]?.legacy ?? 0)),
           patrolAt: 1.3 + slot * .84, patrolAngle: slot * 2.1, patrolGoal: null})
       updateTroopStats(ally, {})
       return ally
@@ -1853,6 +2063,85 @@ function reportChoices() {
   return choices
 }
 
+// 結算畫面：數字格、掉落圖示、傭兵頭像同任務進度條，一眼睇晒
+function resultBoard({won, loot, credit, heroGain, trained, progress}) {
+  const board = document.createElement('div')
+  board.className = 'result-board'
+  const tiles = document.createElement('div')
+  tiles.className = 'result-tiles'
+  for (const [label, value, tone] of [['生存', clockText(Math.floor(run.time)), won ? 'good' : ''], ['擊倒', run.kills],
+    ['精英', run.survival.elites], ['銀兩', '+' + loot, 'gold'], ['信用經驗', '+' + credit.toLocaleString('zh-HK'), 'gold'],
+    ['主角經驗', '+' + heroGain.toLocaleString('zh-HK'), 'gold']]) {
+    const tile = document.createElement('div')
+    if (tone) tile.dataset.tone = tone
+    const big = document.createElement('b')
+    big.textContent = value
+    const small = document.createElement('small')
+    small.textContent = label
+    tile.append(big, small)
+    tiles.append(tile)
+  }
+  board.append(tiles)
+  const drops = Object.entries(run.loot).sort((a, b) => b[1] - a[1])
+  if (drops.length) {
+    const title = document.createElement('h3')
+    title.textContent = '掉落'
+    const grid = document.createElement('div')
+    grid.className = 'bag-grid result-drops'
+    for (const [id, amount] of drops.slice(0, 12)) {
+      const cell = document.createElement('button')
+      cell.type = 'button'
+      cell.className = 'bag-cell'
+      const count = document.createElement('b')
+      count.textContent = '×' + amount
+      const label = document.createElement('span')
+      label.textContent = growth.dropNames[id] ?? id
+      cell.append(itemIcon(id), count, label)
+      cell.addEventListener('click', () => { enterTown(); itemDetail(id) })
+      grid.append(cell)
+    }
+    board.append(title, grid)
+  }
+  if (trained.length) {
+    const title = document.createElement('h3')
+    title.textContent = '傭兵'
+    const row = document.createElement('div')
+    row.className = 'result-units'
+    for (const {id, from, to} of trained) {
+      const card = document.createElement('div')
+      const face = document.createElement('canvas')
+      face.width = face.height = 80
+      if (!drawUnitFace(face, id)) { face.width = face.height = 96; drawUnitPortrait(face, id, 'bust') }
+      const level = document.createElement('small')
+      level.textContent = to > from ? 'Lv.' + from + '→' + to : 'Lv.' + to
+      if (to > from) card.dataset.up = 'true'
+      card.append(face, level)
+      row.append(card)
+    }
+    board.append(title, row)
+  }
+  if (progress.length) {
+    const title = document.createElement('h3')
+    title.textContent = '任務'
+    board.append(title)
+    for (const line of progress) {
+      const quest = line.quest
+      const targets = quest === activeHunt() ? huntTargets(quest) : quest.monsters
+      const counts = quest === activeHunt() ? profile.huntCounts : quest === growth.sideQuest ? profile.sideCounts : profile.board.active[quest.id] ?? {}
+      const need = targets.reduce((sum, mob) => sum + mob.quantity, 0)
+      const have = targets.reduce((sum, mob) => sum + Math.min(mob.quantity, counts[mob.code] ?? 0), 0)
+      const bar = document.createElement('div')
+      bar.className = 'result-quest'
+      bar.innerHTML = '<span></span><i><i></i></i><small></small>'
+      bar.querySelector('span').textContent = quest.title
+      bar.querySelector('i i').style.width = Math.round(100 * have / Math.max(1, need)) + '%'
+      bar.querySelector('small').textContent = line.done ? '可以覆命' : line.gained ? '今局 +' + line.gained + ' · ' + have + '/' + need : '今局冇推進 · ' + have + '/' + need
+      board.append(bar)
+    }
+  }
+  return board
+}
+
 // 結算用：今局每個任務實際推進咗幾多（開局時記低進度再比較）
 function snapshotQuestProgress() {
   const hunt = activeHunt()
@@ -1887,7 +2176,8 @@ function complete(won, withdrew = false) {
   mode = 'result'
   bgm(won ? 'win' : 'lose', false)
   const chapter = activeChapter()
-  const loot = (won ? 32 + stageIndex * 13 : 0) + Math.floor(run.kills / 3)
+  // 遊戲設定：新手期銀兩唔夠用，過關獎勵同每隻怪銀兩都加多咗
+  const loot = (won ? 150 + stageIndex * 60 : 0) + Math.floor(run.kills / 2)
   profile.silver += loot
   const expBoost = run.buffs?.exp || run.buffs?.drop ? 1.5 : 1
   const combatExperience = Math.round(run.kills * 125 * expBoost)
@@ -1909,7 +2199,7 @@ function complete(won, withdrew = false) {
       const target = Math.min(growth.experience.length, level + 4 + stageIndex * 2)
       const training = won ? Math.round((growth.experience[target - 1] - current) * expBoost) : 0
       profile.roster[id] += Math.max(combatExperience, training)
-      return growth.units[id].name + ' Lv. ' + level + ' → ' + unitLevel(profile, id)
+      return {id, from: level, to: unitLevel(profile, id)}
     })
     const supplies = trainingSupplies(profile, run.trainingOrder, stageIndex, won)
     save()
@@ -1924,16 +2214,13 @@ function complete(won, withdrew = false) {
         choices.push({label: '去' + line.quest.title + '嘅目標地圖', detail: line.text, click: () => { enterTown(); expeditionDesk(line.quest) }})
       }
       choices.push({label: '傭兵升級明細（' + trained.length + ' 位）', click: () =>
-        panel('傭兵升級明細', trained.join('\n') + (supplies.length ? '\n\n軍需訓練 · ' + supplies.join(' · ') : ''),
-          [{label: '返回結算', click: showResult}])})
+        panel('傭兵升級明細', trained.map(row => growth.units[row.id].name + ' Lv. ' + row.from + ' → ' + row.to).join('\n') +
+          (supplies.length ? '\n\n軍需訓練 · ' + supplies.join(' · ') : ''), [{label: '返回結算', click: showResult}])})
       choices.push({label: '再打一局', click: () => { freeField = field; start() }})
       choices.push({label: '揀其他地圖', click: () => { enterTown(); expeditionDesk() }})
       choices.push({label: '返回新手村', click: enterTown})
-      const lines = ['生存 ' + clockText(Math.floor(run.time)) + ' · 擊倒 ' + run.kills + ' · 精英 ' + run.survival.elites,
-        '今局收益 · 銀兩 +' + loot + ' · 信用經驗 +' + credit + ' · 主角經驗 +' + heroGain]
-      if (found) lines.push('重要掉落 · ' + found)
-      if (progress.length) lines.push('', '任務今局推進：', ...progress.map(line => line.text))
-      panel(won ? '生存成功' : withdrew ? '已撤退' : '戰鬥結束', lines.join('\n'), choices)
+      panel(won ? '生存成功' : withdrew ? '已撤退' : '戰鬥結束', field.name, choices)
+      get('actions').prepend(resultBoard({won, loot, credit, heroGain, trained, progress}))
     }
     showResult()
     return
@@ -1970,48 +2257,55 @@ function pause() {
       click: () => { mode = 'play'; openTroop(ally) }})),
     {label: profile.deferUpgrades ? '升級時彈出揀卡' : '升級自動暫存', detail: profile.deferUpgrades ? '而家：升級唔截停，有空先揀' : '而家：每次升級即刻揀',
       click: () => { profile.deferUpgrades = !profile.deferUpgrades; save(); mode = 'play'; pause() }},
+    {label: profile.autoPromote ? '改返手動轉職' : '夠級自動轉職', detail: profile.autoPromote ? '而家：傭兵夠級即刻自動轉職' : '而家：要自己撳頭像轉職',
+      click: () => {
+        profile.autoPromote = !profile.autoPromote
+        save()
+        mode = 'play'
+        if (profile.autoPromote) for (const ally of run.allies) { ally.promoteNotified = false; notifyPromotion(ally) }
+        pause()
+      }},
     freeField || canReport ? {label: canReport ? '結算並覆命' : '撤退並結算', click: () => complete(false, true)}
       : {label: '放棄本局並回城', click: enterTown}
   ])
 }
 get('pause').addEventListener('click', pause)
 get('upgradeNow').addEventListener('click', () => { if (mode === 'play') openUpgrade() })
+get('reportNow').addEventListener('click', () => { if (mode === 'play' && run?.questReady) complete(false, true) })
 
+// 局內強化卡（重構）：以傭兵、技能同轉職為主；一局大約升 10 級，所以每張效果加大
 const upgradeCards = [
-  {id: 'power', label: '飛石精研', detail: '主角傷害 +12，射程 +9', max: 4, apply: state => {
-    state.player.damage += 12
-    state.player.reach += 9
-  }},
-  {id: 'haste', label: '連手', detail: '主角攻速 +14%', max: 4, apply: state => { state.haste += .14 }},
-  {id: 'magnet', label: '聚氣', detail: '經驗拾取距離 +35', max: 3, apply: state => { state.gather += 35 }},
-  {id: 'split', label: '分裂飛石', detail: '每次投石額外打多 1 個目標，副石有 55% 傷害', max: 2,
-    apply: state => { state.split += 1 }},
-  {id: 'splash', label: '飛石震盪', detail: '飛石命中時，濺射半徑 +22', max: 3, apply: state => { state.splash += 22 }},
-  {id: 'critical', label: '精準一擊', detail: '飛石暴擊率 +12%，暴擊造成 1.6 倍傷害', max: 3,
-    apply: state => { state.critChance += .12 }},
-  {id: 'guard', label: '護身', detail: '受到嘅傷害減少 16%', max: 3, apply: state => { state.guard *= .84 }},
-  {id: 'stride', label: '輕步', detail: '主角移動速度 +20', max: 3, apply: state => { state.speed += 20 }},
+  {id: 'command', label: '強兵', detail: '所有傭兵攻擊 +12%', max: 3, group: 'troop'},
+  {id: 'drill', label: '操練', detail: '所有傭兵普攻速度 +15%', max: 3, group: 'troop'},
+  {id: 'channel', label: '熟習法術', detail: '傭兵技能冷卻縮短 14%', max: 3, group: 'troop',
+    applies: ally => Boolean(ally.ability)},
+  {id: 'ritual', label: '術法精研', detail: '傭兵技能傷害及分身攻擊 +20%', max: 3, group: 'troop',
+    applies: ally => Boolean(ally.ability)},
+  {id: 'tactics', label: '兵法傳授', detail: '傭兵局內經驗 +50%，更快轉職', max: 2, group: 'troop'},
+  {id: 'shield', label: '鐵壁陣', detail: '傭兵承受傷害 −12%', max: 3, group: 'troop'},
+  {id: 'march', label: '行軍', detail: '傭兵追敵、巡邏同歸隊速度 +18%', max: 2, group: 'troop'},
+  {id: 'vanguard', label: '近戰突擊', detail: '近戰傭兵攻擊 +15、普攻距離 +13', max: 3, group: 'troop',
+    applies: ally => ally.attackType === 'melee'},
+  {id: 'bowcraft', label: '弓術精研', detail: '弓兵攻擊 +12、普攻射程 +22', max: 3, group: 'troop',
+    applies: ally => ally.attackType === 'arrow'},
   {id: 'pierce', label: '穿透箭', detail: '弓兵嘅箭命中後直飛，沿途額外命中上限 +1', max: 2, group: 'troop',
     applies: ally => ally.attackType === 'arrow', apply: state => { state.pierce += 1 }},
-  {id: 'command', label: '強兵', detail: '所有傭兵攻擊 +10', max: 4, group: 'troop'},
-  {id: 'drill', label: '操練', detail: '所有傭兵普攻速度 +15%', max: 4, group: 'troop'},
-  {id: 'march', label: '行軍', detail: '傭兵追敵、巡邏同歸隊速度 +18%', max: 3, group: 'troop'},
-  {id: 'vanguard', label: '近戰突擊', detail: '近戰傭兵攻擊 +15、普攻距離 +13', max: 4, group: 'troop',
-    applies: ally => ally.attackType === 'melee'},
-  {id: 'bowcraft', label: '弓術精研', detail: '弓兵攻擊 +12、普攻射程 +22', max: 4, group: 'troop',
-    applies: ally => ally.attackType === 'arrow'},
-  {id: 'channel', label: '熟習法術', detail: '傭兵自動施法冷卻縮短 14%', max: 3, group: 'troop',
-    applies: ally => Boolean(ally.ability)},
-  {id: 'ritual', label: '術法精研', detail: '傭兵技能傷害及分身攻擊 +18%', max: 4, group: 'troop',
-    applies: ally => Boolean(ally.ability)},
   {id: 'cleave', label: '近戰橫掃', detail: '近戰普攻波及目標附近多 1 隻怪，造成一半傷害', max: 2, group: 'troop',
     applies: ally => ally.attackType === 'melee'},
-  {id: 'health', label: '鐵骨', detail: '體力上限 +18，並回復 18 體力', max: 3, apply: state => {
-    state.player.maxHp += 18
-    state.player.hp += 18
+  {id: 'power', label: '飛石精研', detail: '主角傷害 +15、攻速 +12%、射程 +9', max: 3, apply: state => {
+    state.player.damage += 15
+    state.player.reach += 9
+    state.haste += .12
   }},
-  {id: 'heal', label: '戰地急救', detail: '即時回復 40 體力', max: 4, eligible: state => state.player.hp < state.player.maxHp,
-    apply: state => { state.player.hp = Math.min(state.player.maxHp, state.player.hp + 40) }}
+  {id: 'magnet', label: '聚氣', detail: '經驗拾取距離 +50', max: 2, apply: state => { state.gather += 50 }},
+  {id: 'guard', label: '護身', detail: '主角受到嘅傷害減少 16%', max: 3, apply: state => { state.guard *= .84 }},
+  {id: 'stride', label: '輕步', detail: '主角移動速度 +25', max: 2, apply: state => { state.speed += 25 }},
+  {id: 'health', label: '鐵骨', detail: '主角體力上限 +30，並回復 30 體力', max: 3, apply: state => {
+    state.player.maxHp += 30
+    state.player.hp += 30
+  }},
+  {id: 'heal', label: '戰地急救', detail: '即時回復 50% 體力', max: 4, eligible: state => state.player.hp < state.player.maxHp,
+    apply: state => { state.player.hp = Math.min(state.player.maxHp, state.player.hp + state.player.maxHp * .5) }}
 ]
 
 function showBattleToast(label, detail) {
@@ -2023,13 +2317,13 @@ function upgradeValue(card) {
   const rank = run.upgrades[card.id] ?? 0
   const stats = {
     power: ['飛石傷害', player.damage], haste: ['攻速', Math.round(run.haste * 100) + '%'],
-    magnet: ['拾取距離', run.gather], split: ['飛石目標', 1 + run.split], splash: ['濺射半徑', run.splash],
-    critical: ['暴擊率', Math.round(run.critChance * 100) + '%'],
+    magnet: ['拾取距離', run.gather], tactics: ['傭兵局內經驗', 100 + rank * 50 + '%'],
+    shield: ['傭兵承受傷害', Math.round(100 * .88 ** rank) + '%'],
     guard: ['承受傷害', Math.round(run.guard * run.player.gearGuard * 100) + '%'],
-    stride: ['移速', run.speed], pierce: ['額外穿透', run.pierce], command: ['全隊攻擊', run.allies.reduce((sum, a) => sum + a.damage, 0)],
+    stride: ['移速', run.speed], pierce: ['額外穿透', run.pierce], command: ['傭兵攻擊', 100 + rank * 12 + '%'],
     drill: ['傭兵普攻速度', 100 + rank * 15 + '%'], march: ['傭兵移速', 100 + rank * 18 + '%'],
     vanguard: ['近戰額外攻擊', rank * 15], bowcraft: ['弓兵額外射程', rank * 22],
-    channel: ['自動施法冷卻', Math.round(100 * .86 ** rank) + '%'], ritual: ['技能傷害', 100 + rank * 18 + '%'],
+    channel: ['自動施法冷卻', Math.round(100 * .86 ** rank) + '%'], ritual: ['技能傷害', 100 + rank * 20 + '%'],
     cleave: ['額外波及目標', rank],
     health: ['體力上限', player.maxHp], heal: ['體力', player.hp]
   }
@@ -2064,7 +2358,10 @@ function levelUp() {
   sound('levelUp')
   run.xp -= run.nextLevel
   run.level += 1
-  run.nextLevel += 3
+  // 遊戲設定：升級冇咁密（一局大約 10 級），每級主角體力上限 +8
+  run.nextLevel += 15
+  run.player.maxHp += 8
+  run.player.hp = Math.min(run.player.maxHp, run.player.hp + 8)
   run.pendingUpgrades = (run.pendingUpgrades ?? 0) + 1
   // 暫存模式：唔截停戰鬥，等玩家搵安全位先一次過揀（一張都唔會吞）
   if (profile.deferUpgrades || run.deferThisRun) {
@@ -2316,7 +2613,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     (target.vulnerableUntil > run.time ? 1 + target.vulnerable : 1) *
     (damageKind === 'magic' && target.magicDownUntil > run.time ? 1 + target.magicDown : 1)
   const dealt = Math.max(1, Math.round(amount * multiplier * weakness *
-    (target.enemy ? monsterDamageMultiplier(target.monsterCode, damageKind) : run.guard * (target.gearGuard ?? 1) * (1 - (gearResist ?? 0)) *
+    (target.enemy ? monsterDamageMultiplier(target.monsterCode, damageKind) : run.guard * (target.gearGuard ?? 1) * (target.talentGuard ?? 1) * (1 - (gearResist ?? 0)) *
       (guards.length ? .82 - auraResist / 100 : 1))))
   target.hp -= dealt
   if (!target.enemy && target.ironwall) ironwallCounter(target)
@@ -2365,7 +2662,8 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
         profile.huntCounts[target.monsterCode] = done + 1
         save()
         if (huntTargets(run.hunt).every(mob => (profile.huntCounts[mob.code] ?? 0) >= mob.quantity)) {
-          showBattleToast('任務完成', '撳暫停結算並覆命')
+          showBattleToast('任務目標完成', '撳上面「覆命」結算，或者繼續打')
+          run.questReady = true
         }
       }
     }
@@ -4009,6 +4307,7 @@ function updateHud() {
   get('experience').max = run.nextLevel
   get('experience').value = run.xp
   get('level').textContent = 'Lv. ' + run.level
+  get('reportNow').hidden = !run.questReady
   const pendingButton = get('upgradeNow'), pending = run.pendingUpgrades ?? 0
   pendingButton.hidden = !pending
   if (pending && pendingButton.textContent !== '強化 ×' + pending) pendingButton.textContent = '強化 ×' + pending
@@ -5111,12 +5410,15 @@ function drawScene() {
     ctx.lineJoin = 'round'
     ctx.lineWidth = 4
     ctx.strokeStyle = '#181710'
+    const heroX = run.player.x - camera.x, heroY = run.player.y - camera.y
     for (const number of run.damageNumbers) {
       ctx.font = '800 ' + (number.kind === 'critical' ? 28 : 22) + 'px system-ui, sans-serif'
       ctx.fillStyle = number.kind === 'player' ? '#ff8b78' : number.kind === 'critical' || number.label ? '#ffca62' : '#fff1d8'
-      ctx.globalAlpha = Math.min(1, number.time / .23)
       const x = number.x - camera.x
       const y = number.y - camera.y - (damageNumberLifetime - number.time) * 44
+      // 喺主角身上嘅字變淡，唔好遮住主角
+      const overHero = Math.abs(x - heroX) < 70 && y > heroY - 100 && y < heroY + 20
+      ctx.globalAlpha = Math.min(1, number.time / .23) * (overHero && number.kind !== 'player' ? .3 : 1)
       const text = (number.label ? number.label + ' ' : '') + number.value + (number.hits > 1 ? ' ×' + number.hits : '')
       ctx.strokeText(text, x, y)
       ctx.fillText(text, x, y)
