@@ -18,7 +18,7 @@ const townStops = [
   ['MAPNPC1200', -344, 101, 'archer', expeditionDesk],
   ['MAPNPC1202', 166, 44, 'sword', gearShop],
   ['MAPNPC1198', 77, -138, 'archer', () => journeyDesk(3)],
-  ['MAPNPC1199', -142, 150, 'sword'],
+  ['MAPNPC1199', -142, 150, 'sword', () => boardDesk()],
   ['MAPNPC1201', 258, 129, 'chief', exchangeDesk],
   ['MAPNPC1206', 90, 242, 'archer']
 ].map(([id, x, y, sprite, open]) => {
@@ -406,7 +406,7 @@ function loadProfile() {
   const mall = {}
   for (const entry of mallCatalog) mall[entry.key] = Number.isSafeInteger(saved?.mall?.[entry.key]) && saved.mall[entry.key] > 0
     ? Math.min(entry.max ?? 999, saved.mall[entry.key]) : 0
-  return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall}
+  return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall, board: readBoard(saved)}
 }
 
 const profile = loadProfile()
@@ -667,6 +667,7 @@ function journeyDesk(station) {
   mode = 'journey'
   const quest = growth.quests[profile.journeyStep]
   const choices = [{label: '白七嘅委託', detail: growth.sideQuest.title, click: tombQuestDesk},
+    {label: '玄旭嘅告示板', detail: '每日、每週任務 · 信用經驗', click: () => boardDesk()},
     {label: '返回村莊', click: enterTown}]
   const index = instructorIndex(quest ?? growth.quests.at(-1))
   const contact = townStops[Number.isInteger(station) ? station : index]
@@ -748,6 +749,129 @@ function finishTombQuest() {
     [{label: '查看背包', click: lootLedger}, {label: '返回故事', click: () => journeyDesk()}], 'storyTab', portrait)
 }
 
+// 告示板（教官・玄旭）：原作每日／每週／一次性任務，目標同獎勵跟原作
+// 遊戲設定：信用經驗 = 原作 × 20（原作數字對比戰場結算太細）
+const boardCreditScale = 20
+
+function readBoard(saved) {
+  const valid = new Set(growth.boardQuests.map(quest => String(quest.id)))
+  const active = {}
+  for (const [id, counts] of Object.entries(saved?.board?.active ?? {})) {
+    const quest = boardQuest(id)
+    if (!valid.has(id) || !quest) continue
+    active[id] = Object.fromEntries(quest.monsters.map(mob => [mob.code, Math.min(mob.quantity, count(counts?.[mob.code]))]))
+  }
+  const done = Object.fromEntries(Object.entries(saved?.board?.done ?? {})
+    .filter(([id, key]) => valid.has(id) && typeof key === 'string'))
+  return {active, done}
+}
+
+function boardQuest(id) {
+  return growth.boardQuests.find(quest => quest.id === Number(id))
+}
+
+function boardPeriod(cycle) {
+  const now = new Date()
+  if (cycle === 'once') return 'once'
+  if (cycle === 'weekly') now.setDate(now.getDate() - (now.getDay() + 6) % 7)
+  return now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate()
+}
+
+function boardQuestDone(quest) {
+  const counts = profile.board.active[quest.id]
+  return Boolean(counts) && quest.monsters.every(mob => (counts[mob.code] ?? 0) >= mob.quantity)
+}
+
+function boardStatus(quest) {
+  const heroLevel = grade(growth.experience, profile.heroExperience)
+  if (profile.board.done[quest.id] === boardPeriod(quest.cycle)) return quest.cycle === 'once' ? '已完成' : quest.cycle === 'daily' ? '今日已完成' : '本週已完成'
+  if (profile.board.active[quest.id]) return boardQuestDone(quest) ? '可以覆命' : huntSummary(quest, profile.board.active[quest.id])
+  if (heroLevel < quest.level) return '需要主角 Lv. ' + quest.level
+  return '可以接受'
+}
+
+function boardRewardText(quest) {
+  const parts = []
+  if (quest.rewards.Credit) parts.push('信用經驗 +' + quest.rewards.Credit * boardCreditScale)
+  if (quest.rewards.Exp) parts.push('主角經驗 +' + quest.rewards.Exp)
+  if (quest.rewards.Money) parts.push('銀兩 +' + quest.rewards.Money)
+  for (const [id, amount] of Object.entries(quest.items)) parts.push(growth.dropNames[id] + ' ×' + amount)
+  return parts.join(' · ')
+}
+
+function boardDesk() {
+  mode = 'journey'
+  const contact = townStops.find(stop => stop.id === 'MAPNPC1199')
+  get('routeName').textContent = contact.label
+  const names = {daily: '每日', weekly: '每週', once: '一次'}
+  const order = {可以覆命: 0}
+  const choices = growth.boardQuests.map(quest => ({quest, status: boardStatus(quest)}))
+    .sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1))
+    .map(({quest, status}) => ({label: '〔' + names[quest.cycle] + '〕' + quest.title.replace(/^\[[^\]]*\]\s*/, ''),
+      detail: status + ' · ' + boardRewardText(quest), click: () => boardQuestDesk(quest.id)}))
+  choices.push({label: '返回村莊', click: enterTown})
+  const ready = growth.boardQuests.filter(boardQuestDone).length
+  panel('玄旭嘅告示板', '原作每日、每週任務。可以同時接幾個，喺任何地圖殺到目標都計。\n每日任務過咗午夜、每週任務過咗星期一重置。' +
+    '\n遊戲設定：信用經驗係原作 ×' + boardCreditScale + '。' + (ready ? '\n有 ' + ready + ' 個任務可以覆命。' : ''),
+    choices, 'storyTab', contact.portrait)
+}
+
+function boardQuestDesk(id) {
+  const quest = boardQuest(id)
+  const contact = townStops.find(stop => stop.id === 'MAPNPC1199')
+  const status = boardStatus(quest)
+  const choices = []
+  if (status === '可以接受') choices.push({label: '接受任務', click: () => {
+    profile.board.active[quest.id] = Object.fromEntries(quest.monsters.map(mob => [mob.code, 0]))
+    save()
+    boardQuestDesk(quest.id)
+  }})
+  else if (status === '可以覆命') choices.push({label: '向玄旭覆命', click: () => finishBoardQuest(quest)})
+  else if (profile.board.active[quest.id]) {
+    choices.push({label: '查看任務目標地點', click: () => expeditionDesk(quest)})
+    choices.push({label: '放棄任務', detail: '進度會清零', click: () => {
+      delete profile.board.active[quest.id]
+      save()
+      boardDesk()
+    }})
+  }
+  choices.push({label: '返回告示板', click: boardDesk}, {label: '返回村莊', click: enterTown})
+  panel(quest.title, (quest.intro ? quest.intro + '\n\n' : '') + '目標 · ' + huntSummary(quest, profile.board.active[quest.id] ?? {}) +
+    '\n獎勵 · ' + boardRewardText(quest) + '\n狀態 · ' + status, choices, 'storyTab', contact.portrait)
+}
+
+function finishBoardQuest(quest) {
+  if (!boardQuestDone(quest)) return
+  delete profile.board.active[quest.id]
+  profile.board.done[quest.id] = boardPeriod(quest.cycle)
+  profile.creditPoints += (quest.rewards.Credit ?? 0) * boardCreditScale
+  profile.heroExperience += quest.rewards.Exp ?? 0
+  profile.silver += quest.rewards.Money ?? 0
+  for (const [id, amount] of Object.entries(quest.items)) profile.loot[id] = (profile.loot[id] ?? 0) + amount
+  save()
+  const contact = townStops.find(stop => stop.id === 'MAPNPC1199')
+  panel('已覆命 · ' + quest.title, boardRewardText(quest) + '\n信用 Lv. ' + creditLevel(profile),
+    [{label: '返回告示板', click: boardDesk}, {label: '返回村莊', click: enterTown}], 'storyTab', contact.portrait)
+}
+
+function countBoardKill(code) {
+  let finished = false
+  for (const [id, counts] of Object.entries(profile.board.active)) {
+    const quest = boardQuest(id)
+    const objective = quest?.monsters.find(mob => mob.code === code)
+    if (!objective || (counts[code] ?? 0) >= objective.quantity) continue
+    counts[code] = (counts[code] ?? 0) + 1
+    if (boardQuestDone(quest)) { finished = true; if (run) showBattleToast('告示板任務完成', quest.title) }
+  }
+  if (finished || Math.random() < .2) save()
+}
+
+function boardProgressText() {
+  const lines = Object.keys(profile.board.active).map(id => boardQuest(id))
+    .map(quest => quest.title + ' · ' + (boardQuestDone(quest) ? '可以覆命' : huntSummary(quest, profile.board.active[quest.id])))
+  return lines.length ? '\n' + lines.join('\n') : ''
+}
+
 function allFieldMonsters(field) {
   return field.captain ? [...field.monsters, field.captain.code] : field.monsters
 }
@@ -819,10 +943,12 @@ function expeditionDesk(filterQuest) {
       codes.includes(mob.code) && (profile.huntCounts[mob.code] ?? 0) < mob.quantity)
     const sideRelevant = profile.sideState === 'accepted' && growth.sideQuest.monsters.some(mob =>
       codes.includes(mob.code) && (profile.sideCounts[mob.code] ?? 0) < mob.quantity)
+    const boardRelevant = Object.entries(profile.board.active).some(([id, counts]) => boardQuest(id)?.monsters.some(mob =>
+      codes.includes(mob.code) && (counts[mob.code] ?? 0) < mob.quantity))
     const [low, high] = fieldLevel(field)
     const levelText = '推薦 Lv. ' + (low === high ? low : low + '–' + high) + (teamLevel + 5 < low ? ' · 等級不足' : '')
     return {label: fieldName(field), field, detail: levelText + ' · ' + codes.map(code => growth.expeditionMonsterNames[code]).join('、') +
-      ' · 生存 ' + clockText(field.duration) + (relevant || sideRelevant ? ' · 有任務目標' : '') +
+      ' · 生存 ' + clockText(field.duration) + (relevant || sideRelevant || boardRelevant ? ' · 有任務目標' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.includes('M20') ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -835,9 +961,11 @@ function expeditionDesk(filterQuest) {
   })
   if (filtered) {
     const side = filterQuest === growth.sideQuest
+    const onBoard = Boolean(boardQuest(filterQuest.id))
     choices.push({label: '查看所有傳送地圖', click: expeditionDesk},
-      {label: '返回任務', click: side ? tombQuestDesk : () => journeyDesk()})
-    panel(filterQuest.title + ' · 目標地點', huntSummary(filterQuest, side ? profile.sideCounts : profile.huntCounts),
+      {label: '返回任務', click: side ? tombQuestDesk : onBoard ? () => boardQuestDesk(filterQuest.id) : () => journeyDesk()})
+    panel(filterQuest.title + ' · 目標地點', huntSummary(filterQuest, side ? profile.sideCounts :
+      onBoard ? profile.board.active[filterQuest.id] ?? {} : profile.huntCounts),
       choices, 'travelTab', townStops[1].portrait)
   } else {
     const towns = Object.entries(cityHalls).map(([city, hall]) => ({label: hall.name + ' · ' + troopNations[hall.nation] + '訓練所',
@@ -964,6 +1092,51 @@ function equipmentChoices(unitId, refresh, slot) {
   })
 }
 
+// 自動裝備：只用背包入面已有嘅裝備（唔會自動買），每格揀等級最高、能力最好又合用嘅
+function gearScore(item) {
+  const stats = item.stats ?? {}
+  return (item.level ?? 0) * 100 + (stats.damage ?? 0) * 3 + (stats.armor ?? 0) * 2 + (stats.health ?? 0) * .5 +
+    (stats.guard ? (1 - stats.guard) * 300 : 0) +
+    Object.entries(stats).filter(([key]) => !['damage', 'armor', 'health', 'guard'].includes(key))
+      .reduce((sum, [, value]) => sum + Math.max(0, value), 0)
+}
+
+function autoEquip(unitId) {
+  const loadout = {...(equippedLoadout(profile, unitId) ?? {})}
+  if (unitId) profile.troopGear[unitId] = loadout
+  else profile.equippedGear = loadout
+  const pool = unitId ? gearStock : heroGear
+  const slots = unitId ? Object.keys(gearSlots) : ['hands', 'waist', 'feet']
+  const changed = []
+  for (const slot of slots) {
+    const current = loadout[slot] && (unitId ? growth.equipment[loadout[slot]] : heroGear.find(entry => entry.id === loadout[slot]))
+    let best = null
+    for (const item of pool) {
+      if (item.slot !== slot || item.id === loadout[slot] || spareGear(profile, item.id) <= 0) continue
+      if (unitId && (!gearFits(unitId, item) || unitLevel(profile, unitId) < item.level)) continue
+      if (!best || gearScore(item) > gearScore(best)) best = item
+    }
+    if (best && (!current || gearScore(best) > gearScore(current))) {
+      loadout[slot] = best.id
+      changed.push(gearSlots[slot] + '：' + best.name)
+    }
+  }
+  if (unitId && !Object.keys(loadout).length) delete profile.troopGear[unitId]
+  return changed
+}
+
+function autoEquipAll(ids, back) {
+  const lines = []
+  const heroChanges = ids.includes(null) ? autoEquip(null) : []
+  if (heroChanges.length) lines.push('主角 · ' + heroChanges.join('、'))
+  for (const id of ids.filter(Boolean)) {
+    const changes = autoEquip(id)
+    if (changes.length) lines.push(growth.units[id].name + ' · ' + changes.join('、'))
+  }
+  save()
+  panel('自動裝備', lines.length ? lines.join('\n') : '背包入面冇更好又合用嘅裝備。', [{label: '返回', click: back}], 'squadTab')
+}
+
 function gearShop() {
   mode = 'gear'
   const choices = equipmentChoices(null, gearShop)
@@ -993,6 +1166,8 @@ function gearShop() {
   }
   choices.push({label: '返回村莊', click: enterTown})
   choices.unshift({label: '查看背包', click: lootLedger})
+  choices.unshift({label: '全隊自動裝備', detail: '只用背包已有嘅裝備，唔會自動買',
+    click: () => autoEquipAll([null, ...profile.squad, ...Object.keys(profile.roster).filter(id => !profile.squad.includes(id))], gearShop)})
   panel('商人・元泰', equipmentSummary(), choices, 'gearTab', townStops[2].portrait)
 }
 
@@ -1038,6 +1213,8 @@ function barracks() {
     rows.push({label: '匯入轉職原圖（選用）', detail: promotionImportStatus || '只儲存喺呢部裝置',
       click: () => get('promotionArtFile').click()})
   }
+  rows.unshift({label: '全隊自動裝備', detail: '主角同所有傭兵（出戰優先）裝上背包入面最好又合用嘅裝備',
+    click: () => autoEquipAll([null, ...profile.squad, ...Object.keys(profile.roster).filter(id => !profile.squad.includes(id))], barracks)})
   rows.push({label: '匯出存檔', detail: '複製存檔碼，搬去另一條連結或另一部機繼續玩', click: exportSave})
   rows.push({label: '匯入存檔', detail: '貼上存檔碼，會取代呢部機而家嘅進度', click: importSave})
   rows.push({label: '返回村莊', click: enterTown})
@@ -1159,7 +1336,8 @@ function troopEquipment(id, slot) {
     click: () => troopEquipment(id, key)
   }))
   panel(growth.units[id].name + ' · 裝備', '銀兩 ' + profile.silver,
-    [...slots, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
+    [{label: '自動裝備', detail: '用背包入面最好又合用嘅裝備', click: () => autoEquipAll([id], () => troopEquipment(id))},
+      ...slots, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
 }
 
 function fusionHall() {
@@ -1607,7 +1785,9 @@ function complete(won, withdrew = false) {
   profile.heroExperience += Math.max(combatExperience, heroTraining)
   const found = Object.entries(run.loot).map(([id, amount]) => growth.dropNames[id] + ' ×' + amount).join(' · ')
   if (freeField) {
-    const credit = Math.round((won ? (stageIndex + 1) * 40000 + run.kills * 80 : run.kills * 25) * (run.buffs?.credit ? 1.5 : 1))
+    // 遊戲設定：精英每隻 +1500 信用經驗（輸咗都計），鼓勵打精英
+    const credit = Math.round(((won ? (stageIndex + 1) * 40000 + run.kills * 80 : run.kills * 25) + run.survival.elites * 1500) *
+      (run.buffs?.credit ? 1.5 : 1))
     for (const key of Object.keys(run.buffs ?? {})) if (mallCatalog.find(entry => entry.key === key)?.runs) profile.mall[key] = Math.max(0, profile.mall[key] - 1)
     profile.creditPoints += credit
     const trained = run.deployedIds.map(id => {
@@ -1631,7 +1811,8 @@ function complete(won, withdrew = false) {
       (trained.length ? '\n' + trained.join(' · ') : '') + (supplies.length ? '\n軍需訓練 · ' + supplies.join(' · ') : '')
     panel(won ? '生存成功' : withdrew ? '已撤退' : '戰鬥結束', result + (found ? '\n戰利品 · ' + found : '') +
       (quest ? '\n' + quest.title + ' · ' + huntSummary(quest) : '') +
-      (run.sideHunt ? '\n' + growth.sideQuest.title + ' · ' + huntSummary(growth.sideQuest, profile.sideCounts) : ''), choices)
+      (run.sideHunt ? '\n' + growth.sideQuest.title + ' · ' + huntSummary(growth.sideQuest, profile.sideCounts) : '') +
+      boardProgressText(), choices)
     return
   }
   if (won) profile.unlocked = Math.max(profile.unlocked, Math.min(stageIndex + 1, chapters.length - 1))
@@ -2028,6 +2209,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
         }
       }
     }
+    countBoardKill(target.monsterCode)
     if (run.sideHunt && profile.sideState === 'accepted') {
       const objective = growth.sideQuest.monsters.find(mob => mob.code === target.monsterCode)
       const done = profile.sideCounts[target.monsterCode] ?? 0
