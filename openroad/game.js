@@ -5,7 +5,8 @@ const canvas = get('field')
 const ctx = canvas.getContext('2d')
 const art = window.LOCAL_ART
 // 減 lag：技能圖（skill-art）唔再開機全部載入（全部解碼要 700MB），用到先載，戰鬥開始預載最近用過嘅
-const coreAttackArt = new Set(['arrow', 'stone', 'hit', 'stabFlight', 'stabImpact', 'flameSting', 'flameHit', 'paralysisShot'])
+const coreAttackArt = new Set(['arrow', 'stone', 'hit', 'stabFlight', 'stabImpact', 'flameSting', 'flameHit', 'paralysisShot',
+  'caveFloor', 'caveRough'])  // 洞窟地板係地圖，唔可以遲載
 const skillArtKeys = Object.keys(art).filter(key => !art[key].lazy && !coreAttackArt.has(key) &&
   art[key].pages?.some(page => page.startsWith('skill-art/') || page.includes('/Textures/Skills/')))
 for (const key of skillArtKeys) {
@@ -310,7 +311,7 @@ const troopAbilities = {
   ORDER_DEATH_VIRUS: {name: '飛蝶魔滅', detail: '飛蝶爆開，範圍內敵人扣 15% 體力（遊戲設定：首領有上限）', range: 352, cooldown: 8.5},
   ORDER_DEATH_CHAIN: {name: '連幅幅飛蝶', detail: '先按目標體力同等級打一下，之後 6 秒每秒持續傷害', range: 224, cooldown: 10},
   ORDER_SNAKESTONE_BARRIER: {name: '蛇石術', detail: '四座蛇石圍住目標 10 秒，範圍內敵人減速 20%、受傷 +10%', range: 320, cooldown: 12},
-  ORDER_AROUSAL_SEONMU_IRONWALL: {name: '暴流鐵壁', detail: '身邊升起火牆跟住自己行 20 秒，每秒落一粒隕石，20% 封住敵人', range: 200, cooldown: 24},
+  ORDER_AROUSAL_SEONMU_IRONWALL: {name: '暴流鐵壁', detail: '身邊升起火牆跟住自己行 20 秒，周邊敵人 20% 沉默；自己被攻擊時周圍掉火球', range: 200, cooldown: 24},
   ORDER_YEOPO_MILITARY_ZONE: {name: '武力地帶', detail: '插下圖騰造出武力地帶 15 秒（遊戲設定），區內敵人每秒受傷 +3%，最多 30%', range: 200, cooldown: 18},
   ORDER_YEOPO_FLAME_FURY: {name: '黑焰盛怒', detail: '黑焰爆發 1 秒打 3 下；喺武力地帶入面威力由 12 倍升到 30 倍', range: 160, cooldown: 5.5},
   ORDER_SULTANA_RECALL: {name: '大地捕食', detail: '召出分身踩出大地陷阱，5 秒內每 0.5 秒打一下（遊戲設定：用分身地板公式）', range: 240, cooldown: 11},
@@ -2215,6 +2216,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     (target.enemy ? monsterDamageMultiplier(target.monsterCode, damageKind) : run.guard * (target.gearGuard ?? 1) * (1 - (gearResist ?? 0)) *
       (guards.length ? .82 - auraResist / 100 : 1))))
   target.hp -= dealt
+  if (!target.enemy && target.ironwall) ironwallCounter(target)
   if (!target.enemy) sound('bladeHit', .7)
   else if (target.hp <= 0) sound(['dieBandit', 'diePirate', 'dieTiger', 'dieDeer'][(target.monsterCode ?? 'x').charCodeAt(1) % 4], .5)
   const slot = target.damageSlot ?? 0
@@ -3275,22 +3277,16 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_AROUSAL_SEONMU_IRONWALL': {
-      // 原作：範圍 5、維持 20 秒、每 1 秒；隕石延遲 0.3 秒；封印（沉默）20% 3 秒 → 遊戲當定身
-      // 火牆同隕石跟住宣武功臣行
+      // 原作：範圍 5、維持 20 秒、每 1 秒；周邊敵人 20% 沉默 3 秒（遊戲當定身）；
+      // 宣武功臣被攻擊時，周圍掉火球（隕石延遲 0.3 秒，每秒最多一粒）；火牆跟住佢行
       run.skillBursts.push({...self, attach: unit, kind: 'ironwallReady', start: run.time, duration: 1})
       run.skillBursts.push({...self, attach: unit, kind: 'ironwallBottom', start: run.time + .8, duration: 19.2})
       run.skillBursts.push({...self, attach: unit, kind: 'ironwallUpper', start: run.time + .8, duration: 19.2})
-      const meteor = battleSkillDamage(unit, 'ORDER_AROUSAL_SEONMU_METEOR')
-      pulse({pulses: repeatedPulses(self, 20, 1), at: run.time + 1.1, interval: 1, radius: 72, damage: meteor,
-        stunPercent: 20, stunDuration: 3, kind: 'seonmuMeteor', onPulse: () => {
-          if (unit.hp <= 0) return false
-          const here = {x: unit.x, y: unit.y}
-          const foe = nearestEnemy(here, 170)
-          const angle = Math.random() * Math.PI * 2, r = Math.random() * 120
-          const spot = foe ? {x: foe.x, y: foe.y} : {x: here.x + Math.cos(angle) * r, y: here.y + Math.sin(angle) * r * .7}
-          run.skillBursts.push({...spot, kind: 'seonmuMeteor', start: run.time - .3, duration: .45})
-          run.skillBursts.push({...spot, kind: 'seonmuBlast', start: run.time, duration: .9})
-          return spot
+      unit.ironwall = {until: run.time + 20, nextMeteor: run.time + .8,
+        damage: battleSkillDamage(unit, 'ORDER_AROUSAL_SEONMU_METEOR'), damageKind, label}
+      pulse({pulses: Array(20).fill(unit), attach: unit, at: run.time + 1, interval: 1, radius: 160, noDamage: true,
+        kind: 'ironwallSilence', onHit: enemy => {
+          if (!enemy.boss && Math.random() < .2) stopEnemy(enemy, 3)
         }})
       return true
     }
@@ -3384,6 +3380,20 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
     }
   }
   return false
+}
+
+// 暴流鐵壁：宣武功臣受傷時喺附近敵人頭上掉火球
+function ironwallCounter(unit) {
+  const wall = unit.ironwall
+  if (!wall || run.time >= wall.until || run.time < wall.nextMeteor || unit.hp <= 0) return
+  const foe = closest(unit, run.enemies, 200, enemy => !enemy.airHeight)
+  if (!foe) return
+  wall.nextMeteor = run.time + 1
+  const spot = {x: foe.x, y: foe.y}
+  run.skillBursts.push({...spot, kind: 'seonmuMeteor', start: run.time, duration: .45})
+  run.skillBursts.push({...spot, kind: 'seonmuBlast', start: run.time + .3, duration: .9})
+  run.troopEffects.push({pulses: [spot], next: 0, at: run.time + .3, interval: 0, radius: 72, damage: wall.damage,
+    damageKind: wall.damageKind, label: wall.label, kind: 'seonmuMeteor'})
 }
 
 function tickTroopEffects() {
@@ -3581,6 +3591,9 @@ const groundBursts = new Set(['groundFire', 'baguaGround', 'snakeTrap', 'gujimoF
   'sandStorm', 'yeopoZone', 'yeopoFloor', 'ironwallBottom', 'shogunSpread', 'snakeStoneDebuff', 'madnessDebuff'])
 
 function leaveGroundFire(point, amount, label, damageKind) {
+  // 減 lag：同一時間最多 30 團地面火，太近嘅唔再加
+  const fires = run.skillBursts.filter(burst => burst.kind === 'groundFire' && run.time < burst.start + burst.duration)
+  if (fires.length >= 30 || fires.some(fire => Math.abs(fire.x - point.x) < 20 && Math.abs(fire.y - point.y) < 14)) return
   run.skillBursts.push({...point, kind: 'groundFire', lag: Math.random() * 1.2, start: run.time, duration: 3})
   run.troopEffects.push({kind: 'groundFire', pulses: repeatedPulses(point, 3, .5), next: 0, at: run.time + .5,
     interval: .5, radius: 34, damage: amount, damageKind, label: label + '・灼燒'})
@@ -4127,6 +4140,13 @@ function frame(name, index, x, y, scale = 1, flip = false, surface = ctx) {
     surface.drawImage(atlas.bitmaps[page], sx, sy, w, h, x + (fx - ax) * scale, y + (fy - ay) * scale, w * scale, h * scale)
     return
   }
+  if (surface === ctx && (x || y)) {
+    // 主畫布平時冇變形，反轉用 setTransform 直接畫，慳返 save/restore
+    surface.setTransform(-scale, 0, 0, scale, x, y)
+    surface.drawImage(atlas.bitmaps[page], sx, sy, w, h, fx - ax, fy - ay, w, h)
+    surface.setTransform(1, 0, 0, 1, 0, 0)
+    return
+  }
   surface.save()
   surface.translate(x, y)
   surface.scale(-scale, scale)
@@ -4204,9 +4224,13 @@ function drawGround(chapter) {
         chunk.width = chunk.height = size
         const surface = chunk.getContext('2d')
         surface.imageSmoothingEnabled = ctx.imageSmoothingEnabled
-        paintGround(chapter, surface, cx * size, cy * size, size, size)
+        chunk.complete = paintGround(chapter, surface, cx * size, cy * size, size, size)
         groundChunks.map.set(key, chunk)
-        if (groundChunks.map.size > 40) groundChunks.map.delete(groundChunks.map.keys().next().value)
+        if (groundChunks.map.size > 24) groundChunks.map.delete(groundChunks.map.keys().next().value)
+      } else if (!chunk.complete) {
+        // 地面圖未載完嗰陣畫嘅區塊：圖到咗就重畫（之前會一直留住冇地板）
+        const surface = chunk.getContext('2d')
+        chunk.complete = paintGround(chapter, surface, cx * size, cy * size, size, size)
       } else {
         groundChunks.map.delete(key)
         groundChunks.map.set(key, chunk)
@@ -4220,6 +4244,8 @@ function paintGround(chapter, paint, originX, originY, width, height) {
   const camera = {x: originX, y: originY}
   const ctx = paint
   const canvas = {width, height}
+  let complete = true
+  const ready = key => { if (!art[key]?.bitmaps) complete = false; return key }
   ctx.fillStyle = '#3d4c33'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   const left = Math.floor((camera.x - 64) / 32), top = Math.floor((camera.y - 32) / 16)
@@ -4234,13 +4260,13 @@ function paintGround(chapter, paint, originX, originY, width, height) {
         const surface = townSurface(x, y)
         const name = surface === 'grass' && seed < 5 ? 'lightGrass' : surface
         const atlas = art[name] ?? art.road
-        frame(art[name] ? name : 'road', atlas.frameCount === 108 ? 72 + seed : seed % atlas.frameCount,
+        frame(ready(art[name] ? name : 'road'), atlas.frameCount === 108 ? 72 + seed : seed % atlas.frameCount,
           x - camera.x, y - camera.y, 1, false, paint)
         continue
       }
       if (chapter.palette) {
         const name = chapter.palette[Number(Boolean(muddy(chapter, x, y)))]
-        frame(name, 72 + seed, x - camera.x, y - camera.y, 1, false, paint)
+        frame(ready(name), 72 + seed, x - camera.x, y - camera.y, 1, false, paint)
         continue
       }
       const water = chapter.river && Math.abs(x) <= 98
@@ -4251,9 +4277,10 @@ function paintGround(chapter, paint, originX, originY, width, height) {
       const name = bridge ? 'bridge' : water ? 'water' : muddy(chapter, x, y) ? 'swamp'
         : road ? 'road' : seed < 5 ? 'lightGrass' : 'grass'
       const count = art[name].frameCount
-      frame(name, count === 108 ? 72 + seed : seed % count, x - camera.x, y - camera.y, 1, false, paint)
+      frame(ready(name), count === 108 ? 72 + seed : seed % count, x - camera.x, y - camera.y, 1, false, paint)
     }
   }
+  return complete
 }
 
 function drawActor(unit) {
@@ -4263,10 +4290,9 @@ function drawActor(unit) {
   if (unit.death) {
     const {first, count, length, remaining} = unit.death
     const animation = clamp((length + .3 - remaining) / length, 0, .999)
-    ctx.save()
     ctx.globalAlpha = Math.min(1, remaining / .3)
     frame(unit.sprite, first + Math.floor(animation * count), x, y + altitude * Math.min(1, animation * 2.3), unit.scale)
-    ctx.restore()
+    ctx.globalAlpha = 1
     return
   }
   if (altitude) {
@@ -4929,10 +4955,12 @@ function drawScene() {
   }
 }
 
+let fittedSize = ''
 function fit() {
   const {clientWidth: width, clientHeight: height} = canvas.parentElement
+  fittedSize = width + 'x' + height
   canvas.width = width < 620 ? 520 : 1050
-  canvas.height = Math.max(360, Math.floor((height || 560) * canvas.width / (width || 1000)))
+  canvas.height = Math.max(200, Math.floor((height || 560) * canvas.width / (width || 1000)))
   if (run) {
     camera.x = run.player.x - canvas.width / 2
     camera.y = run.player.y - canvas.height / 2
@@ -4942,6 +4970,18 @@ function fit() {
   }
 }
 window.addEventListener('resize', fit)
+// 手機轉橫／轉直：iOS 轉向時 resize 會早過版面更新，所以每幀檢查畫布外框有冇變，變咗就重新計，唔會變扁
+window.addEventListener('orientationchange', () => setTimeout(fit, 250))
+window.visualViewport?.addEventListener('resize', fit)
+// 用 ResizeObserver 睇住畫布外框，唔使每幀讀 clientWidth（會逼瀏覽器重排）
+let refitPending = false
+if (window.ResizeObserver) new ResizeObserver(() => { refitPending = true }).observe(canvas.parentElement)
+function refitIfResized() {
+  if (!refitPending) return
+  refitPending = false
+  const parent = canvas.parentElement
+  if (parent.clientWidth + 'x' + parent.clientHeight !== fittedSize) fit()
+}
 window.addEventListener('keydown', event => {
   const key = event.key.toLowerCase()
   if (controlKeys.has(key) && (mode === 'play' || mode === 'town')) { event.preventDefault(); keys.add(key) }
@@ -5100,6 +5140,7 @@ async function ready() {
     let previous = performance.now()
     const tick = now => {
       const dt = Math.min(.045, (now - previous) / 1000)
+      refitIfResized()
       previous = now
       if (mode === 'play') update(dt)
       else if (mode === 'result' && run) animateHitsAndDeaths(dt)
