@@ -223,12 +223,19 @@ const recruitStock = {
   monster: [{id: 'M25', step: 3, cost: 0}, {id: 'M41', step: 8, cost: 0},
     {id: 'M18', cost: 150}, {id: 'M26', cost: 165}, {id: 'M57', cost: 180},
     {id: 'M30', cost: 160}, {id: 'M13', cost: 155}, {id: 'M24', cost: 135},
-    {id: 'M43', cost: 175}, {id: 'M33', cost: 220}, {id: 'M12', cost: 195}]
+    {id: 'M43', cost: 175}, {id: 'M33', cost: 220}, {id: 'M12', cost: 195},
+    // 凶獸路線材料怪物（遊戲設定：原作要用封印書收服，呢度同其他怪物一樣用銀兩招募）
+    {id: 'M5', cost: 170}, {id: 'M37', cost: 170}, {id: 'M17', cost: 180}, {id: 'M28', cost: 190},
+    {id: 'M22', cost: 175}, {id: 'M32', cost: 185},
+    {id: 'M64', cost: 190}, {id: 'M51', cost: 185}, {id: 'M55', cost: 180}, {id: 'M59', cost: 175},
+    {id: 'M56', cost: 190}, {id: 'M62', cost: 200}, {id: 'M72', cost: 200},
+    // 原作用精靈怪物證書攞嘅小精靈（遊戲設定：銀兩招募）
+    {id: 'H45', cost: 600}, {id: 'H46', cost: 600}]
 }
 const troopNations = {1: '朝鮮', 10: '日本', 100: '中國', 1000: '台灣'}
 const promotionLabels = {advancedSoldier: '進階', firstPromotion: '一轉', generalPromotion: '二轉',
   factionPromotion: '二轉', remodel: '改造', awakening: '覺醒', india: '印度轉職'}
-const recipeSections = {monster: '朝鮮怪物訓練所', india: '印度及尼泊爾訓練所', legend: '道士・朴令監'}
+const recipeSections = {monster: '朝鮮怪物訓練所', india: '印度及尼泊爾訓練所', legend: '道士・朴令監', myeongwang: '須彌山明王的使者'}
 const promotionSources = Object.fromEntries(Object.entries(growth.promotions).map(([id, route]) => [route.target, id]))
 const dockTabs = ['squadTab', 'bagTab']
 const packedDirection = [4, 0, 1, 2, 3, 2, 1, 0]
@@ -390,7 +397,8 @@ function unitElement(id) {
   if (id in elementCache) return elementCache[id]
   const skills = growth.units[id]?.skills ?? []
   const domain = skills.find(order => domainSkills[order])
-  let element = domain ? domainSkills[domain] : ''
+  // 明王：原作遺物屬性（降三世＝火、金剛夜叉＝水）
+  let element = domain ? domainSkills[domain] : ({T89: '火', V26: '火', T87: '水', V28: '水'})[id] ?? ''
   if (!element) {
     const score = {}
     for (const order of skills) for (const [name, rule] of elementRules) if (rule.test(growth.skillNames[order] ?? '')) score[name] = (score[name] ?? 0) + 1
@@ -429,13 +437,39 @@ Object.assign(troopAbilities, {
   ORDER_TELEPORT: {name: '影子移動', detail: '原作：瞬間移動，移動後恢復智力×7 體力。遊戲設定：體力低過 50% 時閃返主角身邊，回復 35% 體力', range: 150, cooldown: 22, pick: 'hurt', hurtAt: .5}
 })
 
+// 第七批：凶獸、明王路線
+Object.assign(troopAbilities, {
+  ORDER_MONSTER_TAU: {name: '衝擊波', detail: '原作：牛魔王衝擊波，旁邊範圍 3 濺射。遊戲設定：傷害 = 普攻 2.2 倍', range: 240, cooldown: 8},
+  ORDER_MONSTER_SEOLRYEONG: {name: '凍氣波', detail: '原作：雪姬凍氣，範圍 3。遊戲設定：30% 凍住普通怪 1.5 秒', range: 224, cooldown: 8},
+  ORDER_MONSTER_DOKJO: {name: '毒霧', detail: '原作：毒霧維持 6 秒，每秒傷害範圍內嘅怪', range: 224, cooldown: 10},
+  ORDER_DOCHEOL_DESTRUCTION: {name: '饕餮的破壞', detail: '原作：將自身力量轉移俾隊友。遊戲設定：最強隊友攻擊 +20%，12 秒', range: 288, cooldown: 16, pick: 'allyBoost'},
+  ORDER_GUNGGI_GUILE: {name: '窮奇的狡猾', detail: '原作：將自身智力轉移俾隊友。遊戲設定：最強隊友技能傷害 +25%，12 秒', range: 288, cooldown: 16, pick: 'allyFocus'},
+  ORDER_GHOSTLANGE: {name: '鬼槍', detail: '原作：一次 3 支槍矛連續放 4 次，怪物集中時傷害更大；不可對空', range: 320, cooldown: 8},
+  ORDER_FEATHERSRAIN_SKILL: {name: '天羽時', detail: '原作：羽毛喺範圍 4 內旋轉，每 0.5 秒打一次，維持 10 秒，對空對地都打', range: 288, cooldown: 12},
+  ORDER_FREEZE_RAIN: {name: '冰羽', detail: '原作：大範圍（8）冰羽，1.2 秒內打 3 次，6% 冰結', range: 320, cooldown: 9},
+  ORDER_ICE_SPEAR: {name: '冰之槍', detail: '原作：冰槍落下，範圍 3，2.2 秒內每 0.4 秒打一次', range: 288, cooldown: 8},
+  ORDER_RECALL_HWASIN: {name: '召喚火神', detail: '原作：召喚火焰饕餮，用火焰鈎近身攻擊，有機會挑撥。遊戲設定：體力 = 施術者 1.5 倍，維持 15 秒', range: 320, cooldown: 18, pick: 'spot'},
+  ORDER_DARKKING_GOD_OF_FIRE_RECALL: {name: '火神', detail: '原作：召喚太初之火神，被挑撥嘅怪 4 秒內只打火神。遊戲設定：體力 = 施術者 2.5 倍，維持 18 秒', range: 320, cooldown: 18, pick: 'spot'},
+  ORDER_GS_HANGSAM_HWAMUSIN_RECALL: {name: '火武神降臨', detail: '原作：火武神代主人承受 50% 傷害。遊戲設定：體力 = 施術者 3 倍，維持 20 秒，出場挑撥 4 秒', range: 320, cooldown: 20, pick: 'spot'},
+  ORDER_DARKKING_PROTECT: {name: '保佑', detail: '原作：範圍 3 暴雪，5% 冰結。遊戲設定：8 秒內自己受傷減半，暴雪每秒打身邊嘅怪', range: 140, cooldown: 14, pick: 'self'},
+  ORDER_DARKKING_PROVOCATION: {name: '挑撥', detail: '原作：範圍 4 內嘅怪 10 秒只打自己', range: 200, cooldown: 12, taunt: {radius: 180, duration: 10}},
+  ORDER_GS_YACHA_PROVOCATION: {name: '挑撥', detail: '原作：10 秒內附近嘅怪（地面同空中）只打自己', range: 240, cooldown: 12, taunt: {radius: 220, duration: 10}},
+  ORDER_GS_YACHA_TRANSFER: {name: '電步', detail: '原作：閃去敵陣，範圍 3 雷擊，20% 冰結 1 秒', range: 320, cooldown: 10, pick: 'crowd'}
+})
+Object.assign(passiveSkills, {
+  ORDER_DARK_DEBUFF: '噩夢 · 遊戲設定：普攻命中令怪 3 秒內受傷 +10%',
+  ORDER_GS_HANGSAM_DESTROY: '破壞 · 遊戲設定：普攻 20% 機會喺目標身上爆炸，打周圍嘅怪',
+  ORDER_GS_HANGSAM_WEAPON_BUFF: '天結 · 原作：20% 機會發動，維持 4 秒。遊戲設定：普攻 20% 機會令自己攻擊 +20%（4 秒）',
+  ORDER_GS_YACHA_MYSTERY: '神祕 · 遊戲設定：受攻擊時 15% 機會完全閃避'
+})
+
 // 遊戲設定：靠捱打同反擊嘅坦克型近戰傭兵加「挑撥」（原作只有黑熊、金剛夜叉明王等有，遊戲未有呢啲兵種）
 // 刀手系（刀手→高級刀手→權慄→宣武功臣→覺醒宣武功臣）、斧頭巨漢系、忍耐系、哈奴曼、覺醒梵天丸（回旋斬受擊反擊）、那羅延天、巨山
 const tankUnits = new Set(['U86', 'U115', 'U87', 'T1', 'V1', 'U55', 'U64', 'U70', 'T36', 'T92', 'T45', 'T96', 'T57', 'T26', 'T78', 'E33', 'M30'])
 
 function abilitiesFor(id) {
   const orders = [...growth.units[id].skills, ...(tankUnits.has(id) ? ['ORDER_TAUNT_TANK'] : []),
-    ...(growth.units[id].skills.some(order => /PROVOCATION/.test(order)) ? ['ORDER_PROVOCATION'] : [])]
+    ...(growth.units[id].skills.some(order => /PROVOCATION/.test(order) && !troopAbilities[order]) ? ['ORDER_PROVOCATION'] : [])]
   return [...new Set(orders)].filter(order => troopAbilities[order])
     .map(order => {
       const ability = troopAbilities[order]
@@ -1694,10 +1728,11 @@ function recipeDesk(section) {
   if (section === 'monster') {
     choices.push({label: '向浩俊換領封印書', click: exchangeDesk},
       {label: '印度轉職', click: () => recipeDesk('india')},
+      {label: '明王轉職', detail: '須彌山明王的使者：覺醒凶獸加小精靈轉職做明王', click: () => recipeDesk('myeongwang')},
       {label: '傳說將帥', click: () => recipeDesk('legend')})
   }
   choices.push({label: '返回訓練所', click: () => trainingHall(0)})
-  const title = section === 'legend' ? '傳說將帥' : section === 'india' ? '印度轉職' : '合成怪物'
+  const title = section === 'legend' ? '傳說將帥' : section === 'india' ? '印度轉職' : section === 'myeongwang' ? '明王轉職' : '合成怪物'
   panel(recipeSections[section] + ' · ' + title, '', choices, 'fusionTab')
 }
 
@@ -1847,6 +1882,11 @@ function updateTroopStats(unit, upgrades = run.upgrades) {
   unit.ability = unit.abilities[0] ?? null
   unit.skillReadyAt ??= {}
   unit.inspires = unit.rosterLevel >= 100 && form.skills.includes('ORDER_ATTACKPOWER_UP')
+  // 明王被動
+  unit.weaponBuff = form.skills.includes('ORDER_GS_HANGSAM_WEAPON_BUFF')
+  unit.destroyBlast = form.skills.includes('ORDER_GS_HANGSAM_DESTROY')
+  unit.mystery = form.skills.includes('ORDER_GS_YACHA_MYSTERY')
+  unit.onShotHit = form.skills.includes('ORDER_DARK_DEBUFF') ? enemy => myeongwangHit(unit, enemy) : null
   unit.physicalGuard = unit.rosterLevel >= 100 && form.skills.includes('ORDER_PHYSICALRESIST_UP')
   unit.magicGuard = unit.rosterLevel >= 100 && form.skills.includes('ORDER_MAGICRESIST_UP')
   // 遊戲化：傭兵體力按局外/局內等級估算，近戰較耐打
@@ -2705,6 +2745,13 @@ let linkSpreading = false
 function damage(target, amount, critical = false, label = '', effect = 'hit', damageKind = 'physical') {
   if (target.hp <= 0) return
   if (target.invulnerableUntil > run.time) return
+  if (target.mystery && Math.random() < .15) return
+  if (target.damageTaken && run.time < target.damageTaken.until) amount *= target.damageTaken.rate
+  if (target.guardian && target.guardian.hp > 0 && run.summons.includes(target.guardian)) {
+    // 火武神代主人承受一半傷害
+    damage(target.guardian, amount * .5, critical, label, effect, damageKind)
+    amount *= .5
+  }
   const weakness = target.rush?.phase === 'recovery' || target.sweep?.phase === 'recovery' ? 1.35 : 1
   const resistance = damageKind === 'magic' ? 'magicGuard' : 'physicalGuard'
   const guards = target.enemy ? [] : run.allies.filter(ally => ally[resistance] && ally.hp > 0 && distance(ally, target) <= 160)
@@ -2922,7 +2969,8 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
   const accuracy = formula?.usesMagicRate ? (unit.magicApplyRate ?? 70) / 70 : 1
   const trait = {ORDER_JUMONG_LIGHTSHOT: 'AT_JM_POWER', ORDER_SNOWFLOWER: 'AT_CS_POWER',
     ORDER_BEASTRUSH: 'AT_DASH', ORDER_DRAWINGSWORD1: 'AT_AMBUSH_DAMAGE', ORDER_LIGHTNING_STRIKE: 'AT_BOMBSHELL_POWER_UP'}[order]
-  const aura = unit.skillInputs ? auraMultiplier(unit) * boostOf(unit) : 1
+  const aura = unit.skillInputs ? auraMultiplier(unit) * boostOf(unit) *
+    (unit.focus && run && run.time < unit.focus.until ? unit.focus.power : 1) : 1
   return Math.trunc(amount * accuracy * aura * (unit.skillPower ?? 1) * (1 + (unit.nativeTraits?.[trait] ?? 0) / 100))
 }
 
@@ -2944,6 +2992,8 @@ const skillOverlap = {
   ORDER_SPECIAL_TORNADO2: 3, ORDER_SPECIAL_AROUSAL_KURA_SPECIAL_TORNADO2: 6, ORDER_AROUSAL_BLUEDRAGON_CUT: 3,
   ORDER_AROUSAL_OHENGI_EAGLE_ANGER: 3, ORDER_SNAKE_TRAP: 10, ORDER_GUJIMODARKFIRE: 5, ORDER_BULLS_RUSH: 2,
   ORDER_HANUMAN_TORNADO: 12, ORDER_AWAKENING_TORNADO: 12,
+  // 第七批
+  ORDER_GHOSTLANGE: 12, ORDER_FEATHERSRAIN_SKILL: 20, ORDER_FREEZE_RAIN: 3, ORDER_ICE_SPEAR: 6, ORDER_MONSTER_DOKJO: 6,
   // 第五批
   ORDER_MADNESS_BLADE: 3, ORDER_SHOGUN_ANGRY: 2, ORDER_SHOGUN_ANGRY_LV1: 2, ORDER_SHOGUN_ANGRY_LV2: 2, ORDER_SHOGUN_ANGRY_LV3: 2,
   ORDER_AROUSAL_SEONMU_METEOR: 6, ORDER_YEOPO_FLAME_FURY: 3, ORDER_YEOPO_FLAME_FURY_ZONE: 3,
@@ -3112,6 +3162,7 @@ function castTroopSkill(unit, target, ability) {
     return
   }
   if (castBatchSix(unit, ability, target, center, power, damageKind)) return
+  if (castBatchSeven(unit, ability, target, center, power, damageKind)) return
   if (castElementalSkill(unit, ability, center, power, damageKind)) return
   if (ability.order === 'ORDER_MANY_ARROW' || ability.order === 'ORDER_AROUSAL_SIHO_LIGHTNING') {
     const lightning = ability.order === 'ORDER_AROUSAL_SIHO_LIGHTNING'
@@ -4018,6 +4069,14 @@ function pickSkillTarget(unit, ability) {
         distance(unit, friend) <= range && !(friend.haste && run.time < friend.haste.until))
       return options.sort((a, b) => b.damage - a.damage)[0] ?? null
     }
+    case 'allyBoost':
+    case 'allyFocus': {
+      if (!enemyNear(unit, 320)) return null
+      const field = ability.pick === 'allyBoost' ? 'boost' : 'focus'
+      const options = run.allies.filter(friend => friend !== unit && friend.hp > 0 && friend.downedAt == null &&
+        distance(unit, friend) <= range && !(friend[field] && run.time < friend[field].until))
+      return options.sort((a, b) => b.damage - a.damage)[0] ?? null
+    }
     case 'rally':
       // 主角被圍（身邊 90 內有 3 隻或以上）或者有隊友行散咗
       return run.enemies.filter(enemy => enemy.hp > 0 && distance(enemy, run.player) <= 90).length >= 3 ||
@@ -4354,6 +4413,151 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
 function cleanse(friend) {
   friend.stunnedUntil = 0
   friend.slowUntil = 0
+}
+
+// ===== 第七批：凶獸、明王路線技能 =====
+function castBatchSeven(unit, ability, target, center, power, damageKind) {
+  const label = ability.name
+  const level = unit.skillInputs?.Level ?? unit.rosterLevel ?? 1
+  const normal = Math.max(1, attackPower(unit))
+  const pulse = extra => {
+    const effect = {next: 0, interval: 0, damage: power, damageKind, label, ...extra}
+    run.troopEffects.push(effect)
+    return effect
+  }
+  const freezeChance = (chance, duration) => enemy => {
+    if (!enemy.boss && Math.random() < chance) {
+      stopEnemy(enemy, duration)
+      run.skillBursts.push({x: enemy.x, y: enemy.y, attach: enemy, kind: 'statusRing', color: '#9fe6ff', radius: 18, start: run.time, duration})
+    }
+  }
+  switch (ability.order) {
+    case 'ORDER_MONSTER_TAU': {
+      // 牛魔王衝擊波：原作旁邊濺射範圍 3；遊戲設定：傷害 = 普攻 2.2 倍
+      run.skillBursts.push({...center, kind: 'tauWave', start: run.time, duration: .7})
+      pulse({pulses: [center], at: run.time + .2, radius: 96, damage: normal * 2.2, damageKind: 'physical', kind: 'tauWave'})
+      return true
+    }
+    case 'ORDER_MONSTER_SEOLRYEONG': {
+      // 雪姬凍氣波：範圍 3；遊戲設定：30% 凍住普通怪 1.5 秒
+      run.skillBursts.push({...center, kind: 'snowstorm', start: run.time, duration: 1.1})
+      pulse({pulses: [center], at: run.time + .3, radius: 96, kind: 'seolryeong', onHit: freezeChance(.3, 1.5)})
+      return true
+    }
+    case 'ORDER_MONSTER_DOKJO': {
+      // 毒鳥毒霧：原作維持 6 秒、每 1 秒
+      run.skillBursts.push({...center, kind: 'dokjoMist', loop: .9, start: run.time, duration: 6})
+      pulse({pulses: repeatedPulses(center, 6, 1), at: run.time + .3, interval: 1, radius: 96, kind: 'dokjo'})
+      return true
+    }
+    case 'ORDER_DOCHEOL_DESTRUCTION':
+    case 'ORDER_GUNGGI_GUILE': {
+      const destruction = ability.order === 'ORDER_DOCHEOL_DESTRUCTION'
+      if (destruction) target.boost = {damage: 1.2, until: run.time + 12}
+      else target.focus = {power: 1.25, until: run.time + 12}
+      run.skillBursts.push({x: target.x, y: target.y, attach: target, kind: 'statusRing',
+        color: destruction ? '#ff7a3a' : '#7ad0ff', radius: 40, start: run.time, duration: 12})
+      return true
+    }
+    case 'ORDER_GHOSTLANGE': {
+      // 鬼槍：一次 3 支槍矛，連續 4 次
+      for (let wave = 0; wave < 4; wave++) {
+        const spots = Array.from({length: 3}, () => {
+          const angle = Math.random() * Math.PI * 2, reach = Math.random() * 56
+          return {x: center.x + Math.cos(angle) * reach, y: center.y + Math.sin(angle) * reach * .6}
+        })
+        for (const spot of spots) run.skillBursts.push({...spot, kind: 'longSpear', start: run.time + wave * .35, duration: .5})
+        pulse({pulses: spots, at: run.time + .45 + wave * .35, radius: 48, kind: 'ghostLance'})
+      }
+      return true
+    }
+    case 'ORDER_FEATHERSRAIN_SKILL': {
+      // 天羽時：範圍 4、每 0.5 秒、維持 10 秒
+      run.skillBursts.push({...center, kind: 'feathersRain', loop: 1.05, start: run.time, duration: 10})
+      pulse({pulses: repeatedPulses(center, 10, .5), at: run.time + .3, interval: .5, radius: 128, airborne: 'both', kind: 'feathersRain'})
+      return true
+    }
+    case 'ORDER_FREEZE_RAIN': {
+      // 冰羽：範圍 8、維持 1.2 秒、每 0.4 秒、冰結 6%
+      for (let i = 0; i < 8; i++) {
+        const angle = Math.random() * Math.PI * 2, reach = Math.sqrt(Math.random()) * 200
+        run.skillBursts.push({x: center.x + Math.cos(angle) * reach, y: center.y + Math.sin(angle) * reach * .6,
+          kind: i % 2 ? 'iceFeather' : 'iceFeatherR', start: run.time + Math.random() * .3, duration: 1})
+      }
+      pulse({pulses: repeatedPulses(center, 1.2, .4), at: run.time + .5, interval: .4, radius: 256, kind: 'freezeRain',
+        onHit: freezeChance(.06, 2)})
+      return true
+    }
+    case 'ORDER_ICE_SPEAR': {
+      // 冰之槍：範圍 3、維持 2.2 秒、每 0.4 秒
+      for (let i = 0; i < 4; i++) run.skillBursts.push({x: center.x + (i - 1.5) * 22, y: center.y + (i % 2) * 14,
+        kind: 'iceSpearFall', start: run.time + i * .3, duration: .9})
+      pulse({pulses: repeatedPulses(center, 2.2, .4), at: run.time + .5, interval: .4, radius: 96, kind: 'iceSpear'})
+      return true
+    }
+    case 'ORDER_RECALL_HWASIN': {
+      // 召喚火神（火焰饕餮）：近身火焰鈎，有機會挑撥
+      for (const old of run.summons) if (old.summoner === unit && old.sprite === 'summonFireTaotie') old.until = run.time
+      const near = {x: unit.x + (center.x - unit.x) * .5, y: unit.y + (center.y - unit.y) * .5}
+      const beast = callSummon(unit, 'summonFireTaotie', near, {reach: 52, damage: Math.round(normal * 1.4),
+        damageKind: 'magic', hp: Math.round(unit.maxHp * 1.5), until: run.time + 15, attackRate: 1.4, mobility: 1.4, scale: .9})
+      beast.onShotHit = () => { if (Math.random() < .2) tauntAround(beast, 100, 3) }
+      tauntAround(beast, 110, 3)
+      return true
+    }
+    case 'ORDER_DARKKING_GOD_OF_FIRE_RECALL': {
+      // 太初之火神：原作召喚物多 25% 生命；天開：被挑撥嘅怪 4 秒內只打火神
+      for (const old of run.summons) if (old.summoner === unit && old.sprite === 'summonPrimalFire') old.until = run.time
+      const god = callSummon(unit, 'summonPrimalFire', center, {reach: 60, damage: Math.round(normal * 1.6),
+        damageKind: 'physical', hp: Math.round(unit.maxHp * 2.5), until: run.time + 18, scale: .85, mobility: 1})
+      tauntAround(god, 160, 4)
+      run.skillBursts.push({x: god.x, y: god.y - 40, attach: god, kind: 'tauntShout', start: run.time, duration: .8})
+      return true
+    }
+    case 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL': {
+      // 火武神降臨：原作火武神代主人承受 50% 傷害
+      for (const old of run.summons) if (old.summoner === unit && old.sprite === 'summonHwamusin') old.until = run.time
+      const god = callSummon(unit, 'summonHwamusin', center, {reach: 58, damage: Math.round(normal * 1.8),
+        damageKind: 'magic', hp: Math.round(unit.maxHp * 3), until: run.time + 20, scale: .85, mobility: 1.1})
+      unit.guardian = god
+      tauntAround(god, 160, 4)
+      return true
+    }
+    case 'ORDER_DARKKING_PROTECT': {
+      // 保佑：遊戲設定：8 秒內自己受傷減半，身邊暴雪每秒傷害範圍 3 嘅怪，5% 冰結
+      unit.damageTaken = {rate: .5, until: run.time + 8}
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'darkkingProtect', loop: 1, start: run.time, duration: 8})
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'kumkangBlizzard', loop: 2, start: run.time, duration: 8})
+      pulse({pulses: Array(8).fill(unit), attach: unit, at: run.time + .5, interval: 1, radius: 110,
+        damage: normal * 1.2, damageKind: 'magic', kind: 'darkProtect', onHit: freezeChance(.05, 1.5)})
+      return true
+    }
+    case 'ORDER_GS_YACHA_TRANSFER': {
+      // 電步：閃去怪群中間，範圍 3 雷擊，20% 冰結 1 秒
+      run.skillBursts.push({x: unit.x, y: unit.y, kind: 'cloneVanish', start: run.time, duration: .48})
+      if (!blocked(activeChapter(), center.x, center.y + 10, 8)) { unit.x = center.x; unit.y = center.y + 10 }
+      unit.attack = null
+      run.skillBursts.push({x: unit.x, y: unit.y, kind: 'thunderExplosion', start: run.time, duration: .8})
+      pulse({pulses: [{x: unit.x, y: unit.y}], at: run.time + .1, radius: 110, kind: 'yachaStep', onHit: freezeChance(.2, 1)})
+      return true
+    }
+  }
+  return false
+}
+
+// 明王被動：噩夢（普攻令怪受傷 +10%）、天結、破壞
+function myeongwangHit(unit, enemy) {
+  enemy.vulnerable = Math.max(enemy.vulnerableUntil > run.time ? enemy.vulnerable : 0, .1)
+  enemy.vulnerableUntil = run.time + 3
+  if (unit.weaponBuff && Math.random() < .2) {
+    unit.boost = {damage: 1.2, until: run.time + 4}
+  }
+  if (unit.destroyBlast && Math.random() < .2) {
+    run.skillBursts.push({x: enemy.x, y: enemy.y, kind: 'flameHit', start: run.time, duration: .5})
+    for (const other of run.enemies) {
+      if (other.hp > 0 && !other.airHeight && distance(other, enemy) <= 64) damage(other, attackPower(unit) * .8, false, '破壞', 'hit', 'magic')
+    }
+  }
 }
 
 // 暴流鐵壁：宣武功臣受傷時喺附近敵人頭上掉火球
@@ -5528,6 +5732,9 @@ function drawGroundFires() {
 
 // 減 lag：131 項特效設定只建立一次，唔再每格每個特效重新砌
 const burstEffects = {
+  // 第七批
+  feathersRain: {scale: 1}, iceFeather: {scale: 1}, iceFeatherR: {scale: 1}, iceSpearFall: {scale: 1},
+  dokjoMist: {scale: 1}, tauWave: {scale: 1}, darkkingProtect: {scale: 1}, kumkangBlizzard: {scale: 1},
   snowFlower: {scale: 1, loop: 1.36},
   moosunBomb: {scale: 1},
   moosunBlast: {scale: 1},
