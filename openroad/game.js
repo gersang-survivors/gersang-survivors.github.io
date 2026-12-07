@@ -2547,12 +2547,14 @@ function landThunderArrow(shot) {
 }
 
 // 原作 9 方向特效（0 = 向下，8 = 向上，右邊用左邊鏡像）
-// 原作雷擊術嘅地面方形雷：按斜角地圖格（64×32）排 n×n 格，每格一個 lightexp（主雷只得中間一條）
+// 原作雷擊術嘅地面方形雷：排成 n×n 方格，每格一個 lightexp（主雷只得中間一條）
 function lightningGrid(center, size, delay) {
   for (let i = 0; i < size; i++) {
     for (let j = 0; j < size; j++) {
-      const point = {x: center.x + (i - j) * 32, y: center.y + (i + j - (size - 1)) * 16}
-      const lag = delay + Math.random() * .14
+      // 每格相隔一個雷光大細（64×48），點同點唔會疊埋一齊
+      // lightexp 雷光中心喺錨點上面約 30px，所以向下補返，令方格中心對準落雷點
+      const point = {x: center.x + (i - (size - 1) / 2) * 64, y: center.y + 30 + (j - (size - 1) / 2) * 48}
+      const lag = delay + Math.random() * .08
       run.skillBursts.push({...point, kind: 'lightningSpark', start: run.time + lag, duration: .72,
         variant: Math.floor(Math.random() * 3)})
     }
