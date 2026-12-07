@@ -42,11 +42,19 @@ const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
   damage: '攻擊', health: '體力上限', mana: '法力上限', armor: '防禦', physical: '打擊抗性', magic: '法術抗性'}
+// 天賦樹（遊戲設定）：三層，下層要喺上面層投入夠點數先解鎖；總上限 36 點，局外滿級 261 只得 26 點，要揀
 const troopTalents = {
-  arms: {name: '武藝', detail: '每級提升戰鬥攻擊力 5%'},
-  stamina: {name: '體魄', detail: '每級提升戰鬥體力上限 8%'},
-  focus: {name: '專注', detail: '每級縮短技能冷卻 5%'}
+  arms: {name: '武藝', tier: 1, max: 5, detail: '每級提升戰鬥攻擊力 5%'},
+  stamina: {name: '體魄', tier: 1, max: 5, detail: '每級提升戰鬥體力上限 8%'},
+  focus: {name: '專注', tier: 1, max: 5, detail: '每級縮短技能冷卻 5%'},
+  swift: {name: '迅捷', tier: 2, max: 5, detail: '每級普攻速度 +5%'},
+  armor: {name: '鐵甲', tier: 2, max: 5, detail: '每級承受傷害 −4%'},
+  mastery: {name: '精通', tier: 2, max: 5, detail: '每級技能傷害 +6%'},
+  legacy: {name: '傳承', tier: 3, max: 3, detail: '每級開局局內 Lv. +1（轉職更快）'},
+  insight: {name: '悟性', tier: 3, max: 3, detail: '每級局內經驗 +25%'}
 }
+// 解鎖第 2 層要喺第 1 層投入 10 點；第 3 層要喺第 1、2 層合共投入 20 點
+const talentTierNeeds = {1: 0, 2: 10, 3: 20}
 const activeNativeTraits = new Set([
   'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING',
   'AT_DASH', 'AT_ENCOURAGE', 'AT_AMBUSH_DAMAGE', 'AT_RAGE',
@@ -73,7 +81,7 @@ function readGrowth(saved) {
   const savedSquad = Array.isArray(saved?.squad) ? saved.squad : Object.keys(roster)
   const squad = [...new Set(savedSquad)].filter(id => Object.hasOwn(roster, id)).slice(0, squadMax)
   const talents = Object.fromEntries(Object.keys(roster).filter(id => saved?.talents?.[id]).map(id => [id,
-    Object.fromEntries(Object.keys(troopTalents).map(key => [key, Math.min(5, count(saved.talents[id][key]))]))]))
+    Object.fromEntries(Object.keys(troopTalents).map(key => [key, Math.min(troopTalents[key].max, count(saved.talents[id][key]))]))]))
   const nativeRanks = Object.fromEntries(Object.keys(roster).filter(id => saved?.nativeRanks?.[id]).map(id => [id,
     Object.fromEntries(Object.entries(growth.nativeTraits[id] ?? {}).filter(([key]) => activeNativeTraits.has(key))
       .map(([key, trait]) => [key, Math.min(trait.maxRank, count(saved.nativeRanks[id][key]))]))]))
@@ -219,11 +227,29 @@ function talentPoints(profile, unitId) {
   return Math.max(0, Math.floor(unitLevel(profile, unitId) / 10) - spent)
 }
 
+function talentTierSpent(profile, unitId, belowTier) {
+  const ranks = profile.talents[unitId] ?? {}
+  return Object.entries(troopTalents).filter(([, talent]) => talent.tier < belowTier)
+    .reduce((sum, [key]) => sum + (ranks[key] ?? 0), 0)
+}
+
+function talentUnlocked(profile, unitId, talent) {
+  const tier = troopTalents[talent].tier
+  return talentTierSpent(profile, unitId, tier) >= talentTierNeeds[tier]
+}
+
 function trainTalent(profile, unitId, talent) {
   if (!Object.hasOwn(profile.roster, unitId) || !Object.hasOwn(troopTalents, talent) || !talentPoints(profile, unitId)) return false
+  if (!talentUnlocked(profile, unitId, talent)) return false
   const ranks = profile.talents[unitId] ??= {}
-  if ((ranks[talent] ?? 0) >= 5) return false
+  if ((ranks[talent] ?? 0) >= troopTalents[talent].max) return false
   ranks[talent] = (ranks[talent] ?? 0) + 1
+  return true
+}
+
+function resetTalents(profile, unitId) {
+  if (!profile.talents[unitId]) return false
+  delete profile.talents[unitId]
   return true
 }
 
