@@ -374,13 +374,30 @@ const passiveSkills = {
   ORDER_MANA_UP: '智慧 · 遊戲設定：原作全員回法力改為全隊技能冷卻加快（Lv. 100 時 10%，之後每 2 級 +1%）',
   ORDER_COURAGE: '勇猛 · 原作 Lv. 100 起提高友軍攻擊，最高 16%（遊戲設定：Lv. 100 時 8%，每 10 級 +1%）',
   ORDER_AROUSAL: '精密 · 遊戲設定：Lv. 100 起全隊傷害 +5%，每 10 級再 +0.5%（原作 200 級起計）',
-  ORDER_CHIYOME_PASSIVE: '主人的領域（水） · 遊戲設定：身邊 180 範圍內嘅隊友傷害 +10%（唔分屬性）',
-  ORDER_MANSEONYA_DRAGON_RALLY: '主人的領域（雷） · 遊戲設定：身邊 180 範圍內嘅隊友傷害 +10%（唔分屬性）',
-  ORDER_SULTANA_PASSIVE: '主人的領域（地） · 遊戲設定：身邊 180 範圍內嘅隊友傷害 +10%（唔分屬性）',
-  ORDER_YEOPO_HWAJU_PASSIVE: '主人的領域（火） · 遊戲設定：身邊 180 範圍內嘅隊友傷害 +10%（唔分屬性）',
-  ORDER_WIND_BLESS_BUF: '主人的領域（風） · 遊戲設定：身邊 180 範圍內嘅隊友傷害 +10%（唔分屬性）'
+  ORDER_CHIYOME_PASSIVE: '主人的領域（水） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「水」屬性傭兵（包括自己）傷害 +20%',
+  ORDER_MANSEONYA_DRAGON_RALLY: '主人的領域（雷） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「雷」屬性傭兵（包括自己）傷害 +20%',
+  ORDER_SULTANA_PASSIVE: '主人的領域（地） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「地」屬性傭兵（包括自己）傷害 +20%',
+  ORDER_YEOPO_HWAJU_PASSIVE: '主人的領域（火） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「火」屬性傭兵（包括自己）傷害 +20%',
+  ORDER_WIND_BLESS_BUF: '主人的領域（風） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「風」屬性傭兵（包括自己）傷害 +20%'
 }
-const domainSkills = ['ORDER_CHIYOME_PASSIVE', 'ORDER_MANSEONYA_DRAGON_RALLY', 'ORDER_SULTANA_PASSIVE', 'ORDER_YEOPO_HWAJU_PASSIVE', 'ORDER_WIND_BLESS_BUF']
+const domainSkills = {ORDER_CHIYOME_PASSIVE: '水', ORDER_MANSEONYA_DRAGON_RALLY: '雷', ORDER_SULTANA_PASSIVE: '地',
+  ORDER_YEOPO_HWAJU_PASSIVE: '火', ORDER_WIND_BLESS_BUF: '風'}
+// 遊戲設定：原作傭兵資料冇屬性欄，按技能名嘅字分（例如有「冰、雪」就係水）；冇屬性技能嘅傭兵當無屬性
+const elementRules = [['火', /火|炎|焰|煉獄|爆|熔|燒|焚/], ['水', /冰|雪|寒|凍|水|霜|雨/], ['雷', /雷|電|閃/],
+  ['地', /地|石|沙|蛇|刺|岩|震|山|土|荊/], ['風', /風|旋|捲|颶|嵐/]]
+const elementCache = {}
+function unitElement(id) {
+  if (id in elementCache) return elementCache[id]
+  const skills = growth.units[id]?.skills ?? []
+  const domain = skills.find(order => domainSkills[order])
+  let element = domain ? domainSkills[domain] : ''
+  if (!element) {
+    const score = {}
+    for (const order of skills) for (const [name, rule] of elementRules) if (rule.test(growth.skillNames[order] ?? '')) score[name] = (score[name] ?? 0) + 1
+    element = Object.entries(score).sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+  }
+  return elementCache[id] = element
+}
 
 // 第六批：召喚、護盾、控制、自身強化、治療（數值有「遊戲設定」標記嘅係萬里商途自訂）
 Object.assign(troopAbilities, {
@@ -407,7 +424,7 @@ Object.assign(troopAbilities, {
   ORDER_PEACE: {name: '休戰符', detail: '遊戲設定：範圍內所有怪 3 秒唔可以攻擊（首領 1.5 秒）', range: 240, cooldown: 20, pick: 'crowd'},
   ORDER_FASTEN: {name: '誘惑', detail: '原作：敵人無法動彈，自己亦不能行動，被定住嘅敵人無敵。遊戲設定：優先定首領 3 秒，普通怪 5 秒', range: 300, cooldown: 30, pick: 'strong'},
   ORDER_DAMAGE_PUBLIC: {name: '生死界', detail: '原作：生死決，同一範圍嘅怪共享體力。遊戲設定：連住目標附近最多 6 隻怪 8 秒，打其中一隻，其他會一齊受 35% 傷害', range: 256, cooldown: 16, pick: 'crowd'},
-  ORDER_TEMPTATION_MEESIL: {name: '魅惑', detail: '原作：操縱 9 級以下怪物，每次戰鬥只可以操縱 1 隻，無法控制首領。遊戲設定：被操縱嘅怪幫手打 20 秒後消失', range: 260, cooldown: 30, pick: 'charm'},
+  ORDER_TEMPTATION_MEESIL: {name: '魅惑', detail: '原作：操縱怪物，同一時間只可以操縱 1 隻，無法控制首領。遊戲設定：被操縱嘅怪會一直幫手打到死為止，體力加埋美室體力，攻擊跟美室；佢死咗 20 秒後可以再魅惑過', range: 260, cooldown: 20, pick: 'charm'},
   ORDER_SOUL_CHANGE: {name: '憑依術', detail: '原作：一定機率控制敵人。遊戲設定：50% 機率控制一隻普通怪 10 秒，之後消失', range: 240, cooldown: 15, pick: 'charm'},
   ORDER_TELEPORT: {name: '影子移動', detail: '原作：瞬間移動，移動後恢復智力×7 體力。遊戲設定：體力低過 50% 時閃返主角身邊，回復 35% 體力', range: 150, cooldown: 22, pick: 'hurt', hurtAt: .5}
 })
@@ -438,6 +455,8 @@ function unitSkillDetails(id, abilities = abilitiesFor(id), recovery) {
     if (passiveSkills[order]) lines.push(passiveSkills[order])
     else if (!troopAbilities[order]) pending.push(growth.skillNames[order])
   }
+  const element = unitElement(id)
+  if (element) lines.push('屬性 · ' + element + '（遊戲設定：按技能分）')
   const named = pending.filter(Boolean)
   if (pending.length) lines.push('待接入原作技能 · ' + (named.length ? named.join('、') : pending.length + ' 招') +
     (named.length && named.length < pending.length ? ' 等共 ' + pending.length + ' 招' : ''))
@@ -3952,7 +3971,7 @@ function squadAuras() {
     const level = ally.rosterLevel ?? 1
     if (skills.includes('ORDER_COURAGE') && level >= 100) global *= 1 + Math.min(16, 8 + Math.floor((level - 100) / 10)) / 100
     if (skills.includes('ORDER_AROUSAL') && level >= 100) global *= 1 + (5 + Math.floor((level - 100) / 10) * .5) / 100
-    if (skills.some(order => domainSkills.includes(order))) domains.push(ally)
+    for (const order of skills) if (domainSkills[order]) domains.push(domainSkills[order])
   }
   run.auraCache = {at: run.time, global, domains}
   return run.auraCache
@@ -3961,7 +3980,8 @@ function squadAuras() {
 function auraMultiplier(unit) {
   if (unit.enemy || !run) return 1
   const {global, domains} = squadAuras()
-  return global * (domains.some(owner => distance(owner, unit) <= 180) ? 1.1 : 1)
+  const element = unit.battleId ? unitElement(unit.battleId) : ''
+  return global * (element && domains.includes(element) ? 1.2 : 1)
 }
 
 function boostOf(unit) {
@@ -4019,7 +4039,8 @@ function pickSkillTarget(unit, ability) {
       return best
     }
     case 'charm': {
-      if (ability.order === 'ORDER_TEMPTATION_MEESIL' && run.charmUsed) return null
+      if (ability.order === 'ORDER_TEMPTATION_MEESIL' &&
+        run.summons.some(other => other.charmedBy === unit && other.hp > 0)) return null
       const prey = run.enemies.filter(enemy => enemy.hp > 0 && !enemy.boss && !enemy.finalBoss && distance(unit, enemy) <= range)
       return prey.sort((a, b) => b.hp - a.hp)[0] ?? null
     }
@@ -4064,16 +4085,18 @@ function splitPanda(panda) {
   })
 }
 
-function charmEnemy(unit, enemy, duration, label) {
+function charmEnemy(unit, enemy, duration, label, lasting = false) {
   run.enemies = run.enemies.filter(other => other !== enemy)
   for (const other of run.enemies) if (other.taunter === enemy) other.taunter = null
   const thrall = callSummon(unit, enemy.sprite, {x: enemy.x, y: enemy.y}, {
     scale: enemy.scale ?? 1, reach: Math.max(34, enemy.reach ?? 34), attackType: enemy.attackType,
     damage: Math.max(enemy.damage ?? 6, attackPower(unit) * .8), damageKind: enemy.damageKind ?? 'physical',
-    hp: Math.max(30, enemy.hp), airHeight: enemy.airHeight, until: run.time + duration, charmed: true,
+    hp: Math.max(30, enemy.hp) + (lasting ? Math.round(unit.maxHp * 1.2) : 0), airHeight: enemy.airHeight,
+    until: lasting ? Infinity : run.time + duration, charmed: true, charmedBy: lasting ? unit : null,
     mobility: (enemy.speed ?? 70) / 140})
+  if (lasting) thrall.damage = Math.max(thrall.damage, attackPower(unit) * 1.1)
   run.skillBursts.push({x: thrall.x, y: thrall.y, attach: thrall, kind: 'statusRing', color: '#ff7ad9', radius: 30,
-    start: run.time, duration})
+    start: run.time, duration: lasting ? 3600 : duration})
   showBattleToast(label, '控制咗一隻怪幫手打')
 }
 
@@ -4302,8 +4325,8 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_TEMPTATION_MEESIL': {
-      run.charmUsed = true
-      charmEnemy(unit, target, 20, label)
+      // 同一時間得一隻：上一隻死咗先可以再魅惑
+      charmEnemy(unit, target, 0, label, true)
       return true
     }
     case 'ORDER_SOUL_CHANGE': {
@@ -4968,6 +4991,7 @@ function update(dt) {
     const slain = clone.hp != null && clone.hp <= 0
     if (run.time < clone.until && !slain) return true
     if (slain && clone.splits) born.push(...splitPanda(clone))
+    if (clone.charmedBy?.skillReadyAt) clone.charmedBy.skillReadyAt.ORDER_TEMPTATION_MEESIL = run.time + 20 * (clone.charmedBy.skillRecovery ?? 1)
     run.skillBursts.push({x: clone.x, y: clone.y, kind: 'cloneVanish', start: run.time, duration: .48})
     return false
   })
