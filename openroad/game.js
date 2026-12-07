@@ -219,6 +219,7 @@ const troopAbilities = {
   ORDER_JUMONG_LIGHTSHOT: {name: '雷電彈', detail: '射出雷箭，命中後連續電擊附近敵人，有機會擊暈', range: 480, cooldown: 5.6},
   ORDER_CLON: {name: '分身術', detail: '召出一個會自動攻擊附近怪物嘅分身', range: 145, cooldown: 14},
   ORDER_THORNPAIN: {name: '痛苦的刺', detail: '喺目標腳下留下 7.1 秒刺陣，每秒判定傷害', range: 265, cooldown: 11},
+  ORDER_MANA_SUPPLY: {name: '補給術', detail: '遊戲設定：原作補法力改為減技能冷卻，替技能冷卻最長嘅隊友即時減少冷卻', range: 150, cooldown: 6, supply: true},
   ORDER_HEAL: {name: '治療', detail: '主角受傷時，自動喺施法距離內回復體力', range: 150, cooldown: 7.2, heal: true},
   ORDER_MAGIC6C: {name: '捕縛術', detail: '封住目標附近怪物嘅行動，每隻怪獨立判定', range: 224, cooldown: 7.6},
   ORDER_LIGHTNING: {name: '雷電術', detail: '閃電由上面打落目標位置，打擊附近怪物', range: 288, cooldown: 5.1},
@@ -255,6 +256,25 @@ const troopAbilities = {
   ORDER_BOMB_OF_HEAVEN: {name: '升天炮', detail: '巨炮落地升起蘑菇雲，大範圍爆炸', range: 240, cooldown: 8},
   ORDER_DARKFIRE: {name: '暗黑火焰風暴', detail: '黑焰由中間向周圍擴散，可疊加', range: 224, cooldown: 4.4},
   ORDER_LONG_SPEAR: {name: '呼喚長槍', detail: '天上跌落一把長槍，插地爆出一排槍陣，地面震動', range: 240, cooldown: 6.8},
+  // 第五批：之前未接入嘅武將技能（數值跟原作 SkillInfo／傷害公式；冇原作數值嘅位標明遊戲設定）
+  ORDER_MADNESS_BLADE: {name: '狂氣刀刃', detail: '刀刃風暴打 3 下，5% 擊暈；中招 10 秒內受傷 +10%（遊戲設定）', range: 320, cooldown: 7.2},
+  ORDER_THUNDERSHOT: {name: '雷鳴彈', detail: '射出雷彈，地面空中都打到，30% 擊暈 3 秒', range: 480, cooldown: 3.2, anyTarget: true},
+  ORDER_FIREENERGYPA: {name: '飛擊黃龍拳', detail: '打出火焰掌風，命中後範圍 2 濺射（遊戲設定：最少普通攻擊 1.3 倍）', range: 192, cooldown: 3.8},
+  ORDER_SHOGUN_ANGRY: {name: '將軍的憤怒', detail: '火柱由地面噴出，每 0.8 秒打一下；中招 20 秒內受傷 +10%', range: 336, cooldown: 9},
+  ORDER_THUNDER_BALL: {name: '雷電珠', detail: '雷珠黏住目標 5 秒，每秒扣佢 5% 體力（遊戲設定：首領有上限）', range: 288, cooldown: 8},
+  ORDER_DEATH_VIRUS: {name: '飛蝶魔滅', detail: '飛蝶爆開，範圍內敵人扣 15% 體力（遊戲設定：首領有上限）', range: 352, cooldown: 8.5},
+  ORDER_DEATH_CHAIN: {name: '連幅幅飛蝶', detail: '先按目標體力同等級打一下，之後 6 秒每秒持續傷害', range: 224, cooldown: 10},
+  ORDER_SNAKESTONE_BARRIER: {name: '蛇石術', detail: '四座蛇石圍住目標 10 秒，範圍內敵人減速 20%、受傷 +10%', range: 320, cooldown: 12},
+  ORDER_AROUSAL_SEONMU_IRONWALL: {name: '暴流鐵壁', detail: '自己身邊升起火牆 20 秒，每秒落一粒隕石，20% 封住敵人', range: 200, cooldown: 24},
+  ORDER_YEOPO_MILITARY_ZONE: {name: '武力地帶', detail: '插下圖騰造出武力地帶 15 秒（遊戲設定），區內敵人每秒受傷 +3%，最多 30%', range: 200, cooldown: 18},
+  ORDER_YEOPO_FLAME_FURY: {name: '黑焰盛怒', detail: '黑焰爆發 1 秒打 3 下；喺武力地帶入面威力由 12 倍升到 30 倍', range: 160, cooldown: 5.5},
+  ORDER_SULTANA_RECALL: {name: '大地捕食', detail: '召出分身踩出大地陷阱，5 秒內每 0.5 秒打一下（遊戲設定：用分身地板公式）', range: 240, cooldown: 11},
+  ORDER_CHIYOME_KAI_MAGICRES_DOWN: {name: '詛魂咒語', detail: '咒語籠罩附近敵人，10 秒內魔法傷害 +30%（遊戲設定時長）', range: 260, cooldown: 14},
+  ORDER_SAND_SOLDIER: {name: '召喚沙兵', detail: '沙兵企喺目標位置 10 秒，捲起沙暴每秒打附近敵人並減速 10%', range: 320, cooldown: 14},
+  ORDER_RUSH: {name: '突擊', detail: '衝向目標，沿途斬中嘅敵人都受傷', range: 224, cooldown: 6},
+  ORDER_MECHANIC_SIEGE_MODE: {name: '昂天大笑', detail: '架起炮車 6 秒（遊戲設定），每 0.5 秒向附近敵人開炮爆炸', range: 288, cooldown: 14},
+  ORDER_ATB5_MPHPBURN: {name: '魔力火焰', detail: '燃燒法力轟炸目標範圍（遊戲冇法力：當 100 點法力計，最少普通攻擊 1.5 倍）', range: 224, cooldown: 6},
+  ORDER_THUNDER_WHEEL: {name: '電擊輪', detail: '擲出電輪，打中後範圍 2 電擊', range: 240, cooldown: 4.2},
   ORDER_HANUMAN_TORNADO: {name: '旋風', detail: '身邊旋風圍繞 6 秒，打擊接近嘅地面敵人', range: 96, cooldown: 9},
   ORDER_AWAKENING_TORNADO: {name: '鋼鐵颶風', detail: '身邊鋼鐵颶風 6 秒，打擊並減慢周圍敵人 30%', range: 96, cooldown: 9},
   ORDER_DOUBLE_SWORD: {name: '雙劍亂舞', detail: '身邊光劍旋轉 20 秒，持續打擊附近敵人，可重疊', range: 96, cooldown: 14},
@@ -302,7 +322,8 @@ const passiveSkills = {
   ATTACKATB_JUSTICEK: '麻痺術 · 普攻發出法彈，命中後令目標短暫停頓',
   ORDER_ATTACKPOWER_UP: '指揮 · 自身 Lv. 100 後提高附近隊友攻擊',
   ORDER_PHYSICALRESIST_UP: '忍耐 · 自身 Lv. 100 後提高附近隊友物理防禦',
-  ORDER_MAGICRESIST_UP: '激勵 · 自身 Lv. 100 後提高附近隊友魔法防禦'
+  ORDER_MAGICRESIST_UP: '激勵 · 自身 Lv. 100 後提高附近隊友魔法防禦',
+  ORDER_MANA_UP: '智慧 · 遊戲設定：原作全員回法力改為全隊技能冷卻加快（Lv. 100 時 10%，之後每 2 級 +1%）'
 }
 
 function abilitiesFor(id) {
@@ -313,7 +334,7 @@ function abilitiesFor(id) {
       // Self skills need a proximity trigger for automatic casting even if the original range is zero.
       return {...ability, range: range > 0 ? range * 16 : ability.range, order}
     })
-    .sort((a, b) => Number(Boolean(b.heal || b.airOnly)) - Number(Boolean(a.heal || a.airOnly)))
+    .sort((a, b) => Number(Boolean(b.heal || b.supply || b.airOnly)) - Number(Boolean(a.heal || a.supply || a.airOnly)))
 }
 
 function unitSkillDetails(id, abilities = abilitiesFor(id), recovery) {
@@ -1958,7 +1979,10 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   const trait = damageKind === 'magic' ? 'AT_JM_RESIST' : 'AT_ENCOURAGE'
   const auraResist = Math.max(0, ...guards.map(ally => ally.nativeTraits?.[trait] ?? 0))
   const gearResist = damageKind === 'magic' ? target.equipmentMagicResist : target.equipmentPhysicalResist
-  const multiplier = typeof critical === 'number' ? critical : critical ? 1.6 : 1
+  const multiplier = (typeof critical === 'number' ? critical : critical ? 1.6 : 1) *
+    // 第五批減抗：易傷（全部傷害）同魔抗下降（只計魔法）
+    (target.vulnerableUntil > run.time ? 1 + target.vulnerable : 1) *
+    (damageKind === 'magic' && target.magicDownUntil > run.time ? 1 + target.magicDown : 1)
   const dealt = Math.max(1, Math.round(amount * multiplier * weakness *
     (target.enemy ? monsterDamageMultiplier(target.monsterCode, damageKind) : run.guard * (target.gearGuard ?? 1) * (1 - (gearResist ?? 0)) *
       (guards.length ? .82 - auraResist / 100 : 1))))
@@ -2049,6 +2073,16 @@ function troopSkillTarget(unit, ability) {
   if (ability.extinguish) {
     return run.hostileFires.find(fire => !fire.extinguished && distance(unit, fire) <= ability.range) ?? null
   }
+  if (ability.supply) {
+    // 補給術：揀技能冷卻剩最耐嘅隊友
+    let best = null, most = 1
+    for (const friend of [run.player, ...run.allies]) {
+      if (friend === unit || friend.hp <= 0 || distance(unit, friend) > ability.range) continue
+      const left = Math.max(0, ...Object.values(friend.skillReadyAt ?? {}).map(at => at - run.time))
+      if (left > most) { best = friend; most = left }
+    }
+    return best
+  }
   if (ability.heal) {
     const friends = [run.player, ...run.allies].filter(friend => friend.hp > 0 && friend.hp <= friend.maxHp * .8 &&
       distance(unit, friend) <= ability.range)
@@ -2072,6 +2106,13 @@ function attackPower(unit) {
   const orders = inspiresNearby(unit)
   const bonus = Math.max(0, ...orders.map(ally => ally.nativeTraits?.AT_RAGE ?? 0))
   return unit.damage * (orders.length ? 1.18 : 1) + bonus / 5
+}
+
+// 智慧（原作全員回法力）：遊戲改為全隊技能冷卻加快
+function wisdomBonus() {
+  const levels = (run?.allies ?? []).filter(ally => ally.hp > 0 && ally.rosterLevel >= 100 &&
+    growth.units[ally.battleId]?.skills.includes('ORDER_MANA_UP')).map(ally => ally.rosterLevel)
+  return levels.length ? 1 + (10 + Math.floor((Math.max(...levels) - 100) / 2)) / 100 : 1
 }
 
 function inspiresNearby(unit) {
@@ -2108,8 +2149,26 @@ const skillOverlap = {
   ORDER_HIGH_TAEGEUK: 4, ORDER_GRIDING_WIND: 4, ORDER_HONG_CYCLONE: 8, ORDER_MANSEONYA_DRAGON_RAGE: 6,
   ORDER_SPECIAL_TORNADO2: 3, ORDER_SPECIAL_AROUSAL_KURA_SPECIAL_TORNADO2: 6, ORDER_AROUSAL_BLUEDRAGON_CUT: 3,
   ORDER_AROUSAL_OHENGI_EAGLE_ANGER: 3, ORDER_SNAKE_TRAP: 10, ORDER_GUJIMODARKFIRE: 5, ORDER_BULLS_RUSH: 2,
-  ORDER_HANUMAN_TORNADO: 12, ORDER_AWAKENING_TORNADO: 12
+  ORDER_HANUMAN_TORNADO: 12, ORDER_AWAKENING_TORNADO: 12,
+  // 第五批
+  ORDER_MADNESS_BLADE: 3, ORDER_SHOGUN_ANGRY: 2, ORDER_SHOGUN_ANGRY_LV1: 2, ORDER_SHOGUN_ANGRY_LV2: 2, ORDER_SHOGUN_ANGRY_LV3: 2,
+  ORDER_AROUSAL_SEONMU_METEOR: 6, ORDER_YEOPO_FLAME_FURY: 3, ORDER_YEOPO_FLAME_FURY_ZONE: 3,
+  ORDER_SULTANA_RECALL: 10, ORDER_SAND_SOLDIER: 10, ORDER_MECHANIC_SIEGE_MODE: 12
 }
+
+// 第五批原作傷害公式（SkillDamgeFormula.lua）：progression 未收錄嘅喺度補返
+Object.assign(growth.damageFormulas, {
+  ORDER_MADNESS_BLADE: {damage: ['+', ['+', ['*', 'AttackPower', 30], ['*', 'Vital', 25]], ['*', 40, 'Level']]},
+  ORDER_SHOGUN_ANGRY_LV1: {damage: ['+', ['+', ['*', 'AttackPower', 8], ['*', 'Strength', 11]], ['*', 8, 'Level']]},
+  ORDER_SHOGUN_ANGRY_LV2: {damage: ['+', ['+', ['*', 'AttackPower', 9], ['*', 'Strength', 12]], ['*', 9, 'Level']]},
+  ORDER_SHOGUN_ANGRY_LV3: {damage: ['+', ['+', ['*', 'AttackPower', 12], ['*', 'Strength', 18]], ['*', 10, 'Level']]},
+  ORDER_AROUSAL_SEONMU_METEOR: {damage: ['+', ['+', ['*', 'AttackPower', 15], ['*', 15, 'Level']], ['*', 'Strength', 10]]},
+  ORDER_YEOPO_FLAME_FURY: {damage: ['*', ['+', ['+', 'AttackPower', 'Vital'], 'Strength'], 12]},
+  ORDER_YEOPO_FLAME_FURY_ZONE: {damage: ['*', ['+', ['+', 'AttackPower', 'Vital'], 'Strength'], 30]},
+  ORDER_SULTANA_RECALL: {damage: ['+', ['+', ['*', 'AttackPower', 30], ['*', 'Intelligence', 25]], ['*', 'Level', 30]]},
+  ORDER_ATB5_MPHPBURN: {damage: ['*', ['+', 400, 'Intelligence'], 3]}  // 法力當 100：(100 × 4 + 智力) × 3
+}, ...['ORDER_THUNDERSHOT', 'ORDER_FIREENERGYPA', 'ORDER_SAND_SOLDIER', 'ORDER_RUSH', 'ORDER_MECHANIC_SIEGE_MODE', 'ORDER_THUNDER_WHEEL']
+  .filter(order => growth.damageFormulas[order]).map(order => ({[order]: {...growth.damageFormulas[order], implemented: true}})))
 
 function battleSkillDamage(unit, order, extra = {}, phase = 'damage') {
   const raw = skillDamage(unit, order, extra, phase)
@@ -2239,11 +2298,11 @@ function castElementalSkill(unit, ability, center, power, damageKind) {
 
 function castTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ability.heal || ability.extinguish) {
+  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ability.heal || ability.supply || ability.extinguish) {
     target = troopSkillTarget(unit, ability)
   }
   if (!target) return
-  unit.skillReadyAt[ability.order] = run.time + ability.cooldown * (unit.skillRecovery ?? 1)
+  unit.skillReadyAt[ability.order] = run.time + ability.cooldown * (unit.skillRecovery ?? 1) / wisdomBonus()
   const power = battleSkillDamage(unit, ability.order)
   const damageKind = growth.skillDamageKinds[ability.order] ?? 'magic'
   const center = {x: target.x, y: target.y}
@@ -2339,6 +2398,13 @@ function castTroopSkill(unit, target, ability) {
       next: 0, at: run.time + .25, interval, radius, damage: power, damageKind, kind: newField, label: ability.name,
       freezePercent: timing.freezePercent, slowPercent: timing.slowPercent,
       expires: run.time + duration, manaDrain: timing.manaDrain})
+    return
+  }
+  if (ability.supply) {
+    // 原作補給比例：道術 1:1.2、舜飛燕／投石車 1:2 → 遊戲換算成即時減冷卻 2.4 秒／4 秒
+    const cut = ['U91', 'U106', 'T53'].includes(unit.battleId) ? 4 : 2.4
+    for (const [order, at] of Object.entries(target.skillReadyAt ?? {})) target.skillReadyAt[order] = Math.max(run.time, at - cut)
+    run.skillBursts.push({...center, attach: target, kind: 'healSpell', start: run.time, duration: .7})
     return
   }
   if (ability.heal) {
@@ -2484,6 +2550,7 @@ function castTroopSkill(unit, target, ability) {
   if (castBatchTwo(unit, ability, target, center, power, damageKind)) return
   if (castBatchThree(unit, ability, target, center, power, damageKind)) return
   if (castBatchFour(unit, ability, target, center, power, damageKind)) return
+  if (castBatchFive(unit, ability, target, center, power, damageKind)) return
   if (ability.order === 'ORDER_MAGIC5J') {
     // 滿月舞：斧頭直線飛出（magic5j.spr 旋轉），沿途每隻敵人只中一次
     const dx = target.x - unit.x, dy = target.y - unit.y, length = Math.hypot(dx, dy) || 1
@@ -2860,6 +2927,215 @@ function castBatchFour(unit, ability, target, center, power, damageKind) {
   return false
 }
 
+// 第五批武將技能：按原作 SkillInfo 範圍／次數／時間；原作用法力或者冇數值嘅位標明遊戲設定
+function castBatchFive(unit, ability, target, center, power, damageKind) {
+  const label = ability.name
+  const pulse = extra => {
+    const effect = {next: 0, interval: 0, damage: power, damageKind, label, ...extra}
+    run.troopEffects.push(effect)
+    return effect
+  }
+  const level = unit.skillInputs?.Level ?? unit.rosterLevel ?? 1
+  const self = {x: unit.x, y: unit.y}
+  // 按敵人體力百分比扣血嘅技能：遊戲設定，每下最多 = 普通攻擊 × 上限倍數（防止秒殺首領）
+  const percentOf = (percent, capTimes) => enemy => Math.min(enemy.maxHp * percent / 100,
+    Math.max(1, attackPower(unit)) * capTimes * (enemy.boss ? .5 : 1))
+  const mark = (kind, duration, lift = 0) => enemy =>
+    run.skillBursts.push({x: enemy.x, y: enemy.y, attach: enemy, kind, start: run.time, duration, lift})
+  const nearestEnemy = (point, reach) => closest(point, run.enemies, reach, enemy => !enemy.airHeight)
+  switch (ability.order) {
+    case 'ORDER_MADNESS_BLADE': {
+      // 原作 SubData：3 下、擊暈 5%、減益 10 秒
+      run.skillBursts.push({...center, kind: 'madnessBlade', start: run.time, duration: 1.45})
+      pulse({pulses: repeatedPulses(center, 1.2, .4), at: run.time + .2, interval: .4, radius: 112,
+        stunPercent: 5, stunDuration: 1, vulnerable: .1, vulnerableFor: 10, onHit: enemy => {
+          if (!(enemy.madnessUntil > run.time)) mark('madnessDebuff', 10)(enemy)
+          enemy.madnessUntil = run.time + 10
+        }, kind: 'madnessBlade'})
+      return true
+    }
+    case 'ORDER_THUNDERSHOT': {
+      // 原作：範圍 1、地空全打、擊暈 30% 3 秒
+      const travel = clamp(distance(unit, center) / 620, .12, .6)
+      run.skillBursts.push({x: unit.x, y: unit.y - 30, to: {x: center.x, y: center.y - 30 - (target.airHeight ?? 0)}, kind: 'thunderBall', start: run.time, duration: travel})
+      run.skillBursts.push({x: center.x, y: center.y - (target.airHeight ?? 0), kind: 'lightningSpark', variant: 1, start: run.time + travel, duration: .6})
+      pulse({pulses: [center], at: run.time + travel, radius: 48, airborne: 'both', stunPercent: 30, stunDuration: 3, kind: 'thunderShot'})
+      return true
+    }
+    case 'ORDER_FIREENERGYPA': {
+      // 原作：範圍 2 濺射（原作冇掌風彈道圖，用火焰刺擊術嘅火球同火爆）
+      const travel = clamp(distance(unit, center) / 520, .15, .5)
+      run.skillBursts.push({x: unit.x, y: unit.y - 30, to: {x: center.x, y: center.y - 30}, kind: 'energyFire', start: run.time, duration: travel})
+      run.skillBursts.push({...center, kind: 'flameHit', start: run.time + travel, duration: .5})
+      // 原作公式 ≈ 普通攻擊一半，遊戲設定：最少 = 普通攻擊 1.3 倍，唔係就冇用
+      pulse({pulses: [center], at: run.time + travel, radius: 80, kind: 'fireEnergy',
+        damage: Math.max(power, attackPower(unit) * 1.3)})
+      return true
+    }
+    case 'ORDER_SHOGUN_ANGRY': {
+      // 原作：範圍 5、每 0.8 秒、維持 1.6 秒（siKeepTime）、減抗 10% 20 秒；公式按等級分三段
+      const order = level >= 201 ? 'ORDER_SHOGUN_ANGRY_LV3' : level >= 101 ? 'ORDER_SHOGUN_ANGRY_LV2' : 'ORDER_SHOGUN_ANGRY_LV1'
+      const amount = battleSkillDamage(unit, order)
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'shogunCast', start: run.time, duration: .9})
+      run.skillBursts.push({...center, kind: 'shogunSpread', start: run.time + .3, duration: 1.6})
+      run.skillBursts.push({...center, kind: 'shogunPillar', start: run.time + .5, duration: 1.9})
+      pulse({pulses: repeatedPulses(center, 1.6, .8), at: run.time + .6, interval: .8, radius: 160, damage: amount,
+        vulnerable: .1, vulnerableFor: 20, kind: 'shogunAngry'})
+      run.shake = {at: run.time + .6, until: run.time + 1.2, power: 4}
+      return true
+    }
+    case 'ORDER_THUNDER_BALL': {
+      // 原作：每下 = 目標體力 5%，維持 5 秒
+      run.skillBursts.push({x: target.x, y: target.y, attach: target, kind: 'thunderBall', start: run.time, duration: 5, lift: 60})
+      pulse({pulses: Array(5).fill(target), attach: target, at: run.time + .6, interval: 1, radius: 30, airborne: 'both',
+        amountFor: percentOf(5, 2), kind: 'thunderBallTick', onHit: enemy =>
+          run.skillBursts.push({x: enemy.x, y: enemy.y, attach: enemy, kind: 'lightningSpark', variant: 2, start: run.time, duration: .5})})
+      return true
+    }
+    case 'ORDER_DEATH_VIRUS': {
+      // 原作：範圍 3，每隻扣目標體力 15%
+      for (let i = 0; i < 5; i++) {
+        const angle = i * Math.PI * 2 / 5
+        run.skillBursts.push({x: center.x + Math.cos(angle) * (i ? 56 : 0), y: center.y + Math.sin(angle) * (i ? 40 : 0),
+          kind: 'deathVirus', start: run.time + i * .07, duration: .8})
+      }
+      pulse({pulses: [center], at: run.time + .3, radius: 112, amountFor: percentOf(15, 4), kind: 'deathVirus'})
+      return true
+    }
+    case 'ORDER_DEATH_CHAIN': {
+      // 原作：先打 (目標體力 × 等級 ÷ 50) ÷ 30，之後每 1 秒持續傷害 = 攻擊力，共 6 秒；範圍 5（原作冇圖，借飛蝶爆）
+      run.skillBursts.push({...center, kind: 'deathVirus', start: run.time, duration: .8})
+      pulse({pulses: [center], at: run.time + .25, radius: 176, amountFor: percentOf(level / 15, 3), kind: 'deathChain',
+        onHit: enemy => {
+          run.skillBursts.push({x: enemy.x, y: enemy.y, attach: enemy, kind: 'deathVirus', start: run.time + 1, duration: 6, loop: .8})
+          pulse({pulses: Array(6).fill(enemy), attach: enemy, at: run.time + 1, interval: 1, radius: 20, airborne: 'both',
+            damage: Math.max(1, attackPower(unit) * .5), kind: 'deathChainTick'})
+        }})
+      return true
+    }
+    case 'ORDER_SNAKESTONE_BARRIER': {
+      // 原作：範圍 6、減抗 10%、減速 20%、10 秒；四座蛇石先升起再企住
+      const corners = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([x, y]) => ({x: center.x + x * 150, y: center.y + y * 100}))
+      corners.forEach((point, i) => {
+        run.skillBursts.push({...point, kind: 'snakeStoneBegin', start: run.time + i * .08, duration: 1.3})
+        run.skillBursts.push({...point, kind: 'snakeStoneLoop', start: run.time + 1.3 + i * .08, duration: 8.7})
+      })
+      pulse({pulses: repeatedPulses(center, 10, 1), at: run.time + .8, interval: 1, radius: 192, noDamage: true,
+        slowPercent: 20, expires: run.time + 11, vulnerable: .1, vulnerableFor: 1.5, onHit: enemy => {
+          if (!(enemy.snakeStoneUntil > run.time)) mark('snakeStoneDebuff', 1.5)(enemy)
+          enemy.snakeStoneUntil = run.time + 1.5
+        }, kind: 'snakeStone'})
+      return true
+    }
+    case 'ORDER_AROUSAL_SEONMU_IRONWALL': {
+      // 原作：範圍 5、維持 20 秒、每 1 秒；隕石延遲 0.3 秒；封印（沉默）20% 3 秒 → 遊戲當定身
+      run.skillBursts.push({...self, kind: 'ironwallReady', start: run.time, duration: 1})
+      run.skillBursts.push({...self, kind: 'ironwallBottom', start: run.time + .8, duration: 19.2})
+      run.skillBursts.push({...self, kind: 'ironwallUpper', start: run.time + .8, duration: 19.2})
+      const meteor = battleSkillDamage(unit, 'ORDER_AROUSAL_SEONMU_METEOR')
+      pulse({pulses: repeatedPulses(self, 20, 1), at: run.time + 1.1, interval: 1, radius: 72, damage: meteor,
+        stunPercent: 20, stunDuration: 3, kind: 'seonmuMeteor', onPulse: () => {
+          const foe = nearestEnemy(self, 170)
+          const angle = Math.random() * Math.PI * 2, r = Math.random() * 120
+          const spot = foe ? {x: foe.x, y: foe.y} : {x: self.x + Math.cos(angle) * r, y: self.y + Math.sin(angle) * r * .7}
+          run.skillBursts.push({...spot, kind: 'seonmuMeteor', start: run.time - .3, duration: .45})
+          run.skillBursts.push({...spot, kind: 'seonmuBlast', start: run.time, duration: .9})
+          return spot
+        }})
+      return true
+    }
+    case 'ORDER_YEOPO_MILITARY_ZONE': {
+      // 原作：範圍 7，每層減防 3% 最多 30%；遊戲設定：地帶維持 15 秒，每秒加一層
+      run.yeopoZone = {...center, radius: 224, until: run.time + 15}
+      run.skillBursts.push({...center, kind: 'yeopoZone', start: run.time, duration: 15})
+      pulse({pulses: repeatedPulses(center, 15, 1), at: run.time + .5, interval: 1, radius: 224, noDamage: true, kind: 'yeopoZone',
+        onHit: enemy => {
+          enemy.yeopoStacks = enemy.vulnerableUntil > run.time ? Math.min(10, (enemy.yeopoStacks ?? 0) + 1) : 1
+          enemy.vulnerable = Math.max(enemy.vulnerableUntil > run.time ? enemy.vulnerable : 0, enemy.yeopoStacks * .03)
+          enemy.vulnerableUntil = run.time + 1.5
+        }})
+      return true
+    }
+    case 'ORDER_YEOPO_FLAME_FURY': {
+      // 原作：範圍 4、1 秒、3 下；喺武力地帶入面用 30 倍公式
+      const zone = run.yeopoZone && run.yeopoZone.until > run.time && distance(run.yeopoZone, center) <= run.yeopoZone.radius
+      const amount = battleSkillDamage(unit, zone ? 'ORDER_YEOPO_FLAME_FURY_ZONE' : 'ORDER_YEOPO_FLAME_FURY')
+      run.skillBursts.push({...center, kind: 'yeopoFloor', start: run.time, duration: 1.2})
+      run.skillBursts.push({...center, kind: 'yeopoFury', start: run.time, duration: 1})
+      pulse({pulses: repeatedPulses(center, 1, 1 / 3), at: run.time + .2, interval: 1 / 3, radius: 128, damage: amount, kind: 'yeopoFury'})
+      return true
+    }
+    case 'ORDER_SULTANA_RECALL': {
+      // 原作分身地板：範圍 5、每 0.5 秒、10 下（原作冇圖，借沙兵沙暴）
+      run.skillBursts.push({...center, kind: 'sandStorm', start: run.time, duration: 5})
+      pulse({pulses: repeatedPulses(center, 5, .5), at: run.time + .3, interval: .5, radius: 160, kind: 'sultanaFloor'})
+      return true
+    }
+    case 'ORDER_CHIYOME_KAI_MAGICRES_DOWN': {
+      // 原作：以自己為中心範圍 23（成個畫面）；遊戲設定：魔抗下降 30%、10 秒
+      run.skillBursts.push({...self, attach: unit, kind: 'chiyomeKai', start: run.time, duration: 1.2})
+      pulse({pulses: [self], at: run.time + .4, radius: 420, airborne: 'both', noDamage: true, kind: 'chiyomeKai', onHit: enemy => {
+        enemy.magicDown = .3
+        enemy.magicDownUntil = run.time + 10
+        mark('kaiDown', 1.4)(enemy)
+      }})
+      return true
+    }
+    case 'ORDER_SAND_SOLDIER': {
+      // 原作：範圍 5、每 1 秒、10 下、減益 10
+      run.skillBursts.push({...center, kind: 'sandAppear', start: run.time, duration: 1.3})
+      run.skillBursts.push({...center, kind: 'sandStand', start: run.time + 1.3, duration: 8.7})
+      run.skillBursts.push({...center, kind: 'sandStorm', start: run.time + .8, duration: 9.2})
+      pulse({pulses: repeatedPulses(center, 10, 1), at: run.time + 1, interval: 1, radius: 160,
+        slowPercent: 10, expires: run.time + 11, kind: 'sandSoldier'})
+      return true
+    }
+    case 'ORDER_RUSH': {
+      // 突擊：衝去目標身邊，沿途斬（原作冇特效圖，用劍光）
+      const dx = center.x - unit.x, dy = center.y - unit.y, length = Math.hypot(dx, dy) || 1
+      const end = {x: center.x - dx / length * 26, y: center.y - dy / length * 26}
+      const steps = Math.max(1, Math.ceil(length / 40))
+      const path = Array.from({length: steps}, (_, i) => ({x: unit.x + (end.x - unit.x) * (i + 1) / steps,
+        y: unit.y + (end.y - unit.y) * (i + 1) / steps}))
+      pulse({pulses: path, at: run.time, interval: .03, radius: 44, hit: new Set(), kind: 'rush'})
+      unit.x = end.x
+      unit.y = end.y
+      run.skillBursts.push({...center, kind: 'swordImpact', start: run.time + .1, duration: .8})
+      return true
+    }
+    case 'ORDER_MECHANIC_SIEGE_MODE': {
+      // 昂天大笑：原作切換炮車模式；子彈範圍 3、爆炸範圍 3。遊戲設定：維持 6 秒、每 0.5 秒一炮
+      pulse({pulses: repeatedPulses(self, 6, .5), at: run.time + .3, interval: .5, radius: 112, kind: 'siege', onPulse: () => {
+        const foe = closest(unit, run.enemies, 320, enemy => !enemy.airHeight)
+        if (!foe || unit.hp <= 0) return false
+        launchArc('quakeShell', {x: unit.x, y: unit.y - 26}, foe, 0, label, damageKind)
+        run.shots.at(-1).visualOnly = true
+        run.skillBursts.push({x: foe.x, y: foe.y, kind: 'siegeHit', start: run.time + .3, duration: .9})
+        return {x: foe.x, y: foe.y}
+      }})
+      return true
+    }
+    case 'ORDER_ATB5_MPHPBURN': {
+      // 原作：((法力 × 4) + 智力) × 3；遊戲冇法力，當 100 點
+      const amount = Math.max(power, attackPower(unit) * 1.5)  // 遊戲設定：最少普通攻擊 1.5 倍
+      run.skillBursts.push({...center, kind: 'mpBurn', start: run.time, duration: .9})
+      pulse({pulses: [center], at: run.time + .35, radius: 80, damage: amount, kind: 'mpBurn', onHit: enemy =>
+        run.skillBursts.push({x: enemy.x, y: enemy.y, attach: enemy, kind: 'mpBurnHit', start: run.time, duration: .6, lift: 30})})
+      return true
+    }
+    case 'ORDER_THUNDER_WHEEL': {
+      // 原作：範圍 2（原作冇電輪圖，用雷珠飛過去再電擊）
+      const travel = clamp(distance(unit, center) / 480, .15, .5)
+      run.skillBursts.push({x: unit.x, y: unit.y - 24, to: {x: center.x, y: center.y - 24}, kind: 'thunderBall', start: run.time, duration: travel})
+      for (let i = 0; i < 3; i++) run.skillBursts.push({x: center.x + (i - 1) * 30, y: center.y + (i % 2) * 14, kind: 'lightningSpark',
+        variant: i, start: run.time + travel + i * .05, duration: .6})
+      pulse({pulses: [center], at: run.time + travel, radius: 80, kind: 'thunderWheel'})
+      return true
+    }
+  }
+  return false
+}
+
 function tickTroopEffects() {
   for (const effect of run.troopEffects) {
     if (run.time < effect.at) continue
@@ -2870,7 +3146,13 @@ function tickTroopEffects() {
       if (next) { effect.attach = next; if (effect.burst) effect.burst.attach = next }
     }
     if (effect.attach && effect.attach.hp <= 0) { effect.next = effect.pulses.length; continue }
-    const center = effect.attach ? {x: effect.attach.x, y: effect.attach.y} : effect.pulses[effect.next]
+    let center = effect.attach ? {x: effect.attach.x, y: effect.attach.y} : effect.pulses[effect.next]
+    if (effect.onPulse) {
+      // 第五批：每下自己揀落點（例如隕石、炮車子彈），冇目標就跳過呢下
+      const picked = effect.onPulse(effect, center)
+      if (picked === false) { effect.next += 1; effect.at += effect.interval; continue }
+      if (picked) center = picked
+    }
     if (effect.kind === 'dragonDance') {
       for (const index of dragonFrames(effect.at - effect.start)) {
         const [x, y] = dragonHeadOffsets[index]
@@ -2936,6 +3218,15 @@ function tickTroopEffects() {
         (effect.airborne !== 'both' && Boolean(enemy.airHeight) !== (effect.airborne === true || effect.kind === 'airBullet')) ||
         distance(enemy, center) > pulseRadius) continue
       effect.hit?.add(enemy)
+      effect.onHit?.(enemy)
+      if (effect.vulnerable) {
+        enemy.vulnerable = Math.max(enemy.vulnerableUntil > run.time ? enemy.vulnerable : 0, effect.vulnerable)
+        enemy.vulnerableUntil = Math.max(enemy.vulnerableUntil ?? 0, run.time + effect.vulnerableFor)
+      }
+      if (effect.noDamage) {
+        if (effect.slowPercent) { enemy.slowFactor = 1 - effect.slowPercent / 100; enemy.slowedUntil = effect.expires }
+        continue
+      }
       if (effect.kind === 'bind' && !enemy.boss) {
         stopEnemy(enemy, 2.5)
         run.skillBursts.push({x: enemy.x, y: enemy.y, attach: enemy, kind: 'bindSeal',
@@ -2969,7 +3260,7 @@ function tickTroopEffects() {
         const mana = enemy.mana ?? growth.monsterMana[enemy.monsterCode] ?? 0
         enemy.mana = Math.max(0, mana - effect.manaDrain)
       }
-      const amount = effect.next > 0 ? effect.secondary ?? effect.damage : effect.damage
+      const amount = effect.amountFor ? effect.amountFor(enemy) : effect.next > 0 ? effect.secondary ?? effect.damage : effect.damage
       const triple = effect.tripleChance > 0 && Math.random() * 100 < effect.tripleChance
       const core = effect.coreRadius && distance(enemy, center) <= effect.coreRadius ? 2 : 1
       damage(enemy, amount * core, triple ? 3 : false, effect.label, 'hit', effect.damageKind)
@@ -3036,7 +3327,8 @@ function flySkillLine(shot, step) {
 }
 
 // 地面火：維持 3 秒，每 0.5 秒燒附近地面敵人（遊戲設定：每下 = 技能傷害 12%）
-const groundBursts = new Set(['groundFire', 'baguaGround', 'snakeTrap', 'gujimoFire'])
+const groundBursts = new Set(['groundFire', 'baguaGround', 'snakeTrap', 'gujimoFire',
+  'sandStorm', 'yeopoZone', 'yeopoFloor', 'ironwallBottom', 'shogunSpread', 'snakeStoneDebuff', 'madnessDebuff'])
 
 function leaveGroundFire(point, amount, label, damageKind) {
   run.skillBursts.push({...point, kind: 'groundFire', lag: Math.random() * 1.2, start: run.time, duration: 3})
@@ -3922,13 +4214,41 @@ function drawSkillBurst(burst) {
     longSpear: {scale: 1},
     hanumanRing: {scale: 1, loop: .45},
     hanumanStorm: {scale: 1, loop: 1},
-    darkFireStorm: {scale: 1}
+    darkFireStorm: {scale: 1},
+    madnessBlade: {scale: 1},
+    madnessDebuff: {scale: 1, loop: .6},
+    shogunCast: {scale: 1},
+    shogunSpread: {scale: 1},
+    shogunPillar: {scale: 1},
+    snakeStoneBegin: {scale: 1, frames: 40},
+    snakeStoneLoop: {scale: 1, loop: 1.2, frames: 30},
+    snakeStoneDebuff: {scale: 1, loop: 1, frames: 60},
+    ironwallReady: {scale: 1},
+    ironwallBottom: {scale: 1, loop: .8},
+    ironwallUpper: {scale: 1, loop: .8},
+    seonmuMeteor: {scale: 1},
+    seonmuBlast: {scale: 1},
+    yeopoZone: {scale: 1, loop: 2},
+    yeopoFury: {scale: 1},
+    yeopoFloor: {scale: 1},
+    chiyomeKai: {scale: 1},
+    kaiDown: {scale: 1},
+    sandAppear: {scale: 1},
+    sandStand: {scale: 1, loop: 2},
+    sandStorm: {scale: 1, loop: 2},
+    mpBurn: {scale: 1},
+    mpBurnHit: {scale: 1},
+    siegeHit: {scale: 1},
+    thunderBall: {scale: 1, loop: 1},
+    energyFire: {scale: .8, sprite: 'flameHit', loop: .3, frames: 6},
+    deathVirus: {scale: 1}
   }[burst.kind]
   if (effect) {
     const spriteKey = effect.sprite ?? burst.kind
     const sprites = art[spriteKey]
     const count = effect.frames ?? sprites.frameCount
-    const phase = effect.loop ? ((run.time - burst.start) / effect.loop) % 1
+    const loop = burst.loop ?? effect.loop
+    const phase = loop ? ((run.time - burst.start) / loop) % 1
       : burst.kind === 'blackDragonWheel' ? ((run.time - burst.start) / .288) % 1
       : burst.kind === 'bindSeal' ? ((run.time - burst.start) / 1.581) % 1
       : burst.kind === 'iceBarrier' ? Math.min(.999, (run.time - burst.start) / 1.3)
@@ -3943,7 +4263,7 @@ function drawSkillBurst(burst) {
         frame(burst.kind, index, px + Math.cos(angle) * 57, py + Math.sin(angle) * 48, effect.scale)
       }
     }
-    frame(spriteKey, index, px, py - (effect.lift ?? 0), effect.scale, burst.flip)
+    frame(spriteKey, index, px, py - (burst.lift ?? effect.lift ?? 0), effect.scale, burst.flip)
     return
   }
   if (burst.kind === 'spearSpin' || burst.kind === 'thunder') {
