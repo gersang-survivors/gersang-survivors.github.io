@@ -310,7 +310,7 @@ const troopAbilities = {
   ORDER_DEATH_VIRUS: {name: '飛蝶魔滅', detail: '飛蝶爆開，範圍內敵人扣 15% 體力（遊戲設定：首領有上限）', range: 352, cooldown: 8.5},
   ORDER_DEATH_CHAIN: {name: '連幅幅飛蝶', detail: '先按目標體力同等級打一下，之後 6 秒每秒持續傷害', range: 224, cooldown: 10},
   ORDER_SNAKESTONE_BARRIER: {name: '蛇石術', detail: '四座蛇石圍住目標 10 秒，範圍內敵人減速 20%、受傷 +10%', range: 320, cooldown: 12},
-  ORDER_AROUSAL_SEONMU_IRONWALL: {name: '暴流鐵壁', detail: '自己身邊升起火牆 20 秒，每秒落一粒隕石，20% 封住敵人', range: 200, cooldown: 24},
+  ORDER_AROUSAL_SEONMU_IRONWALL: {name: '暴流鐵壁', detail: '身邊升起火牆跟住自己行 20 秒，每秒落一粒隕石，20% 封住敵人', range: 200, cooldown: 24},
   ORDER_YEOPO_MILITARY_ZONE: {name: '武力地帶', detail: '插下圖騰造出武力地帶 15 秒（遊戲設定），區內敵人每秒受傷 +3%，最多 30%', range: 200, cooldown: 18},
   ORDER_YEOPO_FLAME_FURY: {name: '黑焰盛怒', detail: '黑焰爆發 1 秒打 3 下；喺武力地帶入面威力由 12 倍升到 30 倍', range: 160, cooldown: 5.5},
   ORDER_SULTANA_RECALL: {name: '大地捕食', detail: '召出分身踩出大地陷阱，5 秒內每 0.5 秒打一下（遊戲設定：用分身地板公式）', range: 240, cooldown: 11},
@@ -2719,7 +2719,6 @@ function castTroopSkill(unit, target, ability) {
   }
   if (ability.order === 'ORDER_KIMBOMB') {
     // 原作：KIND_SMOKE_KIMBOMB1~3 由施法者腳底開始，一圈一圈向外爆到技能範圍邊
-    // 跟住施法者行：每圈都以施法者當時位置為中心
     const center = {x: unit.x, y: unit.y}
     const reach = 145, step = 24, ringDelay = .075
     const radii = []
@@ -2730,12 +2729,12 @@ function castTroopSkill(unit, target, ability) {
       const twist = Math.random() * Math.PI * 2
       for (let i = 0; i < count; i++) {
         const angle = twist + i * Math.PI * 2 / count
-        run.skillBursts.push({x: center.x + r * Math.cos(angle), y: center.y + r * Math.sin(angle) * .62, attach: unit,
-          ox: r * Math.cos(angle), oy: r * Math.sin(angle) * .62, kind: 'thunderCrush', start: run.time + ring * ringDelay + Math.random() * .03, duration: .9,
+        run.skillBursts.push({x: center.x + r * Math.cos(angle), y: center.y + r * Math.sin(angle) * .62,
+          kind: 'thunderCrush', start: run.time + ring * ringDelay + Math.random() * .03, duration: .9,
           variant: Math.floor(Math.random() * 3)})
       }
     })
-    run.troopEffects.push({pulses: radii.map(() => center), radii: radii.map(r => r + step / 2), next: 0, attach: unit,
+    run.troopEffects.push({pulses: radii.map(() => center), radii: radii.map(r => r + step / 2), next: 0,
       at: run.time, interval: ringDelay, hit: new Set(), damage: power, damageKind, kind: 'thunderCrush',
       label: ability.name})
     return
@@ -3277,15 +3276,18 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
     }
     case 'ORDER_AROUSAL_SEONMU_IRONWALL': {
       // 原作：範圍 5、維持 20 秒、每 1 秒；隕石延遲 0.3 秒；封印（沉默）20% 3 秒 → 遊戲當定身
-      run.skillBursts.push({...self, kind: 'ironwallReady', start: run.time, duration: 1})
-      run.skillBursts.push({...self, kind: 'ironwallBottom', start: run.time + .8, duration: 19.2})
-      run.skillBursts.push({...self, kind: 'ironwallUpper', start: run.time + .8, duration: 19.2})
+      // 火牆同隕石跟住宣武功臣行
+      run.skillBursts.push({...self, attach: unit, kind: 'ironwallReady', start: run.time, duration: 1})
+      run.skillBursts.push({...self, attach: unit, kind: 'ironwallBottom', start: run.time + .8, duration: 19.2})
+      run.skillBursts.push({...self, attach: unit, kind: 'ironwallUpper', start: run.time + .8, duration: 19.2})
       const meteor = battleSkillDamage(unit, 'ORDER_AROUSAL_SEONMU_METEOR')
       pulse({pulses: repeatedPulses(self, 20, 1), at: run.time + 1.1, interval: 1, radius: 72, damage: meteor,
         stunPercent: 20, stunDuration: 3, kind: 'seonmuMeteor', onPulse: () => {
-          const foe = nearestEnemy(self, 170)
+          if (unit.hp <= 0) return false
+          const here = {x: unit.x, y: unit.y}
+          const foe = nearestEnemy(here, 170)
           const angle = Math.random() * Math.PI * 2, r = Math.random() * 120
-          const spot = foe ? {x: foe.x, y: foe.y} : {x: self.x + Math.cos(angle) * r, y: self.y + Math.sin(angle) * r * .7}
+          const spot = foe ? {x: foe.x, y: foe.y} : {x: here.x + Math.cos(angle) * r, y: here.y + Math.sin(angle) * r * .7}
           run.skillBursts.push({...spot, kind: 'seonmuMeteor', start: run.time - .3, duration: .45})
           run.skillBursts.push({...spot, kind: 'seonmuBlast', start: run.time, duration: .9})
           return spot
