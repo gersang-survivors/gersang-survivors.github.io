@@ -266,9 +266,25 @@ function resetTalents(profile, unitId) {
   return true
 }
 
+// 原作 ExpForLevelUp：1 次特性（10 級制）Lv. 1、20、40…200、之後每 10 級 1 點；
+// 2 次特性（覺醒 5 級制）Lv. 250 一次過 5 點、之後每級 1 點、Lv. 260 再多 1 點
+function secondTierTraits(id) {
+  return Object.values(growth.nativeTraits[id] ?? {}).some(trait => trait.maxRank <= 5)
+}
+
+function earnedTraitPoints(id, level) {
+  const table = growth.traitPoints?.[secondTierTraits(id) ? 1 : 0] ?? []
+  return table.slice(0, Math.max(0, level)).reduce((sum, value) => sum + value, 0)
+}
+
+function nativeTraitRule(id) {
+  return secondTierTraits(id) ? '原作 2 次特性：Lv. 250 得 5 點，之後每級 1 點（Lv. 260 多 1 點）'
+    : '原作：Lv. 1 得 1 點，之後每 20 級 1 點，Lv. 200 起每 10 級 1 點'
+}
+
 function nativeTraitPoints(profile, id) {
   const spent = Object.values(profile.nativeRanks[id] ?? {}).reduce((sum, rank) => sum + rank, 0)
-  return Math.max(0, Math.floor(unitLevel(profile, id) / 10) - spent)
+  return Math.max(0, earnedTraitPoints(id, unitLevel(profile, id)) - spent)
 }
 
 function trainNativeTrait(profile, id, key) {

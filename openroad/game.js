@@ -389,21 +389,13 @@ const passiveSkills = {
 }
 const domainSkills = {ORDER_CHIYOME_PASSIVE: '水', ORDER_MANSEONYA_DRAGON_RALLY: '雷', ORDER_SULTANA_PASSIVE: '地',
   ORDER_YEOPO_HWAJU_PASSIVE: '火', ORDER_WIND_BLESS_BUF: '風'}
-// 遊戲設定：原作傭兵資料冇屬性欄，按技能名嘅字分（例如有「冰、雪」就係水）；冇屬性技能嘅傭兵當無屬性
-const elementRules = [['火', /火|炎|焰|煉獄|爆|熔|燒|焚/], ['水', /冰|雪|寒|凍|水|霜|雨/], ['雷', /雷|電|閃/],
-  ['地', /地|石|沙|蛇|刺|岩|震|山|土|荊/], ['風', /風|旋|捲|颶|嵐/]]
 const elementCache = {}
 function unitElement(id) {
   if (id in elementCache) return elementCache[id]
   const skills = growth.units[id]?.skills ?? []
   const domain = skills.find(order => domainSkills[order])
-  // 明王：原作遺物屬性（降三世＝火、金剛夜叉＝水）
-  let element = domain ? domainSkills[domain] : ({T89: '火', V26: '火', T87: '水', V28: '水'})[id] ?? ''
-  if (!element) {
-    const score = {}
-    for (const order of skills) for (const [name, rule] of elementRules) if (rule.test(growth.skillNames[order] ?? '')) score[name] = (score[name] ?? 0) + 1
-    element = Object.entries(score).sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
-  }
+  // 原作屬性（巨商全能百科整理嘅傭兵屬性；只有部分高階傭兵有）
+  const element = window.UI_ICONS?.elements?.[id] ?? (domain ? domainSkills[domain] : '')
   return elementCache[id] = element
 }
 
@@ -481,16 +473,81 @@ function abilitiesFor(id) {
       Number(Boolean(a.heal || a.supply || a.airOnly || /heal|shield|hurt/.test(a.pick))))
 }
 
+// 原作技能／特性圖示（巨商全能百科整理，私人雲端載入）
+const iconSheets = {}
+function iconCanvas(kind, index, size = 40) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  canvas.className = 'skill-icon'
+  canvas.setAttribute('aria-hidden', 'true')
+  const data = window.UI_ICONS
+  if (!data || index == null) return canvas
+  const sheet = iconSheets[kind] ??= (() => {
+    const image = new Image()
+    const loading = artUrl(kind === 'trait' ? data.traitSrc : data.skillSrc)
+      .then(url => { image.src = url; return image.decode() }).then(() => image)
+    return loading
+  })()
+  sheet.then(image => {
+    const surface = canvas.getContext('2d')
+    surface.imageSmoothingEnabled = false
+    const cell = data.cell
+    surface.drawImage(image, index % data.columns * cell, Math.floor(index / data.columns) * cell, cell, cell, 0, 0, size, size)
+  }).catch(() => {})
+  return canvas
+}
+
+function skillIconIndex(order) {
+  return window.UI_ICONS?.skills?.[order]
+}
+
+// 喺對話框下面列出技能（有圖示）
+function showSkillList(id, abilities, recovery) {
+  const list = get('panelExtra')
+  const rows = unitSkillRows(id, abilities, recovery)
+  const element = unitElement(id)
+  if (element) rows.unshift({element, text: '屬性 · ' + element})
+  list.replaceChildren(...rows.map(row => {
+    const item = document.createElement('li')
+    if (row.element) {
+      const badge = document.createElement('b')
+      badge.className = 'element-badge element-' + row.element
+      badge.textContent = row.element
+      item.append(badge)
+    } else item.append(iconCanvas('skill', skillIconIndex(row.order)))
+    const text = document.createElement('span')
+    text.textContent = row.text
+    item.append(text)
+    return item
+  }))
+  list.hidden = !rows.length
+}
+
+function unitSkillRows(id, abilities = abilitiesFor(id), recovery) {
+  const rows = abilities.map(ability => ({order: ability.order, name: ability.name, text: ability.name +
+    (recovery ? ' · 冷卻 ' + (ability.cooldown * recovery).toFixed(1) + ' 秒' : '') + ' · ' + ability.detail}))
+  for (const order of growth.units[id].skills) {
+    if (passiveSkills[order]) rows.push({order, text: passiveSkills[order]})
+  }
+  return rows
+}
+
+function pendingSkillLines(id) {
+  const pending = growth.units[id].skills.filter(order => !passiveSkills[order] && !troopAbilities[order])
+    .map(order => growth.skillNames[order])
+  const named = pending.filter(Boolean)
+  return pending.length ? ['待接入原作技能 · ' + (named.length ? named.join('、') : pending.length + ' 招') +
+    (named.length && named.length < pending.length ? ' 等共 ' + pending.length + ' 招' : '')] : []
+}
+
 function unitSkillDetails(id, abilities = abilitiesFor(id), recovery) {
-  const lines = abilities.map(ability => ability.name +
-    (recovery ? ' · 冷卻 ' + (ability.cooldown * recovery).toFixed(1) + ' 秒' : '') + ' · ' + ability.detail)
+  const lines = unitSkillRows(id, abilities, recovery).map(row => row.text)
   const pending = []
   for (const order of growth.units[id].skills) {
-    if (passiveSkills[order]) lines.push(passiveSkills[order])
-    else if (!troopAbilities[order]) pending.push(growth.skillNames[order])
+    if (!passiveSkills[order] && !troopAbilities[order]) pending.push(growth.skillNames[order])
   }
   const element = unitElement(id)
-  if (element) lines.push('屬性 · ' + element + '（遊戲設定：按技能分）')
+  if (element) lines.push('屬性 · ' + element)
   const named = pending.filter(Boolean)
   if (pending.length) lines.push('待接入原作技能 · ' + (named.length ? named.join('、') : pending.length + ' 招') +
     (named.length && named.length < pending.length ? ' 等共 ' + pending.length + ' 招' : ''))
@@ -653,6 +710,8 @@ function panel(title, text, options = [], tab = null, speaker = null) {
   canvas.closest('main').dataset.mode = tab ? 'camp' : mode
   get('panelTitle').textContent = title
   get('panelText').textContent = text
+  get('panelExtra').replaceChildren()
+  get('panelExtra').hidden = true
   const portrait = get('speakerPortrait')
   portrait.hidden = !art.beginnerNpcPortraits?.frames[speaker]
   if (!portrait.hidden) {
@@ -660,7 +719,7 @@ function panel(title, text, options = [], tab = null, speaker = null) {
     surface.clearRect(0, 0, 80, 80)
     frame('beginnerNpcPortraits', speaker, 40, 80, 1, false, surface)
   }
-  get('actions').replaceChildren(...options.map(({label, detail, unit, item, field, cardGroup, click, disabled}) => {
+  get('actions').replaceChildren(...options.map(({label, detail, unit, item, glyph, field, cardGroup, click, disabled}) => {
     const button = document.createElement('button')
     button.type = 'button'
     const text = document.createElement('span')
@@ -683,6 +742,7 @@ function panel(title, text, options = [], tab = null, speaker = null) {
       button.append(expeditionCover(field))
     }
     if (item) button.append(itemIcon(item))
+    if (glyph) button.append(iconCanvas(...glyph))
     button.append(text)
     button.disabled = disabled ?? false
     button.addEventListener('click', () => { sound('click'); click() })
@@ -1612,9 +1672,10 @@ function unitDetail(id) {
   const attributes = troopAttributes(growth.units[id], unitLevel(profile, id), 1, gearBonuses(profile, id))
   const description = [Object.entries(attributes).map(([name, value]) => attributeNames[name] + ' ' + value).join(' · '),
     '自動加點 · ' + attributeNames[formPrimaryAttributes.get(growth.units[id])],
-    ...unitSkillDetails(id), ...(route?.items.length ? [materialText(route.items).join(' · ')] : [])]
+    ...pendingSkillLines(id), ...(route?.items.length ? [materialText(route.items).join(' · ')] : [])]
   panel(growth.units[id].name, '局外 Lv. ' + unitLevel(profile, id) + ' · 累積經驗 ' +
     profile.roster[id].toLocaleString('zh-HK') + (description.length ? '\n' + description.join('\n') : ''), choices, 'squadTab')
+  showSkillList(id)
 }
 
 function troopTalentDesk(id) {
@@ -1686,13 +1747,13 @@ function nativeTraitDesk(id) {
       const value = next[stat++]
       return value === undefined ? '' : value + (percent ? '%' : '')
     })
-    return {label: trait.name + ' Lv. ' + rank + '/' + trait.maxRank,
+    return {label: trait.name + ' Lv. ' + rank + '/' + trait.maxRank, glyph: ['trait', window.UI_ICONS?.traits?.[id]?.[key]],
       detail: (live ? rank >= trait.maxRank ? '滿級 · ' : '下一級 · ' : '待接入戰鬥 · ') + detail,
       disabled: !live || !points || rank >= trait.maxRank, click: () => {
         if (trainNativeTrait(profile, id, key)) { save(); nativeTraitDesk(id) }
       }}
   })
-  panel(growth.units[id].name + ' · 原作特性', '可用 ' + points + ' 點 · 試玩版局外每逢 10 級得 1 點',
+  panel(growth.units[id].name + ' · 原作特性', '可用 ' + points + ' 點 · ' + nativeTraitRule(id),
     [...options, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
 }
 
@@ -1763,7 +1824,8 @@ function unitGuide(id, back = barracks) {
   if (recruit) choices.push({label: '前往' + troopNations[recruit.nation] + '招募', click: () => recruitHall('soldier', recruit.nation)})
   choices.push({label: '返回', click: back})
   mode = 'roster'
-  panel(growth.units[id].name + ' · 技能同取得方法', unitSkillDetails(id).join('\n'), choices, 'squadTab')
+  panel(growth.units[id].name + ' · 技能同取得方法', pendingSkillLines(id).join('\n'), choices, 'squadTab')
+  showSkillList(id)
 }
 
 function supplyOption(target, back) {
@@ -1973,7 +2035,7 @@ function openTroop(unit) {
   const form = growth.units[unit.battleId]
   const details = ['局內 Lv. ' + unit.battleLevel + ' · 局外 Lv. ' + unit.rosterLevel + ' · 攻擊 ' + unit.damage]
   details.push('普攻射程 ' + unit.reach + ' · 攻速 ' + Math.round(unit.attackRate * 100) + '%')
-  details.push(...unitSkillDetails(unit.battleId, unit.abilities, unit.skillRecovery))
+  details.push(...pendingSkillLines(unit.battleId))
   if (form.visualPreview) details.push('試玩版轉職造型')
   const choices = []
   if (route) {
@@ -1988,6 +2050,7 @@ function openTroop(unit) {
   }
   choices.push({label: '返回戰鬥', click: resume})
   panel(form.name, details.join('\n') + '\n\n本局轉職只維持到戰鬥結束。', choices)
+  showSkillList(unit.battleId, unit.abilities, unit.skillRecovery)
 }
 
 const faceSheet = (() => {
