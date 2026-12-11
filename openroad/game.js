@@ -1748,7 +1748,11 @@ function nativeTraitDesk(id) {
       const value = next[stat++]
       return value === undefined ? '' : value + (percent ? '%' : '')
     })
-    if (resistanceTraits.includes(key)) detail = '命中後降低敵人魔抗 ' + next[0] + ' 點，維持 10 秒，以最高嘅生效降幅計。'
+    if (resistanceTraits.includes(key)) {
+      detail = '命中後降低' + (key === 'AT_MULAN_MAGIC_RESIST_DOWN' ? '飛行' : '地面') +
+        '敵人魔抗 ' + next[0] + ' 點，維持 10 秒，可同詛魂咒語疊加。'
+      if (key !== 'AT_MULAN_MAGIC_RESIST_DOWN') detail += '飛擊震天雷同八卦陣以最後命中嘅效果為準。'
+    }
     if (key === 'AT_BOKUTEN_CRITICAL_UP') detail = '神道流命中地面敵人後，全隊對佢嘅暴擊機率增加 ' + next[0] + '%，維持 10 秒。'
     if (key === 'AT_CS_INT') detail = '智慧光環嘅全隊技能冷卻速度額外增加 ' + next[0] / 5 + '%（以原作回魔量換算）。'
     return {label: trait.name + ' Lv. ' + rank + '/' + trait.maxRank, glyph: ['trait', window.UI_ICONS?.traits?.[id]?.[key]],
@@ -2807,7 +2811,7 @@ function monsterDamageMultiplier(target, kind) {
   const effects = target.resistanceShreds?.[kind]
   if (effects) {
     for (const effect of Object.values(effects)) {
-      if (effect.until > run.time) reduction = Math.max(reduction, effect.points)
+      if (effect.until > run.time) reduction += effect.points
     }
   }
   const resistance = base - reduction
@@ -2816,11 +2820,11 @@ function monsterDamageMultiplier(target, kind) {
   return (215 - Math.min(260, resistance) * .8) / 215
 }
 
-function applyResistanceShred(target, kind, order, points, seconds) {
+function applyResistanceShred(target, kind, group, points, seconds) {
   if (!points) return
   const shreds = target.resistanceShreds ??= {}
   const effects = shreds[kind] ??= {}
-  effects[order] = {points, until: run.time + seconds}
+  effects[group] = {points, until: run.time + seconds}
 }
 
 let linkSpreading = false
@@ -3338,6 +3342,7 @@ function castTroopSkill(unit, target, ability) {
       freezePercent: spec.freezePercent, freezeDuration: legendaryField === 'snowFlower' ? 3 : undefined,
       stunPercent: legendaryField === 'moosunBlast' ? 20 : spec.stunPercent,
       magicShred: legendaryField === 'moosunBlast' ? unit.nativeTraits?.AT_BOMBSHELL_MAGIC_RESIST_DOWN : 0,
+      shredGroup: 'legendaryGround',
       tripleChance: legendaryField === 'drawingSword' ? unit.nativeTraits?.AT_AMBUSH_CRITICAL : 0})
     return
   }
@@ -3739,7 +3744,7 @@ function castBatchThree(unit, ability, target, center, power, damageKind) {
       run.skillBursts.push({...center, kind: 'baguaCircle', start: run.time, duration: 1.6})
       run.skillBursts.push({...center, kind: 'baguaUpper', start: run.time + .1, duration: 1.5})
       pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 160, kind: 'bagua',
-        magicShred: unit.nativeTraits?.AT_MAJO_MAGIC_RESIST_DOWN})
+        magicShred: unit.nativeTraits?.AT_MAJO_MAGIC_RESIST_DOWN, shredGroup: 'legendaryGround'})
       return true
     }
     case 'ORDER_BOKUTEN_SWORD': {
@@ -4863,8 +4868,9 @@ function tickTroopEffects() {
       const core = effect.coreRadius && distance(enemy, center) <= effect.coreRadius ? 2 : 1
       const airborneFactor = enemy.airHeight ? 1 + (effect.airborneBonus ?? 0) / 100 : 1
       damage(enemy, amount * core * airborneFactor, triple ? 3 : false, effect.label, 'hit', effect.damageKind)
-      // Preserve each source's expiry so a weaker effect can remain after the strongest one expires.
-      if (enemy.hp > 0 && effect.magicShred) applyResistanceShred(enemy, 'magic', effect.kind, effect.magicShred, 10)
+      if (enemy.hp > 0 && effect.magicShred) {
+        applyResistanceShred(enemy, 'magic', effect.shredGroup ?? effect.kind, effect.magicShred, 10)
+      }
       if (enemy.hp > 0 && effect.criticalMark) {
         enemy.criticalMark = {chance: effect.criticalMark, until: run.time + 10}
       }
