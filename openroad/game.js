@@ -40,7 +40,7 @@ function prepareSkillArt() {
   try { recent = JSON.parse(localStorage.getItem(skillArtUsageKey)) ?? [] } catch {}
   const wanted = new Set(recent.flat())
   for (const key of skillArtKeys) {
-    if (!wanted.has(key) && art[key].bitmaps && !art[key].pending) art[key].bitmaps = null
+    if (!wanted.has(key) && art[key].bitmaps && !art[key].pending && !art[key].resident) art[key].bitmaps = null
   }
   for (const key of wanted) requestSkillArt(key)
   skillArtUsed = new Set()
@@ -2974,7 +2974,27 @@ function loadHeroPortraits() {
   }
 }
 
+function drawLocalKingPortrait(canvas, unit, queue = false) {
+  const atlas = art.localKingPortraits
+  const crop = atlas?.frames[unit]
+  if (!crop) return false
+  const [page, sx, sy, w, h] = crop
+  const paint = () => {
+    const image = atlas.bitmaps?.[page]
+    if (!image) return false
+    const surface = canvas.getContext('2d')
+    surface.clearRect(0, 0, canvas.width, canvas.height)
+    surface.imageSmoothingEnabled = false
+    surface.drawImage(image, sx, sy, w, h, 0, 0, canvas.width, canvas.height)
+    return true
+  }
+  if (paint()) return true
+  if (queue) requestSkillArt('localKingPortraits')?.then(() => { if (canvas.isConnected) paint() })
+  return false
+}
+
 function drawUnitFace(canvas, unit) {
+  if (drawLocalKingPortrait(canvas, unit)) return true
   const spot = faceSheet?.units[unit]
   if (!spot || !faceSheet.image.complete || !faceSheet.image.naturalWidth) return false
   const surface = canvas.getContext('2d')
@@ -2986,6 +3006,7 @@ function drawUnitFace(canvas, unit) {
 }
 
 function drawUnitPortrait(portrait, unit, fill = 78) {
+  if (drawLocalKingPortrait(portrait, unit, true)) return true
   const spec = growth.units[unit]
   const atlas = art[spec.sprite]
   const icon = portrait.getContext('2d')
@@ -6175,7 +6196,7 @@ function applyJigukBurn(enemy, power, shred) {
   const seconds = 7
   let burn = enemy.jigukBurn
   if (!burn || burn.next || burn.until <= run.time) {
-    burn = {kind:'jigukBurn',attach:enemy,pulses:[null],next:0,at:run.time+1,until:run.time+seconds,damage:power,shred}
+    burn = {kind:'jigukBurn',attach:enemy,pulses:[null],next:0,at:run.time+1,until:run.time+seconds,damage:power,shred,visualStart:run.time}
     enemy.jigukBurn = burn
     run.troopEffects.push(burn)
   } else {
@@ -7535,6 +7556,19 @@ function drawActor(unit) {
   else if (celestialForms[unit.battleId]) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
   else if (!unit.sultanaClone || !drawSultanaOriginalClone(unit, x, y, group, flip)) {
     drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
+  }
+  if (unit.enemy && unit.hp > 0 && unit.jigukBurn?.until > run?.time && !profile.reducedVfx) {
+    const atlas = art.jigukOriginalBurn
+    if (atlas?.bitmaps) {
+      const step = Math.floor(Math.max(0, run.time - unit.jigukBurn.visualStart) / .719 * 10) % 10
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      frame('jigukOriginalBurn', step, x, y - (unit.boss ? 30 : 16), .9)
+      ctx.restore()
+    } else if (atlas) {
+      skillArtUsed.add('jigukOriginalBurn')
+      requestSkillArt('jigukOriginalBurn')
+    }
   }
   if (unit.boss || unit.sentry || unit.elite) {
     const top = y - (unit.boss ? 96 : 80)
