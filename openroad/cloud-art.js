@@ -9,6 +9,7 @@
   let session = null
   try { session = JSON.parse(localStorage.getItem(SESSION) || 'null') } catch {}
   const urls = new Map()
+  const portraitKey = 'hero-portrait-c0.webp', portraitAddon = 'hero-portrait-c0-private-v1.webp'
   let packIndex = {}
 
   const keep = value => {
@@ -68,7 +69,8 @@
     if (!enabled) return Promise.resolve(path)
     const key = normalise(path)
     if (!urls.has(key)) {
-      urls.set(key, (packIndex[key] ? Promise.resolve(packIndex[key]) : objectName(key)).then(fetchObject).then(blob => URL.createObjectURL(blob)))
+      const read = () => (packIndex[key] ? Promise.resolve(packIndex[key]) : objectName(key)).then(fetchObject)
+      urls.set(key, (key === portraitKey ? readPortraitAddon().catch(read) : read()).then(blob => URL.createObjectURL(blob)))
       urls.get(key).catch(() => urls.delete(key))
     }
     return urls.get(key)
@@ -90,6 +92,15 @@
 
   function explicitPortraitUpload() {
     return new URLSearchParams(location.search).get('upload') === 'portrait'
+  }
+
+  async function readPortraitAddon() {
+    const response=await fetch(SUPABASE+'/storage/v1/object/authenticated/'+BUCKET+'/'+PREFIX+portraitAddon+'?read='+Date.now(),
+      {cache:'no-store', headers:{apikey:KEY, Authorization:'Bearer '+await token()}})
+    if (!response.ok) throw new Error('未讀到大頭像（'+response.status+'）。')
+    const blob=await response.blob()
+    if (!blob.size) throw new Error('大頭像檔案係空嘅。')
+    return blob
   }
 
   async function readArtRecord(name, allowMissing = false) {
@@ -172,8 +183,8 @@
         if (portrait) {
           try {
             const manifest = await readArtRecord('manifest.json',true)
-            const saved = manifest ? await readArtRecord('index.json') : null
-            note_.textContent = saved?.['hero-portrait-c0.webp'] ?
+            const found = await readPortraitAddon().catch(()=>null)
+            note_.textContent = found ?
               '雲端已經有大頭像素材。' : manifest ? '雲端原圖包版本 ' + manifest.version + '，暫未有大頭像。' : '雲端未有原圖包。'
           } catch(error) { note_.textContent=error.message }
         } else if (await cloudReady().catch(() => false)) resolve(); else note_.textContent = '雲端仲未有最新原圖包。'
@@ -228,34 +239,19 @@
     const manifest=await readArtRecord('manifest.json',true)
     if (!manifest) throw new Error('雲端未有底包。要先確認可安裝完整原圖包。')
     if (manifest.version!==index.version) throw new Error('雲端原圖包版本唔同，冇覆寫。')
-    const remote=await readArtRecord('index.json')
-    if (!remote || Array.isArray(remote) || typeof remote !== 'object' || Object.keys(remote).length < 1) throw new Error('雲端索引唔完整，冇覆寫。')
-    const write = async (name, data, type) => {
-      const response=await fetch(SUPABASE+'/storage/v1/object/'+BUCKET+'/'+PREFIX+name,{method:'POST',
-        headers:{apikey:KEY, Authorization:'Bearer '+await token(),'x-upsert':'true','Content-Type':type},body:data})
-      if (!response.ok) throw new Error('未能更新私人素材（'+response.status+'）。')
-    }
-    progress(0,3)
     const portrait=file.slice(base+part.o,base+part.o+part.n)
-    await write(part.name,portrait,'image/webp')
-    const fresh=await readArtRecord('index.json')
-    const newest=await readArtRecord('manifest.json')
-    if (newest?.version!==index.version || !fresh || typeof fresh!=='object' || Array.isArray(fresh) || !Object.keys(fresh).length) {
-      throw new Error('雲端索引喺上傳期間有變更，冇覆寫。')
-    }
-    const merged = {...fresh,[key]:part.name}
-    progress(1,3)
-    await write('index.json',JSON.stringify(merged),'application/json')
-    await write('manifest.json',JSON.stringify({...newest,count:Object.keys(merged).length,uploaded:new Date().toISOString()}),'application/json')
+    progress(0,3)
+    const response=await fetch(SUPABASE+'/storage/v1/object/'+BUCKET+'/'+PREFIX+portraitAddon,{method:'POST',
+      headers:{apikey:KEY, Authorization:'Bearer '+await token(),'x-upsert':'true','Content-Type':'image/webp','cache-control':'no-cache'},
+      body:portrait})
+    if (!response.ok) throw new Error('未能更新私人素材（'+response.status+'）。')
     progress(2,3)
-    const verified=await readArtRecord('index.json')
-    const visible = await fetch(SUPABASE+'/storage/v1/object/authenticated/'+BUCKET+'/'+PREFIX+part.name,
-      {cache:'no-store', headers:{apikey:KEY, Authorization:'Bearer '+await token()}})
-    const sameBytes = visible.ok && await Promise.all([portrait.arrayBuffer(), visible.arrayBuffer()]).then(([original,saved]) =>
-      {const bytes=new Uint8Array(saved);return original.byteLength===saved.byteLength && new Uint8Array(original).every((byte,i)=>byte===bytes[i])})
-    if (verified?.[key]!==part.name || !sameBytes) {
-      throw new Error('已嘗試上傳，但未核對到大頭像。')
-    }
+    const actual=await readPortraitAddon()
+    const sameBytes=await Promise.all([portrait.arrayBuffer(),actual.arrayBuffer()]).then(([original,saved])=>{
+      const bytes=new Uint8Array(saved)
+      return original.byteLength===saved.byteLength && new Uint8Array(original).every((byte,i)=>byte===bytes[i])
+    })
+    if (!sameBytes) throw new Error('大頭像未核對成功，雲端讀返嘅內容唔相同。')
     progress(3,3)
   }
 
