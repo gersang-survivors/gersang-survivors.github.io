@@ -2797,8 +2797,10 @@ function chooseMonsterDrop(rates) {
   return null
 }
 
-function monsterDamageMultiplier(code, kind) {
-  const resistance = growth.monsterResists[code]?.[kind] ?? 0
+function monsterDamageMultiplier(target, kind) {
+  const base = growth.monsterResists[target.monsterCode]?.[kind] ?? 0
+  const reduction = kind === 'magic' && target.magicDownUntil > run.time ? target.magicDown : 0
+  const resistance = base - reduction
   // Normalize the original resistance curve against a zero-resistance target.
   // Battle damage already uses a smaller scale than the original attack power.
   return (215 - Math.min(260, resistance) * .8) / 215
@@ -2822,11 +2824,9 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   const auraResist = Math.max(0, ...guards.map(ally => ally.nativeTraits?.[trait] ?? 0))
   const gearResist = damageKind === 'magic' ? target.equipmentMagicResist : target.equipmentPhysicalResist
   const multiplier = (typeof critical === 'number' ? critical : critical ? 1.6 : 1) *
-    // 第五批減抗：易傷（全部傷害）同魔抗下降（只計魔法）
-    (target.vulnerableUntil > run.time ? 1 + target.vulnerable : 1) *
-    (damageKind === 'magic' && target.magicDownUntil > run.time ? 1 + target.magicDown : 1)
+    (target.vulnerableUntil > run.time ? 1 + target.vulnerable : 1)
   const dealt = Math.max(1, Math.round(amount * multiplier * weakness *
-    (target.enemy ? monsterDamageMultiplier(target.monsterCode, damageKind) : run.guard * (target.gearGuard ?? 1) * (target.talentGuard ?? 1) * (1 - (gearResist ?? 0)) *
+    (target.enemy ? monsterDamageMultiplier(target, damageKind) : run.guard * (target.gearGuard ?? 1) * (target.talentGuard ?? 1) * (1 - (gearResist ?? 0)) *
       (guards.length ? .82 - auraResist / 100 : 1))))
   if (!target.enemy && target.shield && run.time < target.shield.until && target.shield.amount > 0) {
     // 護盾先食傷害
@@ -4008,10 +4008,10 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_CHIYOME_KAI_MAGICRES_DOWN': {
-      // 原作：以自己為中心範圍 23（成個畫面）；遊戲設定：魔抗下降 30%、10 秒
+      // 原作：以自己為中心範圍 23（成個畫面）；遊戲設定：魔抗下降 30 點、10 秒
       run.skillBursts.push({...self, attach: unit, kind: 'chiyomeKai', start: run.time, duration: 1.2})
       pulse({pulses: [self], at: run.time + .4, radius: 420, airborne: 'both', noDamage: true, kind: 'chiyomeKai', onHit: enemy => {
-        enemy.magicDown = .3
+        enemy.magicDown = 30
         enemy.magicDownUntil = run.time + 10
         mark('kaiDown', 1.4)(enemy)
       }})
