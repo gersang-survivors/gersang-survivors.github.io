@@ -295,7 +295,7 @@ const troopAbilities = {
   ORDER_HIGH_TAEGEUK: {name: '太極陣', detail: '生成太極陣 2 秒，每 0.6 秒攻擊，有機會冰凍普通怪；施放快', range: 288, cooldown: 4.6},
   ORDER_GRIDING_WIND: {name: '風碎', detail: '大量風劍喺固定範圍旋轉 2 秒，每 0.5 秒打擊，可重疊', range: 288, cooldown: 5.2},
   ORDER_HONG_CYCLONE: {name: '召喚龍捲風', detail: '召出龍捲風持續 4 秒，攻擊地面同空中嘅怪並減速 30%', range: 384, cooldown: 9},
-  ORDER_MANSEONYA_DRAGON_RAGE: {name: '龍之憤怒', detail: '神龍追住體力最高嘅敵人持續打擊 3 秒，有 20% 機會擊暈普通怪', range: 320, cooldown: 9.5},
+  ORDER_MANSEONYA_DRAGON_RAGE: {name: '龍之憤怒', detail: '神龍追住體力最高嘅飛行敵人持續打擊 3 秒，目標倒下會轉追另一隻飛行怪', range: 320, cooldown: 9.5, airOnly: true, highestHp: true},
   ORDER_SPECIAL_TORNADO2: {name: '陣風', detail: '帶閃電嘅小風暴，中心威力最強', range: 256, cooldown: 4.2},
   ORDER_SPECIAL_AROUSAL_KURA_SPECIAL_TORNADO2: {name: '陣風', detail: '大陣風飛向敵人，1 秒後散出最多 6 個小陣風持續打擊，可連續施放', range: 288, cooldown: 5.6},
   ORDER_AROUSAL_BLUEDRAGON_CUT: {name: '黑龍出仕', detail: '黑龍由空中撲落噴出氣息，1.5 秒內打 3 次，有機會擊暈普通怪；唔打空中', range: 224, cooldown: 5.8},
@@ -1742,6 +1742,7 @@ function nativeTraitDesk(id) {
   const options = Object.entries(growth.nativeTraits[id]).map(([key, trait]) => {
     const rank = profile.nativeRanks[id]?.[key] ?? 0
     const live = activeNativeTraits.has(key)
+    const prerequisiteMet = nativeTraitPrerequisiteMet(profile, id, key)
     const next = Object.values(trait.effects).map(values => values[Math.min(rank, values.length - 1)])
     let stat = 0
     let detail = trait.detail.replace(/%[gd](%%|%)?/g, (_, percent) => {
@@ -1755,9 +1756,17 @@ function nativeTraitDesk(id) {
     }
     if (key === 'AT_BOKUTEN_CRITICAL_UP') detail = '神道流命中地面敵人後，全隊對佢嘅暴擊機率增加 ' + next[0] + '%，維持 10 秒。'
     if (key === 'AT_CS_INT') detail = '智慧光環嘅全隊技能冷卻速度額外增加 ' + next[0] / 5 + '%（以原作回魔量換算）。'
+    if (key === 'AT_GS_YACHA_ANGER_RANGE_UP') {
+      detail = '普攻射程增加 ' + next[0] + ' 格。每受擊 ' + next[1] + ' 次，傷害增加 ' + next[2] +
+        '%，最多增加 ' + next[3] + '%。攻速增加 ' + next[4] + '%。'
+      if (!prerequisiteMet) detail = '需要庇護 Lv. 1。' + detail
+    }
+    if (key === 'AT_GS_HANGSAM_HWAMUSIN_VIT') detail = '火武神體力增加 ' + next[0] + '%，減傷 ' + next[1] + '%。'
+    if (key === 'AT_GS_HANGSAM_DESTROY') detail = '向一名隊友轉移自身力量嘅 ' + (10 + next[0]) + '%，同屬性四天王優先。'
+    if (key === 'AT_GS_YACHA_MYSTERY') detail = '向一名隊友轉移自身智力嘅 ' + (10 + next[0]) + '%，同屬性四天王優先。'
     return {label: trait.name + ' Lv. ' + rank + '/' + trait.maxRank, glyph: ['trait', window.UI_ICONS?.traits?.[id]?.[key]],
       detail: (live ? rank >= trait.maxRank ? '滿級 · ' : '下一級 · ' : '待接入戰鬥 · ') + detail,
-      disabled: !live || !points || rank >= trait.maxRank, click: () => {
+      disabled: !live || !prerequisiteMet || !points || rank >= trait.maxRank, click: () => {
         if (trainNativeTrait(profile, id, key)) { save(); nativeTraitDesk(id) }
       }}
   })
@@ -1922,7 +1931,7 @@ function updateTroopStats(unit, upgrades = run.upgrades) {
   loadMercenaryArt(form.sprite)
   unit.attackType = form.attack
   unit.damageKind = form.damageKind
-  unit.reach = form.reach + bowRank * 22 + meleeRank * 13
+  unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + (unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) * 32
   unit.scale = form.scale
   unit.damage = Math.round(form.damage + (unit.rosterLevel - 1) * .4 + (unit.battleLevel - 1) * 1.4 +
     strength * .4 + intelligence * .2 +
@@ -2042,7 +2051,10 @@ function openTroop(unit) {
   const route = trialPromotion(unit)
   const form = growth.units[unit.battleId]
   const details = ['局內 Lv. ' + unit.battleLevel + ' · 局外 Lv. ' + unit.rosterLevel + ' · 攻擊 ' + unit.damage]
-  details.push('普攻射程 ' + unit.reach + ' · 攻速 ' + Math.round(unit.attackRate * 100) + '%')
+  details.push('普攻射程 ' + unit.reach + ' · 攻速 ' + Math.round(rateOf(unit) * 100) + '%')
+  if (unit.nativeTraits?.AT_GS_YACHA_ANGER_HIT_MAXSTACK) {
+    details.push('盛怒 · 傷害 +' + Math.round((nativeDamageMultiplier(unit) - 1) * 100) + '%')
+  }
   details.push(...pendingSkillLines(unit.battleId))
   if (form.visualPreview) details.push('試玩版轉職造型')
   const choices = []
@@ -2820,11 +2832,13 @@ function monsterDamageMultiplier(target, kind) {
   return (215 - Math.min(260, resistance) * .8) / 215
 }
 
-function applyResistanceShred(target, kind, group, points, seconds) {
+function applyResistanceShred(target, kind, group, points, seconds, source = group) {
   if (!points) return
   const shreds = target.resistanceShreds ??= {}
   const effects = shreds[kind] ??= {}
-  effects[group] = {points, until: run.time + seconds}
+  const current = effects[group]
+  if (group === 'legendarySupport' && current?.until > run.time && current.source !== source) return
+  effects[group] = {points, until: run.time + seconds, source}
 }
 
 let linkSpreading = false
@@ -2833,6 +2847,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   if (target.invulnerableUntil > run.time) return
   if (target.mystery && Math.random() < .15) return
   if (target.damageTaken && run.time < target.damageTaken.until) amount *= target.damageTaken.rate
+  amount *= 1 - (target.summonGuard ?? 0)
   amount *= 1 - (target.nativeTraits?.AT_GS_YACHA_PROTECT_DAMAGED_DOWN_UP ?? 0) / 100
   if (!critical && target.enemy && target.criticalMark?.until > run.time) {
     critical = Math.random() * 100 < target.criticalMark.chance
@@ -2850,9 +2865,15 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   const gearResist = damageKind === 'magic' ? target.equipmentMagicResist : target.equipmentPhysicalResist
   const multiplier = (typeof critical === 'number' ? critical : critical ? 1.6 : 1) *
     (target.vulnerableUntil > run.time ? 1 + target.vulnerable : 1)
-  const dealt = Math.max(1, Math.round(amount * multiplier * weakness *
+  const damageCap = target.nativeTraits?.AT_YEOPO_MAX_DMG
+  const dealt = Math.max(1, Math.round(Math.min(damageCap ? target.maxHp * damageCap / 100 : Infinity, amount * multiplier * weakness *
     (target.enemy ? monsterDamageMultiplier(target, damageKind) : run.guard * (target.gearGuard ?? 1) * (target.talentGuard ?? 1) * (1 - (gearResist ?? 0)) *
-      (guards.length ? .82 - auraResist / 100 : 1))))
+      (guards.length ? .82 - auraResist / 100 : 1)))))
+  if (target.nativeTraits?.AT_GS_YACHA_ANGER_HIT_MAXSTACK) {
+    const traits = target.nativeTraits
+    target.angerHits = Math.min((target.angerHits ?? 0) + 1,
+      Math.ceil(traits.AT_GS_YACHA_ANGER_ABILITY_MAXSTACK / traits.AT_GS_YACHA_ANGER_DAMAGE_UP) * traits.AT_GS_YACHA_ANGER_HIT_MAXSTACK)
+  }
   if (!target.enemy && target.shield && run.time < target.shield.until && target.shield.amount > 0) {
     // 護盾先食傷害
     const soaked = Math.min(target.shield.amount, dealt)
@@ -3013,9 +3034,11 @@ function troopSkillTarget(unit, ability) {
     return friends.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] ?? null
   }
   if (ability.order !== 'ORDER_MAGIC4C') {
-    return closest(unit, run.enemies, ability.range, enemy =>
+    const eligible = enemy =>
       (ability.anyTarget || Boolean(enemy.airHeight) === Boolean(ability.airOnly)) &&
-      (ability.order !== 'ORDER_IMAGINATION' || (enemy.mana ?? growth.monsterMana[enemy.monsterCode] ?? 0) > 0))
+      (ability.order !== 'ORDER_IMAGINATION' || (enemy.mana ?? growth.monsterMana[enemy.monsterCode] ?? 0) > 0)
+    if (ability.highestHp) return strongestEnemy(unit, ability.range, eligible)
+    return closest(unit, run.enemies, ability.range, eligible)
   }
   let target = null, farthest = 0
   for (const enemy of run.enemies) {
@@ -3026,26 +3049,43 @@ function troopSkillTarget(unit, ability) {
   return target
 }
 
+function strongestEnemy(origin, range, eligible) {
+  let strongest = null
+  for (const enemy of run.enemies) {
+    if (enemy.hp > (strongest?.hp ?? 0) && eligible(enemy) && distance(origin, enemy) <= range) strongest = enemy
+  }
+  return strongest
+}
+
 function borrowedAttribute(unit, stat) {
   const transfer = unit.borrowedAttributes?.[stat]
-  return transfer?.until > run?.time ? transfer.points : 0
+  return (unit.passiveAttributes?.[stat] ?? 0) + (transfer?.until > run?.time ? transfer.points : 0)
 }
 
 function transferNativeAttribute(unit, target, stat, rankEffect) {
   const points = Math.floor((unit.skillInputs?.[stat] ?? 0) * (unit.nativeTraits?.[rankEffect] ?? 0) / 100)
   if (!points) return
   const transfers = target.borrowedAttributes ??= {}
-  if (points >= borrowedAttribute(target, stat)) transfers[stat] = {points, until: run.time + 12}
+  const previous = transfers[stat]
+  if (!(previous?.until > run.time) || points >= previous.points) transfers[stat] = {points, until: run.time + 12}
 }
 
 function battleAttributes(unit) {
   const base = unit.skillInputs ?? {}
-  if (!unit.borrowedAttributes) return base
+  if (!unit.borrowedAttributes && !unit.passiveAttributes) return base
   const strength = borrowedAttribute(unit, 'Strength')
   return {...base, Strength: (base.Strength ?? 0) + strength,
     Dexterity: (base.Dexterity ?? 0) + borrowedAttribute(unit, 'Dexterity'),
     Intelligence: (base.Intelligence ?? 0) + borrowedAttribute(unit, 'Intelligence'),
     AttackPower: (base.AttackPower ?? 0) + strength * .4}
+}
+
+function nativeDamageMultiplier(unit) {
+  const traits = unit.nativeTraits
+  const anger = traits?.AT_GS_YACHA_ANGER_HIT_MAXSTACK ?
+    Math.min(traits.AT_GS_YACHA_ANGER_ABILITY_MAXSTACK,
+      Math.floor((unit.angerHits ?? 0) / traits.AT_GS_YACHA_ANGER_HIT_MAXSTACK) * traits.AT_GS_YACHA_ANGER_DAMAGE_UP) : 0
+  return 1 + (anger + (traits?.AT_YEOPO_DAMAGE ?? 0)) / 100
 }
 
 function attackPower(unit, normal = false) {
@@ -3056,7 +3096,8 @@ function attackPower(unit, normal = false) {
   const stealth = normal && unit.stealthUntil > run?.time ? 1.3 : 1
   const trained = normal ? 1 + (unit.nativeTraits?.AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP ?? 0) / 100 : 1
   const base = unit.damage + borrowedAttribute(unit, 'Strength') * .4 + borrowedAttribute(unit, 'Intelligence') * .2
-  return (base * (orders.length ? 1.18 : 1) + bonus / 5) * crit * auraMultiplier(unit) * boostOf(unit) * stealth * trained
+  return (base * (orders.length ? 1.18 : 1) + bonus / 5) * crit * auraMultiplier(unit) * boostOf(unit) * stealth * trained *
+    nativeDamageMultiplier(unit)
 }
 
 // 智慧（原作全員回法力）：遊戲改為全隊技能冷卻加快
@@ -3086,7 +3127,8 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
     ORDER_BOKUTEN_SWORD: 'AT_BOKUTEN_POWER_UP', ORDER_GHOSTLANGE: 'AT_IMPACT'}[order]
   const aura = unit.skillInputs ? auraMultiplier(unit) * boostOf(unit) *
     (unit.focus && run && run.time < unit.focus.until ? unit.focus.power : 1) : 1
-  return Math.trunc(amount * accuracy * aura * (unit.skillPower ?? 1) * (1 + (unit.nativeTraits?.[trait] ?? 0) / 100))
+  const nativeDamage = expression && unit.skillInputs ? nativeDamageMultiplier(unit) : 1
+  return Math.trunc(amount * accuracy * aura * nativeDamage * (unit.skillPower ?? 1) * (1 + (unit.nativeTraits?.[trait] ?? 0) / 100))
 }
 
 // Equivalent hits on one target, including overlaps where projectiles spread out.
@@ -3788,13 +3830,14 @@ function castBatchThree(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_MANSEONYA_DRAGON_RAGE': {
-      // 原作：追住體力最高嘅敵人；範圍 5、擊暈 20%；第二段起用原作副公式
-      const prey = run.enemies.filter(enemy => enemy.hp > 0 && distance(unit, enemy) <= ability.range + 160)
-        .sort((a, b) => b.hp - a.hp)[0] ?? target
-      const burst = {x: prey.x, y: prey.y, attach: prey, kind: 'dragonRage', start: run.time, duration: 3}
+      // 正式版追住體力最高嘅飛行怪；第二段起用原作副公式。
+      const prey = strongestEnemy(unit, ability.range, enemy => Boolean(enemy.airHeight))
+      if (!prey) return true
+      const burst = {x: prey.x, y: prey.y, attach: prey, lift: prey.airHeight, kind: 'dragonRage', start: run.time, duration: 3}
       run.skillBursts.push(burst)
       pulse({pulses: Array(6).fill(prey), attach: prey, retarget: true, burst, at: run.time + .3, interval: .5, radius: 160,
-        stunPercent: 20, stunDuration: 1.5, secondary: battleSkillDamage(unit, ability.order, {}, 'secondary'), kind: 'dragonRage'})
+        airborne: true, stunPercent: 20, stunDuration: 1.5, secondary: battleSkillDamage(unit, ability.order, {}, 'secondary'),
+        kind: 'dragonRage'})
       return true
     }
   }
@@ -4043,9 +4086,11 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       run.skillBursts.push({...center, kind: 'yeopoZone', start: run.time, duration: 15})
       pulse({pulses: repeatedPulses(center, 15, 1), at: run.time + .5, interval: 1, radius: 224, noDamage: true, kind: 'yeopoZone',
         onHit: enemy => {
-          enemy.yeopoStacks = enemy.vulnerableUntil > run.time ? Math.min(10, (enemy.yeopoStacks ?? 0) + 1) : 1
+          enemy.yeopoStacks = enemy.yeopoStacksUntil > run.time ? Math.min(10, enemy.yeopoStacks + 1) : 1
+          enemy.yeopoStacksUntil = run.time + 1.5
           enemy.vulnerable = Math.max(enemy.vulnerableUntil > run.time ? enemy.vulnerable : 0, enemy.yeopoStacks * .03)
           enemy.vulnerableUntil = run.time + 1.5
+          applyResistanceShred(enemy, 'magic', 'legendarySupport', unit.nativeTraits?.AT_YEOPO_RESIST, 1.5, 'yeopoZone')
         }})
       return true
     }
@@ -4069,7 +4114,7 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       run.skillBursts.push({...self, attach: unit, kind: 'chiyomeKai', start: run.time, duration: 1.2})
       const radius = 420 + (unit.nativeTraits?.AT_CHIYOME_ACTIVE_AREA ?? 0) * 32
       pulse({pulses: [self], at: run.time + .4, radius, airborne: 'both', noDamage: true, kind: 'chiyomeKai', onHit: enemy => {
-        applyResistanceShred(enemy, 'magic', 'chiyomeKai', 30 + (unit.nativeTraits?.AT_CHIYOME_MAGICRES_DOWN ?? 0), 10)
+        applyResistanceShred(enemy, 'magic', 'legendarySupport', 30 + (unit.nativeTraits?.AT_CHIYOME_MAGICRES_DOWN ?? 0), 10, 'chiyomeKai')
         mark('kaiDown', 1.4)(enemy)
       }})
       return true
@@ -4177,7 +4222,8 @@ function boostOf(unit) {
 }
 
 function rateOf(unit) {
-  const rate = (unit.attackRate ?? 1) + borrowedAttribute(unit, 'Dexterity') * .004
+  const rate = ((unit.attackRate ?? 1) + borrowedAttribute(unit, 'Dexterity') * .004) *
+    (1 + (unit.nativeTraits?.AT_GS_YACHA_ANGER_ATTACK_SPEED_UP ?? 0) / 100)
   return unit.haste && run && run.time < unit.haste.until ? rate * unit.haste.rate : rate
 }
 
@@ -4680,8 +4726,11 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
     case 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL': {
       // 火武神降臨：原作火武神代主人承受 50% 傷害
       for (const old of run.summons) if (old.summoner === unit && old.sprite === 'summonHwamusin') old.until = run.time
+      const vitality = 1 + (unit.nativeTraits?.AT_GS_HANGSAM_HWAMUSIN_VIT ?? 0) / 100
       const god = callSummon(unit, 'summonHwamusin', center, {reach: 58, damage: Math.round(normal * 1.8),
-        damageKind: 'magic', hp: Math.round(unit.maxHp * 3), until: run.time + 20, scale: .85, mobility: 1.1})
+        damageKind: 'magic', hp: Math.round(unit.maxHp * 3 * vitality),
+        summonGuard: (unit.nativeTraits?.AT_GS_HANGSAM_HWAMUSIN_DAMAGED_DOWN_UP ?? 0) / 100,
+        until: run.time + 20, scale: .85, mobility: 1.1})
       unit.guardian = god
       tauntAround(god, 160, 4)
       return true
@@ -4739,14 +4788,49 @@ function ironwallCounter(unit) {
     damageKind: wall.damageKind, label: wall.label, kind: 'seonmuMeteor'})
 }
 
+function tickMyeongwangShares() {
+  if (run.time < (run.nextMyeongwangShare ?? 0)) return
+  run.nextMyeongwangShare = run.time + .25
+  for (const ally of run.allies) ally.passiveAttributes = null
+  for (const king of run.allies) {
+    if (king.hp <= 0 || (!king.destroyBlast && !king.mystery)) continue
+    const fire = king.destroyBlast
+    const stat = fire ? 'Strength' : 'Intelligence'
+    const devaForms = fire ? ['T49', 'V06'] : ['T50', 'V08']
+    const points = Math.floor((king.skillInputs?.[stat] ?? 0) *
+      (10 + (king.nativeTraits?.[fire ? 'AT_GS_HANGSAM_DESTROY' : 'AT_GS_YACHA_MYSTERY'] ?? 0)) / 100)
+    if (!points) continue
+    let target = null, best = -Infinity
+    for (const ally of run.allies) {
+      if (ally === king || ally.hp <= 0 || !ally.skillInputs) continue
+      const preferred = devaForms.includes(ally.battleId)
+      const score = ally.skillInputs[stat]
+      if (!target || (preferred && !devaForms.includes(target.battleId)) ||
+          (preferred === devaForms.includes(target.battleId) && score > best)) {
+        target = ally
+        best = score
+      }
+    }
+    if (!target) continue
+    const attributes = target.passiveAttributes ??= {}
+    attributes[stat] = Math.max(attributes[stat] ?? 0, points)
+  }
+}
+
 function tickTroopEffects() {
   for (const effect of run.troopEffects) {
     if (run.time < effect.at) continue
     if (effect.retarget && effect.attach.hp <= 0) {
       // 龍之憤怒：目標死咗就轉追附近體力最高嘅敵人
-      const next = run.enemies.filter(enemy => enemy.hp > 0 && distance(enemy, effect.attach) <= 320)
-        .sort((a, b) => b.hp - a.hp)[0]
-      if (next) { effect.attach = next; if (effect.burst) effect.burst.attach = next }
+      const next = strongestEnemy(effect.attach, 320, enemy =>
+        effect.airborne === 'both' || Boolean(enemy.airHeight) === (effect.airborne === true))
+      if (next) {
+        effect.attach = next
+        if (effect.burst) {
+          effect.burst.attach = next
+          effect.burst.lift = next.airHeight ?? 0
+        }
+      }
     }
     if (effect.attach && effect.attach.hp <= 0) { effect.next = effect.pulses.length; continue }
     let center = effect.attach ? {x: effect.attach.x, y: effect.attach.y} : effect.pulses[effect.next]
@@ -5360,6 +5444,7 @@ function update(dt) {
   const chapter = activeChapter()
   const {player, allies} = run
   run.time += dt
+  tickMyeongwangShares()
   for (const ally of allies) if (ally.talentRegen && ally.hp > 0 && ally.hp < ally.maxHp) {
     ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * ally.talentRegen * dt)
   }

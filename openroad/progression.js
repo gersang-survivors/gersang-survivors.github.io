@@ -68,7 +68,9 @@ const activeNativeTraits = new Set([
   'AT_BOKUTEN_POWER_UP', 'AT_BOKUTEN_CRITICAL_UP', 'AT_AROUSAL_POWER_UP',
   'AT_IMPACT', 'AT_AIRBULLET', 'AT_AERIAL_SHOT', 'AT_BERSERKER_IMPACT',
   'AT_DARKKING_PROTECT_DAMAGE', 'AT_DESTRUCTION', 'AT_GUILE', 'AT_MADNESS', 'AT_CS_INT',
-  'AT_CHIYOME_HEAL', 'AT_CHIYOME_DAMAGE', 'AT_YEOPO_SKILL', 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP'
+  'AT_CHIYOME_HEAL', 'AT_CHIYOME_DAMAGE', 'AT_YEOPO_SKILL', 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
+  'AT_YEOPO_DAMAGE', 'AT_GS_YACHA_ANGER_RANGE_UP', 'AT_GS_YACHA_MYSTERY',
+  'AT_GS_HANGSAM_DESTROY', 'AT_GS_HANGSAM_HWAMUSIN_VIT'
 ])
 const storyRewards = [
   {experience: 52000, credit: 16000, unit: 'M30'},
@@ -296,17 +298,22 @@ function nativeTraitPoints(profile, id) {
 function trainNativeTrait(profile, id, key) {
   const trait = growth.nativeTraits[id]?.[key]
   if (!Object.hasOwn(profile.roster, id) || !trait || !activeNativeTraits.has(key) || !nativeTraitPoints(profile, id)) return false
+  if (!nativeTraitPrerequisiteMet(profile, id, key)) return false
   const ranks = profile.nativeRanks[id] ??= {}
   if ((ranks[key] ?? 0) >= trait.maxRank) return false
   ranks[key] = (ranks[key] ?? 0) + 1
   return true
 }
 
+function nativeTraitPrerequisiteMet(profile, id, key) {
+  return key !== 'AT_GS_YACHA_ANGER_RANGE_UP' || (profile.nativeRanks[id]?.AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP ?? 0) > 0
+}
+
 function nativeTraitEffects(profile, id) {
   const effects = {}
   for (const [key, rank] of Object.entries(profile.nativeRanks[id] ?? {})) {
     const trait = growth.nativeTraits[id]?.[key]
-    if (!trait || !rank || !activeNativeTraits.has(key)) continue
+    if (!trait || !rank || !activeNativeTraits.has(key) || !nativeTraitPrerequisiteMet(profile, id, key)) continue
     for (const [effect, values] of Object.entries(trait.effects)) effects[effect] = values[rank - 1] ?? 0
   }
   return effects
