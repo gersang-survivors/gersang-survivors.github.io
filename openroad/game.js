@@ -466,10 +466,13 @@ Object.assign(passiveSkills, {
 // 刀手系（刀手→高級刀手→權慄→宣武功臣→覺醒宣武功臣）、斧頭巨漢系、忍耐系、哈奴曼、覺醒梵天丸（回旋斬受擊反擊）、那羅延天、巨山
 const tankUnits = new Set(['U86', 'U115', 'U87', 'T1', 'V1', 'U55', 'U64', 'U70', 'T36', 'T92', 'T45', 'T96', 'T57', 'T26', 'T78', 'E33', 'M30'])
 
-// CharInfo、Battlemenu、SkillInfo；220–350 px 同冷卻為萬里商途節奏。
+// CharInfo、Battlemenu、SkillInfo；220–350 px 同冷卻為萬里商途節奏；黑鬼受擊爆冰門檻亦係本作平衡。
 const celestialMoves = {
   ORDER_PHOENIXMETEOR: {name:'流星雨',detail:'地面範圍落下 3 段流星，有機會震暈普通怪。', range:320,cooldown:8,radius:160,hits:3,interval:.6,color:'#ffac5e',stunPercent:15},
   ORDER_WHIRLPOOL: {name:'漩渦',detail:'地面範圍持續造成傷害；維持約 4 秒。', range:320,cooldown:9,radius:128,hits:7,interval:.6,color:'#efd27a'},
+  ORDER_ICEABSORPTION: {name:'寒冰吸收',detail:'近身冰擊，可打地面同飛行怪，吸收實際傷害嘅 30% 回血。', range:105,cooldown:5,radius:84,hits:1,interval:0,color:'#4fbff0',anyTarget:true,drain:.3},
+  ORDER_AVALANCHE: {name:'雪崩',detail:'地面範圍連續落冰，命中普通怪有 15% 機會短暈。', range:350,cooldown:6,radius:102,hits:2,interval:1,color:'#a1e1ff',stunPercent:15},
+  ORDER_RECALL_HEUKGWI: {name:'召喚黑鬼',detail:'黑鬼挑撥地面怪；失去相當於一半體力上限嘅累計血量時，喺身邊爆冰。每位多聞最多一隻。',range:260,cooldown:14,color:'#9ebdf5'},
   ORDER_YEOMRYONG: {name:'炎龍殺陣',detail:'地面範圍每秒受到火焰法術傷害，連續 5 段。', range:352,cooldown:8,radius:160,hits:5,interval:1,color:'#ff6b43'}
 }
 Object.assign(troopAbilities,celestialMoves)
@@ -479,7 +482,7 @@ function abilitiesFor(id) {
   return [...new Set(orders)].filter(order => troopAbilities[order])
     .map(order => {
       const ability = troopAbilities[order]
-      const range = growth.skillRanges[order]
+      const range = celestialMoves[order] ? 0 : growth.skillRanges[order]
       // Self skills need a proximity trigger for automatic casting even if the original range is zero.
       return {...ability, range: range > 0 ? range * 16 : ability.range, order}
     })
@@ -1922,7 +1925,7 @@ function trainingHall(city = currentHall) {
     {label: '怪物收服委託', detail: '用封印書招募新戰友', click: sealHall},
     {label: '練習場 · 輸出測試', detail: '地面／對空 · 30 秒傷害報告', click: practiceDesk},
     {label: '合成怪物', click: fusionHall},
-    {label: '神獸同四天王', detail:'朱雀、麒麟 → 持國天王', click: () => recipeDesk('celestial')},
+    {label: '神獸同四天王', detail:'朱雀或玄武，加麒麟合成火／水天王', click: () => recipeDesk('celestial')},
     {label: '印度轉職', click: () => recipeDesk('india')},
     {label: '傳說將帥', click: () => recipeDesk('legend')})
   choices.push({label: '傭兵陣容同轉職', click: barracks}, {label: '傳送返新手村', click: enterTown})
@@ -2600,7 +2603,7 @@ function recipeDesk(section) {
       {label: '傳說將帥', click: () => recipeDesk('legend')})
   }
   choices.push({label: '返回訓練所', click: () => trainingHall(0)})
-  const title = section === 'celestial' ? '朱雀、麒麟、持國天王' : section === 'legend' ? '傳說將帥' : section === 'india' ? '印度轉職' : section === 'myeongwang' ? '明王轉職' : '合成怪物'
+  const title = section === 'celestial' ? '神獸培養與天王合成' : section === 'legend' ? '傳說將帥' : section === 'india' ? '印度轉職' : section === 'myeongwang' ? '明王轉職' : '合成怪物'
   panel(recipeSections[section] + ' · ' + title, '', choices, 'fusionTab')
 }
 
@@ -2651,8 +2654,8 @@ function fusionDetails(recipe, back = () => recipeDesk(recipe.section)) {
   mode = 'fusion'
   const {result, units, items} = recipe
   const materials = [...materialText(items)]
-  if (recipe.section === 'celestial') materials.unshift(result === 'T49'
-    ? '確認合成會用掉 Lv. 200 朱雀、麒麟。兵員由 Lv. 1 開始，出戰名單會更新。'
+  if (recipe.section === 'celestial') materials.unshift(units.length
+    ? '確認合成會用掉 Lv. ' + recipe.unitLevel + ' ' + units.map(id=>growth.units[id].name).join('、') + '。新兵員由 Lv. 1 開始，出戰名單會更新。'
     : '石像同根源可以從軍需訓練取得；封印書可以向浩俊換領。')
   if (recipe.credit) materials.push('信用　' + creditLevel(profile) + '/' + recipe.credit)
   const blocker = fusionBlock(profile, recipe)
@@ -3898,6 +3901,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
       Math.ceil(traits.AT_GS_YACHA_ANGER_ABILITY_MAXSTACK / traits.AT_GS_YACHA_ANGER_DAMAGE_UP) * traits.AT_GS_YACHA_ANGER_HIT_MAXSTACK)
   }
   if (target.practiceDummy) recordPracticeDamage(target,label,Math.min(target.hp,dealt))
+  const beforeGhostHp = target.iceGhost ? target.hp : 0
   if (!target.enemy && target.shield && run.time < target.shield.until && target.shield.amount > 0) {
     // 護盾先食傷害
     const soaked = Math.min(target.shield.amount, dealt)
@@ -3906,6 +3910,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (soaked >= dealt) return
     target.hp = afterShadowWallDamage(target, dealt - soaked, instantDeath)
   } else target.hp = afterShadowWallDamage(target, dealt, instantDeath)
+  if (beforeGhostHp) chargeIceGhost(target,Math.max(0,beforeGhostHp-Math.max(0,target.hp)))
   if (target.practiceDummy && target.hp <= 0) target.hp = target.maxHp
   if (target.enemy && target.link && run.time < target.link.until && !linkSpreading) {
     // 生死界：連住嘅怪一齊受傷
@@ -4046,6 +4051,7 @@ function troopSkillTarget(unit, ability) {
     return closest(unit, run.enemies, ability.range, enemy => !enemy.airHeight &&
       distance(unit.guardian, enemy) > 160 && !blocked(activeChapter(), enemy.x, enemy.y, 8))
   }
+  if (ability.order === 'ORDER_RECALL_HEUKGWI' && run.summons.some(ghost=>ghost.iceGhost && ghost.summoner===unit && ghost.hp>0 && ghost.until>run.time)) return null
   if (ability.pick && ability.pick !== 'spot') return pickSkillTarget(unit, ability)
   if (ability.extinguish) {
     return run.hostileFires.find(fire => !fire.extinguished && distance(unit, fire) <= ability.range) ?? null
@@ -4165,15 +4171,17 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 
 // Equivalent hits on one target, including overlaps where projectiles spread out.
 // A hit budget changes the damage scale and leaves each hit and collision intact.
-Object.assign(growth.skillDamageKinds,{ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic'})
+Object.assign(growth.skillDamageKinds,{ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic'})
 Object.assign(growth.damageFormulas,{
+  ORDER_ICEABSORPTION:{damage:['+',['+',['*','AttackPower',10],['*','Level',20]],['*','Vital',30]],implemented:true},
+  ORDER_AVALANCHE:{damage:['*',1.5,['+',['+',['*','AttackPower',15],['*','Intelligence',28]],['*','Level',15]]],implemented:true},
   ORDER_PHOENIXMETEOR:{damage:['*',3,['+',['*','AttackPower',6],['*','Strength',7]]],implemented:true},
   ORDER_WHIRLPOOL:{damage:['*',3,['+',['*','AttackPower',2.5],['*','Vital',4.5]]],implemented:true},
   // 回合技能數值：本作平衡，按力量同武器攻擊成長。
   ORDER_YEOMRYONG:{damage:['+',['*','AttackPower',12],['*','Strength',20]],implemented:true}
 })
 const skillOverlap = {
-  ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5,
+  ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2,
   ORDER_MAGIC6C: 2,
   ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
   ORDER_NOVA: 12, ORDER_MECHANIC_NOVA: 60, ORDER_FURY_OF_VOLCANO: 6,
@@ -4404,15 +4412,24 @@ function castTroopSkill(unit, target, ability) {
     run.skillBursts.push({x: unit.x, y: unit.y, kind: 'cloneAppear', start: run.time, duration: .58})
     return
   }
+  if (ability.order === 'ORDER_RECALL_HEUKGWI') {
+    if (target.airHeight || run.summons.some(ghost=>ghost.iceGhost && ghost.summoner===unit && ghost.hp>0 && ghost.until>run.time)) return
+    const ghost=callSummon(unit,'merc-D57',center,{hp:Math.round(unit.maxHp*1.05),damage:Math.round(attackPower(unit)*.35),
+      damageKind:'magic',reach:43,mobility:.9,iceGhost:{charged:0,power:Math.max(1,attackPower(unit)*1.35)}})
+    tauntAround(ghost,135,4.5)
+    return
+  }
   const celestial = celestialMoves[ability.order]
   if (celestial) {
-    if (target.airHeight) return
+    if (target.airHeight && !celestial.anyTarget) return
     const element = unitElement(unit.battleId)
     run.skillBursts.push({...center,kind:'celestialRing',color:celestial.color,radius:celestial.radius,
       start:run.time,duration:.37+celestial.interval*(celestial.hits-1),style:ability.order})
     run.troopEffects.push({pulses:Array(celestial.hits).fill(center),next:0,at:run.time+.3,
       interval:celestial.interval,radius:celestial.radius,
-      damage:power,damageKind,label:ability.name,element,stunPercent:celestial.stunPercent})
+      damage:power,damageKind,label:ability.name,element,stunPercent:celestial.stunPercent,
+      airborne:celestial.anyTarget ? 'both' : false,
+      drainTo:celestial.drain ? unit : null, drainRate:celestial.drain})
     return
   }
   const legendaryField = {
@@ -5390,6 +5407,18 @@ function callSummon(owner, sprite, at, props = {}) {
   return summon
 }
 
+function chargeIceGhost(ghost,lost) {
+  const ice=ghost.iceGhost
+  ice.charged+=lost
+  const threshold=ghost.maxHp*.5
+  if(ice.charged < threshold || run.time < (ice.readyAt ?? 0)) return
+  ice.charged=Math.min(threshold,ice.charged-threshold)
+  ice.readyAt=run.time+.8
+  const center={x:ghost.x,y:ghost.y}
+  run.skillBursts.push({...center,kind:'celestialRing',radius:115,color:'#a2e6ff',start:run.time,duration:.55})
+  run.troopEffects.push({pulses:[center],next:0,at:run.time+.15,interval:0,radius:115,
+    damage:ice.power,damageKind:'magic',element:'水',label:'黑鬼・冰爆'})
+}
 function tauntAround(unit, radius, duration, basicOnly = false) {
   unit.tauntUntil = run.time + duration
   for (const enemy of run.enemies) {
@@ -6111,7 +6140,14 @@ function tickTroopEffects() {
       const triple = effect.tripleChance > 0 && Math.random() * 100 < effect.tripleChance
       const core = effect.coreRadius && distance(enemy, center) <= effect.coreRadius ? 2 : 1
       const airborneFactor = enemy.airHeight ? 1 + (effect.airborneBonus ?? 0) / 100 : 1
+      const hpBefore=effect.drainTo ? enemy.hp : 0
+      const practiceBefore=hpBefore && enemy.practiceDummy ? run.practice?.damage : null
       damage(enemy, amount * core * airborneFactor, triple ? 3 : false, effect.label, 'hit', effect.damageKind, effect.element)
+      if (hpBefore && effect.drainTo.hp > 0) {
+        const source=effect.drainTo
+        const dealt=practiceBefore == null ? hpBefore-Math.max(0,enemy.hp) : run.practice.damage-practiceBefore
+        source.hp=Math.min(source.maxHp,source.hp+Math.round(Math.max(0,dealt)*effect.drainRate))
+      }
       if (enemy.hp > 0) effect.afterHit?.(enemy)
       if (enemy.hp > 0 && effect.magicShred) {
         applyResistanceShred(enemy, 'magic', effect.shredGroup ?? effect.kind, effect.magicShred, 10)
@@ -7141,7 +7177,7 @@ function paintGround(chapter, paint, originX, originY, width, height) {
 }
 
 function drawCelestialPiece(id,x,y,scale=1,surface=ctx) {
-  const {color,mark}=celestialForms[id]
+  const {color,mark}=id === 'iceGhost' ? {color:'#8cace2',mark:'鬼'} : celestialForms[id]
   surface.save()
   surface.translate(x,y)
   surface.scale(scale,scale)
@@ -7246,7 +7282,8 @@ function drawActor(unit) {
     ctx.ellipse(x, y + 1, 23, 8, 0, 0, 2 * Math.PI)
     ctx.stroke()
   }
-  if (celestialForms[unit.battleId]) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
+  if (unit.iceGhost) drawCelestialPiece('iceGhost',x,y-22,.8)
+  else if (celestialForms[unit.battleId]) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
   else drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
   if (unit.boss || unit.sentry || unit.elite) {
     const top = y - (unit.boss ? 96 : 80)
