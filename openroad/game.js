@@ -328,7 +328,7 @@ const troopAbilities = {
   ORDER_AROUSAL_SEONMU_IRONWALL: {name: '暴流鐵壁', detail: '身邊升起火牆跟住自己行 20 秒，周邊敵人 20% 沉默；自己被攻擊時周圍掉火球', range: 200, cooldown: 24},
   ORDER_YEOPO_MILITARY_ZONE: {name: '武力地帶', detail: '插下圖騰造出武力地帶 15 秒（遊戲設定），區內敵人每秒受傷 +3%，最多 30%', range: 200, cooldown: 18},
   ORDER_YEOPO_FLAME_FURY: {name: '黑焰盛怒', detail: '黑焰爆發 1 秒打 3 下；喺武力地帶入面威力由 12 倍升到 30 倍', range: 160, cooldown: 5.5},
-  ORDER_SULTANA_RECALL: {name: '大地捕食', detail: '召出分身踩出大地陷阱，5 秒內每 0.5 秒打一下（遊戲設定：用分身地板公式）', range: 240, cooldown: 11},
+  ORDER_SULTANA_RECALL: {name: '大地捕食', detail: '召出固定分身同荊棘，5 秒內每 0.5 秒打擊並減速地面同飛行怪。分身繼承普攻射程同攻速。', range: 240, cooldown: 11, anyTarget:true},
   ORDER_CHIYOME_KAI_MAGICRES_DOWN: {name: '詛魂咒語', detail: '咒語籠罩附近敵人，10 秒內魔法抵抗降低 30 點', range: 260, cooldown: 14},
   ORDER_SAND_SOLDIER: {name: '召喚沙兵', detail: '沙兵企喺目標位置 10 秒，捲起沙暴每秒打附近敵人並減速 10%', range: 320, cooldown: 14},
   ORDER_RUSH: {name: '突擊', detail: '衝向目標，沿途斬中嘅敵人都受傷', range: 224, cooldown: 6},
@@ -388,7 +388,7 @@ const passiveSkills = {
   ORDER_AROUSAL: '精密 · 遊戲設定：Lv. 100 起全隊傷害 +5%，每 10 級再 +0.5%（原作 200 級起計）',
   ORDER_CHIYOME_PASSIVE: '主人的領域（水） · 範圍內水屬性傭兵傷害 +20%，特性可再提高傷害同範圍',
   ORDER_MANSEONYA_DRAGON_RALLY: '主人的領域（雷） · 需至少 1 級雷主；只增強範圍內雷屬性友軍嘅技能，同款取最高。',
-  ORDER_SULTANA_PASSIVE: '主人的領域（地） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「地」屬性傭兵（包括自己）傷害 +20%',
+  ORDER_SULTANA_PASSIVE: '主人的領域（地） · 需至少 1 級地主；範圍內地屬性友軍對地、對空分別加傷，同款取最高。',
   ORDER_YEOPO_HWAJU_PASSIVE: '主人的領域（火） · 範圍內火屬性傭兵傷害 +20%，特性可再提高傷害同範圍',
   ORDER_WIND_BLESS_BUF: '主人的領域（風） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「風」屬性傭兵（包括自己）傷害 +20%'
 }
@@ -2746,9 +2746,9 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   const meleeRank = form.attack === 'melee' ? upgrades.vanguard ?? 0 : 0
   unit.sprite = form.sprite
   loadMercenaryArt(form.sprite)
-  unit.attackType = form.attack
+  unit.attackType = unit.battleId === 'V16' ? 'shot' : form.attack
   unit.damageKind = form.damageKind
-  unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + (unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) * 32
+  unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + ((unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) + (unit.nativeTraits.AT_SULTANA_ATK_RANGE ?? 0)) * 32
   unit.scale = form.scale
   unit.damage = Math.round(form.damage + (unit.rosterLevel - 1) * .4 + (unit.battleLevel - 1) * 1.4 +
     strength * .4 + intelligence * .2 +
@@ -3922,7 +3922,7 @@ function afterShadowWallDamage(target, dealt, instantDeath = false) {
 }
 
 function damage(target, amount, critical = false, label = '', effect = 'hit', damageKind = 'physical', element = '', instantDeath = false) {
-  if (target.hp <= 0) return
+  if (target.hp <= 0 || target.sultanaClone === true) return
   if (target.invulnerableUntil > run.time) return
   if (target.mystery && Math.random() < .15) return
   if (target.fireBeads) amount = absorbFireBeadDamage(target, amount)
@@ -4410,6 +4410,15 @@ function castElementalSkill(unit, ability, center, power, damageKind) {
 }
 
 function castTroopSkill(unit, target, ability) {
+  if (unit.enemy || attackElement(unit) !== '地') return performTroopSkill(unit,target,ability)
+  const fields = run.troopEffects.length, shots = run.shots.length, summons = run.summons.length
+  performTroopSkill(unit,target,ability)
+  for (let i=fields; i<run.troopEffects.length; i++) run.troopEffects[i].earthDomainSource ??= unit
+  for (let i=shots; i<run.shots.length; i++) run.shots[i].earthDomainSource ??= unit
+  for (let i=summons; i<run.summons.length; i++) run.summons[i].element ??= '地'
+}
+
+function performTroopSkill(unit, target, ability) {
   if (!ability) return
   if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ability.heal || ability.supply || ability.extinguish ||
       (ability.pick && ability.pick !== 'spot')) {
@@ -5273,9 +5282,18 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_SULTANA_RECALL': {
-      // 原作分身地板：範圍 5、每 0.5 秒、10 下（原作冇圖，借沙兵沙暴）
-      run.skillBursts.push({...center, kind: 'sandStorm', start: run.time, duration: 5})
-      pulse({pulses: repeatedPulses(center, 5, .5), at: run.time + .3, interval: .5, radius: 160, kind: 'sultanaFloor'})
+      // 分身用現有傭兵圖同子彈；目前用 5 秒固定時間，未模擬原作魔力維持。
+      if (unit.sultanaClone) unit.sultanaClone.until = run.time
+      const clone = callSummon(unit,unit.sprite,center,{sultanaClone:true,fixed:true,until:run.time+5.35,
+        scale:(unit.scale ?? 1)*.86,attackType:unit.attackType,reach:unit.reach,attackRate:unit.attackRate,
+        damage:attackPower(unit),damageKind:unit.damageKind,element:'地',nativeTraits:unit.nativeTraits})
+      unit.sultanaClone = clone
+      const floor = {x:clone.x,y:clone.y}
+      run.skillBursts.push({...floor, kind: 'sandStorm', start: run.time, duration: 5})
+      pulse({pulses: repeatedPulses(floor, 5, .5), at: run.time + .3, interval: .5, radius: 160, kind: 'sultanaFloor',
+        element:'地',airborne:'both',slowPercent:10,expires:run.time+5,
+        damage:power*(1+(unit.nativeTraits?.AT_SULTANA_FLOORING_DAMAGE ?? 0)/100),
+        activeSource:clone})
       return true
     }
     case 'ORDER_CHIYOME_KAI_MAGICRES_DOWN': {
@@ -5369,6 +5387,12 @@ function squadAuras() {
     for (const order of skills) {
       const element = domainSkills[order]
       if (!element) continue
+      if (order === 'ORDER_SULTANA_PASSIVE') {
+        const ground = ally.nativeTraits?.AT_SULTANA_LAND_DAMAGE ?? 0
+        if (ground > 0) domains.push({ally,element,range:(10 + (ally.nativeTraits?.AT_SULTANA_PASSIVE_AREA ?? 0))*32,
+          earthDomain:true,ground,sky:ally.nativeTraits?.AT_SULTANA_SKY_DAMAGE ?? 0})
+        continue
+      }
       if (order === 'ORDER_MANSEONYA_DRAGON_RALLY') {
         const skillBonus = ally.nativeTraits?.AT_MANSEONYA_DAMANGE ?? 0
         if (skillBonus > 0) domains.push({ally,element,range:(7 + (ally.nativeTraits?.AT_MANSEONYA_AREA ?? 0)) * 32,damage:skillBonus,skillOnly:true})
@@ -5390,6 +5414,20 @@ function squadAuras() {
   return run.auraCache
 }
 
+function earthDomainSource(unit) {
+  return !unit.enemy && attackElement(unit) === '地' ? unit : undefined
+}
+
+function earthDomainDamage(source,target) {
+  if (!source || !target.enemy) return 1
+  let max = 0
+  for (const entry of squadAuras().domains) {
+    if (entry.earthDomain && entry.ally.hp > 0 && entry.ally.downedAt == null &&
+      distance(source,entry.ally) <= entry.range) max = Math.max(max,target.airHeight ? entry.sky : entry.ground)
+  }
+  return 1 + max/100
+}
+
 function thunderSkillDomain(unit) {
   if (!run || unit.enemy || attackElement(unit) !== '雷') return 1
   let max = 0
@@ -5404,7 +5442,7 @@ function auraMultiplier(unit) {
   if (unit.enemy || !run) return 1
   const {global, domains, fortune, awakenedKings} = squadAuras()
   const element = unit.battleId ? unitElement(unit.battleId) : ''
-  const damage = Math.max(0, ...domains.filter(domain => !domain.skillOnly && domain.element === element && domain.ally.hp > 0 &&
+  const damage = Math.max(0, ...domains.filter(domain => !domain.skillOnly && !domain.earthDomain && domain.element === element && domain.ally.hp > 0 &&
     distance(unit, domain.ally) <= domain.range).map(domain => domain.damage))
   // 富豪由阿克巴本人發出；活動位置每次判定，唔會黐住沙兵或疊加。
   let extra = 0
@@ -5432,7 +5470,7 @@ function boostOf(unit) {
 
 function rateOf(unit) {
   const rate = ((unit.attackRate ?? 1) + borrowedAttribute(unit, 'Dexterity') * .004) *
-    (1 + (unit.nativeTraits?.AT_GS_YACHA_ANGER_ATTACK_SPEED_UP ?? 0) / 100)
+    (1 + ((unit.nativeTraits?.AT_GS_YACHA_ANGER_ATTACK_SPEED_UP ?? 0) + (unit.nativeTraits?.AT_SULTANA_ATK_SPEED ?? 0)) / 100)
   return unit.haste && run && run.time < unit.haste.until ? rate * unit.haste.rate : rate
 }
 
@@ -6128,6 +6166,7 @@ function applyJigukBurn(enemy, power, shred) {
 
 function tickTroopEffects() {
   for (const effect of run.troopEffects) {
+    if (effect.activeSource && (effect.activeSource.until <= run.time || effect.activeSource.summoner?.hp <= 0)) { effect.next = effect.pulses.length; continue }
     if (effect.kind === 'jigukBurn') {
       const enemy = effect.attach
       if (enemy.hp <= 0 || enemy.airHeight || enemy.jigukBurn !== effect || effect.at > effect.until + 1e-6) {
@@ -6273,7 +6312,7 @@ function tickTroopEffects() {
       const airborneFactor = enemy.airHeight ? 1 + (effect.airborneBonus ?? 0) / 100 : 1
       const hpBefore=effect.drainTo ? enemy.hp : 0
       const practiceBefore=hpBefore && enemy.practiceDummy ? run.practice?.damage : null
-      damage(enemy, amount * core * airborneFactor, triple ? 3 : false, effect.label, 'hit', effect.damageKind, effect.element)
+      damage(enemy, amount * core * airborneFactor * earthDomainDamage(effect.earthDomainSource,enemy), triple ? 3 : false, effect.label, 'hit', effect.damageKind, effect.element)
       if (hpBefore && effect.drainTo.hp > 0) {
         const source=effect.drainTo
         const dealt=practiceBefore == null ? hpBefore-Math.max(0,enemy.hp) : run.practice.damage-practiceBefore
@@ -6318,7 +6357,7 @@ function flyNovaBolt(shot, step) {
   shot.x += dx * travel
   shot.y += dy * travel
   if (impact) {
-    damage(impact, shot.damage, false, shot.label, 'hit', shot.damageKind, shot.element)
+    damage(impact, shot.damage * earthDomainDamage(shot.earthDomainSource,impact), false, shot.label, 'hit', shot.damageKind, shot.element)
     run.skillBursts.push({x: shot.x, y: shot.y, kind: 'novaHit', start: run.time, duration: .28})
   }
   if (impact || Math.abs(shot.x) > bounds.x + 40 || Math.abs(shot.y) > bounds.y + 40) shot.life = 0
@@ -6334,7 +6373,7 @@ function flySkillLine(shot, step) {
     const along = clamp(x * dx + y * dy, 0, distanceToMove)
     if (Math.hypot(x - dx * along, y - dy * along) > line.radius) continue
     line.hit.add(enemy)
-    damage(enemy, shot.damage, false, shot.label, 'hit', shot.damageKind, shot.element)
+    damage(enemy, shot.damage * earthDomainDamage(shot.earthDomainSource,enemy), false, shot.label, 'hit', shot.damageKind, shot.element)
   }
   shot.x += dx * distanceToMove
   shot.y += dy * distanceToMove
@@ -6373,7 +6412,7 @@ function flyArc(shot) {
   const radius = shell ? 47 : 39
   run.skillBursts.push({...target, kind: shell ? 'cannon' : 'volcanoHit', radius, start: run.time, duration: .575})
   for (const enemy of run.enemies) {
-    if (enemy.hp > 0 && !enemy.airHeight && distance(enemy, target) <= radius) damage(enemy, shot.damage, false, shot.label, 'hit', shot.damageKind, shot.element)
+    if (enemy.hp > 0 && !enemy.airHeight && distance(enemy, target) <= radius) damage(enemy, shot.damage * earthDomainDamage(shot.earthDomainSource,enemy), false, shot.label, 'hit', shot.damageKind, shot.element)
   }
   shot.life = 0
 }
@@ -6483,13 +6522,13 @@ function tickAttack(unit, dt) {
         const order = flame ? 'ORDER_FLAME_STING' : 'ORDER_MAGIC8K'
         run.shots.push({sprite: flame ? 'flameSting' : 'stabFlight', x: origin.x + Math.cos(angle) * offset,
           y: origin.y + Math.sin(angle) * offset, target, angle, damage: battleSkillDamage(unit, order),
-          damageKind: growth.skillDamageKinds[order], element: attackElement(unit), life: .65})
+          damageKind: growth.skillDamageKinds[order], element: attackElement(unit), earthDomainSource:earthDomainSource(unit), life: .65})
       }
     } else if (swing.projectile) {
       launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
       const before = swing.target.hp
-      damage(swing.target, attackPower(unit, true), false, '', 'hit', unit.damageKind, attackElement(unit))
+      damage(swing.target, attackPower(unit, true)*earthDomainDamage(earthDomainSource(unit),swing.target), false, '', 'hit', unit.damageKind, attackElement(unit))
       // 冰娃娃：反彈近身傷害
       if (unit.enemy && swing.target.reflect && before > swing.target.hp) {
         damage(unit, (before - swing.target.hp) * swing.target.reflect, false, '反射', 'hit', 'magic')
@@ -6500,7 +6539,7 @@ function tickAttack(unit, dt) {
         const nearby = run.enemies.filter(enemy => enemy !== swing.target && enemy.hp > 0 && !enemy.airHeight &&
           distance(enemy, swing.target) <= 51)
           .sort((a, b) => distance(a, swing.target) - distance(b, swing.target)).slice(0, extra)
-        for (const enemy of nearby) damage(enemy, attackPower(unit) * .5, false, '橫掃', 'hit', unit.damageKind, attackElement(unit))
+        for (const enemy of nearby) damage(enemy, attackPower(unit) * .5*earthDomainDamage(earthDomainSource(unit),enemy), false, '橫掃', 'hit', unit.damageKind, attackElement(unit))
       }
     }
   }
@@ -6754,7 +6793,8 @@ function launchRangedAttack(unit, swing) {
   const angle = Math.atan2(aimY, aimX)
   const sprite = basic.sprite ?? 'arrow'
   const shot = {sprite, basic, x, y, target, angle, damage: attackPower(unit, true), damageKind: unit.damageKind,
-    element: attackElement(unit), life: Math.max(.6, Math.hypot(aimX, aimY) / (basic.speed ?? 505) + .25), born: run.time, onHit: unit.onShotHit}
+    element: attackElement(unit), earthDomainSource:earthDomainSource(unit), life: Math.max(.6, Math.hypot(aimX, aimY) / (basic.speed ?? 505) + .25), born: run.time, onHit: unit.onShotHit}
+  if (unit.sultanaClone === true) shot.skillLabel = '蘇丹娜分身'
   if (unit.lightningArrows) {
     shot.damage = Math.max(shot.damage,battleSkillDamage(unit,'ORDER_LIGHTNING_ARROW'))
     shot.damageKind = 'magic'
@@ -6795,7 +6835,7 @@ function flyPiercingArrow(shot, step) {
   let travelled = advance
   for (const impact of impacts.sort((a, b) => a.at - b.at)) {
     const prior = line.hit.size
-    damage(impact.enemy, shot.damage * .76 ** prior, false, prior ? '穿透' : shot.skillLabel ?? '', shot.basic?.impact, shot.damageKind, shot.element)
+    damage(impact.enemy, shot.damage * .76 ** prior * earthDomainDamage(shot.earthDomainSource,impact.enemy), false, prior ? '穿透' : shot.skillLabel ?? '', shot.basic?.impact, shot.damageKind, shot.element)
     if (impact.enemy.hp > 0) shot.onHit?.(impact.enemy, shot)
     line.hit.add(impact.enemy)
     if (line.hit.size === line.maxHits) {
@@ -6915,7 +6955,7 @@ function update(dt) {
   const born = []
   run.summons = run.summons.filter(clone => {
     const slain = clone.hp != null && clone.hp <= 0
-    if (run.time < clone.until && !slain) return true
+    if (run.time < clone.until && !slain && (clone.sultanaClone !== true || clone.summoner.hp > 0)) return true
     if (slain && clone.splits) born.push(...splitPanda(clone))
     if (clone.charmedBy?.skillReadyAt) clone.charmedBy.skillReadyAt.ORDER_TEMPTATION_MEESIL = run.time + 20 * (clone.charmedBy.skillRecovery ?? 1)
     run.skillBursts.push({x: clone.x, y: clone.y, kind: 'cloneVanish', start: run.time, duration: .48})
@@ -7077,7 +7117,7 @@ function update(dt) {
             time: impactTime, duration: impactTime, scale: 1})
         }
         const damageAmount = shot.damage * (shot.target.divineTrapUntil > run.time ? 1 + (shot.trapDamageBonus ?? 0) / 100 : 1)
-        damage(shot.target, damageAmount, critical, shot.skillLabel ?? (shot.hunterTrail ? '三連箭' : stab ? '刺擊術' : flame ? '火焰刺擊術' : ''),
+        damage(shot.target, damageAmount * earthDomainDamage(shot.earthDomainSource,shot.target), critical, shot.skillLabel ?? (shot.hunterTrail ? '三連箭' : stab ? '刺擊術' : flame ? '火焰刺擊術' : ''),
           stab ? 'stabImpact' : impact === undefined ? 'hit' : null, shot.damageKind, shot.element)
         if (shot.onHit && shot.target.hp > 0) shot.onHit(shot.target, shot)
         if (flame) {
@@ -7085,7 +7125,7 @@ function update(dt) {
           run.skillBursts.push({x: aim.x, y: aim.y + 10, kind: 'flameHit', start: run.time, duration: .55})
           for (const enemy of run.enemies) {
             if (enemy !== shot.target && enemy.hp > 0 && !enemy.airHeight && distance(enemy, shot.target) < 48) {
-              damage(enemy, shot.damage * .5, false, '', 'hit', shot.damageKind, shot.element)
+              damage(enemy, shot.damage * .5 * earthDomainDamage(shot.earthDomainSource,enemy), false, '', 'hit', shot.damageKind, shot.element)
             }
           }
         }
