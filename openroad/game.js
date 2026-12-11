@@ -242,7 +242,7 @@ const promotionLabels = {advancedSoldier: '進階', firstPromotion: '一轉', ge
   factionPromotion: '二轉', remodel: '改造', awakening: '覺醒', india: '印度轉職'}
 const recipeSections = {monster: '朝鮮怪物訓練所', india: '印度及尼泊爾訓練所', legend: '道士・朴令監', myeongwang: '須彌山明王的使者'}
 const promotionSources = Object.fromEntries(Object.entries(growth.promotions).map(([id, route]) => [route.target, id]))
-const dockTabs = ['squadTab', 'bagTab']
+const dockTabs = ['storyTab', 'squadTab', 'bagTab']
 const packedDirection = [4, 0, 1, 2, 3, 2, 1, 0]
 const regroupDistance = 160
 const stopRegroupDistance = 82
@@ -783,7 +783,7 @@ function directionFor(dx, dy) {
 
 function setDock(tab) {
   get('dock').hidden = !tab
-  for (const id of dockTabs) get(id).setAttribute('aria-pressed', String(id === tab))
+  for (const id of dockTabs) get(id)?.setAttribute('aria-pressed', String(id === tab))
 }
 
 function panel(title, text, options = [], tab = null, speaker = null) {
@@ -931,21 +931,9 @@ function visitStation(station) {
 }
 
 function chapterMenu() {
-  mode = 'menu'
   run = null
   freeField = null
-  stageIndex = profile.unlocked
-  camera = {x: -canvas.width / 2, y: -canvas.height / 2}
-  get('hud').hidden = true
-  get('hint').hidden = true
-  get('routeName').textContent = townStops[1].label + ' · 試煉'
-  save()
-  panel('驛站試煉', '完成試煉可以開下一個地點。出戰傭兵會帶返經驗。', [
-    ...chapters.map((chapter, index) => ({
-      label: chapter.name, detail: index <= profile.unlocked ? chapter.title : '待解鎖',
-      disabled: index > profile.unlocked, click: () => briefing(index)
-    })), {label: '返回敬辰', click: expeditionDesk}
-  ], 'travelTab')
+  campaignJournal()
 }
 
 function questStatus(quest) {
@@ -1009,16 +997,133 @@ function finishJourney(quest) {
     townStops.find(stop => stop.label === quest.npc)?.portrait)
 }
 
+function campaignPosition() {
+  const next = chapters.findIndex((chapter,i)=>!profile.claimed[i])
+  if (!profile.claimed[3] && next >= 0) {
+    const unlocked = Math.min(next, profile.unlocked)
+    return {label:chapters[unlocked].title, place:chapters[unlocked].name, click:()=>briefing(unlocked)}
+  }
+  const nextSea = coastStory[profile.coast.step]
+  return nextSea ? {label:nextSea.title, place:nextSea.name, click:coastStoryDesk} : null
+}
+
+function journalActiveRows() {
+  const rows = []
+  const tutorial = growth.quests[profile.journeyStep]
+  if (tutorial && profile.acceptedQuest===tutorial.id) {
+    const status = questStatus(tutorial)
+    rows.push({label:tutorial.title, detail:'新手教學 · '+(status.done?'可以覆命':tutorial.npc), ready:status.done, click:()=>journeyDesk()})
+  }
+  const sea = coastStory[profile.coast.step]
+  if (sea && profile.coast.accepted) rows.push({label:sea.title, detail:'原創主線 · '+(profile.coast.cleared?'可以覆命':sea.name),
+    ready:profile.coast.cleared, click:coastStoryDesk})
+  if (profile.sideState==='accepted') rows.push({label:growth.sideQuest.title,
+    detail:'白七嘅支線 · '+(tombQuestDone()?'可以覆命':huntSummary(growth.sideQuest,profile.sideCounts)),ready:tombQuestDone(),click:tombQuestDesk})
+  for (const quest of growth.boardQuests) if (profile.board.active[quest.id]) rows.push({label:cleanBoardTitle(quest),
+    detail:questCycleNames[quest.cycle]+'告示板 · '+boardStatus(quest),ready:boardQuestDone(quest),click:()=>boardQuestDesk(quest.id,quest.cycle)})
+  for (const c of sealContracts) if (Object.hasOwn(profile.seals,c.id)) rows.push({label:growth.units[c.id].name,
+    detail:'收服委託 · '+sealStatus(c),ready:profile.seals[c.id]>=c.required&&fusionItemCount(profile,'3506')>=c.books,click:()=>sealDesk(c)})
+  const day = currentDivine()
+  if (day.accepted && divineTargets[day.step]) rows.push({label:'神獸訓練 · '+divineTargets[day.step].name,
+    detail:day.cleared?'可以覆命':fieldName(divineTargets[day.step].field),ready:day.cleared,click:divineDesk})
+  if (profile.heroJob==='starter' && profile.hunterTrialPassed && hunterEligible()) rows.push({label:'獵人一轉',
+    detail:'試煉已通過 · 可以確認轉職',ready:true,click:heroPromotionDesk})
+  if (profile.heroJob==='hunter' && profile.divineArcherTrialPassed && divineArcherEligible()) rows.push({label:'神弓二轉',
+    detail:'試煉已通過 · 可以確認轉職',ready:true,click:divineArcherPromotionDesk})
+  if (profile.trainingOrder && Object.hasOwn(trainingRules,profile.trainingOrder)) rows.push({
+    label:'軍需訓練 · '+growth.units[profile.trainingOrder].name,detail:'完成高階巡獵可以領取欠缺嘅轉職材料',ready:false,click:journalSupplyOrder})
+  return rows.sort((a,b)=>Number(b.ready)-Number(a.ready))
+}
+
+function journalPanel(title, text, rows) {
+  mode = 'journey'
+  get('routeName').textContent='任務簿'
+  get('hud').hidden = true
+  get('hint').hidden = true
+  panel(title,text,rows,'storyTab')
+  get('actions').closest('.sheet').scrollTop=0
+}
+
+function questJournal() {
+  const next = campaignPosition()
+  const active = journalActiveRows()
+  const ready = active.filter(row=>row.ready).length
+  const rows = [
+    {label:'原創主線', detail:next?'下一站：'+next.place+' · '+next.label:'兩段主線已通關', click:campaignJournal},
+    {label:'進行中／可覆命', detail:active.length+' 項跟進'+(ready?' · '+ready+' 項可覆命／確認':''),click:()=>journalPanel('進行中／可覆命',
+      '已接任務喺度一齊睇，可覆命嘅排最前。', [...journalActiveRows(),{label:'返回任務簿',click:questJournal}])},
+    {label:'新手軍營 · 原作教學', detail:profile.journeyStep+'/'+growth.quests.length+' 項完成 · 同主線分開',click:tutorialJournal},
+    {label:'支線同收服委託', detail:'白七委託、漢陽怪物收服',click:sideJournal},
+    {label:'玄旭告示板', detail:'每日、每週同一次任務分開睇',click:()=>boardDesk()},
+    {label:'進階試煉', detail:'主角轉職、雲師每日神獸訓練',click:advancedJournal},
+    {label:'返回村莊',click:enterTown}
+  ]
+  journalPanel('任務簿','主線講《萬里商途》自己嘅故事；教學、告示板同委託唔使混埋做。',rows)
+}
+
+function campaignJournal() {
+  const next = campaignPosition()
+  const early = chapters.map((chapter,i)=>({label:(i+1)+'　'+chapter.title,
+    detail:chapter.name+' · 原創戰場 · '+(profile.claimed[i]?'已完成／可重玩':i<=profile.unlocked?'可出發':'先完成上一關'),
+    click:()=>briefing(i),disabled:i>profile.unlocked}))
+  const later = coastStory.map((mission,i)=>{
+    const current = profile.claimed[3] && i===profile.coast.step
+    return {label:(chapters.length+i+1)+'　'+mission.title,detail:mission.name+' · 原創戰場 · '+
+      (profile.claimed[3]&&i<profile.coast.step?'已完成':current ? (profile.coast.cleared?'可以覆命':profile.coast.accepted?'可出發':'可接任務') :
+        profile.claimed[3]?'先完成上一關':'先攻下白石關'),click:coastStoryDesk,disabled:!current}
+  })
+  journalPanel('原創主線 · 白石關至鹽風海路','第 1–4 關：搵守夜人、打通白石關。\n第 5–7 關：沿潮汐圖追查海賊，再護送鹽車入倉。\n以下係原創劇情戰場，唔係原作地圖嘅復刻。',[
+    ...(next?[{label:'繼續主線',detail:next.place+' · '+next.label,click:next.click}]:[]),
+    ...early,...later,
+    ...(profile.coast.step>=coastHunts.length?[{label:'重返鹽風海路巡獵',detail:'普通狩獵 · 唔重領主線獎勵',click:()=>expeditionDesk(null,'coast')}]:[]),
+    {label:'返回任務簿',click:questJournal}
+  ])
+}
+
+function tutorialJournal() {
+  journalPanel('新手軍營 · 原作教學','按原作教學次序改編，保留傭兵、商人、飽度同狩獵任務。',[
+    ...growth.quests.map((quest,i)=>({label:(i+1)+'　'+quest.title,detail:
+      (i<profile.journeyStep?'已完成':i>profile.journeyStep?'待解鎖':profile.acceptedQuest===quest.id?(questStatus(quest).done?'可以覆命':'進行中'):'可接任務')+' · '+quest.npc,
+      disabled:i!==profile.journeyStep,click:()=>journeyDesk()})),
+    {label:'玩法講解',click:()=>showTutorial(0,tutorialJournal)},
+    {label:'返回任務簿',click:questJournal}
+  ])
+}
+
+function sideJournal() {
+  journalPanel('支線同收服委託','呢度係單次委託，唔阻主線。',[
+    {label:'白七 · '+growth.sideQuest.title,detail:profile.sideState==='complete'?'已完成':profile.sideState==='accepted'?(tombQuestDone()?'可以覆命':'武寧王陵 · 進行中'):'武寧王陵 · 可接',click:tombQuestDesk},
+    ...sealContracts.map(c=>({label:'漢陽 · '+growth.units[c.id].name,detail:sealStatus(c),click:()=>sealDesk(c)})),
+    {label:'返回任務簿',click:questJournal}
+  ])
+}
+
+function journalSupplyOrder() {
+  const id=profile.trainingOrder, rule=trainingRules[id]
+  if (!rule) return advancedJournal()
+  const fields=availableHuntFields().filter(f=>f.tier>=2)
+  journalPanel('軍需訓練 · '+growth.units[id].name,'呢張訓練單跟傭兵轉職路線。完成以下巡獵先有軍需材料。\n'+
+    materialText(rule.items).join('\n'),[
+    ...fields.map(f=>({label:fieldName(f),detail:'一局 '+clockText(f.duration),click:()=>fieldStart(f)})),
+    {label:'返回進階試煉',click:advancedJournal},{label:'返回任務簿',click:questJournal}
+  ])
+}
+
+function advancedJournal() {
+  const day = currentDivine()
+  journalPanel('進階試煉','轉職、神獸訓練同傭兵軍需唔會阻主線。',[
+    {label:'主角轉職 · 獵人／神弓',detail:profile.heroJob==='divineArcher'?'已二轉 · 可加特性':profile.heroJob==='hunter'?'已一轉 · 神弓門檻 Lv.250／800 萬信用經驗':'主角 Lv.150 開放一轉試煉',click:heroPromotionDesk},
+    {label:'雲師 · 每日神獸訓練',detail:'Lv.185 · 今日 '+day.step+'/'+divineTargets.length+' 關已完成',click:divineDesk},
+    ...(profile.trainingOrder ? [{label:'進行中嘅軍需訓練',detail:growth.units[profile.trainingOrder].name,click:journalSupplyOrder}] : []),
+    {label:'返回任務簿',click:questJournal}
+  ])
+}
+
 function journeyDesk(station) {
   mode = 'journey'
   const quest = growth.quests[profile.journeyStep]
-  const choices = [{label: '白七嘅委託', detail: growth.sideQuest.title, click: tombQuestDesk},
-    {label: '玄旭嘅告示板', detail: '每日、每週任務 · 信用經驗', click: () => boardDesk()},
-    {label: '主線 · 鹽風海路', detail: !profile.claimed[3] ? '攻下白石關後開放' :
-      profile.coast.step >= coastStory.length ? '商路已重開' : coastStory[profile.coast.step].title, click: coastStoryDesk},
-    {label: '主角轉職 · ' + (profile.heroJob === 'divineArcher' ? '神弓' : '獵人'), detail: profile.heroJob === 'divineArcher' ? '已二轉 · 火屬性、設伏' : profile.heroJob === 'hunter' ? '已一轉 · 可查看神弓試煉' : '曹鐵西 Lv. 150 起可挑戰', click: heroPromotionDesk},
-    {label: '玩法講解', detail: '操作、轉職、強化卡、任務', click: () => showTutorial(0, () => journeyDesk())},
-    {label: '返回村莊', click: enterTown}]
+  const choices = [{label:'返回新手教學列表',click:tutorialJournal},
+    {label:'任務簿',click:questJournal},{label:'返回村莊',click:enterTown}]
   const index = instructorIndex(quest ?? growth.quests.at(-1))
   const contact = townStops[Number.isInteger(station) ? station : index]
   get('routeName').textContent = contact.label
@@ -1073,7 +1178,7 @@ function coastStoryDesk() {
   const contact = townStops[mission?.contact ?? 3]
   mode = 'journey'
   get('routeName').textContent = contact.label + ' · 鹽風海路'
-  const choices = [{label:'返回任務', click: () => journeyDesk()}, {label:'返回村莊', click: enterTown}]
+  const choices = [{label:'返回主線列表', click: campaignJournal}, {label:'返回村莊', click: enterTown}]
   if (!profile.claimed[3]) {
     choices.unshift({label:'查看驛站試煉', click: chapterMenu})
     panel('主線 · 鹽風海路', '白石關仲未打通。完成驛站試煉「白石關破陣」先會收到運鹽船嘅消息。', choices, 'storyTab', contact.portrait)
@@ -1132,7 +1237,7 @@ function tombQuestDesk() {
   const quest = growth.sideQuest
   mode = 'journey'
   get('routeName').textContent = quest.npc
-  const choices = [{label: '返回故事', click: () => journeyDesk()}, {label: '返回村莊', click: enterTown}]
+  const choices = [{label: '返回支線列表', click: sideJournal}, {label: '返回村莊', click: enterTown}]
   const summary = huntSummary(quest, profile.sideCounts)
   let content = quest.intro + '\n' + summary
   if (profile.sideState === 'complete') {
@@ -1162,7 +1267,7 @@ function finishTombQuest() {
   save()
   const itemNames = Object.entries(items).map(([id, quantity]) => growth.dropNames[id] + ' ×' + quantity)
   panel('已覆命 · ' + title, '主角經驗 +' + rewards.Exp + ' · 信用經驗 +' + rewards.Credit + '\n' + itemNames.join(' · '),
-    [{label: '查看背包', click: lootLedger}, {label: '返回故事', click: () => journeyDesk()}], 'storyTab', portrait)
+    [{label: '查看背包', click: lootLedger}, {label: '返回支線列表', click: sideJournal}], 'storyTab', portrait)
 }
 
 // 告示板（教官・玄旭）：原作每日／每週／一次性任務，目標同獎勵跟原作
@@ -1284,24 +1389,38 @@ function boardRewardText(quest) {
   return parts.join(' · ')
 }
 
-function boardDesk() {
+const questCycleNames = {daily:'每日',weekly:'每週',once:'一次'}
+const cleanBoardTitle = quest => quest.title.replace(/^\[[^\]]*\]\s*/, '')
+
+function boardDesk(cycle) {
   mode = 'journey'
   const contact = townStops.find(stop => stop.id === 'MAPNPC1199')
   get('routeName').textContent = contact.label
-  const names = {daily: '每日', weekly: '每週', once: '一次'}
-  const order = {可以覆命: 0}
-  const choices = growth.boardQuests.map(quest => ({quest, status: boardStatus(quest)}))
-    .sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1))
-    .map(({quest, status}) => ({label: '〔' + names[quest.cycle] + '〕' + quest.title.replace(/^\[[^\]]*\]\s*/, ''),
-      detail: status + ' · ' + boardRewardText(quest), click: () => boardQuestDesk(quest.id)}))
-  choices.push({label: '返回村莊', click: enterTown})
-  const ready = growth.boardQuests.filter(boardQuestDone).length
-  panel('玄旭嘅告示板', '原作每日、每週任務。可以同時接幾個，喺任何地圖殺到目標都計。\n每日任務過咗午夜、每週任務過咗星期一重置。' +
-    '\n遊戲設定：信用經驗係原作 ×' + boardCreditScale + '。' + (ready ? '\n有 ' + ready + ' 個任務可以覆命。' : ''),
-    choices, 'storyTab', contact.portrait)
+  const kinds = Object.keys(questCycleNames)
+  if (!kinds.includes(cycle)) {
+    panel('玄旭嘅告示板','原作委託改編，按重置週期分類。可以同時接幾項。',[
+      ...kinds.map(kind=>{
+        const quests = growth.boardQuests.filter(q=>q.cycle===kind)
+        const ready=quests.filter(boardQuestDone).length
+        return {label:questCycleNames[kind]+'任務',detail:quests.length+' 項'+(ready?' · '+ready+' 項可覆命':''),click:()=>boardDesk(kind)}
+      }),
+      {label:'返回任務簿',click:questJournal},{label:'返回村莊',click:enterTown}
+    ],'storyTab',contact.portrait)
+    return
+  }
+  const priority = status => status === '可以覆命' ? 0 : status === '可以接受' ? 2 : status.includes('/') ? 1 : 3
+  const choices = growth.boardQuests.filter(q=>q.cycle===cycle).map(quest=>({quest,status:boardStatus(quest)}))
+    .sort((a,b)=>priority(a.status)-priority(b.status)||a.quest.level-b.quest.level)
+    .map(({quest,status})=>({label:cleanBoardTitle(quest),detail:status+' · '+boardRewardText(quest),
+      click:()=>boardQuestDesk(quest.id,cycle)}))
+  choices.push({label:'返回告示板分類',click:()=>boardDesk()},{label:'返回任務簿',click:questJournal})
+  panel('玄旭 · '+questCycleNames[cycle]+'任務','擊殺可喺任何適用嘅普通狩獵地點計入。'+
+    (cycle==='daily'?'每日午夜重置。':cycle==='weekly'?'每逢星期一重置。':'完成後唔會重置。')+
+    '\n本作信用經驗係原作 ×'+boardCreditScale+'。',choices,'storyTab',contact.portrait)
+  get('actions').closest('.sheet').scrollTop=0
 }
 
-function boardQuestDesk(id) {
+function boardQuestDesk(id, cycle) {
   const quest = boardQuest(id)
   const contact = townStops.find(stop => stop.id === 'MAPNPC1199')
   const status = boardStatus(quest)
@@ -1309,23 +1428,23 @@ function boardQuestDesk(id) {
   if (status === '可以接受') choices.push({label: '接受任務', click: () => {
     profile.board.active[quest.id] = Object.fromEntries(quest.monsters.map(mob => [mob.code, 0]))
     save()
-    boardQuestDesk(quest.id)
+    boardQuestDesk(quest.id,cycle)
   }})
-  else if (status === '可以覆命') choices.push({label: '向玄旭覆命', click: () => finishBoardQuest(quest)})
+  else if (status === '可以覆命') choices.push({label: '向玄旭覆命', click: () => finishBoardQuest(quest,cycle)})
   else if (profile.board.active[quest.id]) {
     choices.push({label: '查看任務目標地點', click: () => expeditionDesk(quest)})
     choices.push({label: '放棄任務', detail: '進度會清零', click: () => {
       delete profile.board.active[quest.id]
       save()
-      boardDesk()
+      boardDesk(cycle)
     }})
   }
-  choices.push({label: '返回告示板', click: boardDesk}, {label: '返回村莊', click: enterTown})
+  choices.push({label: '返回告示板', click:()=>boardDesk(cycle ?? quest.cycle)}, {label: '返回任務簿', click:questJournal})
   panel(quest.title, (quest.intro ? quest.intro + '\n\n' : '') + '目標 · ' + huntSummary(quest, profile.board.active[quest.id] ?? {}) +
     '\n獎勵 · ' + boardRewardText(quest) + '\n狀態 · ' + status, choices, 'storyTab', contact.portrait)
 }
 
-function finishBoardQuest(quest) {
+function finishBoardQuest(quest, cycle) {
   if (!boardQuestDone(quest)) return
   delete profile.board.active[quest.id]
   profile.board.done[quest.id] = boardPeriod(quest.cycle)
@@ -1336,7 +1455,7 @@ function finishBoardQuest(quest) {
   save()
   const contact = townStops.find(stop => stop.id === 'MAPNPC1199')
   panel('已覆命 · ' + quest.title, boardRewardText(quest) + '\n信用 Lv. ' + creditLevel(profile),
-    [{label: '返回告示板', click: boardDesk}, {label: '返回村莊', click: enterTown}], 'storyTab', contact.portrait)
+    [{label: '返回告示板', click:()=>boardDesk(cycle ?? quest.cycle)}, {label: '返回任務簿', click:questJournal}], 'storyTab', contact.portrait)
 }
 
 function countBoardKill(code) {
@@ -2548,6 +2667,7 @@ function fusionDetails(recipe, back = () => recipeDesk(recipe.section)) {
 
 get('squadTab').addEventListener('click', barracks)
 get('bagTab').addEventListener('click', lootLedger)
+get('storyTab')?.addEventListener('click', questJournal)
 
 function briefing(index) {
   if (index > profile.unlocked) return
@@ -2561,7 +2681,7 @@ function briefing(index) {
   get('hint').hidden = true
   panel(chapter.title, chapter.story + '\n\n' + chapter.terrain, [
     {label: '進入' + chapter.name, click: start},
-    {label: '返回驛站試煉', click: chapterMenu}
+    {label: '返回主線列表', click: chapterMenu}
   ])
 }
 
