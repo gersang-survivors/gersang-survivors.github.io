@@ -66,7 +66,7 @@ const townStops = [
   ['MAPNPC1198', 77, -138, 'archer', () => journeyDesk(3)],
   ['MAPNPC1199', -142, 150, 'sword', () => boardDesk()],
   ['MAPNPC1201', 258, 129, 'chief', exchangeDesk],
-  ['MAPNPC1206', 90, 242, 'archer']
+  ['MAPNPC1206', 90, 242, 'archer', divineDesk]
 ].map(([id, x, y, sprite, open]) => {
   const npc = growth.beginnerNpcs[id]
   return {id, label: npc.name, portrait: npc.portrait, worldSprite: 'world-' + id, x, y, sprite,
@@ -626,6 +626,16 @@ const coastHunts = coastStory.map((mission, i) => ({
 }))
 const availableHuntFields = () => profile.coast.step >= coastStory.length ? [...expeditionFields, ...coastHunts] : expeditionFields
 
+
+// 原作任務 72183–72187：主角 Lv.185、按次序挑戰五隻首領。
+// 萬里商途每次巡獵只有一隻首領，故每關改為一殺，獎勵按本作進度調整。
+const divineLevel = 185
+const divineCredit = 2000
+const divineExp = 600000
+const divineTargets = [
+  ['E49', '狂虎'], ['E81', '狂魔紅雀'], ['E82', '狂魔邪武'], ['E83', '狂魔惡龍'], ['E84', '黑魂魔']
+].map(([code, name], i) => ({code, name, id: 72183 + i,
+  field: expeditionFields.find(field => field.captain?.code === code)}))
 const hunterTrainingGround = {...chapters[0], name: '新手軍營・獵人試煉', title: '獵人試煉', goal: 18, wait: 38}
 
 function loadProfile() {
@@ -648,7 +658,7 @@ function loadProfile() {
   return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall, board: readBoard(saved),
     deferUpgrades: saved?.deferUpgrades === true, autoPromote: saved?.autoPromote === true, seenPromoteTip: saved?.seenPromoteTip === true,
     seenTutorial: saved?.seenTutorial === true, reducedVfx: saved?.reducedVfx === true,
-    coast: readCoastStory(saved, progress.claimed),
+    coast: readCoastStory(saved, progress.claimed), divine: readDivine(saved?.divine, progress.roster),
     heroJob: saved?.heroJob === 'hunter' ? 'hunter' : 'starter',
     hunterTrialPassed: saved?.hunterTrialPassed === true || saved?.heroJob === 'hunter',
     hunterBowClaimed: saved?.hunterBowClaimed === true || (saved?.gearInventory?.[hunterBowId] ?? 0) > 0}
@@ -1149,6 +1159,75 @@ function boardPeriod(cycle) {
   if (cycle === 'once') return 'once'
   if (cycle === 'weekly') now.setDate(now.getDate() - (now.getDay() + 6) % 7)
   return now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate()
+}
+
+
+function readDivine(value, roster, day = boardPeriod('daily')) {
+  if (value?.day !== day || !Number.isInteger(value.step) || value.step < 0 || value.step > divineTargets.length) {
+    return {day, step: 0, accepted: false, cleared: false, deployed: []}
+  }
+  const accepted = value.accepted === true && value.step < divineTargets.length
+  const cleared = accepted && value.cleared === true
+  const deployed = cleared && Array.isArray(value.deployed) ? [...new Set(value.deployed.filter(id =>
+    typeof id === 'string' && Object.hasOwn(roster, id)))].slice(0, squadMax) : []
+  return {day, step: value.step, accepted, cleared, deployed}
+}
+
+function currentDivine() {
+  const day = boardPeriod('daily')
+  if (profile.divine.day !== day) profile.divine = readDivine(null, profile.roster, day)
+  return profile.divine
+}
+
+function divineDesk() {
+  const contact = growth.beginnerNpcs.MAPNPC1206
+  mode = 'journey'
+  get('routeName').textContent = contact.name
+  const day = currentDivine()
+  const target = divineTargets[day.step]
+  const allowed = grade(growth.experience, profile.heroExperience) >= divineLevel
+  const choices = []
+  if (target && allowed) {
+    if (!day.accepted) choices.push({label: '接受第 ' + (day.step + 1) + ' 關 · ' + target.name, click: () => {
+      if (currentDivine() !== day || day.accepted) return divineDesk()
+      day.accepted = true
+      save()
+      divineDesk()
+    }})
+    else if (!day.cleared) choices.push({label: '出發去' + fieldName(target.field), detail: '擊敗最終首領先算完成', field: target.field,
+      click: () => { if (currentDivine() === day && !day.cleared) fieldStart(target.field); else divineDesk() }})
+    else choices.push({label: '向雲師覆命', click: () => finishDivine(day)})
+  }
+  choices.push({label: '返回村莊', click: enterTown})
+  const stages = divineTargets.map((row, index) => (index < day.step ? '✓ ' : index === day.step ? '▶ ' : '・') +
+    (index + 1) + '　' + row.name + (index === day.step && day.cleared ? '（可以覆命）' : '')).join('\n')
+  panel('雲師・每日神獸訓練', '需要主角 Lv. ' + divineLevel + '。每關打低一隻首領後覆命，按本機日期每日重置。\n' +
+    '每關：信用經驗 +' + divineCredit.toLocaleString('zh-HK') + '、今局出戰傭兵每位經驗 +' + divineExp.toLocaleString('zh-HK') +
+    '\n\n' + stages + (target ? '' : '\n今日五關已完成。'), choices, 'storyTab', contact.portrait)
+}
+
+function finishDivine(day) {
+  if (day !== currentDivine() || !day.accepted || !day.cleared) return divineDesk()
+  profile.creditPoints += divineCredit
+  const paid = day.deployed.filter(id => Object.hasOwn(profile.roster, id))
+  for (const id of paid) profile.roster[id] += divineExp
+  profile.divine = {...day, step: day.step + 1, accepted: false, cleared: false, deployed: []}
+  save()
+  const contact = growth.beginnerNpcs.MAPNPC1206
+  panel('已覆命 · ' + divineTargets[day.step].name, '信用經驗 +' + divineCredit.toLocaleString('zh-HK') +
+    ' · ' + paid.length + ' 位出戰傭兵獲得經驗。' + (profile.divine.step === divineTargets.length ? '\n今日五關已完成。' : ''),
+    [{label: '返回雲師', click: divineDesk}, {label: '返回村莊', click: enterTown}], 'storyTab', contact.portrait)
+}
+
+function recordDivineVictory(target) {
+  if (run.isolated || !freeField || target !== run.finalBoss || !target.finalBoss) return
+  const day = currentDivine()
+  const expected = divineTargets[day.step]
+  if (!day.accepted || day.cleared || !expected || expected.code !== target.monsterCode ||
+    expected.field.map !== freeField.map || grade(growth.experience, profile.heroExperience) < divineLevel) return
+  day.cleared = true
+  day.deployed = [...new Set(run.deployedIds.filter(id => Object.hasOwn(profile.roster, id)))].slice(0, squadMax)
+  save()
 }
 
 function boardQuestDone(quest) {
@@ -2877,6 +2956,7 @@ function complete(won, withdrew = false) {
     const progress = runQuestProgress()
     const showResult = () => {
       const choices = [...reportChoices()]
+      if (currentDivine().cleared) choices.push({label: '向雲師覆命', click: () => { enterTown(); divineDesk() }})
       // 任務冇推進：俾個掣直接去有目標嘅地圖
       for (const line of progress.filter(line => !line.gained && !line.done && line.quest)) {
         choices.push({label: '去' + line.quest.title + '嘅目標地圖', detail: line.text, click: () => { enterTown(); expeditionDesk(line.quest) }})
@@ -3486,6 +3566,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (!run.isolated) trainDeployedTroops()
     if (target.boss) run.bossBeaten = true
     if (target.finalBoss) {
+      recordDivineVictory(target)
       // 首領掉寶：額外 6 次掉落判定，至少一件
       const rates = growth.dropRates[target.monsterCode]
       let got = 0
