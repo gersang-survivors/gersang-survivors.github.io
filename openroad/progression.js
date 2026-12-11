@@ -63,6 +63,13 @@ growth.nativeTraits.V16 = {
   AT_SULTANA_LAND_DAMAGE:{name:'地主',detail:'解鎖主人的領域（地）：範圍內地屬性友軍對地 +%d%%、對空 +%d%%，以原有 10 格為基礎再擴闊 %d 格。',maxRank:10,
     effects:{AT_SULTANA_LAND_DAMAGE:[1,1,2,2,3,3,4,5,6,7],AT_SULTANA_SKY_DAMAGE:[1,2,3,4,5,6,7,8,9,10],AT_SULTANA_PASSIVE_AREA:[1,2,3,4,5,6,7,8,9,10]}}
 }
+growth.nativeTraits.V5 = {
+  AT_HONG_CY_DMG_UP:{name:'龍捲風',detail:'召喚龍捲風傷害 +%d%%、額外龍捲風 %d 個、每個半徑 +%d 格；命中減敵人打抗 %d 點。',maxRank:10,
+    effects:{AT_HONG_CY_DMG_UP:[10,20,30,40,50,60,70,80,90,100],AT_HONG_CY_COUNT_UP:[0,0,0,0,1,1,1,1,1,2],
+      AT_HONG_CY_RANGE_UP:[0,0,0,0,1,1,1,1,1,2],AT_HONG_PHYS_VALUE:[1,1,2,2,3,3,5,5,7,10]}},
+  AT_HONG_BLESS_WIND_PROPERTY_UP:{name:'風主',detail:'解鎖主人的領域（風）：範圍內風屬性友軍技能傷害 +%d%%，以原有 15 格為基礎再擴闊 %d 格。唔加普攻。',maxRank:10,
+    effects:{AT_HONG_BLESS_WIND_PROPERTY_UP:[1,1,2,2,3,3,4,5,6,7],AT_HONG_BLESS_WIND_RANGE_UP:[1,2,3,4,5,6,7,8,9,10]}}
+}
 const celestialMaterials = {
   3817:'瘟神之石像（200級）',3828:'猿公之石像（200級）',3839:'雷獸之石像（200級）',
   3861:'白虎之石像（200級）',3872:'朱雀之石像（200級）',3883:'玄武之石像（200級）',3894:'青龍之石像（200級）',
@@ -202,7 +209,7 @@ const activeNativeTraits = new Set([
   'AT_YEOPO_DAMAGE', 'AT_GS_YACHA_ANGER_RANGE_UP', 'AT_GS_YACHA_MYSTERY', 'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP',
   'AT_GALE', 'AT_WINDDRAGON_IMPACT', 'AT_ELECTRIC_SHOCK', 'AT_SHOCK', 'AT_HEUKGWI_STRENGTHENING', 'AT_HEUKGWI_CONCENTRATE',
   'AT_YEOMRYONG_DAMAGE_UP', 'AT_BURN_DAMAGE', 'AT_MANSEONYA_DRAGON_RAGE_DAMAGE', 'AT_MANSEONYA_DAMANGE',
-  'AT_SULTANA_FLOORING_DAMAGE', 'AT_SULTANA_LAND_DAMAGE',
+  'AT_SULTANA_FLOORING_DAMAGE', 'AT_SULTANA_LAND_DAMAGE', 'AT_HONG_CY_DMG_UP', 'AT_HONG_BLESS_WIND_PROPERTY_UP',
   'AT_GS_HANGSAM_DESTROY', 'AT_GS_HANGSAM_HWAMUSIN_VIT',
   'AT_DARKKING_MYSTERY', 'AT_DARKKING_DESTROY', 'AT_DARKKING_GODFIRE_HP',
   'AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE', 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP'

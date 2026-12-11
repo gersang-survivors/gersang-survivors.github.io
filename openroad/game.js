@@ -299,7 +299,7 @@ const troopAbilities = {
   ORDER_THUNDER_EXPLOSION: {name: '雷鳴爆炸', detail: '對空專屬：喺飛行怪身邊引爆雷鳴，1.5 秒內打 3 次', range: 368, cooldown: 5.4, airOnly: true},
   ORDER_HIGH_TAEGEUK: {name: '太極陣', detail: '生成太極陣 2 秒，每 0.6 秒攻擊，有機會冰凍普通怪；施放快', range: 288, cooldown: 4.6},
   ORDER_GRIDING_WIND: {name: '風碎', detail: '大量風劍喺固定範圍旋轉 2 秒，每 0.5 秒打擊，可重疊', range: 288, cooldown: 5.2},
-  ORDER_HONG_CYCLONE: {name: '召喚龍捲風', detail: '召出龍捲風持續 4 秒，攻擊地面同空中嘅怪並減速 30%', range: 384, cooldown: 9},
+  ORDER_HONG_CYCLONE: {name: '召喚龍捲風', detail: '召出龍捲風持續 4 秒，打擊地面怪並減速 30%；唔打飛行怪。', range: 384, cooldown: 9},
   ORDER_MANSEONYA_DRAGON_RAGE: {name: '龍之憤怒', detail: '神龍追住體力最高嘅飛行敵人持續打擊 3 秒，目標倒下會轉追另一隻飛行怪', range: 320, cooldown: 9.5, airOnly: true, highestHp: true},
   ORDER_SPECIAL_TORNADO2: {name: '陣風', detail: '帶閃電嘅小風暴，中心威力最強', range: 256, cooldown: 4.2},
   ORDER_SPECIAL_AROUSAL_KURA_SPECIAL_TORNADO2: {name: '陣風', detail: '大陣風飛向敵人，1 秒後散出最多 6 個小陣風持續打擊，可連續施放', range: 288, cooldown: 5.6},
@@ -390,7 +390,7 @@ const passiveSkills = {
   ORDER_MANSEONYA_DRAGON_RALLY: '主人的領域（雷） · 需至少 1 級雷主；只增強範圍內雷屬性友軍嘅技能，同款取最高。',
   ORDER_SULTANA_PASSIVE: '主人的領域（地） · 需至少 1 級地主；範圍內地屬性友軍對地、對空分別加傷，同款取最高。',
   ORDER_YEOPO_HWAJU_PASSIVE: '主人的領域（火） · 範圍內火屬性傭兵傷害 +20%，特性可再提高傷害同範圍',
-  ORDER_WIND_BLESS_BUF: '主人的領域（風） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「風」屬性傭兵（包括自己）傷害 +20%'
+  ORDER_WIND_BLESS_BUF: '主人的領域（風） · 需至少 1 級風主；只增強範圍內風屬性友軍嘅技能，同款取最高。'
 }
 const domainSkills = {ORDER_CHIYOME_PASSIVE: '水', ORDER_MANSEONYA_DRAGON_RALLY: '雷', ORDER_SULTANA_PASSIVE: '地',
   ORDER_YEOPO_HWAJU_PASSIVE: '火', ORDER_WIND_BLESS_BUF: '風'}
@@ -4284,7 +4284,7 @@ Object.assign(growth.damageFormulas, {
 function battleSkillDamage(unit, order, extra = {}, phase = 'damage') {
   const raw = skillDamage(unit, order, extra, phase)
   if (raw <= 0) return raw
-  const domain = order === 'ORDER_LIGHTNING_ARROW' ? 1 : thunderSkillDomain(unit)
+  const domain = order === 'ORDER_LIGHTNING_ARROW' ? 1 : elementalSkillDomain(unit,attackElement(unit))
   if (!growth.damageFormulas[order]?.damage) return raw * domain
   const timing = growth.skillTimings[order]
   const timedHits = timing?.durationMs && timing.intervalMs ? Math.ceil(timing.durationMs / timing.intervalMs) : 1
@@ -4996,10 +4996,21 @@ function castBatchThree(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_HONG_CYCLONE': {
-      // 原作判定 2 = 地面同空中都打；遊戲用 4 秒代替「直到法力用完」
-      run.skillBursts.push({...center, kind: 'hongCyclone', start: run.time, duration: 4})
-      pulse({pulses: repeatedPulses(center, 4, .5), at: run.time + .3, interval: .5, radius: 160, airborne: 'both',
-        slowPercent: 30, expires: run.time + 4.5, kind: 'hongCyclone'})
+      // 台韓實際更新公告係地面、打擊系；用固定 4 秒代替法力維持。
+      if (target.airHeight) return true
+      const count = 1 + (unit.nativeTraits?.AT_HONG_CY_COUNT_UP ?? 0)
+      const radius = 160 + (unit.nativeTraits?.AT_HONG_CY_RANGE_UP ?? 0) * 32
+      const harm = power * (1 + (unit.nativeTraits?.AT_HONG_CY_DMG_UP ?? 0)/100)
+      const shred = unit.nativeTraits?.AT_HONG_PHYS_VALUE ?? 0
+      const across = Math.atan2(center.y-unit.y,center.x-unit.x) + Math.PI/2
+      for(let i=0;i<count;i++) {
+        const spread = (i-(count-1)/2)*66
+        const vortex = {x:center.x+Math.cos(across)*spread,y:center.y+Math.sin(across)*spread}
+        run.skillBursts.push({...vortex,kind:'hongCyclone',start:run.time,duration:4})
+        pulse({pulses:repeatedPulses(vortex,4,.5),at:run.time+.3,interval:.5,radius,damage:harm,damageKind:'physical',element:'風',
+          slowPercent:30,expires:run.time+4.5,kind:'hongCyclone',
+          afterHit:shred ? enemy => applyResistanceShred(enemy,'physical','legendarySupport',shred,10,'hongCyclone') : null})
+      }
       return true
     }
     case 'ORDER_MANSEONYA_DRAGON_RAGE': {
@@ -5393,6 +5404,11 @@ function squadAuras() {
           earthDomain:true,ground,sky:ally.nativeTraits?.AT_SULTANA_SKY_DAMAGE ?? 0})
         continue
       }
+      if (order === 'ORDER_WIND_BLESS_BUF') {
+        const damage = ally.nativeTraits?.AT_HONG_BLESS_WIND_PROPERTY_UP ?? 0
+        if (damage > 0) domains.push({ally,element,range:(15 + (ally.nativeTraits?.AT_HONG_BLESS_WIND_RANGE_UP ?? 0))*32,damage,skillOnly:true})
+        continue
+      }
       if (order === 'ORDER_MANSEONYA_DRAGON_RALLY') {
         const skillBonus = ally.nativeTraits?.AT_MANSEONYA_DAMANGE ?? 0
         if (skillBonus > 0) domains.push({ally,element,range:(7 + (ally.nativeTraits?.AT_MANSEONYA_AREA ?? 0)) * 32,damage:skillBonus,skillOnly:true})
@@ -5428,11 +5444,13 @@ function earthDomainDamage(source,target) {
   return 1 + max/100
 }
 
-function thunderSkillDomain(unit) {
-  if (!run || unit.enemy || attackElement(unit) !== '雷') return 1
+function thunderSkillDomain(unit) { return attackElement(unit) === '雷' ? elementalSkillDomain(unit,'雷') : 1 }
+
+function elementalSkillDomain(unit,element) {
+  if (!run || unit.enemy || (element !== '雷' && element !== '風')) return 1
   let max = 0
   for (const entry of squadAuras().domains) {
-    if (entry.skillOnly && entry.element === '雷' && entry.ally.hp > 0 && entry.ally.downedAt == null &&
+    if (entry.skillOnly && entry.element === element && entry.ally.hp > 0 && entry.ally.downedAt == null &&
       distance(unit,entry.ally) <= entry.range) max = Math.max(max,entry.damage)
   }
   return 1 + max / 100
