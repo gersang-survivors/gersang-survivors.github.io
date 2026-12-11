@@ -7469,6 +7469,29 @@ function drawSultanaOriginalClone(unit, x, y, group, flip) {
   return true
 }
 
+function drawOriginalKingBody(unit, x, y) {
+  const swing = unit.attack
+  const pose = unit.downedAt != null ? 'down' : swing?.skill ? 'cast' : swing ? 'attack' : unit.action === 'move' ? 'move' : 'idle'
+  const base = 'kingBody' + unit.battleId
+  const key = art[base + '-' + pose] ? base + '-' + pose : base
+  const atlas = art[key], clip = atlas?.kingPoses[pose]
+  if (!clip) return false
+  skillArtUsed.add(key)
+  if (!atlas.bitmaps) { requestSkillArt(key); return false }
+  const [first, count, contact, length] = clip
+  let progress
+  if (pose === 'down') progress = clamp((run.time - unit.downedAt) / length, 0, .999)
+  else if (swing) {
+    const marker = contact / count
+    progress = swing.elapsed < swing.contact ? marker * swing.elapsed / Math.max(.001, swing.contact)
+      : marker + (1 - marker) * (swing.elapsed - swing.contact) / Math.max(.001, swing.duration - swing.contact)
+  } else progress = Math.max(0, unit.clock / length) % 1
+  const group = pose === 'down' ? 0 : packedDirection[unit.direction]
+  frame(key, first + group * count + Math.floor(clamp(progress, 0, .999) * count + 1e-8),
+    x, y, atlas.kingScale, unit.direction > 4 && pose !== 'down')
+  return true
+}
+
 function drawActor(unit) {
   const x = unit.x - camera.x, groundY = unit.y - camera.y
   const altitude = unit.airHeight ?? 0
@@ -7553,7 +7576,9 @@ function drawActor(unit) {
     ctx.stroke()
   }
   if (unit.iceGhost) drawCelestialPiece('iceGhost',x,y-22,.8)
-  else if (celestialForms[unit.battleId]) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
+  else if (celestialForms[unit.battleId]) {
+    if (!drawOriginalKingBody(unit, x, y)) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
+  }
   else if (!unit.sultanaClone || !drawSultanaOriginalClone(unit, x, y, group, flip)) {
     drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
   }
