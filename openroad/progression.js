@@ -6,10 +6,10 @@ for (const unit of Object.values(growth.units)) unit.scale = 1
 const squadBase = 3
 const squadMax = 12
 // 出戰人數：基本 3 位；信用等級每 4 級 +1（最多 +4）；孫子兵法每本 +1（最多 3 本）；兵法二十四篇生效期間 +1
-function squadLimitFor(profile) {
+function squadLimitFor(profile, includeTactics = true) {
   const byCredit = Math.min(4, Math.floor((creditLevel(profile) - 1) / 4))
   const books = Math.min(3, profile.mall?.sunzi ?? 0)
-  const tactics = (profile.mall?.tactics ?? 0) > 0 ? 1 : 0
+  const tactics = includeTactics && (profile.mall?.tactics ?? 0) > 0 ? 1 : 0
   return Math.min(squadMax, squadBase + byCredit + books + tactics)
 }
 // 浩俊兌換：原作商城道具（價錢同場數係遊戲設定；效果說明來自客戶端文字）

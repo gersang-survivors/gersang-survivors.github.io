@@ -183,7 +183,7 @@ const monsterLevels = {M25: 1, M07: 1, M26: 1, M27: 2, M18: 3, M08: 3, M02: 2, M
   M134: 36, M29: 38, M85: 23, M66: 25, M79: 30, M69: 30, M68: 30, M87: 35, M78: 72, D191: 49, D192: 57, D193: 64, D194: 71, M136: 43, M135: 44, M128: 73, M130: 76, M127: 93,
   ...Object.fromEntries(['E86', 'E88', 'E87', 'E49', 'E92', 'E94', 'E82', 'E96', 'E97', 'E83', 'E89', 'E91', 'E81', 'E99', 'E100', 'E84'].map(code => [code, 120]))}
 function fieldLevel(field) {
-  const levels = field.monsters.map(code => monsterLevels[code] ?? 1)
+  const levels = (field.coast ? allFieldMonsters(field) : field.monsters).map(code => monsterLevels[code] ?? 1)
   return [Math.min(...levels), Math.max(...levels)]
 }
 const survivalWaves = [
@@ -618,6 +618,14 @@ const coastStory = [
     reward: {silver:2500, hero:20000, credit:4800, troop:20000}}
 ]
 
+// 通關後解鎖普通狩獵；唔會重新發主線獎勵或者重置主線。
+const coastHunts = coastStory.map((mission, i) => ({
+  coast: true, label: mission.name + '・巡獵', map: 45, tier: i, duration: 300 + 30 * i,
+  monsters: mission.monsters, captain: {code: mission.bossCode, at: mission.bossAt},
+  spawn: mission.spawn, rocks: mission.rocks, river: mission.river, mud: mission.mud, palette: mission.palette
+}))
+const availableHuntFields = () => profile.coast.step >= coastStory.length ? [...expeditionFields, ...coastHunts] : expeditionFields
+
 const hunterTrainingGround = {...chapters[0], name: '新手軍營・獵人試煉', title: '獵人試煉', goal: 18, wait: 38}
 
 function loadProfile() {
@@ -651,7 +659,7 @@ function readCoastStory(saved, claimed) {
   const accepted = claimed[3] === true && step < coastStory.length && value?.accepted === true
   const cleared = accepted && value?.cleared === true
   const deployed = cleared && Array.isArray(value?.deployed) ? [...new Set(value.deployed.filter(id =>
-    typeof id === 'string' && Object.hasOwn(growth.units, id)))].slice(0, 10) : []
+    typeof id === 'string' && Object.hasOwn(growth.units, id)))].slice(0, squadMax) : []
   return {step, accepted, cleared, deployed}
 }
 
@@ -1031,8 +1039,8 @@ function coastStoryDesk() {
     return
   }
   if (!mission) {
-    choices.unshift({label:'查看傳送地圖', click: expeditionDesk})
-    panel('鹽風海路 · 已完成', coastStory.at(-1).ending, choices, 'storyTab', contact.portrait)
+    choices.unshift({label:'巡獵鹽風海路', detail: '兩張地圖 · 正常戰鬥經驗、掉落同討伐進度', click: () => expeditionDesk(null, 'coast')})
+    panel('鹽風海路 · 已完成', coastStory.at(-1).ending + '\n\n兩個地點已開放巡獵，可以重返海路清理餘黨。', choices, 'storyTab', contact.portrait)
     return
   }
   const reward = mission.reward
@@ -1242,6 +1250,7 @@ function allFieldMonsters(field) {
 }
 
 function fieldName(field) {
+  if (field.label) return field.label
   const region = growth.expeditionRegions[field.map]
   return field.zone ? region + ' · ' + field.zone : region
 }
@@ -1249,17 +1258,22 @@ function fieldName(field) {
 function expeditionCover(field) {
   const cover = document.createElement('div')
   cover.className = 'destination-cover'
-  const map = document.createElement('img')
-  const [hosted, original] = expeditionMapArt[field.map]
-  map.alt = ''
-  if (document.documentElement.dataset.artSource === 'site') map.src = 'art/' + hosted
-  else artUrl('../Gersang-Original-Art/PNG/Online/Map/' + original).then(url => { map.src = url }).catch(() => {})
-  if (field.cover) {
-    map.className = 'destination-sector'
-    map.style.left = (50 - field.cover[0] / 1200 * 230) + '%'
-    map.style.top = (50 - field.cover[1] / 600 * 180) + '%'
+  if (!field.coast) {
+    const map = document.createElement('img')
+    const [hosted, original] = expeditionMapArt[field.map]
+    map.alt = ''
+    if (document.documentElement.dataset.artSource === 'site') map.src = 'art/' + hosted
+    else artUrl('../Gersang-Original-Art/PNG/Online/Map/' + original).then(url => { map.src = url }).catch(() => {})
+    if (field.cover) {
+      map.className = 'destination-sector'
+      map.style.left = (50 - field.cover[0] / 1200 * 230) + '%'
+      map.style.top = (50 - field.cover[1] / 600 * 180) + '%'
+    }
+    cover.append(map)
+  } else {
+    cover.style.background = field.river ? 'linear-gradient(110deg,#304339 37%,#26596a 39%,#26596a 60%,#304339 63%)'
+      : 'linear-gradient(145deg,#123047 36%,#465569 38%,#465569 75%,#273747 78%)'
   }
-  cover.append(map)
   const monsters = document.createElement('canvas')
   monsters.width = 160
   monsters.height = 65
@@ -1306,10 +1320,11 @@ function expeditionDesk(filterQuest, section) {
   if (!filterQuest?.monsters && !section) {
     // 先揀類別：城鎮（招募、轉職）／狩獵地圖（開戰）／任務目標
     get('routeName').textContent = townStops[1].label
-    const targets = expeditionFields.filter(fieldHasQuestTarget)
+    const fields = availableHuntFields()
+    const targets = fields.filter(fieldHasQuestTarget)
     panel('傳送地圖', '揀去邊度。', [
       {label: '城鎮', detail: '招募傭兵、合成、轉職', click: () => expeditionDesk(null, 'towns')},
-      {label: '狩獵地圖', detail: expeditionFields.length + ' 張地圖 · 按推薦等級排列', click: () => expeditionDesk(null, 'hunt')},
+      {label: '狩獵地圖', detail: fields.length + ' 張地圖 · 按推薦等級排列', click: () => expeditionDesk(null, 'hunt')},
       {label: '任務目標', detail: targets.length ? targets.length + ' 張地圖有你接咗嘅任務目標' : '而家冇接住要殺怪嘅任務',
         disabled: !targets.length, click: () => expeditionDesk(null, 'quest')},
       {label: '返回村莊', click: enterTown}
@@ -1325,9 +1340,10 @@ function expeditionDesk(filterQuest, section) {
   get('routeName').textContent = townStops[1].label
   const quest = activeHunt()
   const filtered = Boolean(filterQuest?.monsters)
-  const fields = (filtered ? expeditionFields.filter(field => huntTargets(filterQuest).some(target =>
-    allFieldMonsters(field).includes(target.code))) : section === 'quest' ? expeditionFields.filter(fieldHasQuestTarget)
-    : [...expeditionFields]).sort((a, b) => fieldLevel(a)[0] - fieldLevel(b)[0])
+  const available = availableHuntFields()
+  const fields = (filtered ? available.filter(field => huntTargets(filterQuest).some(target =>
+    allFieldMonsters(field).includes(target.code))) : section === 'quest' ? available.filter(fieldHasQuestTarget)
+    : section === 'coast' ? available.filter(field => field.coast) : [...available]).sort((a, b) => fieldLevel(a)[0] - fieldLevel(b)[0])
   const heroLevel = grade(growth.experience, profile.heroExperience)
   const squadLevels = profile.squad.map(id => unitLevel(profile, id))
   const teamLevel = Math.max(heroLevel, squadLevels.length ? Math.round(squadLevels.reduce((s, v) => s + v, 0) / squadLevels.length) : 1)
@@ -1365,7 +1381,7 @@ function expeditionDesk(filterQuest, section) {
       choices, 'travelTab', townStops[1].portrait)
   } else {
     choices.push({label: '返回傳送地圖', click: () => expeditionDesk()})
-    panel(section === 'quest' ? '傳送地圖 · 任務目標' : '傳送地圖 · 狩獵', (quest ? quest.title + ' · ' + huntSummary(quest) + '\n' : '') +
+    panel(section === 'quest' ? '傳送地圖 · 任務目標' : section === 'coast' ? '鹽風海路 · 巡獵' : '傳送地圖 · 狩獵', (quest ? quest.title + ' · ' + huntSummary(quest) + '\n' : '') +
       '隊伍等級約 Lv. ' + teamLevel + '。地圖按推薦等級排列。', choices, 'travelTab', townStops[1].portrait)
   }
 }
@@ -1478,7 +1494,7 @@ function itemUses(id) {
 function itemSources(id) {
   return Object.entries(growth.monsterDrops).filter(([, pool]) => pool.includes(id))
     .map(([code]) => ({code, name: growth.expeditionMonsterNames[code] ?? code}))
-    .filter(source => expeditionFields.some(field => allFieldMonsters(field).includes(source.code)))
+    .filter(source => availableHuntFields().some(field => allFieldMonsters(field).includes(source.code)))
 }
 
 // 遊戲設定：賣價 = 裝備 10 × 需求等級（最少 10），其他道具每個 5 兩
@@ -2113,7 +2129,7 @@ function makeActor(sprite, x, y, props = {}) {
   return {sprite, x, y, direction: 0, action: 'idle', clock: 0, cooldown: 0, attack: null, ...props}
 }
 
-function updateTroopStats(unit, upgrades = run.upgrades) {
+function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.buffs?.might)) {
   const form = growth.units[unit.battleId]
   const gear = gearBonuses(profile, unit.unitId ?? unit.battleId, unit.battleId)
   const talents = profile.talents[unit.unitId ?? unit.battleId] ?? {}
@@ -2138,13 +2154,13 @@ function updateTroopStats(unit, upgrades = run.upgrades) {
   )
   unit.damage = Math.round(unit.damage * (1 + .12 * (upgrades.command ?? 0)))
   unit.skillInputs.AttackPower *= 1 + .12 * (upgrades.command ?? 0)
-  if ((profile.mall?.might ?? 0) > 0) unit.damage = Math.round(unit.damage * 1.25)
+  if (might) unit.damage = Math.round(unit.damage * 1.25)
   unit.damage = Math.round(unit.damage * (1 + .05 * (talents.arms ?? 0)))
   unit.talentCombo = .1 * (talents.combo ?? 0)
   unit.talentCrit = (talents.crit ?? 0) > 0
   unit.talentRegen = .01 * (talents.regen ?? 0)
   unit.talentRevive = (talents.undying ?? 0) > 0
-  unit.skillInputs.AttackPower *= (1 + .05 * (talents.arms ?? 0)) * ((profile.mall?.might ?? 0) > 0 ? 1.25 : 1)
+  unit.skillInputs.AttackPower *= (1 + .05 * (talents.arms ?? 0)) * (might ? 1.25 : 1)
   unit.attackRate = (1 + dexterity * .004) * (1 + .15 * (upgrades.drill ?? 0)) * (1 + .06 * (talents.swift ?? 0))
   unit.mobility = 1 + .18 * (upgrades.march ?? 0)
   unit.gearSpeed = gear.speed
@@ -2438,7 +2454,8 @@ function start(hunterTrial = false, coastMission = null) {
   const questStart = isolated ? {board: {}} : snapshotQuestProgress()
   const chapter = hunterTrial ? hunterTrainingGround : coastMission ?? freeField ?? chapters[stageIndex]
   const gear = gearBonuses(profile)
-  const deployed = profile.squad.slice(0, squadLimitFor(profile))
+  const might = !isolated && profile.mall.might > 0
+  const deployed = profile.squad.slice(0, squadLimitFor(profile, !isolated))
   const offsets = deployed.map((_, i) => {
     const ring = i < 6 ? 0 : 1, count = ring ? deployed.length - 6 : Math.min(6, deployed.length)
     const angle = ((ring ? i - 6 : i) / count) * Math.PI * 2 + Math.PI / 2 + ring * .5
@@ -2458,7 +2475,7 @@ function start(hunterTrial = false, coastMission = null) {
     marks: chapter.markers.map(([x, y]) => ({x, y, active: false})),
     player: makeActor('hero', ...chapter.spawn,
       {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard, hunter, hunterTrapReadyAt: 2,
-        damage: Math.round((46 + profile.mastery * 4 + gear.damage) * (!isolated && (profile.mall?.might ?? 0) > 0 ? 1.25 : 1)),
+        damage: Math.round((46 + profile.mastery * 4 + gear.damage) * (might ? 1.25 : 1)),
         reach: hunter ? 185 : 122}),
     allies: deployed.map((id, slot) => {
       const spec = growth.units[id]
@@ -2467,7 +2484,7 @@ function start(hunterTrial = false, coastMission = null) {
         {unitId: id, battleId: id, rosterLevel: unitLevel(profile, id), battleLevel: 1 + 2 * (profile.talents[id]?.legacy ?? 0),
           battleExperience: battlefieldExperience(1 + 2 * (profile.talents[id]?.legacy ?? 0)),
           patrolAt: 1.3 + slot * .84, patrolAngle: slot * 2.1, patrolGoal: null})
-      updateTroopStats(ally, {})
+      updateTroopStats(ally, {}, might)
       return ally
     }),
     enemies: (chapter.sentries ?? []).map(([x, y]) => makeActor('chief', x, y,
@@ -5665,6 +5682,10 @@ function spawnFinalBoss(chapter, wave) {
   }
   if (!run.finalBoss) return
   run.finalBoss.name = growth.expeditionMonsterNames[code] ?? '首領'
+  if (chapter.coast && code === 'N43') {
+    run.finalBoss.canRush = false
+    run.finalBoss.sweepAt = run.time + 1.5
+  }
   run.bossSpawned = true
   showBattleToast('首領出現', run.finalBoss.name + ' · 打低佢就過關')
   run.shake = {at: run.time, until: run.time + .6, power: 6}
@@ -5881,7 +5902,9 @@ function updateHud() {
   pendingButton.hidden = !pending
   if (pending && pendingButton.textContent !== '強化 ×' + pending) pendingButton.textContent = '強化 ×' + pending
   const sec = freeField ? Math.max(0, Math.ceil(chapter.duration - run.time)) : Math.floor(run.time)
-  get('clock').textContent = freeField && run.time >= chapter.duration && run.finalBoss?.hp > 0 ? '首領戰' : clockText(sec)
+  get('clock').textContent = freeField && run.time >= chapter.duration
+    ? run.finalBoss?.hp > 0 ? '首領戰' : chapter.coast ? '等候船長' : clockText(sec)
+    : clockText(sec)
   const marks = run.marks.filter(m => m.active).length
   const objective = run.coastMission ? chapter.objective + ' ' + marks + '/' + run.marks.length +
     (chapter.goal ? ' · 擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal : '')
@@ -6152,7 +6175,7 @@ function update(dt) {
     showBattleToast('不死鳥羽毛', '主角原地復活 · 剩餘 ' + profile.mall.phoenix)
   }
   if (player.hp <= 0) complete(false)
-  else if (freeField ? run.finalBossDown || (run.time >= chapter.duration && !run.finalBoss) : run.bossBeaten && objectiveMet(chapter)) complete(true)
+  else if (freeField ? run.finalBossDown || (!chapter.coast && run.time >= chapter.duration && !run.finalBoss) : run.bossBeaten && objectiveMet(chapter)) complete(true)
   else if (run.xp >= run.nextLevel) levelUp()
 }
 
