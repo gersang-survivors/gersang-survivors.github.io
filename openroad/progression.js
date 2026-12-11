@@ -22,6 +22,13 @@ for (const [id, form] of Object.entries(celestialForms)) {
     attributes:form.stats, weaponType:({T49:'JKsword',T50:'DMsitar',T51:'JJbead',T52:'KMspear'})[id] ?? '0',
     weaponDamage:form.damage, attack:'arrow',damageKind:'physical',skills:form.skills ?? [form.skill]}
 }
+// 廣目天王（未覺醒）原作十級特性；覺醒用獨立配點。
+growth.nativeTraits.T52 = {
+  AT_GALE:{name:'狂風',detail:'風龍扇傷害 +%d%%。',maxRank:10,
+    effects:{AT_GALE:[10,20,30,40,50,60,70,80,90,100]}},
+  AT_WINDDRAGON_IMPACT:{name:'衝突',detail:'風龍扇命中降低敵人打抗 %d 點，維持 10 秒。同款效果取最高，唔疊加。',maxRank:10,
+    effects:{AT_WINDDRAGON_IMPACT:[1,2,3,4,5,6,8,10,12,15]}}
+}
 const celestialMaterials = {
   3817:'瘟神之石像（200級）',3828:'猿公之石像（200級）',3839:'雷獸之石像（200級）',
   3861:'白虎之石像（200級）',3872:'朱雀之石像（200級）',3883:'玄武之石像（200級）',3894:'青龍之石像（200級）',
@@ -159,6 +166,7 @@ const activeNativeTraits = new Set([
   'AT_DARKKING_PROTECT_DAMAGE', 'AT_DESTRUCTION', 'AT_GUILE', 'AT_MADNESS', 'AT_MADNESS_POWER_UP', 'AT_CS_INT',
   'AT_CHIYOME_HEAL', 'AT_CHIYOME_DAMAGE', 'AT_YEOPO_SKILL', 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
   'AT_YEOPO_DAMAGE', 'AT_GS_YACHA_ANGER_RANGE_UP', 'AT_GS_YACHA_MYSTERY', 'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP',
+  'AT_GALE', 'AT_WINDDRAGON_IMPACT',
   'AT_GS_HANGSAM_DESTROY', 'AT_GS_HANGSAM_HWAMUSIN_VIT',
   'AT_DARKKING_MYSTERY', 'AT_DARKKING_DESTROY', 'AT_DARKKING_GODFIRE_HP',
   'AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE', 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP'

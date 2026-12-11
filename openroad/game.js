@@ -4441,12 +4441,20 @@ function castTroopSkill(unit, target, ability) {
     const element = unitElement(unit.battleId)
     const origin = celestial.wind === 'kick' ? {x:unit.x,y:unit.y} : center
     const angle = Math.atan2(center.y-unit.y,center.x-unit.x)
+    const dragonWind = ability.order === 'ORDER_BREATH_OF_WIND_DRAGON'
+    const gale = dragonWind ? (unit.nativeTraits?.AT_GALE ?? 0) : 0
+    const impact = dragonWind ? (unit.nativeTraits?.AT_WINDDRAGON_IMPACT ?? 0) : 0
     run.skillBursts.push({...origin,kind:celestial.wind ? 'celestialWind' : 'celestialRing',color:celestial.color,radius:celestial.radius,
       wind:celestial.wind,angle,
       start:run.time,duration:.37+celestial.interval*(celestial.hits-1),style:ability.order})
     run.troopEffects.push({pulses:Array(celestial.hits).fill(origin),next:0,at:run.time+.3,
       interval:celestial.interval,radius:celestial.radius,
-      damage:power,damageKind,label:ability.name,element,stunPercent:celestial.stunPercent,
+      damage:power*(1+gale/100),damageKind,label:ability.name,element,stunPercent:celestial.stunPercent,
+      onHit: impact ? enemy => {
+        const current = enemy.resistanceShreds?.physical?.windDragon
+        if (!(current?.until > run.time) || current.points <= impact)
+          applyResistanceShred(enemy,'physical','windDragon',impact,10)
+      } : null,
       onPulse:celestial.lightning ? (_effect,at)=>{
         run.skillBursts.push({x:at.x,y:at.y,kind:'celestialSpark',color:celestial.color,start:run.time,duration:.34})
       } : null,
