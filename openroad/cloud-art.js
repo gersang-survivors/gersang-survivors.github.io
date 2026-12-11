@@ -88,6 +88,21 @@
   }
   const hide = () => { if (overlay) overlay.hidden = true }
 
+  function explicitPortraitUpload() {
+    return new URLSearchParams(location.search).get('upload') === 'portrait'
+  }
+
+  async function readArtRecord(name, allowMissing = false) {
+    const response = await fetch(SUPABASE + '/storage/v1/object/authenticated/' + BUCKET + '/' + PREFIX + name,
+      {cache:'no-store', headers:{apikey:KEY, Authorization:'Bearer ' + await token()}})
+    if (response.ok) return response.json()
+    if (allowMissing && (response.status === 404 || response.status === 400)) {
+      const error = await response.json().catch(()=>null)
+      if (response.status === 404 || /not found|no such key/i.test(error?.message ?? error?.error ?? '')) return null
+    }
+    throw new Error('讀唔到現有素材資料（' + response.status + '），未覆寫。')
+  }
+
   async function cloudReady() {
     const response = await fetch(SUPABASE + '/storage/v1/object/authenticated/' + BUCKET + '/' + PREFIX + 'manifest.json',
       {cache: 'no-store', headers: {apikey: KEY, Authorization: 'Bearer ' + await token()}})
@@ -145,25 +160,103 @@
         <progress max="1" value="0" hidden></progress><p class="cloud-note">${note}</p>
         <div class="cloud-row"><button type="button" data-act="retry">再檢查雲端</button><button type="button" data-act="logout">登出</button></div>`)
       const note_ = gate.querySelector('.cloud-note'), bar = gate.querySelector('progress')
+      const portrait = explicitPortraitUpload()
+      if (portrait) {
+        const help=gate.querySelector('p')
+        help.textContent='只更新曹鐵西大頭像：揀已準備嘅私人原圖包。唔會替換其他素材或讀寫遊戲存檔。'
+        gate.querySelector('[data-act="retry"]').textContent='檢查大頭像素材'
+      }
       gate.querySelector('[data-act="logout"]').addEventListener('click', () => { keep(null); location.reload() })
       gate.querySelector('[data-act="retry"]').addEventListener('click', async () => {
         note_.textContent = '檢查緊…'
-        if (await cloudReady().catch(() => false)) resolve(); else note_.textContent = '雲端仲未有最新原圖包。'
+        if (portrait) {
+          try {
+            const manifest = await readArtRecord('manifest.json',true)
+            const saved = manifest ? await readArtRecord('index.json') : null
+            note_.textContent = saved?.['hero-portrait-c0.webp'] ?
+              '雲端已經有大頭像素材。' : manifest ? '雲端原圖包版本 ' + manifest.version + '，暫未有大頭像。' : '雲端未有原圖包。'
+          } catch(error) { note_.textContent=error.message }
+        } else if (await cloudReady().catch(() => false)) resolve(); else note_.textContent = '雲端仲未有最新原圖包。'
       })
       gate.querySelector('input[type=file]').addEventListener('change', async event => {
         const file = event.target.files[0]
-        if (!file) return
+        if (!file || bar.dataset.busy) return
+        bar.dataset.busy = '1'
         try {
           bar.hidden = false
-          await uploadPack(file, (done, total) => {
+          const upload = portrait ? uploadPortrait : uploadPack
+          await upload(file, (done, total) => {
             bar.value = total ? done / total : 1
             note_.textContent = '上傳緊 ' + done + ' / ' + total + ' 個檔…'
           })
+          if (portrait) {
+            note_.textContent='曹鐵西大頭像已上傳並核對成功。其他素材同存檔冇改動。'
+            bar.value=1
+            const a=document.createElement('a')
+            a.href='./'
+            a.textContent='返回遊戲'
+            a.style.color='inherit'
+            gate.querySelector('.cloud-row').prepend(a)
+            return
+          }
           note_.textContent = '上傳完成！'
           resolve()
         } catch (error) { note_.textContent = error.message }
+        finally { delete bar.dataset.busy; event.target.value='' }
       })
     })
+  }
+
+  async function packHeader(file) {
+    const head = new Uint8Array(await file.slice(0,10).arrayBuffer())
+    if (head.length !== 10 || String.fromCharCode(...head.slice(0,6)) !== 'ORPK1\n') throw new Error('呢個唔係萬里商途原圖包（.orpk）')
+    const length = new DataView(head.buffer).getUint32(6,true)
+    if (length < 2 || length > 2000000 || 10 + length >= file.size) throw new Error('讀唔到原圖包索引。')
+    const index = JSON.parse(new TextDecoder().decode(await file.slice(10,10+length).arrayBuffer()))
+    if (index?.version !== requiredPackVersion || !index.files) throw new Error('揀返最新嘅原圖包。')
+    return {index, base:10+length}
+  }
+
+  async function uploadPortrait(file, progress) {
+    const key='hero-portrait-c0.webp'
+    const {index,base}=await packHeader(file)
+    const part=index.files[key]
+    if (!part || typeof part.name!=='string' || !/^[0-9a-f]{24}\.webp$/i.test(part.name) ||
+        !Number.isSafeInteger(part.o) || !Number.isSafeInteger(part.n) || part.o<0 || part.n<1 || base+part.o+part.n>file.size) {
+      throw new Error('呢個素材包冇有效嘅曹鐵西大頭像。')
+    }
+    const manifest=await readArtRecord('manifest.json',true)
+    if (!manifest) throw new Error('雲端未有底包。要先確認可安裝完整原圖包。')
+    if (manifest.version!==index.version) throw new Error('雲端原圖包版本唔同，冇覆寫。')
+    const remote=await readArtRecord('index.json')
+    if (!remote || Array.isArray(remote) || typeof remote !== 'object' || Object.keys(remote).length < 1) throw new Error('雲端索引唔完整，冇覆寫。')
+    const write = async (name, data, type) => {
+      const response=await fetch(SUPABASE+'/storage/v1/object/'+BUCKET+'/'+PREFIX+name,{method:'POST',
+        headers:{apikey:KEY, Authorization:'Bearer '+await token(),'x-upsert':'true','Content-Type':type},body:data})
+      if (!response.ok) throw new Error('未能更新私人素材（'+response.status+'）。')
+    }
+    progress(0,3)
+    const portrait=file.slice(base+part.o,base+part.o+part.n)
+    await write(part.name,portrait,'image/webp')
+    const fresh=await readArtRecord('index.json')
+    const newest=await readArtRecord('manifest.json')
+    if (newest?.version!==index.version || !fresh || typeof fresh!=='object' || Array.isArray(fresh) || !Object.keys(fresh).length) {
+      throw new Error('雲端索引喺上傳期間有變更，冇覆寫。')
+    }
+    const merged = {...fresh,[key]:part.name}
+    progress(1,3)
+    await write('index.json',JSON.stringify(merged),'application/json')
+    await write('manifest.json',JSON.stringify({...newest,count:Object.keys(merged).length,uploaded:new Date().toISOString()}),'application/json')
+    progress(2,3)
+    const verified=await readArtRecord('index.json')
+    const visible = await fetch(SUPABASE+'/storage/v1/object/authenticated/'+BUCKET+'/'+PREFIX+part.name,
+      {cache:'no-store', headers:{apikey:KEY, Authorization:'Bearer '+await token()}})
+    const sameBytes = visible.ok && await Promise.all([portrait.arrayBuffer(), visible.arrayBuffer()]).then(([original,saved]) =>
+      {const bytes=new Uint8Array(saved);return original.byteLength===saved.byteLength && new Uint8Array(original).every((byte,i)=>byte===bytes[i])})
+    if (verified?.[key]!==part.name || !sameBytes) {
+      throw new Error('已嘗試上傳，但未核對到大頭像。')
+    }
+    progress(3,3)
   }
 
   async function uploadPack(file, progress) {
