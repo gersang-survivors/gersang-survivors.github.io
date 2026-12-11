@@ -12,7 +12,7 @@ if (!document.documentElement.dataset.artSource && !window.CloudArt?.enabled) {
 const coreAttackArt = new Set(['arrow', 'stone', 'hit', 'stabFlight', 'stabImpact', 'flameSting', 'flameHit', 'paralysisShot',
   'caveFloor', 'caveRough'])  // 洞窟地板係地圖，唔可以遲載
 const skillArtKeys = Object.keys(art).filter(key => !art[key].lazy && !coreAttackArt.has(key) &&
-  art[key].pages?.some(page => page.startsWith('skill-art/') || page.includes('/Textures/Skills/')))
+  (art[key].optional || art[key].pages?.some(page => page.startsWith('skill-art/') || page.includes('/Textures/Skills/'))))
 for (const key of skillArtKeys) {
   art[key].skillLazy = true
   art[key].frameCount = Object.keys(art[key].frames).length
@@ -5297,14 +5297,14 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_SULTANA_RECALL': {
-      // 分身用現有傭兵圖同子彈；目前用 5 秒固定時間，未模擬原作魔力維持。
+      // 5 秒固定時間；未模擬原作魔力維持。分身動作同地刺使用已驗證嘅本機原圖。
       if (unit.sultanaClone) unit.sultanaClone.until = run.time
       const clone = callSummon(unit,unit.sprite,center,{sultanaClone:true,fixed:true,until:run.time+5.35,
         scale:(unit.scale ?? 1)*.86,attackType:unit.attackType,reach:unit.reach,attackRate:unit.attackRate,
         damage:attackPower(unit),damageKind:unit.damageKind,element:'地',nativeTraits:unit.nativeTraits})
       unit.sultanaClone = clone
       const floor = {x:clone.x,y:clone.y}
-      run.skillBursts.push({...floor, kind: 'sandStorm', start: run.time, duration: 5})
+      run.skillBursts.push({...floor, kind: art.sultanaOriginalFloor ? 'sultanaOriginalFloor' : 'sandStorm', start: run.time, duration: 5})
       pulse({pulses: repeatedPulses(floor, 5, .5), at: run.time + .3, interval: .5, radius: 160, kind: 'sultanaFloor',
         element:'地',airborne:'both',slowPercent:10,expires:run.time+5,
         damage:power*(1+(unit.nativeTraits?.AT_SULTANA_FLOORING_DAMAGE ?? 0)/100),
@@ -6411,7 +6411,7 @@ function flySkillLine(shot, step) {
 
 // 地面火：維持 3 秒，每 0.5 秒燒附近地面敵人（遊戲設定：每下 = 技能傷害 12%）
 const groundBursts = new Set(['groundFire', 'baguaGround', 'snakeTrap', 'gujimoFire',
-  'sandStorm', 'yeopoZone', 'yeopoFloor', 'ironwallBottom', 'shogunSpread', 'snakeStoneDebuff', 'madnessDebuff', 'divineTrapFire'])
+  'sandStorm', 'yeopoZone', 'yeopoFloor', 'ironwallBottom', 'shogunSpread', 'snakeStoneDebuff', 'madnessDebuff', 'divineTrapFire', 'sultanaOriginalFloor'])
 
 function leaveGroundFire(point, amount, label, damageKind, element) {
   // 減 lag：同一時間最多 30 團地面火，太近嘅唔再加
@@ -7432,6 +7432,22 @@ function drawCelestialPiece(id,x,y,scale=1,surface=ctx) {
   surface.fillText(mark,0,0)
   surface.restore()
 }
+// The original clone has a distinct fixed plant body, not a copy of Sultana's main pose.
+function drawSultanaOriginalClone(unit, x, y, group, flip) {
+  const swing = unit.action === 'attack' ? unit.attack : null
+  const key = swing ? 'sultanaOriginalAttack' : 'sultanaOriginalIdle'
+  const atlas = art[key]
+  if (!atlas) return false
+  skillArtUsed.add(key)
+  if (!atlas.bitmaps) { requestSkillArt(key); return false }
+  const step = swing ? (swing.elapsed < swing.contact
+    ? Math.floor(5 * swing.elapsed / Math.max(.01, swing.contact))
+    : 5 + Math.floor(7 * (swing.elapsed - swing.contact) / Math.max(.01, swing.duration - swing.contact)))
+    : Math.floor(unit.clock / 1.6 * 12) % 12
+  frame(key, group * 12 + clamp(step, 0, 11), x, y, .43 * (unit.scale ?? .86) / .86, flip)
+  return true
+}
+
 function drawActor(unit) {
   const x = unit.x - camera.x, groundY = unit.y - camera.y
   const altitude = unit.airHeight ?? 0
@@ -7517,7 +7533,9 @@ function drawActor(unit) {
   }
   if (unit.iceGhost) drawCelestialPiece('iceGhost',x,y-22,.8)
   else if (celestialForms[unit.battleId]) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
-  else drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
+  else if (!unit.sultanaClone || !drawSultanaOriginalClone(unit, x, y, group, flip)) {
+    drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
+  }
   if (unit.boss || unit.sentry || unit.elite) {
     const top = y - (unit.boss ? 96 : 80)
     ctx.fillStyle = '#39241e'
@@ -7779,6 +7797,20 @@ function drawSkillBurst(burst) {
     y = (burst.attach ? burst.attach.y + (burst.oy ?? 0) : burst.y) - camera.y
   // 畫面外嘅特效直接略過（會移動嘅特效睇埋終點）
   if (burstOutsideView(x, y, burst.to)) return
+  if (burst.kind === 'sultanaOriginalFloor') {
+    const key = burst.kind, atlas = art[key]
+    if (atlas?.bitmaps) {
+      const age = run.time - burst.start, left = burst.duration - age
+      const step = age < 1.056 ? Math.floor(age / 1.056 * 8)
+        : left <= .366 ? 18 + Math.min(6, Math.floor((1 - left / .366) * 7))
+        : 9 + Math.floor(((age - 1.056) / .566 % 1) * 9)
+      frame(key, step, x, y, .55)
+    } else {
+      if (atlas) { skillArtUsed.add(key); requestSkillArt(key) }
+      drawSkillBurst({...burst, kind: 'sandStorm'})
+    }
+    return
+  }
   if (burst.kind === 'divineTrapFire' || burst.kind === 'divineTrapNet') {
     const fire = burst.kind === 'divineTrapFire'
     const atlas = art[burst.kind]
