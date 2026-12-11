@@ -67,7 +67,7 @@ const activeNativeTraits = new Set([
   'AT_MAJO_POWER_UP', 'AT_MAJO_MAGIC_RESIST_DOWN',
   'AT_BOKUTEN_POWER_UP', 'AT_BOKUTEN_CRITICAL_UP', 'AT_AROUSAL_POWER_UP',
   'AT_IMPACT', 'AT_AIRBULLET', 'AT_AERIAL_SHOT', 'AT_BERSERKER_IMPACT',
-  'AT_DARKKING_PROTECT_DAMAGE', 'AT_DESTRUCTION', 'AT_GUILE', 'AT_MADNESS', 'AT_CS_INT',
+  'AT_DARKKING_PROTECT_DAMAGE', 'AT_DESTRUCTION', 'AT_GUILE', 'AT_MADNESS', 'AT_MADNESS_POWER_UP', 'AT_CS_INT',
   'AT_CHIYOME_HEAL', 'AT_CHIYOME_DAMAGE', 'AT_YEOPO_SKILL', 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
   'AT_YEOPO_DAMAGE', 'AT_GS_YACHA_ANGER_RANGE_UP', 'AT_GS_YACHA_MYSTERY',
   'AT_GS_HANGSAM_DESTROY', 'AT_GS_HANGSAM_HWAMUSIN_VIT',
@@ -292,9 +292,20 @@ function nativeTraitRule(id) {
     : '原作：Lv. 1 得 1 點，之後每 20 級 1 點，Lv. 200 起每 10 級 1 點'
 }
 
+function spentNativeTraitPoints(profile, id) {
+  return Object.values(profile.nativeRanks?.[id] ?? {}).reduce((sum, rank) => sum + rank, 0)
+}
+
 function nativeTraitPoints(profile, id) {
-  const spent = Object.values(profile.nativeRanks[id] ?? {}).reduce((sum, rank) => sum + rank, 0)
-  return Math.max(0, earnedTraitPoints(id, unitLevel(profile, id)) - spent)
+  return Math.max(0, earnedTraitPoints(id, unitLevel(profile, id)) - spentNativeTraitPoints(profile, id))
+}
+
+function resetNativeTraits(profile, id) {
+  if (!Object.hasOwn(profile.roster, id) || !growth.nativeTraits[id]) return 0
+  const spent = spentNativeTraitPoints(profile, id)
+  if (!spent) return 0
+  delete profile.nativeRanks[id]
+  return spent
 }
 
 function trainNativeTrait(profile, id, key) {

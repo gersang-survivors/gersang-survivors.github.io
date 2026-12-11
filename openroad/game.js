@@ -751,6 +751,7 @@ function panel(title, text, options = [], tab = null, speaker = null) {
     return button
   }))
   get('scrim').hidden = false
+  if (mode === 'upgrade') get('actions').closest('.sheet').scrollTop = 0
 }
 
 function enterTown() {
@@ -1312,6 +1313,23 @@ function itemIcon(id) {
   const name = 'bag-' + id
   canvas.dataset.item = id
   if (art.lootArt?.frames[name]) frame('lootArt', name, 32, 32, 1, false, canvas.getContext('2d'))
+  else if (growth.equipment[id]?.slot === 'ring') {
+    // Shared fallback until the original picture is included in the item atlas.
+    const ink = canvas.getContext('2d')
+    ink.lineWidth = 6
+    ink.strokeStyle = '#d5ad65'
+    ink.beginPath()
+    ink.ellipse(32, 37, 16, 13, 0, 0, Math.PI * 2)
+    ink.stroke()
+    ink.fillStyle = String(id) === '4562' ? '#a18adb' : '#da8c55'
+    ink.beginPath()
+    ink.moveTo(32, 10)
+    ink.lineTo(42, 20)
+    ink.lineTo(32, 30)
+    ink.lineTo(22, 20)
+    ink.closePath()
+    ink.fill()
+  }
   return canvas
 }
 
@@ -1737,7 +1755,7 @@ function talentTree(id, points) {
   return tree
 }
 
-function nativeTraitDesk(id) {
+function nativeTraitDesk(id, notice = '') {
   mode = 'roster'
   const points = nativeTraitPoints(profile, id)
   const resistanceTraits = ['AT_BOMBSHELL_MAGIC_RESIST_DOWN', 'AT_MULAN_MAGIC_RESIST_DOWN', 'AT_MAJO_MAGIC_RESIST_DOWN']
@@ -1757,6 +1775,7 @@ function nativeTraitDesk(id) {
       if (key !== 'AT_MULAN_MAGIC_RESIST_DOWN') detail += '飛擊震天雷同八卦陣以最後命中嘅效果為準。'
     }
     if (key === 'AT_BOKUTEN_CRITICAL_UP') detail = '神道流命中地面敵人後，全隊對佢嘅暴擊機率增加 ' + next[0] + '%，維持 10 秒。'
+    if (key === 'AT_MADNESS_POWER_UP') detail = '狂氣刀刃傷害 +' + next[0] + '%；命中後 10 秒內，敵人受到地屬性傷害 +' + next[1] + '%。'
     if (key === 'AT_CS_INT') detail = '智慧光環嘅全隊技能冷卻速度額外增加 ' + next[0] / 5 + '%（以原作回魔量換算）。'
     if (key === 'AT_GS_YACHA_ANGER_RANGE_UP') {
       detail = '普攻射程增加 ' + next[0] + ' 格。每受擊 ' + next[1] + ' 次，傷害增加 ' + next[2] +
@@ -1782,8 +1801,29 @@ function nativeTraitDesk(id) {
         if (trainNativeTrait(profile, id, key)) { save(); nativeTraitDesk(id) }
       }}
   })
-  panel(growth.units[id].name + ' · 原作特性', '可用 ' + points + ' 點 · ' + nativeTraitRule(id),
-    [...options, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
+  const spent = spentNativeTraitPoints(profile, id)
+  const summary = '可用 ' + points + ' 點 · 已用 ' + spent + ' 點 · ' + nativeTraitRule(id)
+  panel(growth.units[id].name + ' · 原作特性', (notice ? notice + '\n' : '') + summary,
+    [...options, {
+      label: '重置特性', cardGroup: 'trait-reset',
+      detail: spent ? '免費退返已用點數，只影響呢位傭兵。' : '未用過特性點，毋須重置。',
+      disabled: !spent, click: () => confirmNativeTraitReset(id)
+    }, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
+}
+
+function confirmNativeTraitReset(id) {
+  const spent = spentNativeTraitPoints(profile, id)
+  if (!spent) return nativeTraitDesk(id)
+  const name = growth.units[id].name
+  panel('重置 ' + name + ' 嘅特性？',
+    '會清除呢位傭兵所有原作特性等級，並退返 ' + spent + ' 點畀你重新分配。免費，唔影響等級、天賦同裝備。', [
+      {label: '取消', click: () => nativeTraitDesk(id)},
+      {label: '確認重置', cardGroup: 'trait-reset-confirm', click: () => {
+        const refunded = resetNativeTraits(profile, id)
+        if (refunded) save()
+        nativeTraitDesk(id, refunded ? '已重置，退返 ' + refunded + ' 點。' : '')
+      }}
+    ], 'squadTab')
 }
 
 function troopEquipment(id, slot) {
@@ -2856,7 +2896,20 @@ function applyResistanceShred(target, kind, group, points, seconds, source = gro
 }
 
 let linkSpreading = false
-function damage(target, amount, critical = false, label = '', effect = 'hit', damageKind = 'physical') {
+function attackElement(unit) {
+  return unit.element ?? (unit.battleId ? unitElement(unit.battleId) : '')
+}
+
+function markEarthVulnerability(target, percent) {
+  if (!percent || (target.earthExposure?.until > run.time && target.earthExposure.percent > percent)) return
+  target.earthExposure = {percent, until: run.time + 10}
+}
+
+function earthVulnerability(target, element) {
+  return element === '地' && target.enemy && target.earthExposure?.until > run.time ? target.earthExposure.percent / 100 : 0
+}
+
+function damage(target, amount, critical = false, label = '', effect = 'hit', damageKind = 'physical', element = '') {
   if (target.hp <= 0) return
   if (target.invulnerableUntil > run.time) return
   if (target.mystery && Math.random() < .15) return
@@ -2880,7 +2933,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   const gearResist = damageKind === 'magic' ? target.equipmentMagicResist : target.equipmentPhysicalResist
   const ember = target.emberExposure?.until > run.time ? target.emberExposure : null
   const multiplier = (typeof critical === 'number' ? critical : critical ? 1.6 : 1) *
-    (1 + (target.vulnerableUntil > run.time ? target.vulnerable : 0) + (ember ? ember.stacks * ember.rate : 0))
+    (1 + (target.vulnerableUntil > run.time ? target.vulnerable : 0) + (ember ? ember.stacks * ember.rate : 0) + earthVulnerability(target, element))
   const damageCap = target.nativeTraits?.AT_YEOPO_MAX_DMG
   const dealt = Math.max(1, Math.round(Math.min(damageCap ? target.maxHp * damageCap / 100 : Infinity, amount * multiplier * weakness *
     (target.enemy ? monsterDamageMultiplier(target, damageKind) : run.guard * (target.gearGuard ?? 1) * (target.talentGuard ?? 1) * (1 - (gearResist ?? 0)) *
@@ -3370,7 +3423,7 @@ function castTroopSkill(unit, target, ability) {
     const drained = Math.min(mana, 300)
     target.mana = mana - drained
     run.skillBursts.push({...center, kind: 'sihoSpirit', start: run.time, duration: .575})
-    damage(target, battleSkillDamage(unit, ability.order, {siSnatchedMP: drained}), false, ability.name, 'hit', damageKind)
+    damage(target, battleSkillDamage(unit, ability.order, {siSnatchedMP: drained}), false, ability.name, 'hit', damageKind, attackElement(unit))
     return
   }
   if (ability.order === 'ORDER_RECALL_AROUSAL_ARCHER') {
@@ -4017,7 +4070,9 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       // 原作 SubData：3 下、擊暈 5%、減益 10 秒
       run.skillBursts.push({...center, kind: 'madnessBlade', start: run.time, duration: 1.45})
       pulse({pulses: repeatedPulses(center, 1.2, .4), at: run.time + .2, interval: .4, radius: 112,
+        damage: power * (1 + (unit.nativeTraits?.AT_MADNESS_POWER_UP ?? 0) / 100),
         stunPercent: 5, stunDuration: 1, vulnerable: .1, vulnerableFor: 10, onHit: enemy => {
+          markEarthVulnerability(enemy, unit.nativeTraits?.AT_MADNESS_DEBUFF)
           if (!(enemy.madnessUntil > run.time)) mark('madnessDebuff', 10)(enemy)
           enemy.madnessUntil = run.time + 10
         }, kind: 'madnessBlade'})
@@ -4947,7 +5002,7 @@ function tickTroopEffects() {
         const [x, y] = dragonHeadOffsets[index]
         const head = {x: center.x + x * 1.28, y: center.y + y * 1.28}
         for (const enemy of run.enemies) {
-          if (enemy.hp > 0 && !enemy.airHeight && distance(enemy, head) <= 42) damage(enemy, effect.damage, false, effect.label, 'hit', effect.damageKind)
+          if (enemy.hp > 0 && !enemy.airHeight && distance(enemy, head) <= 42) damage(enemy, effect.damage, false, effect.label, 'hit', effect.damageKind, effect.element)
         }
       }
     }
@@ -4990,7 +5045,7 @@ function tickTroopEffects() {
         kind: 'redBolt', start: run.time, duration: .6})
     }
     // 鳳凰火雨落地後留低地面火
-    if (effect.kind === 'fireRain') leaveGroundFire(center, effect.damage * .12, effect.label, effect.damageKind)
+    if (effect.kind === 'fireRain') leaveGroundFire(center, effect.damage * .12, effect.label, effect.damageKind, effect.element)
     if (effect.kind === 'shukraShell') run.skillBursts.push({...center, kind: 'fireAttack', start: run.time, duration: .9})
     if (effect.kind === 'taegeuk') run.skillBursts.push({...center, kind: 'taegeukBurst', start: run.time, duration: .5})
     if (effect.kind === 'throwSword' && effect.next % 3 === 0) run.skillBursts.push({...center, kind: 'throwSwordRing', start: run.time, duration: .5})
@@ -5053,7 +5108,7 @@ function tickTroopEffects() {
       const triple = effect.tripleChance > 0 && Math.random() * 100 < effect.tripleChance
       const core = effect.coreRadius && distance(enemy, center) <= effect.coreRadius ? 2 : 1
       const airborneFactor = enemy.airHeight ? 1 + (effect.airborneBonus ?? 0) / 100 : 1
-      damage(enemy, amount * core * airborneFactor, triple ? 3 : false, effect.label, 'hit', effect.damageKind)
+      damage(enemy, amount * core * airborneFactor, triple ? 3 : false, effect.label, 'hit', effect.damageKind, effect.element)
       if (enemy.hp > 0) effect.afterHit?.(enemy)
       if (enemy.hp > 0 && effect.magicShred) {
         applyResistanceShred(enemy, 'magic', effect.shredGroup ?? effect.kind, effect.magicShred, 10)
@@ -5093,7 +5148,7 @@ function flyNovaBolt(shot, step) {
   shot.x += dx * travel
   shot.y += dy * travel
   if (impact) {
-    damage(impact, shot.damage, false, shot.label, 'hit', shot.damageKind)
+    damage(impact, shot.damage, false, shot.label, 'hit', shot.damageKind, shot.element)
     run.skillBursts.push({x: shot.x, y: shot.y, kind: 'novaHit', start: run.time, duration: .28})
   }
   if (impact || Math.abs(shot.x) > bounds.x + 40 || Math.abs(shot.y) > bounds.y + 40) shot.life = 0
@@ -5109,7 +5164,7 @@ function flySkillLine(shot, step) {
     const along = clamp(x * dx + y * dy, 0, distanceToMove)
     if (Math.hypot(x - dx * along, y - dy * along) > line.radius) continue
     line.hit.add(enemy)
-    damage(enemy, shot.damage, false, shot.label, 'hit', shot.damageKind)
+    damage(enemy, shot.damage, false, shot.label, 'hit', shot.damageKind, shot.element)
   }
   shot.x += dx * distanceToMove
   shot.y += dy * distanceToMove
@@ -5118,7 +5173,7 @@ function flySkillLine(shot, step) {
   line.burnGap = (line.burnGap ?? 0) - distanceToMove
   if (line.burnGap <= 0) {
     line.burnGap = 44
-    leaveGroundFire({x: shot.x, y: shot.y}, shot.damage * .12, shot.label, shot.damageKind)
+    leaveGroundFire({x: shot.x, y: shot.y}, shot.damage * .12, shot.label, shot.damageKind, shot.element)
   }
   if (line.distance <= 0) shot.life = 0
 }
@@ -5127,13 +5182,13 @@ function flySkillLine(shot, step) {
 const groundBursts = new Set(['groundFire', 'baguaGround', 'snakeTrap', 'gujimoFire',
   'sandStorm', 'yeopoZone', 'yeopoFloor', 'ironwallBottom', 'shogunSpread', 'snakeStoneDebuff', 'madnessDebuff'])
 
-function leaveGroundFire(point, amount, label, damageKind) {
+function leaveGroundFire(point, amount, label, damageKind, element) {
   // 減 lag：同一時間最多 30 團地面火，太近嘅唔再加
   const fires = run.skillBursts.filter(burst => burst.kind === 'groundFire' && run.time < burst.start + burst.duration)
   if (fires.length >= 30 || fires.some(fire => Math.abs(fire.x - point.x) < 20 && Math.abs(fire.y - point.y) < 14)) return
   run.skillBursts.push({...point, kind: 'groundFire', lag: Math.random() * 1.2, start: run.time, duration: 3})
   run.troopEffects.push({kind: 'groundFire', pulses: repeatedPulses(point, 3, .5), next: 0, at: run.time + .5,
-    interval: .5, radius: 34, damage: amount, damageKind, label: label + '・灼燒'})
+    interval: .5, radius: 34, damage: amount, damageKind, element, label: label + '・灼燒'})
 }
 
 function flyArc(shot) {
@@ -5148,7 +5203,7 @@ function flyArc(shot) {
   const radius = shell ? 47 : 39
   run.skillBursts.push({...target, kind: shell ? 'cannon' : 'volcanoHit', radius, start: run.time, duration: .575})
   for (const enemy of run.enemies) {
-    if (enemy.hp > 0 && !enemy.airHeight && distance(enemy, target) <= radius) damage(enemy, shot.damage, false, shot.label, 'hit', shot.damageKind)
+    if (enemy.hp > 0 && !enemy.airHeight && distance(enemy, target) <= radius) damage(enemy, shot.damage, false, shot.label, 'hit', shot.damageKind, shot.element)
   }
   shot.life = 0
 }
@@ -5175,7 +5230,14 @@ function tickAttack(unit, dt) {
         }
       }
     } else if (swing.skill) {
+      const element = attackElement(unit)
+      const pulseStart = run.troopEffects.length, shotStart = run.shots.length, summonStart = run.summons.length
       castTroopSkill(unit, swing.target, swing.skill)
+      if (element) {
+        for (let i = pulseStart; i < run.troopEffects.length; i++) run.troopEffects[i].element ??= element
+        for (let i = shotStart; i < run.shots.length; i++) run.shots[i].element ??= element
+        for (let i = summonStart; i < run.summons.length; i++) run.summons[i].element ??= element
+      }
     } else if (unit.attackType === 'stab') {
       const target = swing.target.hp > 0 && !swing.target.airHeight && distance(unit, swing.target) <= unit.reach + 13
         ? swing.target : closest(unit, run.enemies, unit.reach, enemy => !enemy.airHeight)
@@ -5190,13 +5252,13 @@ function tickAttack(unit, dt) {
         const order = flame ? 'ORDER_FLAME_STING' : 'ORDER_MAGIC8K'
         run.shots.push({sprite: flame ? 'flameSting' : 'stabFlight', x: origin.x + Math.cos(angle) * offset,
           y: origin.y + Math.sin(angle) * offset, target, angle, damage: battleSkillDamage(unit, order),
-          damageKind: growth.skillDamageKinds[order], life: .65})
+          damageKind: growth.skillDamageKinds[order], element: attackElement(unit), life: .65})
       }
     } else if (swing.projectile) {
       launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
       const before = swing.target.hp
-      damage(swing.target, attackPower(unit, true), false, '', 'hit', unit.damageKind)
+      damage(swing.target, attackPower(unit, true), false, '', 'hit', unit.damageKind, attackElement(unit))
       // 冰娃娃：反彈近身傷害
       if (unit.enemy && swing.target.reflect && before > swing.target.hp) {
         damage(unit, (before - swing.target.hp) * swing.target.reflect, false, '反射', 'hit', 'magic')
@@ -5207,7 +5269,7 @@ function tickAttack(unit, dt) {
         const nearby = run.enemies.filter(enemy => enemy !== swing.target && enemy.hp > 0 && !enemy.airHeight &&
           distance(enemy, swing.target) <= 51)
           .sort((a, b) => distance(a, swing.target) - distance(b, swing.target)).slice(0, extra)
-        for (const enemy of nearby) damage(enemy, attackPower(unit) * .5, false, '橫掃', 'hit', unit.damageKind)
+        for (const enemy of nearby) damage(enemy, attackPower(unit) * .5, false, '橫掃', 'hit', unit.damageKind, attackElement(unit))
       }
     }
   }
@@ -5421,7 +5483,7 @@ function launchRangedAttack(unit, swing) {
   const angle = Math.atan2(aimY, aimX)
   const sprite = basic.sprite ?? 'arrow'
   const shot = {sprite, basic, x, y, target, angle, damage: attackPower(unit, true), damageKind: unit.damageKind,
-    life: Math.max(.6, Math.hypot(aimX, aimY) / (basic.speed ?? 505) + .25), born: run.time, onHit: unit.onShotHit}
+    element: attackElement(unit), life: Math.max(.6, Math.hypot(aimX, aimY) / (basic.speed ?? 505) + .25), born: run.time, onHit: unit.onShotHit}
   if (unit.multiShot > 1) {
     // 強化弩車：一次射多隻
     const others = run.enemies.filter(enemy => enemy !== target && enemy.hp > 0 && canBasicAttack(unit, enemy) &&
@@ -5457,7 +5519,7 @@ function flyPiercingArrow(shot, step) {
   let travelled = advance
   for (const impact of impacts.sort((a, b) => a.at - b.at)) {
     const prior = line.hit.size
-    damage(impact.enemy, shot.damage * .76 ** prior, false, prior ? '穿透' : '', shot.basic?.impact, shot.damageKind)
+    damage(impact.enemy, shot.damage * .76 ** prior, false, prior ? '穿透' : '', shot.basic?.impact, shot.damageKind, shot.element)
     if (impact.enemy.hp > 0) shot.onHit?.(impact.enemy, shot)
     line.hit.add(impact.enemy)
     if (line.hit.size === line.maxHits) {
@@ -5541,6 +5603,20 @@ function movement() {
     +(keys.has('d') || keys.has('arrowright')) - +(keys.has('a') || keys.has('arrowleft')) + (pointer?.dx ?? 0),
     +(keys.has('s') || keys.has('arrowdown')) - +(keys.has('w') || keys.has('arrowup')) + (pointer?.dy ?? 0)
   ]
+}
+
+function stepBattleFrame(elapsed) {
+  // Process foreground stalls in bounded slices without dropping time or speeding up individual physics steps.
+  // Visibility changes pause battle separately. Very long stalls are not played back in a single frame.
+  if (!Number.isFinite(elapsed) || elapsed <= 0 || elapsed > .5) return
+  let remaining = elapsed
+  for (let step = 0; step < 12 && remaining > 1e-9 && mode === 'play'; step++) {
+    const slice = Math.min(.045, remaining)
+    update(slice)
+    remaining -= slice
+  }
+  // This is presentation only; don't repeat DOM work for each simulation substep.
+  if (mode === 'play' && run) updateHud()
 }
 
 function update(dt) {
@@ -5700,14 +5776,14 @@ function update(dt) {
             time: impactTime, duration: impactTime, scale: 1})
         }
         damage(shot.target, shot.damage, critical, stab ? '刺擊術' : flame ? '火焰刺擊術' : '',
-          stab ? 'stabImpact' : impact === undefined ? 'hit' : null, shot.damageKind)
+          stab ? 'stabImpact' : impact === undefined ? 'hit' : null, shot.damageKind, shot.element)
         if (shot.onHit && shot.target.hp > 0) shot.onHit(shot.target, shot)
         if (flame) {
           // 原作：命中後目標身上爆火（KIND_SMOKE_FIRE，0-5 格，加亮混色）
           run.skillBursts.push({x: aim.x, y: aim.y + 10, kind: 'flameHit', start: run.time, duration: .55})
           for (const enemy of run.enemies) {
             if (enemy !== shot.target && enemy.hp > 0 && !enemy.airHeight && distance(enemy, shot.target) < 48) {
-              damage(enemy, shot.damage * .5, false, '', 'hit', shot.damageKind)
+              damage(enemy, shot.damage * .5, false, '', 'hit', shot.damageKind, shot.element)
             }
           }
         }
@@ -5716,7 +5792,7 @@ function update(dt) {
       if (shot.sprite === 'stone') {
         for (const enemy of run.enemies) {
           if (enemy !== shot.target && Boolean(enemy.airHeight) === Boolean(shot.target.airHeight) &&
-            distance(enemy, shot.target) < run.splash) damage(enemy, shot.damage * .82, false, '', 'hit', shot.damageKind)
+            distance(enemy, shot.target) < run.splash) damage(enemy, shot.damage * .82, false, '', 'hit', shot.damageKind, shot.element)
         }
       }
       shot.life = 0
@@ -5748,7 +5824,6 @@ function update(dt) {
   for (const mark of run.marks) if (distance(player, mark) < 48) mark.active = true
   camera.x += (player.x - canvas.width / 2 - camera.x) * Math.min(1, dt * 7)
   camera.y += (player.y - canvas.height / 2 - camera.y) * Math.min(1, dt * 7)
-  updateHud()
   if (player.hp <= 0 && profile.mall.phoenix > 0) {
     profile.mall.phoenix -= 1
     player.hp = player.maxHp
@@ -6236,6 +6311,13 @@ const burstEffects = {
   bindPop: {scale: .8, sprite: 'bindSeal'}
 }
 
+function burstOutsideView(x, y, to = null) {
+  // Cull only if both ends are beyond the same edge; opposite ends can cross the field.
+  const endX = to ? to.x - camera.x : x, endY = to ? to.y - camera.y : y
+  return Math.max(x, endX) < -420 || Math.min(x, endX) > canvas.width + 420 ||
+    Math.max(y, endY) < -520 || Math.min(y, endY) > canvas.height + 420
+}
+
 function drawSkillBurst(burst) {
   if (run.time < burst.start) return
   if (burst.attach?.hp <= 0) return
@@ -6244,8 +6326,7 @@ function drawSkillBurst(burst) {
   const x = (burst.attach ? burst.attach.x + (burst.ox ?? 0) : burst.x) - camera.x,
     y = (burst.attach ? burst.attach.y + (burst.oy ?? 0) : burst.y) - camera.y
   // 畫面外嘅特效直接略過（會移動嘅特效睇埋終點）
-  const offscreen = (px, py) => px < -420 || px > canvas.width + 420 || py < -520 || py > canvas.height + 420
-  if (offscreen(x, y) && (!burst.to || offscreen(burst.to.x - camera.x, burst.to.y - camera.y))) return
+  if (burstOutsideView(x, y, burst.to)) return
   if (burst.kind === 'flameHit') {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
@@ -6415,6 +6496,7 @@ function drawSkillBurst(burst) {
 function drawDragonDance(burst, behind) {
   const elapsed = run.time - burst.start
   const x = burst.x - camera.x, y = burst.y - camera.y
+  if (elapsed < 0 || burstOutsideView(x, y)) return
   if (behind) frame('dragonFloor', Math.floor(elapsed % 1.509 / 1.509 * 21), x, y)
   for (const index of dragonFrames(elapsed)) {
     if ((dragonHeadOffsets[index][1] < 0) === behind) frame('dragonOrbit', index, x, y)
@@ -6910,6 +6992,7 @@ async function ready() {
       } catch {}
     }
     drawHero(makeActor('hero', 0, 0), 24, 43, .73, get('portrait').getContext('2d'))
+    get('battlePortrait').getContext('2d').drawImage(get('portrait'), 0, 0)
     fit()
     enterTown()
     let previous = performance.now()
@@ -6918,16 +7001,7 @@ async function ready() {
       const dt = Math.min(.045, elapsed)
       refitIfResized()
       previous = now
-      if (mode === 'play') {
-        // 倒數跟實際遊玩時間：慢機一格超過 0.045 秒就分幾步行（最多 4 步），
-        // 隔咗超過 0.5 秒（切去背景、卡死）唔計
-        let remaining = elapsed > .5 ? .045 : elapsed
-        for (let step = 0; step < 4 && remaining > 1e-4 && mode === 'play'; step++) {
-          const slice = Math.min(.045, remaining)
-          update(slice)
-          remaining -= slice
-        }
-      }
+      if (mode === 'play') stepBattleFrame(elapsed)
       else if (mode === 'result' && run) animateHitsAndDeaths(dt)
       else if (mode === 'town') updateTown(dt)
       draw()

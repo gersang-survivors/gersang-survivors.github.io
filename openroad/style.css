@@ -40,15 +40,28 @@ header p { color: var(--muted); margin: 5px 0 0; font-size: 12px; }
 #credit { color: #d9e0c9; padding-left: 4px; }
 .playfield { position: absolute; inset: 0; background: #253324; }
 #field { display: block; width: 100%; height: 100%; touch-action: none; }
-.hud {
-  position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 10px);
-  left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
-  margin-inline: auto; width: min(620px, calc(100% - 20px));
-  padding: 8px; display: flex; gap: 8px; align-items: center; background: #141d17ea; border: 1px solid #907a51;
-  border-radius: 10px;
+.hud { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+.hero-status {
+  position: absolute; bottom: calc(env(safe-area-inset-bottom) + 8px); left: 50%;
+  transform: translateX(-50%); width: min(218px, calc(100% - 24px)); min-height: 53px;
+  display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 8px;
+  padding: 5px 8px; background: #141d17ee; border: 1px solid #907a51; border-radius: 9px;
 }
-.hud div { min-width: 0; flex: 1; display: flex; gap: 5px; align-items: center; font-size: 13px; }
-.hud label, #clock { white-space: nowrap; }
+#battlePortrait { width: 38px; height: 38px; border: 1px solid #88754f; border-radius: 5px; background: #27372a; }
+.hero-meters { display: grid; gap: 3px; min-width: 0; }
+.hero-meters label { font: 700 12px/1.1 system-ui, sans-serif; color: var(--gold); }
+.hero-meters #health { height: 9px; }
+.hero-meters #experience { height: 5px; }
+.battle-controls {
+  position: absolute; top: calc(env(safe-area-inset-top) + 7px); right: calc(env(safe-area-inset-right) + 8px);
+  display: flex; align-items: center; gap: 4px; padding: 3px 5px;
+  background: #141d17ee; border: 1px solid #907a51; border-radius: 9px; white-space: nowrap;
+}
+.battle-controls #clock { min-width: 3.2em; text-align: center; font-size: 13px; }
+.battle-controls button { min-height: 38px; pointer-events: auto; }
+.battle-controls #pause { min-width: 44px; }
+
+#clock { white-space: nowrap; }
 #clock { font-variant-numeric: tabular-nums; color: var(--gold); }
 progress { width: 100%; height: 8px; accent-color: #d8b068; }
 #health { accent-color: #a2bb92; }
@@ -84,7 +97,7 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 }
 .loot-toast canvas { width: 32px; height: 32px; flex: none; }
 .field-squad {
-  position: absolute; z-index: 1; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 8px);
+  position: absolute; z-index: 1; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 70px);
   transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;
   width: calc(var(--cols, 3) * 54px + (var(--cols, 3) - 1) * 5px);
 }
@@ -248,6 +261,40 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
   .field-squad canvas { width: 34px; height: 34px; border-radius: 5px 5px 2px 2px; }
   .field-squad .hp { height: 4px; bottom: 3px; left: 3px; right: 3px; }
   .field-squad em { width: 16px; height: 16px; font-size: 10px; right: -5px; top: -5px; }
+
+  /* Keep pickups off the left-side squad and out of the middle of combat. */
+  .loot-toast {
+    left: auto; right: calc(env(safe-area-inset-right) + 8px);
+    top: calc(env(safe-area-inset-top) + 138px);
+    max-width: min(205px, 29%, max(78px, calc((100% - 232px) / 2))); justify-items: end;
+  }
+  .loot-toast li { min-width: 0; max-width: 100%; padding: 2px 6px 2px 3px; font-size: 11px; }
+  .loot-toast li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .loot-toast canvas { width: 24px; height: 24px; }
+
+  /* Keep the complete dialog inside the live viewport; scroll the sheet on short screens. */
+  .shell[data-mode="upgrade"] .scrim {
+    z-index: 3; align-items: center;
+    padding: calc(env(safe-area-inset-top) + 8px) max(12px, calc(env(safe-area-inset-right) + 8px))
+      calc(env(safe-area-inset-bottom) + 8px) max(12px, calc(env(safe-area-inset-left) + 8px));
+  }
+  .shell[data-mode="upgrade"] .sheet {
+    width: min(690px, 100%); max-height: 100%; min-height: 0; padding: 10px 12px;
+    overflow: auto; overscroll-behavior: contain; touch-action: pan-y;
+  }
+  .shell[data-mode="upgrade"] .sheet h2 { font-size: clamp(23px, 3.8vw, 31px); }
+  .shell[data-mode="upgrade"] .sheet p { font-size: 13px; margin: 3px 0 8px; }
+  .shell[data-mode="upgrade"] .actions button { min-height: 44px; touch-action: pan-y; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 420px) and (max-width: 569px) {
+  .shell[data-mode="upgrade"] .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shell[data-mode="upgrade"] .actions button[data-card-group] { grid-column: auto; }
+  .shell[data-mode="upgrade"] .actions button[data-card-group]:nth-child(3) { grid-column: 1 / -1; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 570px) {
+  .shell[data-mode="upgrade"] .actions { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .shell[data-mode="upgrade"] .actions button:not([data-card-group]) { grid-column: span 3; }
+  .shell[data-mode="upgrade"] .actions button[data-card-group] { grid-column: span 2; }
 }
 
 #reportNow { background: #8fd17a; border-color: #8fd17a; }
