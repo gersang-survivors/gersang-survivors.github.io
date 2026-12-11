@@ -1776,6 +1776,10 @@ function nativeTraitDesk(id, notice = '') {
       if (key !== 'AT_MULAN_MAGIC_RESIST_DOWN') detail += '飛擊震天雷同八卦陣以最後命中嘅效果為準。'
     }
     if (key === 'AT_BOKUTEN_CRITICAL_UP') detail = '神道流命中地面敵人後，全隊對佢嘅暴擊機率增加 ' + next[0] + '%，維持 10 秒。'
+    if (key === 'AT_AKBAR_SAND_DAMAGE') detail = '沙沼傷害 +' + next[0] +
+      '%；命中時令敵人更易受屬性攻擊 ' + next[1] + ' 點（每點 +1% 屬性傷害，取最高，不疊加）。'
+    if (key === 'AT_AKBAR_SAND_BUFF') detail = '阿克巴身邊 25 格內，有屬性嘅友軍獲得 +' + next[0] +
+      ' 點（每點 +1% 屬性輸出，取最高，不疊加）。'
     if (key === 'AT_MADNESS_POWER_UP') detail = '狂氣刀刃傷害 +' + next[0] + '%；命中後 10 秒內，敵人受到地屬性傷害 +' + next[1] + '%。'
     if (key === 'AT_CS_INT') detail = '智慧光環嘅全隊技能冷卻速度額外增加 ' + next[0] / 5 + '%（以原作回魔量換算）。'
     if (key === 'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP') {
@@ -2941,6 +2945,16 @@ function earthVulnerability(target, element) {
   return element === '地' && target.enemy && target.earthExposure?.until > run.time ? target.earthExposure.percent / 100 : 0
 }
 
+// 萬里商途暫未模擬怪物整套五行面板：沙風每一點屬性削弱換算成 +1% 受屬性傷害。
+function markSandExposure(target, points) {
+  if (!points || (target.sandExposure?.until > run.time && target.sandExposure.points > points)) return
+  target.sandExposure = {points, until: run.time + 1.25}
+}
+
+function sandExposure(target, element) {
+  return element && target.enemy && target.sandExposure?.until > run.time ? target.sandExposure.points / 100 : 0
+}
+
 function isShadowWallTeammate(target) {
   return !target.enemy && (target === run.player || run.allies.includes(target))
 }
@@ -3006,7 +3020,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   const gearResist = damageKind === 'magic' ? target.equipmentMagicResist : target.equipmentPhysicalResist
   const ember = target.emberExposure?.until > run.time ? target.emberExposure : null
   const multiplier = (typeof critical === 'number' ? critical : critical ? 1.6 : 1) *
-    (1 + (target.vulnerableUntil > run.time ? target.vulnerable : 0) + (ember ? ember.stacks * ember.rate : 0) + earthVulnerability(target, element))
+    (1 + (target.vulnerableUntil > run.time ? target.vulnerable : 0) + (ember ? ember.stacks * ember.rate : 0) + earthVulnerability(target, element) + sandExposure(target, element))
   const damageCap = target.nativeTraits?.AT_YEOPO_MAX_DMG
   const dealt = Math.max(1, Math.round(Math.min(damageCap ? target.maxHp * damageCap / 100 : Infinity, amount * multiplier * weakness *
     (target.enemy ? monsterDamageMultiplier(target, damageKind) : run.guard * (target.gearGuard ?? 1) * (target.talentGuard ?? 1) * (1 - (gearResist ?? 0)) *
@@ -4278,12 +4292,15 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_SAND_SOLDIER': {
-      // 原作：範圍 5、每 1 秒、10 下、減益 10
+      // 原作：只打地面，範圍 5，每 1 秒一跳、減速 10%。試玩版維持現有 10 秒。
       run.skillBursts.push({...center, kind: 'sandAppear', start: run.time, duration: 1.3})
       run.skillBursts.push({...center, kind: 'sandStand', start: run.time + 1.3, duration: 8.7})
       run.skillBursts.push({...center, kind: 'sandStorm', start: run.time + .8, duration: 9.2})
       pulse({pulses: repeatedPulses(center, 10, 1), at: run.time + 1, interval: 1, radius: 160,
-        slowPercent: 10, expires: run.time + 11, kind: 'sandSoldier'})
+        element: attackElement(unit), airborne: false,
+        damage: power * (1 + (unit.nativeTraits?.AT_AKBAR_SAND_DAMAGE ?? 0) / 100),
+        slowPercent: 10, expires: run.time + 11, kind: 'sandSoldier',
+        onHit: enemy => markSandExposure(enemy, unit.nativeTraits?.AT_AKBAR_SAND_DEBUFF)})
       return true
     }
     case 'ORDER_RUSH': {
@@ -4335,14 +4352,17 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
 // ===== 第六批技能：召喚、護盾、控制、自身強化、治療 =====
 // 全隊被動光環（勇猛、精密、主人的領域）：每秒重算一次
 function squadAuras() {
-  if (!run) return {global: 1, domains: []}
+  if (!run) return {global: 1, domains: [], fortune: []}
   if (run.auraCache && run.time - run.auraCache.at < 1) return run.auraCache
   let global = 1
-  const domains = []
+  const domains = [], fortune = []
   for (const ally of run.allies) {
     if (ally.hp <= 0 || ally.downedAt != null) continue
     const skills = growth.units[ally.battleId]?.skills ?? []
     const level = ally.rosterLevel ?? 1
+    if (ally.nativeTraits?.AT_AKBAR_SAND_BUFF > 0) {
+      fortune.push({ally, points: ally.nativeTraits.AT_AKBAR_SAND_BUFF})
+    }
     if (skills.includes('ORDER_COURAGE') && level >= 100) global *= 1 + Math.min(16, 8 + Math.floor((level - 100) / 10)) / 100
     if (skills.includes('ORDER_AROUSAL') && level >= 100) {
       global *= 1 + (5 + Math.floor((level - 100) / 10) * .5 + (ally.nativeTraits?.AT_AROUSAL_POWER_UP ?? 0)) / 100
@@ -4362,17 +4382,24 @@ function squadAuras() {
       domains.push({ally, element, range, damage})
     }
   }
-  run.auraCache = {at: run.time, global, domains}
+  run.auraCache = {at: run.time, global, domains, fortune}
   return run.auraCache
 }
 
 function auraMultiplier(unit) {
   if (unit.enemy || !run) return 1
-  const {global, domains} = squadAuras()
+  const {global, domains, fortune} = squadAuras()
   const element = unit.battleId ? unitElement(unit.battleId) : ''
   const damage = Math.max(0, ...domains.filter(domain => domain.element === element && domain.ally.hp > 0 &&
     distance(unit, domain.ally) <= domain.range).map(domain => domain.damage))
-  return global * (1 + damage / 100)
+  // 富豪由阿克巴本人發出；活動位置每次判定，唔會黐住沙兵或疊加。
+  let extra = 0
+  if (attackElement(unit)) for (const entry of fortune) {
+    if (entry.ally.hp > 0 && entry.ally.downedAt == null && distance(unit, entry.ally) <= 25 * 32) {
+      extra = Math.max(extra, entry.points)
+    }
+  }
+  return global * (1 + (damage + extra) / 100)
 }
 
 function boostOf(unit) {
@@ -5100,7 +5127,7 @@ function tickTroopEffects() {
       for (let i = 0; i < effect.rays; i++) {
         const angle = (i + effect.next / 3) * Math.PI * 2 / effect.rays
         run.shots.push({sprite: 'novaBolt', ...center, angle, damage: effect.damage,
-          label: effect.label, damageKind: effect.damageKind, life: Infinity, born: run.time})
+          label: effect.label, damageKind: effect.damageKind, element: effect.element, life: Infinity, born: run.time})
       }
       effect.next++
       effect.at += effect.interval
