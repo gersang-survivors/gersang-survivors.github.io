@@ -38,6 +38,12 @@ const heroGear = [
   {id: 'grassShoes', slot: 'feet', name: '草鞋', summary: '移動速度 +14', cost: 20, stats: {speed: 14}},
   {id: 'hempShoes', slot: 'feet', name: '麻鞋', summary: '移動速度 +24', cost: 46, stats: {speed: 24}}
 ].map(item => ({...item, id: String(growth.shopItems[item.id])}))
+// 原作 Item/weapon.txt，3689 屬於獵人 C02，武器技能 TRIPLEARROW。
+const hunterBowId = '3689'
+const hunterBow = {id: hunterBowId, slot: 'weapon', name: '青鹿角弓', weaponType: 'arrow', heroJob: 'hunter', level: 100,
+  summary: '獵人專用 · 攻擊 +14 · 自動三連箭（4 秒冷卻）', stats: {damage: 14}}
+heroGear.push(hunterBow)
+growth.equipment[hunterBowId] = hunterBow
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -123,7 +129,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) : !heroGear.some(entry => entry.id === id))) return []
+        (unitId ? !gearFits(unitId, item) : !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
   }))
@@ -146,8 +152,13 @@ function spareGear(profile, id) {
   return (profile.gearInventory[id] ?? 0) + (profile.loot[id] ?? 0) - equipped
 }
 
+function heroGearFits(profile, item) {
+  return !item.heroJob || (profile.heroJob === item.heroJob &&
+    grade(growth.experience, profile.heroExperience ?? 0) >= item.level)
+}
+
 function gearFits(unitId, item) {
-  return (!item.weaponType || item.weaponType === growth.units[unitId].weaponType) &&
+  return !item.heroJob && (!item.weaponType || item.weaponType === growth.units[unitId].weaponType) &&
     (!item.units || item.units.includes(unitId))
 }
 
@@ -157,7 +168,7 @@ function equipItem(profile, id, unitId) {
   const loadout = equippedLoadout(profile, unitId) ?? {}
   if (loadout[item.slot] === id) delete loadout[item.slot]
   else {
-    if (unitId && (!gearFits(unitId, item) || unitLevel(profile, unitId) < item.level)) return false
+    if (unitId ? !gearFits(unitId, item) || unitLevel(profile, unitId) < item.level : !heroGearFits(profile, item)) return false
     if (spareGear(profile, id) <= 0) {
       if (!item.cost || profile.silver < item.cost) return false
       profile.silver -= item.cost
@@ -174,7 +185,7 @@ function gearBonuses(profile, unitId, battleId = unitId) {
   const stats = {damage: 0, health: 0, speed: 0, guard: 1}
   for (const id of Object.values(loadout ?? {})) {
     const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
-    if (!item || (unitId && !gearFits(battleId, item))) continue
+    if (!item || (unitId ? !gearFits(battleId, item) : !heroGearFits(profile, item))) continue
     if (item.slot === 'weapon') stats.weaponDamage = item.stats.damage ?? 0
     else stats.attackBonus = (stats.attackBonus ?? 0) + (item.stats.damage ?? 0)
     for (const [stat, value] of Object.entries(item.stats)) {

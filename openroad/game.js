@@ -650,7 +650,8 @@ function loadProfile() {
     seenTutorial: saved?.seenTutorial === true,
     coast: readCoastStory(saved, progress.claimed),
     heroJob: saved?.heroJob === 'hunter' ? 'hunter' : 'starter',
-    hunterTrialPassed: saved?.hunterTrialPassed === true || saved?.heroJob === 'hunter'}
+    hunterTrialPassed: saved?.hunterTrialPassed === true || saved?.heroJob === 'hunter',
+    hunterBowClaimed: saved?.hunterBowClaimed === true || (saved?.gearInventory?.[hunterBowId] ?? 0) > 0}
 }
 
 function readCoastStory(saved, claimed) {
@@ -1426,7 +1427,15 @@ function itemIcon(id) {
   const name = 'bag-' + id
   canvas.dataset.item = id
   if (art.lootArt?.frames[name]) frame('lootArt', name, 32, 32, 1, false, canvas.getContext('2d'))
-  else if (growth.equipment[id]?.slot === 'ring') {
+  else if (id === hunterBowId) {
+    // 自畫符號；唔會未獲授權就將原作素材上 GitHub。
+    const ink = canvas.getContext('2d')
+    ink.lineCap = 'round'; ink.strokeStyle = '#6ad8cb'; ink.lineWidth = 4
+    ink.beginPath(); ink.moveTo(18,10); ink.quadraticCurveTo(54,32,18,54); ink.stroke()
+    ink.strokeStyle = '#e8dba6'; ink.lineWidth = 2
+    ink.beginPath(); ink.moveTo(18,10); ink.lineTo(25,32); ink.lineTo(18,54)
+    ink.moveTo(10,32); ink.lineTo(52,32); ink.lineTo(45,26); ink.moveTo(52,32); ink.lineTo(45,38); ink.stroke()
+  } else if (growth.equipment[id]?.slot === 'ring') {
     // Shared fallback until the original picture is included in the item atlas.
     const ink = canvas.getContext('2d')
     ink.lineWidth = 6
@@ -1453,7 +1462,8 @@ function lootLedger(filter = bagFilter) {
   bagFilter = filter
   const names = {...growth.dropNames, ...fusionItems}
   for (const item of gearStock) names[item.id] ??= item.name
-  const owned = Object.entries(names).filter(([id]) => fusionItemCount(profile, id) > 0)
+  const getCount = id => growth.equipment[id]?.heroJob ? profile.gearInventory[id] ?? 0 : fusionItemCount(profile, id)
+  const owned = Object.entries(names).filter(([id]) => getCount(id) > 0)
   const kind = id => growth.equipment[id] ? 'gear' : itemUses(id).length ? 'material' : 'other'
   const shown = owned.filter(([id]) => filter === 'all' || kind(id) === filter)
   const tabs = {all: '全部', gear: '裝備', material: '合成材料', other: '其他'}
@@ -1469,7 +1479,7 @@ function lootLedger(filter = bagFilter) {
     cell.type = 'button'
     cell.className = 'bag-cell'
     const count = document.createElement('b')
-    count.textContent = fusionItemCount(profile, id)
+    count.textContent = getCount(id)
     const label = document.createElement('span')
     label.textContent = name
     cell.append(itemIcon(id), count, label)
@@ -1507,11 +1517,11 @@ function itemDetail(id) {
   const names = {...growth.dropNames, ...fusionItems}
   const gear = growth.equipment[id]
   const name = names[id] ?? gear?.name ?? id
-  const owned = fusionItemCount(profile, id)
+  const owned = gear?.heroJob ? profile.gearInventory[id] ?? 0 : fusionItemCount(profile, id)
   const spare = gear ? spareGear(profile, id) : owned
   const lines = ['持有 ' + owned + ' 個' + (gear && spare < owned ? '（' + (owned - spare) + ' 個裝備緊）' : '')]
   if (gear) {
-    lines.push(gearSlots[gear.slot] + ' · 需要 Lv. ' + gear.level + (gear.weaponType ? ' · 限' + gear.weaponType : ''))
+    lines.push(gearSlots[gear.slot] + ' · 需要 Lv. ' + gear.level + (gear.heroJob ? ' · 獵人專用' : gear.weaponType ? ' · 限' + gear.weaponType : ''))
     const summary = gear.summary ?? Object.entries(gear.stats).filter(([stat]) => attributeNames[stat])
       .map(([stat, value]) => attributeNames[stat] + (value > 0 ? ' +' : ' ') + value).join(' · ')
     if (summary) lines.push(summary)
@@ -1521,7 +1531,11 @@ function itemDetail(id) {
   const sources = itemSources(id)
   if (sources.length) lines.push('', '掉落：' + sources.slice(0, 5).map(source => source.name).join('、'))
   const choices = []
-  if (gear && spare > 0) {
+  if (gear?.heroJob && owned > 0) {
+    const equipped = profile.equippedGear[gear.slot] === id
+    choices.push({label: equipped ? '卸下青鹿角弓' : '裝備畀主角', disabled: !heroGearFits(profile, gear),
+      click: () => { if (equipItem(profile, id)) { save(); itemDetail(id) } }})
+  } else if (gear && spare > 0) {
     const fits = [...profile.squad, ...Object.keys(profile.roster).filter(unit => !profile.squad.includes(unit))]
       .filter(unit => gearFits(unit, gear) && unitLevel(profile, unit) >= gear.level).slice(0, 8)
     for (const unit of fits) {
@@ -1535,7 +1549,7 @@ function itemDetail(id) {
     const quest = {id: 'item-' + id, title: name, monsters: sources.map(source => ({...source, quantity: 1}))}
     choices.push({label: '去打' + name, detail: '列出有呢啲怪嘅地圖', click: () => expeditionDesk(quest)})
   }
-  if (spare > 0) {
+  if (spare > 0 && !gear?.heroJob) {
     const price = itemPrice(id)
     const sell = amount => {
       const fromLoot = Math.min(amount, profile.loot[id] ?? 0)
@@ -1590,8 +1604,13 @@ function heroPromotionDesk() {
   const level = grade(growth.experience, profile.heroExperience)
   const back = {label: '返回新手村', click: enterTown}
   if (profile.heroJob === 'hunter') {
-    panel('曹鐵西 · 獵人', '已完成一轉。弓箭射程更遠，遇到地面敵人會自動設置陷阱。\n' +
-      '試煉版沿用現有裝備同戰場造型；專武技能未開放。', [back], 'storyTab')
+    const equipped = profile.equippedGear.weapon === hunterBowId
+    const detail = equipped ? '已裝備青鹿角弓。三連箭可打地面同飛行敵人。' :
+      profile.hunterBowClaimed ? '可以喺背包或元泰裝備青鹿角弓，啟用三連箭。' : '完成一轉後可以領一把青鹿角弓。'
+    const choices = [back]
+    if (!profile.hunterBowClaimed) choices.unshift({label:'領取青鹿角弓', item:hunterBowId, detail:'一次性專武 · 唔會改動現有裝備', click: claimHunterBow})
+    else choices.unshift({label:'查看青鹿角弓', item:hunterBowId, click: () => itemDetail(hunterBowId)})
+    panel('曹鐵西 · 獵人', '弓箭射程更遠，遇到地面敵人會自動設置陷阱。\n' + detail, choices, 'storyTab')
     return
   }
   if (!hunterEligible()) {
@@ -1613,6 +1632,14 @@ function heroPromotionDesk() {
   ], 'storyTab')
 }
 
+function claimHunterBow() {
+  if (profile.heroJob !== 'hunter' || !hunterEligible() || profile.hunterBowClaimed) return
+  profile.hunterBowClaimed = true
+  profile.gearInventory[hunterBowId] = Math.max(profile.gearInventory[hunterBowId] ?? 0, 1)
+  save()
+  heroPromotionDesk()
+}
+
 function startHunterTrial() {
   if (!hunterEligible() || profile.hunterTrialPassed || profile.heroJob === 'hunter') return
   freeField = null
@@ -1622,7 +1649,7 @@ function startHunterTrial() {
 
 function equipmentSummary(unitId) {
   const loadout = equippedLoadout(profile, unitId)
-  const slots = unitId ? Object.keys(gearSlots) : ['hands', 'waist', 'feet']
+  const slots = unitId ? Object.keys(gearSlots) : [...(profile.heroJob === 'hunter' ? ['weapon'] : []), 'hands', 'waist', 'feet']
   return slots.map(slot => gearSlots[slot] + ' · ' + (growth.equipment[loadout?.[slot]]?.name ?? '空位')).join('\n')
 }
 
@@ -1630,12 +1657,12 @@ function equipmentChoices(unitId, refresh, slot) {
   const loadout = equippedLoadout(profile, unitId)
   const stock = unitId ? gearStock.filter(item => item.slot === slot && gearFits(unitId, item) &&
     (item.cost || spareGear(profile, item.id) > 0 || loadout?.[slot] === item.id))
-    .sort((a, b) => a.level - b.level) : heroGear
+    .sort((a, b) => a.level - b.level) : heroGear.filter(item => !item.heroJob || profile.gearInventory[item.id] > 0)
   return stock.map(item => {
     const spare = spareGear(profile, item.id)
     const equipped = loadout?.[item.slot] === item.id
-    const requirement = unitId && item.level ? '需要 Lv. ' + item.level : ''
-    const locked = Boolean(unitId && unitLevel(profile, unitId) < item.level)
+    const requirement = (unitId || item.heroJob) && item.level ? '需要 Lv. ' + item.level : ''
+    const locked = unitId ? unitLevel(profile, unitId) < item.level : !heroGearFits(profile, item)
     const summary = item.summary ?? Object.entries(item.stats).filter(([stat]) => attributeNames[stat])
       .map(([stat, value]) => attributeNames[stat] + (value > 0 ? ' +' : ' ') + value).join(' · ')
     const action = equipped ? '卸下' : spare ? '裝備' : '買入並裝備'
@@ -1662,14 +1689,14 @@ function autoEquip(unitId) {
   if (unitId) profile.troopGear[unitId] = loadout
   else profile.equippedGear = loadout
   const pool = unitId ? gearStock : heroGear
-  const slots = unitId ? Object.keys(gearSlots) : ['hands', 'waist', 'feet']
+  const slots = unitId ? Object.keys(gearSlots) : ['weapon', 'hands', 'waist', 'feet']
   const changed = []
   for (const slot of slots) {
     const current = loadout[slot] && (unitId ? growth.equipment[loadout[slot]] : heroGear.find(entry => entry.id === loadout[slot]))
     let best = null
     for (const item of pool) {
       if (item.slot !== slot || item.id === loadout[slot] || spareGear(profile, item.id) <= 0) continue
-      if (unitId && (!gearFits(unitId, item) || unitLevel(profile, unitId) < item.level)) continue
+      if (unitId ? !gearFits(unitId, item) || unitLevel(profile, unitId) < item.level : !heroGearFits(profile, item)) continue
       if (!best || gearScore(item) > gearScore(best)) best = item
     }
     if (best && (!current || gearScore(best) > gearScore(current))) {
@@ -2450,10 +2477,12 @@ function start(hunterTrial = false, coastMission = null) {
   prepareSkillArt()
   hunterTrial = hunterTrial === true
   const hunter = !hunterTrial && profile.heroJob === 'hunter'
+  const hunterBowEquipped = hunter && profile.equippedGear.weapon === hunterBowId && heroGearFits(profile, hunterBow)
   const isolated = hunterTrial || Boolean(coastMission)
   const questStart = isolated ? {board: {}} : snapshotQuestProgress()
   const chapter = hunterTrial ? hunterTrainingGround : coastMission ?? freeField ?? chapters[stageIndex]
   const gear = gearBonuses(profile)
+  if (hunterTrial && profile.equippedGear.weapon === hunterBowId) gear.damage -= hunterBow.stats.damage
   const might = !isolated && profile.mall.might > 0
   const deployed = profile.squad.slice(0, squadLimitFor(profile, !isolated))
   const offsets = deployed.map((_, i) => {
@@ -2474,7 +2503,7 @@ function start(hunterTrial = false, coastMission = null) {
     buffs: isolated ? {} : Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
     marks: chapter.markers.map(([x, y]) => ({x, y, active: false})),
     player: makeActor('hero', ...chapter.spawn,
-      {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard, hunter, hunterTrapReadyAt: 2,
+      {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard, hunter, hunterTrapReadyAt: 2, hunterBowEquipped, hunterVolleyReadyAt: 2.5,
         damage: Math.round((46 + profile.mastery * 4 + gear.damage) * (might ? 1.25 : 1)),
         reach: hunter ? 185 : 122}),
     allies: deployed.map((id, slot) => {
@@ -5529,6 +5558,21 @@ function tickHunterTrap(unit) {
   return true
 }
 
+// 原作 TRIPLEARROW 三連箭；萬里商途保留三支、可對空，冷卻同傷害用本作平衡。
+const hunterArrowTrails = ['#9bedce', '#9dd9ff', '#ffb46e']
+function launchHunterVolley(unit, target, x, y, angle) {
+  if (!unit.hunterBowEquipped || run.time < unit.hunterVolleyReadyAt) return false
+  unit.hunterVolleyReadyAt = run.time + 4
+  const power = attackPower(unit) * .48
+  for (let i = 0; i < 3; i++) {
+    const spread = (i - 1) * 8
+    run.shots.push({sprite:'arrow', x:x - Math.sin(angle) * spread, y:y + Math.cos(angle) * spread,
+      angle, target, damage:power, hunterTrail:hunterArrowTrails[i], hunterSpeed:510 + i * 35, life:.58})
+  }
+  showBattleToast('三連箭', '青鹿角弓')
+  return true
+}
+
 function tickAttack(unit, dt) {
   const swing = unit.attack
   if (!swing) return false
@@ -5545,7 +5589,8 @@ function tickAttack(unit, dt) {
         const offsetY = (y + h / 2 - atlas.anchor[1]) * 1.08
         const others = run.enemies.filter(enemy => enemy !== target && enemy.hp > 0 && distance(unit, enemy) < unit.reach)
           .sort((a, b) => distance(unit, a) - distance(unit, b)).slice(0, run.split)
-        for (const enemy of [target, ...others]) {
+        const volley = launchHunterVolley(unit, target, unit.x + offsetX, unit.y + offsetY, swing.angle)
+        for (const enemy of volley ? others : [target, ...others]) {
           run.shots.push({sprite: unit.hunter ? 'arrow' : 'stone', x: unit.x + offsetX, y: unit.y + offsetY,
             angle: swing.angle, target: enemy, damage: attackPower(unit) * (enemy === target ? 1 : .55), life: .58})
         }
@@ -6106,7 +6151,7 @@ function update(dt) {
       continue
     }
     const aim = {x: shot.target.x, y: aimHeight(shot.target)}
-    const speed = shot.basic?.speed ?? (shot.sprite === 'thunderMissile' ? 690 : 505)
+    const speed = shot.hunterSpeed ?? shot.basic?.speed ?? (shot.sprite === 'thunderMissile' ? 690 : 505)
     const length = distance(shot, aim), step = speed * dt
     if (length > .01) shot.angle = Math.atan2(aim.y - shot.y, aim.x - shot.x)
     if (length < step) {
@@ -6119,7 +6164,7 @@ function update(dt) {
           run.hits.push({x: aim.x, y: aim.y, sprite: impact, frames: impactFrames,
             time: impactTime, duration: impactTime, scale: 1})
         }
-        damage(shot.target, shot.damage, critical, stab ? '刺擊術' : flame ? '火焰刺擊術' : '',
+        damage(shot.target, shot.damage, critical, shot.hunterTrail ? '三連箭' : stab ? '刺擊術' : flame ? '火焰刺擊術' : '',
           stab ? 'stabImpact' : impact === undefined ? 'hit' : null, shot.damageKind, shot.element)
         if (shot.onHit && shot.target.hp > 0) shot.onHit(shot.target, shot)
         if (flame) {
@@ -7108,6 +7153,11 @@ function drawScene() {
       ctx.moveTo(-length, 0)
       ctx.lineTo(9, 0)
       ctx.stroke()
+    }
+    if (shot.hunterTrail) {
+      ctx.strokeStyle = shot.hunterTrail
+      ctx.lineWidth = 2
+      ctx.beginPath(); ctx.moveTo(-23, 0); ctx.lineTo(6, 0); ctx.stroke()
     }
     ctx.drawImage(art.arrow.bitmaps[page], sx, sy, w, h, -w / 2, -h / 2, w, h)
     ctx.restore()
