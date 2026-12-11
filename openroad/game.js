@@ -4442,14 +4442,17 @@ function castTroopSkill(unit, target, ability) {
     const origin = celestial.wind === 'kick' ? {x:unit.x,y:unit.y} : center
     const angle = Math.atan2(center.y-unit.y,center.x-unit.x)
     const dragonWind = ability.order === 'ORDER_BREATH_OF_WIND_DRAGON'
-    const gale = dragonWind ? (unit.nativeTraits?.AT_GALE ?? 0) : 0
+    const thunderDragon = ability.order === 'ORDER_NOERYONG'
+    const windBonus = dragonWind ? (unit.nativeTraits?.AT_GALE ?? 0) : 0
+    const thunderBonus = thunderDragon ? (unit.nativeTraits?.AT_ELECTRIC_SHOCK ?? 0) : 0
     const impact = dragonWind ? (unit.nativeTraits?.AT_WINDDRAGON_IMPACT ?? 0) : 0
     run.skillBursts.push({...origin,kind:celestial.wind ? 'celestialWind' : 'celestialRing',color:celestial.color,radius:celestial.radius,
       wind:celestial.wind,angle,
       start:run.time,duration:.37+celestial.interval*(celestial.hits-1),style:ability.order})
     run.troopEffects.push({pulses:Array(celestial.hits).fill(origin),next:0,at:run.time+.3,
       interval:celestial.interval,radius:celestial.radius,
-      damage:power*(1+gale/100),damageKind,label:ability.name,element,stunPercent:celestial.stunPercent,
+      damage:power*(1+(windBonus+thunderBonus)/100),damageKind,label:ability.name,element,stunPercent:celestial.stunPercent,
+      tripleChance:thunderDragon ? (unit.nativeTraits?.AT_SHOCK ?? 0) : 0,
       onHit: impact ? enemy => {
         const current = enemy.resistanceShreds?.physical?.windDragon
         if (!(current?.until > run.time) || current.points <= impact)
