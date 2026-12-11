@@ -93,6 +93,55 @@ function count(value, fallback = 0) {
   return Number.isSafeInteger(value) && value >= 0 ? value : fallback
 }
 
+const formationSlots = 3
+function cleanSquad(roster, list) {
+  return Array.isArray(list) ? [...new Set(list)].filter(id => typeof id === 'string' && Object.hasOwn(roster, id)).slice(0, squadMax) : []
+}
+
+function readFormations(roster, saved) {
+  return Array.from({length: formationSlots}, (_, index) => cleanSquad(roster, saved?.[index]))
+}
+
+function saveFormation(profile, index) {
+  if (!Number.isInteger(index) || index < 0 || index >= formationSlots) return false
+  const squad = cleanSquad(profile.roster, profile.squad)
+  if (!squad.length) return false
+  profile.formations[index] = squad
+  return true
+}
+
+function previewFormation(profile, index) {
+  const available = cleanSquad(profile.roster, profile.formations[index])
+  const limit = squadLimitFor(profile)
+  return {available, deployed: available.slice(0, limit), overflow: Math.max(0, available.length - limit)}
+}
+
+function useFormation(profile, index) {
+  const {deployed} = previewFormation(profile, index)
+  if (!deployed.length) return false
+  profile.squad = deployed
+  return true
+}
+
+// 永久轉職／合成後，編隊唔會引用消耗咗嘅舊 ID；新成員接第一個原材料嘅位。
+function replaceSquadMembers(list, removed, replacement) {
+  const out = []
+  let added = false
+  for (const id of list) {
+    if (!removed.includes(id)) { out.push(id); continue }
+    if (!added) { out.push(replacement); added = true }
+  }
+  return out
+}
+
+function moveSquadMember(profile, id, offset) {
+  if (offset !== 1 && offset !== -1) return false
+  const index = profile.squad.indexOf(id), to = index + offset
+  if (index < 0 || to < 0 || to >= profile.squad.length) return false
+  ;[profile.squad[index], profile.squad[to]] = [profile.squad[to], profile.squad[index]]
+  return true
+}
+
 function readGrowth(saved) {
   const roster = {}
   const entries = saved?.roster ?? {U1: 0, U2: 0}
@@ -101,13 +150,13 @@ function readGrowth(saved) {
   }
   if (!Object.keys(roster).length) Object.assign(roster, {U1: 0, U2: 0})
   const savedSquad = Array.isArray(saved?.squad) ? saved.squad : Object.keys(roster)
-  const squad = [...new Set(savedSquad)].filter(id => Object.hasOwn(roster, id)).slice(0, squadMax)
+  const squad = cleanSquad(roster, savedSquad)
   const talents = Object.fromEntries(Object.keys(roster).filter(id => saved?.talents?.[id]).map(id => [id,
     cleanTalentChain(Object.fromEntries(Object.keys(troopTalents).map(key => [key, Math.min(troopTalents[key].max, count(saved.talents[id][key]))])))]))
   const nativeRanks = Object.fromEntries(Object.keys(roster).filter(id => saved?.nativeRanks?.[id]).map(id => [id,
     Object.fromEntries(Object.entries(growth.nativeTraits[id] ?? {}).filter(([key]) => activeNativeTraits.has(key))
       .map(([key, trait]) => [key, Math.min(trait.maxRank, count(saved.nativeRanks[id][key]))]))]))
-  return {roster, squad, talents, nativeRanks, creditPoints: count(saved?.creditPoints, growth.credit[0]),
+  return {roster, squad, formations: readFormations(roster, saved?.formations), talents, nativeRanks, creditPoints: count(saved?.creditPoints, growth.credit[0]),
     trainingOrder: Object.hasOwn(trainingRules, saved?.trainingOrder) ? saved.trainingOrder : null,
     claimed: storyRewards.map((_, i) => saved?.claimed?.[i] === true),
     items: Object.fromEntries(Object.keys(fusionItems).map(id => [id, count(saved?.items?.[id])])),
@@ -418,7 +467,8 @@ function promote(profile, id) {
     delete profile.talents[id]
   }
   if (profile.nativeRanks) delete profile.nativeRanks[id]
-  profile.squad = profile.squad.map(unit => unit === id ? target : unit)
+  profile.squad = replaceSquadMembers(profile.squad, [id], target)
+  profile.formations = profile.formations.map(squad => replaceSquadMembers(squad, [id], target))
   return true
 }
 
@@ -451,7 +501,6 @@ function spendTrainingItems(profile, items) {
 function combine(profile, recipe) {
   if (fusionBlock(profile, recipe)) return false
   const {result, units, items} = recipe
-  const firstSlot = profile.squad.findIndex(id => units.includes(id))
   for (const id of units) {
     delete profile.roster[id]
     if (profile.troopGear) delete profile.troopGear[id]
@@ -460,8 +509,8 @@ function combine(profile, recipe) {
   }
   spendTrainingItems(profile, items)
   profile.roster[result] = 0
-  profile.squad = profile.squad.filter(id => !units.includes(id))
-  if (firstSlot >= 0) profile.squad.splice(firstSlot, 0, result)
+  profile.squad = replaceSquadMembers(profile.squad, units, result)
+  profile.formations = profile.formations.map(squad => replaceSquadMembers(squad, units, result))
   return true
 }
 

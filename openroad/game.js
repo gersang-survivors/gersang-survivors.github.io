@@ -1793,9 +1793,11 @@ function recruitHall(group, nation) {
 function barracks() {
   mode = 'roster'
   // 先列出戰隊（按出戰次序），再列後備
-  const ordered = [...profile.squad, ...Object.keys(profile.roster).filter(id => !profile.squad.includes(id))]
+  const order = new Map(profile.squad.map((id, i) => [id, i + 1]))
+  const ordered = [...profile.squad, ...Object.keys(profile.roster).filter(id => !order.has(id))]
+  const limit = squadLimitFor(profile)
   const rows = ordered.map(id => ({
-    label: growth.units[id].name, detail: '局外 Lv. ' + unitLevel(profile, id) + ' · ' + (profile.squad.includes(id) ? '出戰' : '後備') +
+    label: growth.units[id].name, detail: '局外 Lv. ' + unitLevel(profile, id) + ' · ' + (order.has(id) && order.get(id) <= limit ? '出戰 · 第 ' + order.get(id) + ' 位' : '後備') +
       (growth.units[id].visualPreview ? ' · 試玩版造型' : ''),
     unit: id, click: () => unitDetail(id)
   }))
@@ -1805,10 +1807,53 @@ function barracks() {
   }
   rows.unshift({label: '全隊自動裝備', detail: '主角同所有傭兵（出戰優先）裝上背包入面最好又合用嘅裝備',
     click: () => autoEquipAll([null, ...profile.squad, ...Object.keys(profile.roster).filter(id => !profile.squad.includes(id))], barracks)})
+  rows.unshift({label: '出戰編隊', detail: '儲存同切換最多 3 組', click: formationDesk})
   rows.push({label: '匯出存檔', detail: '複製存檔碼，搬去另一條連結或另一部機繼續玩', click: exportSave})
   rows.push({label: '匯入存檔', detail: '貼上存檔碼，會取代呢部機而家嘅進度', click: importSave})
   rows.push({label: '返回村莊', click: enterTown})
-  panel('訓練所 · 傭兵陣容', '出戰 ' + profile.squad.length + '/' + squadLimitFor(profile) + ' · 信用 ' + creditLevel(profile), rows, 'squadTab')
+  panel('訓練所 · 傭兵陣容', '出戰 ' + Math.min(profile.squad.length, limit) + '/' + limit + ' · 信用 ' + creditLevel(profile), rows, 'squadTab')
+}
+
+const formationNames = ['編隊一', '編隊二', '編隊三']
+const formationList = ids => ids.map(id => growth.units[id].name).join('、')
+
+function formationDesk(notice = '') {
+  mode = 'roster'
+  const rows = formationNames.map((label, index) => {
+    const {available, overflow} = previewFormation(profile, index)
+    const summary = formationList(available.slice(0, 3)) + (available.length > 3 ? '等 ' + available.length + ' 位' : '')
+    return {label, detail: available.length ? summary + (overflow ? ' · ' + overflow + ' 位超出上限' : '') : '未儲存',
+      click: () => formationSlotDesk(index)}
+  })
+  rows.push({label:'返回陣容', click:barracks})
+  panel('出戰編隊', (notice ? notice + '\n\n' : '') + '一鍵換出戰名單同次序，唔會改裝備、天賦或訓練單。', rows, 'squadTab')
+}
+
+function formationSlotDesk(index) {
+  const title = formationNames[index]
+  const {available, deployed, overflow} = previewFormation(profile, index)
+  const summary = available.length ? available.map((id, i) => (i + 1) + '. ' + growth.units[id].name +
+    (i >= deployed.length ? '（超出今次上限）' : '')).join('\n') : '呢組未儲存。'
+  const rows = []
+  if (deployed.length) rows.push({label:'換成呢組', detail:'今次安排 ' + deployed.length + ' 位出戰', click:() => {
+    if (!useFormation(profile, index)) return
+    save()
+    formationDesk('已換成' + title + '。' + (overflow ? '今次上限較低，超出嘅 ' + overflow + ' 位留喺後備；原編隊冇改。' : ''))
+  }})
+  rows.push({label:available.length ? '用而家陣容覆蓋' : '儲存而家陣容',
+    detail:formationList(profile.squad) || '而家冇傭兵出戰', disabled: !profile.squad.length,
+    click:() => {
+      const write = () => {
+        if (!saveFormation(profile, index)) return
+        save()
+        formationDesk('已儲存' + title + '。')
+      }
+      if (!available.length) return write()
+      panel('覆蓋' + title + '？', '現有編隊會改成：\n' + formationList(profile.squad),
+        [{label:'確認覆蓋', click:write}, {label:'取消', click:() => formationSlotDesk(index)}], 'squadTab')
+    }})
+  rows.push({label:'返回出戰編隊', click: () => formationDesk()})
+  panel(title, summary, rows, 'squadTab')
 }
 
 async function exportSave() {
@@ -1848,6 +1893,13 @@ function unitDetail(id) {
       unitDetail(id)
     }
   }]
+  if (selected) {
+    const index = profile.squad.indexOf(id)
+    for (const [offset, label] of [[-1, '出戰次序向前'], [1, '出戰次序向後']]) {
+      choices.push({label, detail:'目前第 ' + (index + 1) + ' 位', disabled:index + offset < 0 || index + offset >= profile.squad.length,
+        click: () => { if (moveSquadMember(profile, id, offset)) { save(); unitDetail(id) } }})
+    }
+  }
   choices.push({label: '傭兵裝備', click: () => troopEquipment(id)})
   choices.push({label: '傭兵天賦', detail: '可用點數 ' + talentPoints(profile, id), click: () => troopTalentDesk(id)})
   if (growth.nativeTraits[id]) choices.push({
