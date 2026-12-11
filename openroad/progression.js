@@ -7,17 +7,19 @@ growth.units.M63 = {name:'鐵鉤海賊', sprite:'hookPirate', attack:'melee', da
 // 神獸與持國：部份原作素材未放入私人包，公開版用原創棋子圖記。
 // 神獸石像門檻為本作採用等級、材料依原作分類；朱雀選定三款不同幻獸石像。
 const celestialForms = {
+  E74: {name:'神獸白虎',mark:'白',color:'#b7dcce',sprite:'merc-D55',reach:103,damage:148,stats:[250,150,300,100],element:'風',skills:['ORDER_WINDKICK']},
   E75: {name:'神獸朱雀',mark:'朱',color:'#e36444',sprite:'merc-H45',reach:211,damage:138,stats:[250,150,200,200],element:'火',skill:'ORDER_PHOENIXMETEOR'},
   E76: {name:'神獸青龍',mark:'青',color:'#78d59a',sprite:'merc-D57',reach:218,damage:152,stats:[300,170,180,200],element:'雷',skills:['ORDER_WRATH']},
   E77: {name:'神獸玄武',mark:'玄',color:'#68bad3',sprite:'merc-D57',reach:118,damage:143,stats:[300,100,350,50],element:'水',skills:['ORDER_ICEABSORPTION']},
   E85: {name:'神獸麒麟',mark:'麟',color:'#d6b659',sprite:'merc-D56',reach:209,damage:155,stats:[400,200,400,200],element:'地',skill:'ORDER_WHIRLPOOL'},
   T49: {name:'持國天王',mark:'持',color:'#f3853e',sprite:'merc-T89',reach:243,damage:195,stats:[600,150,500,250],element:'火',skill:'ORDER_YEOMRYONG'},
   T50: {name:'多聞天王',mark:'聞',color:'#7dd5ee',sprite:'merc-T87',reach:241,damage:169,stats:[300,100,450,650],element:'水',skills:['ORDER_AVALANCHE','ORDER_RECALL_HEUKGWI']},
-  T51: {name:'增長天王',mark:'增',color:'#c1a8fa',sprite:'merc-T89',reach:274,damage:189,stats:[300,750,450,200],element:'雷',skills:['ORDER_NOERYONG','ORDER_LIGHTNING_ARROW']}
+  T51: {name:'增長天王',mark:'增',color:'#c1a8fa',sprite:'merc-T89',reach:274,damage:189,stats:[300,750,450,200],element:'雷',skills:['ORDER_NOERYONG','ORDER_LIGHTNING_ARROW']},
+  T52: {name:'廣目天王',mark:'廣',color:'#a7edc2',sprite:'merc-T89',reach:205,damage:180,stats:[400,50,800,250],element:'風',skills:['ORDER_BREATH_OF_WIND_DRAGON']}
 }
 for (const [id, form] of Object.entries(celestialForms)) {
   growth.units[id] = {name:form.name,sprite:form.sprite,reach:form.reach,damage:form.damage,
-    attributes:form.stats, weaponType:({T49:'JKsword',T50:'DMsitar',T51:'JJbead'})[id] ?? '0',
+    attributes:form.stats, weaponType:({T49:'JKsword',T50:'DMsitar',T51:'JJbead',T52:'KMspear'})[id] ?? '0',
     weaponDamage:form.damage, attack:'arrow',damageKind:'physical',skills:form.skills ?? [form.skill]}
 }
 const celestialMaterials = {
@@ -26,16 +28,19 @@ const celestialMaterials = {
   3896:'神獸之根源（朱雀）',3899:'神獸之根源（麒麟）',3506:'封印書',
   5789:'火焰石',5751:'梵字石板（抗）',4066:'神獸符朱雀（朱雀）',
   3897:'神獸之根源（玄武）',5788:'結冰石',5750:'梵字石板（貝伊）',4067:'神獸符玄武（玄武）',
-  3898:'神獸之根源（青龍）',5855:'雷精石',5748:'梵字石板（馬）',4065:'神獸符青龍（青龍）'
+  3898:'神獸之根源（青龍）',5855:'雷精石',5748:'梵字石板（馬）',4065:'神獸符青龍（青龍）',
+  3895:'神獸之根源（白虎）',5902:'楓葉石',5749:'梵字石板（防）',4064:'神獸符白虎（白虎）'
 }
 for (const [result,units,unitLevel,materials] of [
+  ['E74',[],0,[[3817,1],[3828,1],[3839,1],[3895,10],[3506,3]]],
   ['E75',[],0,[[3817,1],[3828,1],[3839,1],[3896,10],[3506,3]]],
   ['E76',[],0,[[3817,1],[3828,1],[3839,1],[3898,10],[3506,3]]],
   ['E77',[],0,[[3817,1],[3828,1],[3839,1],[3897,10],[3506,3]]],
   ['E85',[],0,[[3861,1],[3872,1],[3883,1],[3894,1],[3899,10],[3506,4]]],
   ['T49',['E85','E75'],200,[[5789,50],[5751,20],[4066,1],[3506,2]]],
   ['T50',['E85','E77'],200,[[5788,50],[5750,20],[4067,1],[3506,2]]],
-  ['T51',['E85','E76'],200,[[5855,50],[5748,20],[4065,1],[3506,2]]]
+  ['T51',['E85','E76'],200,[[5855,50],[5748,20],[4065,1],[3506,2]]],
+  ['T52',['E85','E74'],200,[[5902,50],[5749,20],[4064,1],[3506,2]]]
 ]) {
   growth.recipes.push({result,units,unitLevel,section:'celestial',credit:0,
     items:materials.map(([id,quantity])=>({id:String(id),quantity,name:celestialMaterials[id]}))})
@@ -365,6 +370,10 @@ function preferredAttribute(form) {
   return form.skills.includes('ORDER_HEAL') ? 'intelligence' : 'strength'
 }
 
+Object.assign(growth.damageFormulas, {
+  ORDER_WINDKICK:{damage:['*',2.8,['+',['*','AttackPower',10],['*','Vital',10]]],implemented:true},
+  ORDER_BREATH_OF_WIND_DRAGON:{damage:['+',['+',['*','AttackPower',15],['*','Vital',28]],['*','Level',15]],implemented:true}
+})
 const formPrimaryAttributes = new Map(Object.values(growth.units).map(form => [form, preferredAttribute(form)]))
 
 function troopAttributes(form, level, battleLevel = 1, gear = {}) {

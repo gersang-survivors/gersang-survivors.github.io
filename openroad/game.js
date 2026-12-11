@@ -468,6 +468,9 @@ const tankUnits = new Set(['U86', 'U115', 'U87', 'T1', 'V1', 'U55', 'U64', 'U70'
 
 // CharInfo、Battlemenu、SkillInfo；220–350 px 同冷卻為萬里商途節奏；黑鬼受擊爆冰門檻亦係本作平衡。
 const celestialMoves = {
+  // The field radius / recovery are Open Road tuning. The source skills use Vital and hit ground units.
+  ORDER_WINDKICK: {name:'神風腳',detail:'以白虎企位為中心，三段近身打擊。只打地面，傷害隨體質上升。',range:100,cooldown:6,radius:104,hits:3,interval:.6,color:'#cbe9de',wind:'kick'},
+  ORDER_BREATH_OF_WIND_DRAGON: {name:'風龍扇',detail:'向敵陣放出三段大範圍風擊。只打地面，傷害隨體質上升。',range:246,cooldown:6.5,radius:155,hits:3,interval:.6,color:'#b1f4cd',wind:'breath'},
   ORDER_WRATH: {name:'天譴神罰',detail:'召雷打地面同飛行怪；四段落雷，範圍較集中。',range:320,cooldown:7,radius:68,hits:4,interval:.5,color:'#9bf0b7',anyTarget:true,lightning:true},
   ORDER_NOERYONG: {name:'雷龍擊',detail:'三段範圍雷擊，同時打地面同飛行怪。',range:336,cooldown:6,radius:128,hits:3,interval:.7,color:'#c9b8ff',anyTarget:true,lightning:true},
   ORDER_PHOENIXMETEOR: {name:'流星雨',detail:'地面範圍落下 3 段流星，有機會震暈普通怪。', range:320,cooldown:8,radius:160,hits:3,interval:.6,color:'#ffac5e',stunPercent:15},
@@ -534,8 +537,8 @@ function showSkillList(id, abilities, recovery) {
       badge.className = 'element-badge element-' + row.element
       badge.textContent = row.element
       item.append(badge)
-    } else if (celestialMoves[row.order]) {
-      const {name,color}=celestialMoves[row.order]
+    } else if (celestialMoves[row.order] || row.order === 'ORDER_LIGHTNING_ARROW') {
+      const {name,color}=celestialMoves[row.order] ?? {name:'雷',color:'#c9b8ff'}
       const badge=document.createElement('b')
       badge.className='element-badge'
       badge.style.setProperty('color',color)
@@ -1928,7 +1931,7 @@ function trainingHall(city = currentHall) {
     {label: '怪物收服委託', detail: '用封印書招募新戰友', click: sealHall},
     {label: '練習場 · 輸出測試', detail: '地面／對空 · 30 秒傷害報告', click: practiceDesk},
     {label: '合成怪物', click: fusionHall},
-    {label: '神獸同四天王', detail:'三種神獸，加麒麟合成火／水／雷天王', click: () => recipeDesk('celestial')},
+    {label: '神獸同四天王', detail:'各方神獸配麒麟，可合成火／水／雷／風四天王', click: () => recipeDesk('celestial')},
     {label: '印度轉職', click: () => recipeDesk('india')},
     {label: '傳說將帥', click: () => recipeDesk('legend')})
   choices.push({label: '傭兵陣容同轉職', click: barracks}, {label: '傳送返新手村', click: enterTown})
@@ -4181,7 +4184,7 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 
 // Equivalent hits on one target, including overlaps where projectiles spread out.
 // A hit budget changes the damage scale and leaves each hit and collision intact.
-Object.assign(growth.skillDamageKinds,{ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic'})
+Object.assign(growth.skillDamageKinds,{ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
 Object.assign(growth.damageFormulas,{
   ORDER_WRATH:{damage:['*',3,['+',['+',['*','AttackPower',10],['*','Level',5]],['*','Strength',10]]],implemented:true},
   ORDER_NOERYONG:{damage:['+',['+',['*','AttackPower',7],['*','Dexterity',13]],['*','Level',10]],implemented:true},
@@ -4194,7 +4197,7 @@ Object.assign(growth.damageFormulas,{
   ORDER_YEOMRYONG:{damage:['+',['*','AttackPower',12],['*','Strength',20]],implemented:true}
 })
 const skillOverlap = {
-  ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3,
+  ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3, ORDER_WINDKICK:3, ORDER_BREATH_OF_WIND_DRAGON:3,
   ORDER_MAGIC6C: 2,
   ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
   ORDER_NOVA: 12, ORDER_MECHANIC_NOVA: 60, ORDER_FURY_OF_VOLCANO: 6,
@@ -4436,9 +4439,12 @@ function castTroopSkill(unit, target, ability) {
   if (celestial) {
     if (target.airHeight && !celestial.anyTarget) return
     const element = unitElement(unit.battleId)
-    run.skillBursts.push({...center,kind:'celestialRing',color:celestial.color,radius:celestial.radius,
+    const origin = celestial.wind === 'kick' ? {x:unit.x,y:unit.y} : center
+    const angle = Math.atan2(center.y-unit.y,center.x-unit.x)
+    run.skillBursts.push({...origin,kind:celestial.wind ? 'celestialWind' : 'celestialRing',color:celestial.color,radius:celestial.radius,
+      wind:celestial.wind,angle,
       start:run.time,duration:.37+celestial.interval*(celestial.hits-1),style:ability.order})
-    run.troopEffects.push({pulses:Array(celestial.hits).fill(center),next:0,at:run.time+.3,
+    run.troopEffects.push({pulses:Array(celestial.hits).fill(origin),next:0,at:run.time+.3,
       interval:celestial.interval,radius:celestial.radius,
       damage:power,damageKind,label:ability.name,element,stunPercent:celestial.stunPercent,
       onPulse:celestial.lightning ? (_effect,at)=>{
@@ -7578,6 +7584,31 @@ function drawSkillBurst(burst) {
     ctx.lineTo(x+17,y-48)
     ctx.lineTo(x,y-10)
     ctx.stroke()
+    ctx.restore()
+    return
+  }
+  if (burst.kind === 'celestialWind') {
+    ctx.save()
+    ctx.translate(x,y)
+    const kick=burst.wind==='kick', r=burst.radius
+    if (!kick) ctx.rotate(burst.angle)
+    ctx.strokeStyle=burst.color
+    ctx.lineCap='round'
+    ctx.globalAlpha=.58*fade+.08
+    for (let i=0;i<3;i++) {
+      ctx.lineWidth=4-i*.8
+      ctx.beginPath()
+      if (kick) {
+        const phase=progress*9+i*2.09
+        const radius=r*(.50+.42*((progress*2+.22*i)%1))
+        ctx.ellipse(0,0,radius,radius*.73,0,phase,phase+1.65)
+      } else {
+        const shift=(progress*3+i*.32)%1, dx=(shift-.5)*r*1.1, dy=(i-1)*r*.34
+        ctx.moveTo(dx-r*.65,dy-r*.13)
+        ctx.bezierCurveTo(dx-r*.26,dy+r*.38,dx+r*.26,dy-r*.38,dx+r*.65,dy+r*.13)
+      }
+      ctx.stroke()
+    }
     ctx.restore()
     return
   }
