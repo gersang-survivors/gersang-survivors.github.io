@@ -876,6 +876,7 @@ function enterTown() {
   run = null
   freeField = null
   mode = 'town'
+  loadHeroPortraits()
   town.goal = null
   town.route = []
   keys.clear()
@@ -1969,6 +1970,7 @@ function divineArcherPromotionDesk() {
       profile.divineArcherTrialPassed ? {label: '確認二轉做神弓', click: () => {
         if (!divineArcherEligible() || !profile.divineArcherTrialPassed) return
         profile.heroJob = 'divineArcher'
+        loadHeroPortraits()
         profile.gearInventory[divineBowId] = Math.max(profile.gearInventory[divineBowId] ?? 0, 1)
         save()
         heroPromotionDesk()
@@ -2054,6 +2056,7 @@ function heroPromotionDesk() {
       ? {label: '確認轉職做獵人', click: () => {
         if (profile.heroJob === 'hunter' || !profile.hunterTrialPassed || !hunterEligible()) return
         profile.heroJob = 'hunter'
+        loadHeroPortraits()
         save()
         heroPromotionDesk()
       }}
@@ -2903,31 +2906,68 @@ const faceSheet = (() => {
   return {...data, image}
 })()
 
-// 原作 PORTRAIT_INVENTORY 大頭像；未有就用細人仔
+// Starter portrait is already supported in the private artwork delivery. Job portraits are optional.
+const heroLooks = {
+  starter:{name:'曹鐵西',mark:'曹',file:'hero-portrait-c0.webp',tone:'#e4bc6d'},
+  hunter:{name:'獵人',mark:'獵',file:'hero-portrait-hunter.png',tone:'#adcfe1',cloth:'#304d58',bow:'#aa7949'},
+  divineArcher:{name:'神弓',mark:'弓',file:'hero-portrait-divine.png',tone:'#f1b170',cloth:'#723e44',bow:'#e6b369'}
+}
+const heroFaces = new Map()
+function heroLookJob(unit) {
+  if (unit && unit === run?.player)
+    return run.secondTrial || unit.divineArcher ? 'divineArcher' : run.hunterTrial || unit.hunter ? 'hunter' : 'starter'
+  return Object.hasOwn(heroLooks, profile.heroJob) ? profile.heroJob : 'starter'
+}
+
+function requestHeroFace(job) {
+  if (heroFaces.has(job)) return
+  heroFaces.set(job,null)
+  artUrl(heroLooks[job].file).then(url => {
+    if (!url) return
+    const img=new Image()
+    img.addEventListener('load',()=>{
+      if (img.naturalWidth!==80||img.naturalHeight!==80) return
+      heroFaces.set(job,img)
+      loadHeroPortraits()
+    },{once:true})
+    img.src=url
+  }).catch(()=>{})
+}
+
 function loadHeroPortraits() {
-  const icons = [get('portrait'), get('battlePortrait')]
-  for (const icon of icons) {
-    const surface = icon.getContext('2d')
-    surface.clearRect(0, 0, icon.width, icon.height)
-    surface.fillStyle = '#ead296'
-    surface.font = '700 23px system-ui'
-    surface.textAlign = 'center'
-    surface.textBaseline = 'middle'
-    surface.fillText('曹', icon.width / 2, icon.height / 2)
-    icon.dataset.portrait = 'initial'
-  }
-  const face = new Image()
-  face.addEventListener('load', () => {
-    if (face.naturalWidth !== 80 || face.naturalHeight !== 80) return
-    for (const icon of icons) {
-      const surface = icon.getContext('2d')
-      surface.clearRect(0, 0, icon.width, icon.height)
-      surface.imageSmoothingEnabled = true
-      surface.drawImage(face, 0, 0, icon.width, icon.height)
-      icon.dataset.portrait = 'original'
+  for (const [id,job] of [['portrait',heroLookJob()],['battlePortrait',heroLookJob(run?.player)]]) {
+    const icon=get(id), surface=icon.getContext('2d'), look=heroLooks[job]
+    requestHeroFace(job)
+    requestHeroFace('starter')
+    const face=heroFaces.get(job), fallback=heroFaces.get('starter')
+    const w=icon.width,h=icon.height
+    surface.clearRect(0,0,w,h)
+    if (face||fallback) {
+      surface.imageSmoothingEnabled=true
+      surface.drawImage(face||fallback,0,0,w,h)
+    } else {
+      surface.fillStyle='#241e1a'
+      surface.fillRect(0,0,w,h)
+      surface.fillStyle=look.tone
+      surface.font='700 '+Math.round(w*.46)+'px system-ui'
+      surface.textAlign='center'
+      surface.textBaseline='middle'
+      surface.fillText('曹',w/2,h/2)
     }
-  }, {once: true})
-  artUrl('hero-portrait-c0.webp').then(url => { face.src = url }).catch(() => {})
+    if (job!=='starter') {
+      surface.fillStyle=look.tone
+      const size=Math.round(w*.39)
+      surface.fillRect(w-size,h-size,size,size)
+      surface.fillStyle='#201b16'
+      surface.font='700 '+Math.round(size*.76)+'px system-ui'
+      surface.textAlign='center'
+      surface.textBaseline='middle'
+      surface.fillText(look.mark,w-size/2,h-size/2)
+    }
+    icon.dataset.heroJob=job
+    icon.dataset.portrait=face?'original':job==='starter'?'initial':'job-mark'
+    icon.setAttribute('aria-label',look.name+'大頭像')
+  }
 }
 
 function drawUnitFace(canvas, unit) {
@@ -3190,6 +3230,7 @@ function resume() {
   get('townHint').hidden = true
   get('hud').hidden = false
   get('hint').hidden = false
+  loadHeroPortraits()
   updateHud()
 }
 
@@ -7133,7 +7174,42 @@ function heroFrame(unit) {
 
 function drawHero(unit, x, y, scale = 1, surface = ctx) {
   const {pose, index, group, flip} = heroFrame(unit)
+  const job=heroLookJob(unit),look=heroLooks[job]
+  if (job!=='starter') drawPromotedHeroKit(unit,x,y,scale,flip,look,job,surface,false)
   for (const part of pose.order[group]) frame(pose.parts[part], index, x, y, scale, flip, surface)
+  if (job!=='starter') drawPromotedHeroKit(unit,x,y,scale,flip,look,job,surface,true)
+}
+
+// An original fallback outfit, not the publisher's job sprite. Keeps direction and action timing.
+function drawPromotedHeroKit(unit,x,y,scale,flip,look,job,surface,front) {
+  const sway=unit.action==='move'?Math.sin(unit.clock*16)*2:0
+  surface.save()
+  surface.translate(x,y+sway)
+  surface.scale(flip?-scale:scale,scale)
+  if(!front) {
+    surface.fillStyle=look.cloth
+    surface.strokeStyle='#292324'
+    surface.lineWidth=1.7
+    surface.beginPath()
+    surface.moveTo(-11,-26); surface.lineTo(10,-26); surface.lineTo(19+sway,-4)
+    surface.lineTo(4,0); surface.lineTo(-15+sway,-6); surface.closePath()
+    surface.fill(); surface.stroke()
+  } else {
+    const side=job==='hunter'?15:17, curve=job==='hunter'?8:11
+    surface.strokeStyle='#27221f'; surface.lineWidth=3.8
+    const stave=()=>{surface.beginPath();surface.moveTo(side-3,-33);surface.quadraticCurveTo(side+curve,-19,side-3,-6);surface.stroke()}
+    stave()
+    surface.strokeStyle=look.bow; surface.lineWidth=2.2; stave()
+    surface.strokeStyle=look.tone; surface.lineWidth=.85
+    surface.beginPath();surface.moveTo(side-3,-33);surface.lineTo(side-3-(unit.action==='attack'?5:0),-19);surface.lineTo(side-3,-6);surface.stroke()
+    surface.fillStyle=look.tone
+    surface.fillRect(side-1,-20,4,3)
+    if(job==='divineArcher') {
+      surface.fillRect(-12,-24,7,3);surface.fillRect(-13,-21,5,2)
+      surface.fillRect(side-4,-36,2,4);surface.fillRect(side-4,-7,2,4)
+    }
+  }
+  surface.restore()
 }
 
 function hash(x, y) {
