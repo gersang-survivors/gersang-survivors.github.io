@@ -4473,8 +4473,10 @@ function castTroopSkill(unit, target, ability) {
   }
   if (ability.order === 'ORDER_RECALL_HEUKGWI') {
     if (target.airHeight || run.summons.some(ghost=>ghost.iceGhost && ghost.summoner===unit && ghost.hp>0 && ghost.until>run.time)) return
-    const ghost=callSummon(unit,'merc-D57',center,{hp:Math.round(unit.maxHp*1.05),damage:Math.round(attackPower(unit)*.35),
-      damageKind:'magic',reach:43,mobility:.9,iceGhost:{charged:0,power:Math.max(1,attackPower(unit)*1.35)}})
+    const strength = 1 + (unit.nativeTraits?.AT_HEUKGWI_STRENGTHENING ?? 0) / 100
+    const ghostPower = attackPower(unit) * strength
+    const ghost=callSummon(unit,'merc-D57',center,{hp:Math.round(unit.maxHp*1.05*strength),damage:Math.round(ghostPower*.35),
+      damageKind:'magic',reach:43,mobility:.9,iceGhost:{charged:0,power:Math.max(1,ghostPower*1.35)}})
     tauntAround(ghost,135,4.5)
     return
   }
@@ -4488,13 +4490,14 @@ function castTroopSkill(unit, target, ability) {
     const thunderDragon = ability.order === 'ORDER_NOERYONG'
     const windBonus = dragonWind ? (unit.nativeTraits?.AT_GALE ?? 0) : 0
     const thunderBonus = thunderDragon ? (unit.nativeTraits?.AT_ELECTRIC_SHOCK ?? 0) : 0
+    const snowBonus = ability.order === 'ORDER_AVALANCHE' ? (unit.nativeTraits?.AT_HEUKGWI_CONCENTRATE ?? 0) : 0
     const impact = dragonWind ? (unit.nativeTraits?.AT_WINDDRAGON_IMPACT ?? 0) : 0
     run.skillBursts.push({...origin,kind:celestial.wind ? 'celestialWind' : 'celestialRing',color:celestial.color,radius:celestial.radius,
       wind:celestial.wind,angle,
       start:run.time,duration:.37+celestial.interval*(celestial.hits-1),style:ability.order})
     run.troopEffects.push({pulses:Array(celestial.hits).fill(origin),next:0,at:run.time+.3,
       interval:celestial.interval,radius:celestial.radius,
-      damage:power*(1+(windBonus+thunderBonus)/100),damageKind,label:ability.name,element,stunPercent:celestial.stunPercent,
+      damage:power*(1+(windBonus+thunderBonus+snowBonus)/100),damageKind,label:ability.name,element,stunPercent:celestial.stunPercent,
       tripleChance:thunderDragon ? (unit.nativeTraits?.AT_SHOCK ?? 0) : 0,
       onHit: impact ? enemy => {
         const current = enemy.resistanceShreds?.physical?.windDragon

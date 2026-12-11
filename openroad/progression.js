@@ -36,6 +36,13 @@ growth.nativeTraits.T51 = {
   AT_SHOCK:{name:'衝擊波',detail:'雷龍擊每次命中有 %d%% 機會造成 3 倍傷害；地面同飛行敵人分開判定。',maxRank:10,
     effects:{AT_SHOCK:[4,8,12,16,20,25,32,40,55,70]}}
 }
+// 多聞天王（未覺醒）原作兩項十級特性；強化換算到本作黑鬼嘅血量同攻擊。
+growth.nativeTraits.T50 = {
+  AT_HEUKGWI_STRENGTHENING:{name:'強化',detail:'黑鬼血量上限、普攻同冰爆傷害 +%d%%（本作將原作四圍屬性換算為以上數值）。',maxRank:10,
+    effects:{AT_HEUKGWI_STRENGTHENING:[10,20,30,40,50,60,75,90,120,150]}},
+  AT_HEUKGWI_CONCENTRATE:{name:'集中',detail:'雪崩傷害 +%d%%；唔影響黑鬼冰爆。',maxRank:10,
+    effects:{AT_HEUKGWI_CONCENTRATE:[10,20,30,40,50,60,75,90,120,150]}}
+}
 const celestialMaterials = {
   3817:'瘟神之石像（200級）',3828:'猿公之石像（200級）',3839:'雷獸之石像（200級）',
   3861:'白虎之石像（200級）',3872:'朱雀之石像（200級）',3883:'玄武之石像（200級）',3894:'青龍之石像（200級）',
@@ -173,7 +180,7 @@ const activeNativeTraits = new Set([
   'AT_DARKKING_PROTECT_DAMAGE', 'AT_DESTRUCTION', 'AT_GUILE', 'AT_MADNESS', 'AT_MADNESS_POWER_UP', 'AT_CS_INT',
   'AT_CHIYOME_HEAL', 'AT_CHIYOME_DAMAGE', 'AT_YEOPO_SKILL', 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
   'AT_YEOPO_DAMAGE', 'AT_GS_YACHA_ANGER_RANGE_UP', 'AT_GS_YACHA_MYSTERY', 'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP',
-  'AT_GALE', 'AT_WINDDRAGON_IMPACT', 'AT_ELECTRIC_SHOCK', 'AT_SHOCK',
+  'AT_GALE', 'AT_WINDDRAGON_IMPACT', 'AT_ELECTRIC_SHOCK', 'AT_SHOCK', 'AT_HEUKGWI_STRENGTHENING', 'AT_HEUKGWI_CONCENTRATE',
   'AT_GS_HANGSAM_DESTROY', 'AT_GS_HANGSAM_HWAMUSIN_VIT',
   'AT_DARKKING_MYSTERY', 'AT_DARKKING_DESTROY', 'AT_DARKKING_GODFIRE_HP',
   'AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE', 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP'
