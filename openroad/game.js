@@ -324,7 +324,7 @@ const troopAbilities = {
   ORDER_YEOPO_MILITARY_ZONE: {name: '武力地帶', detail: '插下圖騰造出武力地帶 15 秒（遊戲設定），區內敵人每秒受傷 +3%，最多 30%', range: 200, cooldown: 18},
   ORDER_YEOPO_FLAME_FURY: {name: '黑焰盛怒', detail: '黑焰爆發 1 秒打 3 下；喺武力地帶入面威力由 12 倍升到 30 倍', range: 160, cooldown: 5.5},
   ORDER_SULTANA_RECALL: {name: '大地捕食', detail: '召出分身踩出大地陷阱，5 秒內每 0.5 秒打一下（遊戲設定：用分身地板公式）', range: 240, cooldown: 11},
-  ORDER_CHIYOME_KAI_MAGICRES_DOWN: {name: '詛魂咒語', detail: '咒語籠罩附近敵人，10 秒內魔法傷害 +30%（遊戲設定時長）', range: 260, cooldown: 14},
+  ORDER_CHIYOME_KAI_MAGICRES_DOWN: {name: '詛魂咒語', detail: '咒語籠罩附近敵人，10 秒內魔法抵抗降低 30 點', range: 260, cooldown: 14},
   ORDER_SAND_SOLDIER: {name: '召喚沙兵', detail: '沙兵企喺目標位置 10 秒，捲起沙暴每秒打附近敵人並減速 10%', range: 320, cooldown: 14},
   ORDER_RUSH: {name: '突擊', detail: '衝向目標，沿途斬中嘅敵人都受傷', range: 224, cooldown: 6},
   ORDER_MECHANIC_SIEGE_MODE: {name: '昂天大笑', detail: '架起炮車 6 秒（遊戲設定），每 0.5 秒向附近敵人開炮爆炸', range: 288, cooldown: 14},
@@ -1738,15 +1738,18 @@ function talentTree(id, points) {
 function nativeTraitDesk(id) {
   mode = 'roster'
   const points = nativeTraitPoints(profile, id)
+  const resistanceTraits = ['AT_BOMBSHELL_MAGIC_RESIST_DOWN', 'AT_MULAN_MAGIC_RESIST_DOWN', 'AT_MAJO_MAGIC_RESIST_DOWN']
   const options = Object.entries(growth.nativeTraits[id]).map(([key, trait]) => {
     const rank = profile.nativeRanks[id]?.[key] ?? 0
     const live = activeNativeTraits.has(key)
     const next = Object.values(trait.effects).map(values => values[Math.min(rank, values.length - 1)])
     let stat = 0
-    const detail = trait.detail.replace(/%[gd](%%|%)?/g, (_, percent) => {
+    let detail = trait.detail.replace(/%[gd](%%|%)?/g, (_, percent) => {
       const value = next[stat++]
       return value === undefined ? '' : value + (percent ? '%' : '')
     })
+    if (resistanceTraits.includes(key)) detail = '命中後降低敵人魔抗 ' + next[0] + ' 點，維持 10 秒，以最高嘅生效降幅計。'
+    if (key === 'AT_BOKUTEN_CRITICAL_UP') detail = '神道流命中地面敵人後，全隊對佢嘅暴擊機率增加 ' + next[0] + '%，維持 10 秒。'
     return {label: trait.name + ' Lv. ' + rank + '/' + trait.maxRank, glyph: ['trait', window.UI_ICONS?.traits?.[id]?.[key]],
       detail: (live ? rank >= trait.maxRank ? '滿級 · ' : '下一級 · ' : '待接入戰鬥 · ') + detail,
       disabled: !live || !points || rank >= trait.maxRank, click: () => {
@@ -2799,11 +2802,22 @@ function chooseMonsterDrop(rates) {
 
 function monsterDamageMultiplier(target, kind) {
   const base = growth.monsterResists[target.monsterCode]?.[kind] ?? 0
-  const reduction = kind === 'magic' && target.magicDownUntil > run.time ? target.magicDown : 0
+  let reduction = 0
+  if (kind === 'magic' && target.magicShreds) {
+    for (const effect of Object.values(target.magicShreds)) {
+      if (effect.until > run.time) reduction = Math.max(reduction, effect.points)
+    }
+  }
   const resistance = base - reduction
   // Normalize the original resistance curve against a zero-resistance target.
   // Battle damage already uses a smaller scale than the original attack power.
   return (215 - Math.min(260, resistance) * .8) / 215
+}
+
+function applyMagicShred(target, order, points, seconds) {
+  if (!points) return
+  const effects = target.magicShreds ??= {}
+  effects[order] = {points, until: run.time + seconds}
 }
 
 let linkSpreading = false
@@ -2812,6 +2826,9 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   if (target.invulnerableUntil > run.time) return
   if (target.mystery && Math.random() < .15) return
   if (target.damageTaken && run.time < target.damageTaken.until) amount *= target.damageTaken.rate
+  if (!critical && target.enemy && target.criticalMark?.until > run.time) {
+    critical = Math.random() * 100 < target.criticalMark.chance
+  }
   if (target.guardian && target.guardian.hp > 0 && run.summons.includes(target.guardian)) {
     // 火武神代主人承受一半傷害
     damage(target.guardian, amount * .5, critical, label, effect, damageKind)
@@ -3031,7 +3048,9 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
   const amount = expression ? formulaValue(expression, {...inputs, AttackPower: inputs.AttackPower + command, ...extra}) : attackPower(unit)
   const accuracy = formula?.usesMagicRate ? (unit.magicApplyRate ?? 70) / 70 : 1
   const trait = {ORDER_JUMONG_LIGHTSHOT: 'AT_JM_POWER', ORDER_SNOWFLOWER: 'AT_CS_POWER',
-    ORDER_BEASTRUSH: 'AT_DASH', ORDER_DRAWINGSWORD1: 'AT_AMBUSH_DAMAGE', ORDER_LIGHTNING_STRIKE: 'AT_BOMBSHELL_POWER_UP'}[order]
+    ORDER_BEASTRUSH: 'AT_DASH', ORDER_DRAWINGSWORD1: 'AT_AMBUSH_DAMAGE', ORDER_LIGHTNING_STRIKE: 'AT_BOMBSHELL_POWER_UP',
+    ORDER_THUNDER_EXPLOSION: 'AT_MULAN_POWER_UP', ORDER_MAJO_PALGWAJIN: 'AT_MAJO_POWER_UP',
+    ORDER_BOKUTEN_SWORD: 'AT_BOKUTEN_POWER_UP', ORDER_GHOSTLANGE: 'AT_IMPACT'}[order]
   const aura = unit.skillInputs ? auraMultiplier(unit) * boostOf(unit) *
     (unit.focus && run && run.time < unit.focus.until ? unit.focus.power : 1) : 1
   return Math.trunc(amount * accuracy * aura * (unit.skillPower ?? 1) * (1 + (unit.nativeTraits?.[trait] ?? 0) / 100))
@@ -3289,6 +3308,7 @@ function castTroopSkill(unit, target, ability) {
       next: 0, at: run.time + delay, interval, radius, damage: power, damageKind, label: ability.name,
       freezePercent: spec.freezePercent, freezeDuration: legendaryField === 'snowFlower' ? 3 : undefined,
       stunPercent: legendaryField === 'moosunBlast' ? 20 : spec.stunPercent,
+      magicShred: legendaryField === 'moosunBlast' ? unit.nativeTraits?.AT_BOMBSHELL_MAGIC_RESIST_DOWN : 0,
       tripleChance: legendaryField === 'drawingSword' ? unit.nativeTraits?.AT_AMBUSH_CRITICAL : 0})
     return
   }
@@ -3689,20 +3709,23 @@ function castBatchThree(unit, ability, target, center, power, damageKind) {
       run.skillBursts.push({...center, kind: 'baguaGround', start: run.time, duration: 1.6})
       run.skillBursts.push({...center, kind: 'baguaCircle', start: run.time, duration: 1.6})
       run.skillBursts.push({...center, kind: 'baguaUpper', start: run.time + .1, duration: 1.5})
-      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 160, kind: 'bagua'})
+      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 160, kind: 'bagua',
+        magicShred: unit.nativeTraits?.AT_MAJO_MAGIC_RESIST_DOWN})
       return true
     }
     case 'ORDER_BOKUTEN_SWORD': {
       // 原作 SkillInfo：範圍 5、1.5 秒、每 0.5 秒
       run.skillBursts.push({...center, kind: 'bokutenStart', start: run.time, duration: .5})
       run.skillBursts.push({...center, kind: 'bokutenMain', start: run.time + .35, duration: 1.5})
-      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .45, interval: .5, radius: 160, kind: 'bokuten'})
+      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .45, interval: .5, radius: 160, kind: 'bokuten',
+        criticalMark: unit.nativeTraits?.AT_BOKUTEN_CRITICAL_UP})
       return true
     }
     case 'ORDER_THUNDER_EXPLOSION': {
       // 原作：判定只限空中；範圍 7、1.5 秒、每 0.5 秒
       run.skillBursts.push({x: center.x, y: center.y - (target.airHeight ?? 0), kind: 'thunderExplosion', start: run.time, duration: 1.6})
-      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 224, airborne: true, kind: 'thunderExplosion'})
+      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 224, airborne: true, kind: 'thunderExplosion',
+        magicShred: unit.nativeTraits?.AT_MULAN_MAGIC_RESIST_DOWN})
       return true
     }
     case 'ORDER_HIGH_TAEGEUK': {
@@ -4011,8 +4034,7 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       // 原作：以自己為中心範圍 23（成個畫面）；遊戲設定：魔抗下降 30 點、10 秒
       run.skillBursts.push({...self, attach: unit, kind: 'chiyomeKai', start: run.time, duration: 1.2})
       pulse({pulses: [self], at: run.time + .4, radius: 420, airborne: 'both', noDamage: true, kind: 'chiyomeKai', onHit: enemy => {
-        enemy.magicDown = 30
-        enemy.magicDownUntil = run.time + 10
+        applyMagicShred(enemy, 'chiyomeKai', 30, 10)
         mark('kaiDown', 1.4)(enemy)
       }})
       return true
@@ -4084,7 +4106,9 @@ function squadAuras() {
     const skills = growth.units[ally.battleId]?.skills ?? []
     const level = ally.rosterLevel ?? 1
     if (skills.includes('ORDER_COURAGE') && level >= 100) global *= 1 + Math.min(16, 8 + Math.floor((level - 100) / 10)) / 100
-    if (skills.includes('ORDER_AROUSAL') && level >= 100) global *= 1 + (5 + Math.floor((level - 100) / 10) * .5) / 100
+    if (skills.includes('ORDER_AROUSAL') && level >= 100) {
+      global *= 1 + (5 + Math.floor((level - 100) / 10) * .5 + (ally.nativeTraits?.AT_AROUSAL_POWER_UP ?? 0)) / 100
+    }
     for (const order of skills) if (domainSkills[order]) domains.push(domainSkills[order])
   }
   run.auraCache = {at: run.time, global, domains}
@@ -4530,14 +4554,16 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
           return {x: center.x + Math.cos(angle) * reach, y: center.y + Math.sin(angle) * reach * .6}
         })
         for (const spot of spots) run.skillBursts.push({...spot, kind: 'longSpear', start: run.time + wave * .35, duration: .5})
-        pulse({pulses: spots, at: run.time + .45 + wave * .35, radius: 48, kind: 'ghostLance'})
+        pulse({pulses: spots, at: run.time + .45 + wave * .35, radius: 48, kind: 'ghostLance',
+          stunPercent: unit.nativeTraits?.AT_IMPACT})
       }
       return true
     }
     case 'ORDER_FEATHERSRAIN_SKILL': {
       // 天羽時：範圍 4、每 0.5 秒、維持 10 秒
       run.skillBursts.push({...center, kind: 'feathersRain', loop: 1.05, start: run.time, duration: 10})
-      pulse({pulses: repeatedPulses(center, 10, .5), at: run.time + .3, interval: .5, radius: 128, airborne: 'both', kind: 'feathersRain'})
+      pulse({pulses: repeatedPulses(center, 10, .5), at: run.time + .3, interval: .5, radius: 128, airborne: 'both', kind: 'feathersRain',
+        airborneBonus: unit.nativeTraits?.AT_AIRBULLET})
       return true
     }
     case 'ORDER_FREEZE_RAIN': {
@@ -4548,6 +4574,7 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
           kind: i % 2 ? 'iceFeather' : 'iceFeatherR', start: run.time + Math.random() * .3, duration: 1})
       }
       pulse({pulses: repeatedPulses(center, 1.2, .4), at: run.time + .5, interval: .4, radius: 256, kind: 'freezeRain',
+        airborne: 'both', airborneBonus: unit.nativeTraits?.AT_AERIAL_SHOT,
         onHit: freezeChance(.06, 2)})
       return true
     }
@@ -4562,8 +4589,10 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
       // 召喚火神（火焰饕餮）：近身火焰鈎，有機會挑撥
       for (const old of run.summons) if (old.summoner === unit && old.sprite === 'summonFireTaotie') old.until = run.time
       const near = {x: unit.x + (center.x - unit.x) * .5, y: unit.y + (center.y - unit.y) * .5}
-      const beast = callSummon(unit, 'summonFireTaotie', near, {reach: 52, damage: Math.round(normal * 1.4),
-        damageKind: 'magic', hp: Math.round(unit.maxHp * 1.5), until: run.time + 15, attackRate: 1.4, mobility: 1.4, scale: .9})
+      // The summon uses damage and HP directly, so its original Strength bonus scales its attack here.
+      const growthFactor = 1 + (unit.nativeTraits?.AT_BERSERKER_IMPACT ?? 0) / 100
+      const beast = callSummon(unit, 'summonFireTaotie', near, {reach: 52, damage: Math.round(normal * 1.4 * growthFactor),
+        damageKind: 'magic', hp: Math.round(unit.maxHp * 1.5 * growthFactor), until: run.time + 15, attackRate: 1.4, mobility: 1.4, scale: .9})
       beast.onShotHit = () => { if (Math.random() < .2) tauntAround(beast, 100, 3) }
       tauntAround(beast, 110, 3)
       return true
@@ -4588,11 +4617,13 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
     }
     case 'ORDER_DARKKING_PROTECT': {
       // 保佑：遊戲設定：8 秒內自己受傷減半，身邊暴雪每秒傷害範圍 3 嘅怪，5% 冰結
-      unit.damageTaken = {rate: .5, until: run.time + 8}
+      const absorption = (unit.nativeTraits?.AT_DARKKING_PROTECT ?? 0) / 100
+      unit.damageTaken = {rate: .5 * (1 - absorption), until: run.time + 8}
       run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'darkkingProtect', loop: 1, start: run.time, duration: 8})
       run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'kumkangBlizzard', loop: 2, start: run.time, duration: 8})
       pulse({pulses: Array(8).fill(unit), attach: unit, at: run.time + .5, interval: 1, radius: 110,
-        damage: normal * 1.2, damageKind: 'magic', kind: 'darkProtect', onHit: freezeChance(.05, 1.5)})
+        damage: normal * 1.2 * (1 + (unit.nativeTraits?.AT_DARKKING_PROTECT_DAMAGE ?? 0) / 100),
+        damageKind: 'magic', kind: 'darkProtect', onHit: freezeChance(.05, 1.5)})
       return true
     }
     case 'ORDER_GS_YACHA_TRANSFER': {
@@ -4764,7 +4795,13 @@ function tickTroopEffects() {
       const amount = effect.amountFor ? effect.amountFor(enemy) : effect.next > 0 ? effect.secondary ?? effect.damage : effect.damage
       const triple = effect.tripleChance > 0 && Math.random() * 100 < effect.tripleChance
       const core = effect.coreRadius && distance(enemy, center) <= effect.coreRadius ? 2 : 1
-      damage(enemy, amount * core, triple ? 3 : false, effect.label, 'hit', effect.damageKind)
+      const airborneFactor = enemy.airHeight ? 1 + (effect.airborneBonus ?? 0) / 100 : 1
+      damage(enemy, amount * core * airborneFactor, triple ? 3 : false, effect.label, 'hit', effect.damageKind)
+      // Preserve each source's expiry so a weaker effect can remain after the strongest one expires.
+      if (enemy.hp > 0 && effect.magicShred) applyMagicShred(enemy, effect.kind, effect.magicShred, 10)
+      if (enemy.hp > 0 && effect.criticalMark) {
+        enemy.criticalMark = {chance: effect.criticalMark, until: run.time + 10}
+      }
     }
     effect.next += 1
     effect.at += effect.interval
