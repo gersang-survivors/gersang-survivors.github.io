@@ -454,25 +454,39 @@ function nativeTraitRule(id) {
     : '原作：Lv. 1 得 1 點，之後每 20 級 1 點，Lv. 200 起每 10 級 1 點'
 }
 
+// 覺醒日明同台明嘅進階分支：原作每級兩點，基礎分支仍然一點。
+const twoPointNativeTraits = new Set([
+  'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP', 'AT_GS_YACHA_ANGER_RANGE_UP',
+  'AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE', 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP'
+])
 function nativeTraitCost(key) {
-  // 影壁依原作每級要 2 點；保留現有其他特性嘅收費同舊配點。
-  return key === 'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP' ? 2 : 1
+  return twoPointNativeTraits.has(key) ? 2 : 1
 }
 
 function spentNativeTraitPoints(profile, id) {
   return Object.entries(profile.nativeRanks?.[id] ?? {}).reduce((sum, [key, rank]) => sum + rank * nativeTraitCost(key), 0)
 }
 
+function nativeTraitBudget(profile, id) {
+  return earnedTraitPoints(id, unitLevel(profile, id))
+}
+
 function nativeTraitPoints(profile, id) {
-  return Math.max(0, earnedTraitPoints(id, unitLevel(profile, id)) - spentNativeTraitPoints(profile, id))
+  return Math.max(0, nativeTraitBudget(profile, id) - spentNativeTraitPoints(profile, id))
+}
+
+function nativeTraitRefund(profile,id) {
+  return Math.min(nativeTraitBudget(profile,id),spentNativeTraitPoints(profile,id))
 }
 
 function resetNativeTraits(profile, id) {
   if (!Object.hasOwn(profile.roster, id) || !growth.nativeTraits[id]) return 0
   const spent = spentNativeTraitPoints(profile, id)
   if (!spent) return 0
+  const refunded = nativeTraitRefund(profile,id)
+  // 舊配點照常生效；玩家主動重置先回到實際等級點數上限。
   delete profile.nativeRanks[id]
-  return spent
+  return refunded
 }
 
 function trainNativeTrait(profile, id, key) {

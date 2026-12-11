@@ -2549,11 +2549,13 @@ function nativeTraitDesk(id, notice = '') {
       }}
   })
   const spent = spentNativeTraitPoints(profile, id)
-  const summary = '可用 ' + points + ' 點 · 已用 ' + spent + ' 點 · ' + nativeTraitRule(id)
+  const budget = nativeTraitBudget(profile,id)
+  const summary = '可用 ' + points + ' 點 · 已用 ' + spent + '/' + budget + ' 點 · ' + nativeTraitRule(id)
+    + (spent > budget ? '\n舊配點保留，效果照常；免費重置後可按目前等級重新分配。' : '')
   panel(growth.units[id].name + ' · 原作特性', (notice ? notice + '\n' : '') + summary,
     [...options, {
       label: '重置特性', cardGroup: 'trait-reset',
-      detail: spent ? '免費退返已用點數，只影響呢位傭兵。' : '未用過特性點，毋須重置。',
+      detail: spent ? '免費重置後可分配 ' + budget + ' 點，只影響呢位傭兵。' : '未用過特性點，毋須重置。',
       disabled: !spent, click: () => confirmNativeTraitReset(id)
     }, {label: '返回傭兵資料', click: () => unitDetail(id)}], 'squadTab')
 }
@@ -2563,12 +2565,12 @@ function confirmNativeTraitReset(id) {
   if (!spent) return nativeTraitDesk(id)
   const name = growth.units[id].name
   panel('重置 ' + name + ' 嘅特性？',
-    '會清除呢位傭兵所有原作特性等級，並退返 ' + spent + ' 點畀你重新分配。免費，唔影響等級、天賦同裝備。', [
+    '會清除呢位傭兵所有原作特性等級。重置後可分配 ' + nativeTraitBudget(profile,id) + ' 點。免費，唔影響等級、天賦同裝備。', [
       {label: '取消', click: () => nativeTraitDesk(id)},
       {label: '確認重置', cardGroup: 'trait-reset-confirm', click: () => {
         const refunded = resetNativeTraits(profile, id)
-        if (refunded) save()
-        nativeTraitDesk(id, refunded ? '已重置，退返 ' + refunded + ' 點。' : '')
+        save()
+        nativeTraitDesk(id, '已重置，退返 ' + refunded + ' 點。')
       }}
     ], 'squadTab')
 }
