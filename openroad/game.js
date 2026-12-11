@@ -240,7 +240,7 @@ const sealContracts = [
 const troopNations = {1: '朝鮮', 10: '日本', 100: '中國', 1000: '台灣'}
 const promotionLabels = {advancedSoldier: '進階', firstPromotion: '一轉', generalPromotion: '二轉',
   factionPromotion: '二轉', remodel: '改造', awakening: '覺醒', india: '印度轉職'}
-const recipeSections = {monster: '朝鮮怪物訓練所', india: '印度及尼泊爾訓練所', legend: '道士・朴令監', myeongwang: '須彌山明王的使者'}
+const recipeSections = {monster: '朝鮮怪物訓練所', india: '印度及尼泊爾訓練所', legend: '道士・朴令監', myeongwang: '須彌山明王的使者', celestial: '神獸同四天王'}
 const promotionSources = Object.fromEntries(Object.entries(growth.promotions).map(([id, route]) => [route.target, id]))
 const dockTabs = ['storyTab', 'squadTab', 'bagTab']
 const packedDirection = [4, 0, 1, 2, 3, 2, 1, 0]
@@ -400,7 +400,7 @@ function unitElement(id) {
   const skills = growth.units[id]?.skills ?? []
   const domain = skills.find(order => domainSkills[order])
   // 原作屬性（巨商全能百科整理嘅傭兵屬性；只有部分高階傭兵有）
-  const element = window.UI_ICONS?.elements?.[id] ?? (domain ? domainSkills[domain] : '')
+  const element = celestialForms[id]?.element ?? window.UI_ICONS?.elements?.[id] ?? (domain ? domainSkills[domain] : '')
   return elementCache[id] = element
 }
 
@@ -466,6 +466,13 @@ Object.assign(passiveSkills, {
 // 刀手系（刀手→高級刀手→權慄→宣武功臣→覺醒宣武功臣）、斧頭巨漢系、忍耐系、哈奴曼、覺醒梵天丸（回旋斬受擊反擊）、那羅延天、巨山
 const tankUnits = new Set(['U86', 'U115', 'U87', 'T1', 'V1', 'U55', 'U64', 'U70', 'T36', 'T92', 'T45', 'T96', 'T57', 'T26', 'T78', 'E33', 'M30'])
 
+// CharInfo、Battlemenu、SkillInfo；220–350 px 同冷卻為萬里商途節奏。
+const celestialMoves = {
+  ORDER_PHOENIXMETEOR: {name:'流星雨',detail:'地面範圍落下 3 段流星，有機會震暈普通怪。', range:320,cooldown:8,radius:160,hits:3,interval:.6,color:'#ffac5e',stunPercent:15},
+  ORDER_WHIRLPOOL: {name:'漩渦',detail:'地面範圍持續造成傷害；維持約 4 秒。', range:320,cooldown:9,radius:128,hits:7,interval:.6,color:'#efd27a'},
+  ORDER_YEOMRYONG: {name:'炎龍殺陣',detail:'地面範圍每秒受到火焰法術傷害，連續 5 段。', range:352,cooldown:8,radius:160,hits:5,interval:1,color:'#ff6b43'}
+}
+Object.assign(troopAbilities,celestialMoves)
 function abilitiesFor(id) {
   const orders = [...growth.units[id].skills, ...(tankUnits.has(id) ? ['ORDER_TAUNT_TANK'] : []),
     ...(growth.units[id].skills.some(order => /PROVOCATION/.test(order) && !troopAbilities[order]) ? ['ORDER_PROVOCATION'] : [])]
@@ -520,6 +527,14 @@ function showSkillList(id, abilities, recovery) {
       const badge = document.createElement('b')
       badge.className = 'element-badge element-' + row.element
       badge.textContent = row.element
+      item.append(badge)
+    } else if (celestialMoves[row.order]) {
+      const {name,color}=celestialMoves[row.order]
+      const badge=document.createElement('b')
+      badge.className='element-badge'
+      badge.style.setProperty('color',color)
+      badge.textContent=name[0]
+      badge.setAttribute('aria-hidden','true')
       item.append(badge)
     } else item.append(iconCanvas('skill', skillIconIndex(row.order)))
     const text = document.createElement('span')
@@ -1907,6 +1922,7 @@ function trainingHall(city = currentHall) {
     {label: '怪物收服委託', detail: '用封印書招募新戰友', click: sealHall},
     {label: '練習場 · 輸出測試', detail: '地面／對空 · 30 秒傷害報告', click: practiceDesk},
     {label: '合成怪物', click: fusionHall},
+    {label: '神獸同四天王', detail:'朱雀、麒麟 → 持國天王', click: () => recipeDesk('celestial')},
     {label: '印度轉職', click: () => recipeDesk('india')},
     {label: '傳說將帥', click: () => recipeDesk('legend')})
   choices.push({label: '傭兵陣容同轉職', click: barracks}, {label: '傳送返新手村', click: enterTown})
@@ -2584,7 +2600,7 @@ function recipeDesk(section) {
       {label: '傳說將帥', click: () => recipeDesk('legend')})
   }
   choices.push({label: '返回訓練所', click: () => trainingHall(0)})
-  const title = section === 'legend' ? '傳說將帥' : section === 'india' ? '印度轉職' : section === 'myeongwang' ? '明王轉職' : '合成怪物'
+  const title = section === 'celestial' ? '朱雀、麒麟、持國天王' : section === 'legend' ? '傳說將帥' : section === 'india' ? '印度轉職' : section === 'myeongwang' ? '明王轉職' : '合成怪物'
   panel(recipeSections[section] + ' · ' + title, '', choices, 'fusionTab')
 }
 
@@ -2634,15 +2650,17 @@ function supplyOption(target, back) {
 function fusionDetails(recipe, back = () => recipeDesk(recipe.section)) {
   mode = 'fusion'
   const {result, units, items} = recipe
-  const materials = [
-    ...materialText(items)
-  ]
+  const materials = [...materialText(items)]
+  if (recipe.section === 'celestial') materials.unshift(result === 'T49'
+    ? '確認合成會用掉 Lv. 200 朱雀、麒麟。兵員由 Lv. 1 開始，出戰名單會更新。'
+    : '石像同根源可以從軍需訓練取得；封印書可以向浩俊換領。')
   if (recipe.credit) materials.push('信用　' + creditLevel(profile) + '/' + recipe.credit)
   const blocker = fusionBlock(profile, recipe)
   const choices = [
     {label: (recipe.section === 'monster' ? '合成' : '轉職為') + growth.units[result].name,
       detail: blocker || '消耗指定成員同道具', unit: result,
       disabled: Boolean(blocker), click: () => {
+        if (recipe.section === 'celestial') return confirmCelestialFusion(recipe, back)
         if (combine(profile, recipe)) { save(); unitDetail(result) }
       }}
   ]
@@ -2653,6 +2671,8 @@ function fusionDetails(recipe, back = () => recipeDesk(recipe.section)) {
         (recipe.unitLevel ? ' · 需要 Lv. ' + recipe.unitLevel : ''),
       click: () => hasUnit ? unitDetail(id) : unitGuide(id, () => fusionDetails(recipe, back))})
   }
+  if (recipe.section === 'celestial' && fusionItemCount(profile,'3506') < items.find(item => item.id === '3506').quantity)
+    choices.push({label:'向浩俊換領封印書',click:exchangeDesk})
   const order = supplyOption(recipe.result, () => fusionDetails(recipe, back))
   if (order) choices.push(order)
   if (units.some(id => recruitStock.monster.some(entry => entry.id === id) && !Object.hasOwn(profile.roster, id))) {
@@ -2663,6 +2683,14 @@ function fusionDetails(recipe, back = () => recipeDesk(recipe.section)) {
   }
   choices.push({label: '返回', click: back})
   panel(growth.units[result].name + ' · 合成', materials.join('\n'), choices, 'fusionTab')
+}
+
+function confirmCelestialFusion(recipe, back) {
+  const names = recipe.units.map(id => growth.units[id].name).join('、')
+  panel('確認合成' + growth.units[recipe.result].name,
+    (names ? '會永久消耗：' + names + '，以及以下道具。\n' : '確認之後會消耗以下道具。\n') + materialText(recipe.items).join('\n'),
+    [{label:'確定合成',click:()=>{if(combine(profile,recipe)){save();unitDetail(recipe.result)}else fusionDetails(recipe,back)}},
+      {label:'唔合成，返回',click:()=>fusionDetails(recipe,back)}],'fusionTab')
 }
 
 get('squadTab').addEventListener('click', barracks)
@@ -2902,6 +2930,10 @@ function drawUnitPortrait(portrait, unit, fill = 78) {
   const icon = portrait.getContext('2d')
   const half = portrait.width / 2
   icon.clearRect(0, 0, portrait.width, portrait.height)
+  if (celestialForms[unit]) {
+    drawCelestialPiece(unit,half,half,portrait.width / 60,icon)
+    return true
+  }
   if (!atlas || atlas.lazy) {
     frame('mercenaryPreview', spec.sprite, half, half, 1.3 * portrait.width / 96, false, icon)
     return false
@@ -4133,7 +4165,15 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 
 // Equivalent hits on one target, including overlaps where projectiles spread out.
 // A hit budget changes the damage scale and leaves each hit and collision intact.
+Object.assign(growth.skillDamageKinds,{ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic'})
+Object.assign(growth.damageFormulas,{
+  ORDER_PHOENIXMETEOR:{damage:['*',3,['+',['*','AttackPower',6],['*','Strength',7]]],implemented:true},
+  ORDER_WHIRLPOOL:{damage:['*',3,['+',['*','AttackPower',2.5],['*','Vital',4.5]]],implemented:true},
+  // 回合技能數值：本作平衡，按力量同武器攻擊成長。
+  ORDER_YEOMRYONG:{damage:['+',['*','AttackPower',12],['*','Strength',20]],implemented:true}
+})
 const skillOverlap = {
+  ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5,
   ORDER_MAGIC6C: 2,
   ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
   ORDER_NOVA: 12, ORDER_MECHANIC_NOVA: 60, ORDER_FURY_OF_VOLCANO: 6,
@@ -4362,6 +4402,17 @@ function castTroopSkill(unit, target, ability) {
           until: run.time + 8, patrolAt: run.time + 1, patrolAngle: index * Math.PI}))
     }
     run.skillBursts.push({x: unit.x, y: unit.y, kind: 'cloneAppear', start: run.time, duration: .58})
+    return
+  }
+  const celestial = celestialMoves[ability.order]
+  if (celestial) {
+    if (target.airHeight) return
+    const element = unitElement(unit.battleId)
+    run.skillBursts.push({...center,kind:'celestialRing',color:celestial.color,radius:celestial.radius,
+      start:run.time,duration:.37+celestial.interval*(celestial.hits-1),style:ability.order})
+    run.troopEffects.push({pulses:Array(celestial.hits).fill(center),next:0,at:run.time+.3,
+      interval:celestial.interval,radius:celestial.radius,
+      damage:power,damageKind,label:ability.name,element,stunPercent:celestial.stunPercent})
     return
   }
   const legendaryField = {
@@ -7089,6 +7140,29 @@ function paintGround(chapter, paint, originX, originY, width, height) {
   return complete
 }
 
+function drawCelestialPiece(id,x,y,scale=1,surface=ctx) {
+  const {color,mark}=celestialForms[id]
+  surface.save()
+  surface.translate(x,y)
+  surface.scale(scale,scale)
+  surface.fillStyle='#261b16'
+  surface.strokeStyle=color
+  surface.lineWidth=2.8
+  surface.beginPath()
+  for(let i=0;i<8;i++){
+    const angle=i*Math.PI/4-Math.PI/2,r=i%2?18:24
+    surface.lineTo(Math.cos(angle)*r,Math.sin(angle)*r)
+  }
+  surface.closePath()
+  surface.fill()
+  surface.stroke()
+  surface.fillStyle='#ffe5b0'
+  surface.font='bold 21px system-ui, sans-serif'
+  surface.textAlign='center'
+  surface.textBaseline='middle'
+  surface.fillText(mark,0,0)
+  surface.restore()
+}
 function drawActor(unit) {
   const x = unit.x - camera.x, groundY = unit.y - camera.y
   const altitude = unit.airHeight ?? 0
@@ -7172,8 +7246,8 @@ function drawActor(unit) {
     ctx.ellipse(x, y + 1, 23, 8, 0, 0, 2 * Math.PI)
     ctx.stroke()
   }
-  drawTroopForm(unit.battleId, unit.sprite, index, x, y,
-    unit.scale ?? 1, flip, pose)
+  if (celestialForms[unit.battleId]) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
+  else drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
   if (unit.boss || unit.sentry || unit.elite) {
     const top = y - (unit.boss ? 96 : 80)
     ctx.fillStyle = '#39241e'
@@ -7435,6 +7509,26 @@ function drawSkillBurst(burst) {
     y = (burst.attach ? burst.attach.y + (burst.oy ?? 0) : burst.y) - camera.y
   // 畫面外嘅特效直接略過（會移動嘅特效睇埋終點）
   if (burstOutsideView(x, y, burst.to)) return
+  if (burst.kind === 'celestialRing') {
+    ctx.save()
+    ctx.globalAlpha=.30+fade*.48
+    ctx.strokeStyle=burst.color
+    ctx.lineWidth=2
+    ctx.beginPath()
+    ctx.ellipse(x,y,burst.radius,burst.radius*.74,0,0,2*Math.PI)
+    ctx.stroke()
+    for (let i=0;i<5;i++) {
+      const a=i*Math.PI*2/5+progress*Math.PI*2
+      const r=burst.radius*(.74-(progress*4%1)*.54)
+      const dx=Math.cos(a)*r,dy=Math.sin(a)*r*.74
+      ctx.beginPath()
+      ctx.moveTo(x+dx,y+dy)
+      ctx.lineTo(x+dx-20*Math.cos(a+.6),y+dy-18)
+      ctx.stroke()
+    }
+    ctx.restore()
+    return
+  }
   if (burst.kind === 'flameHit') {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
