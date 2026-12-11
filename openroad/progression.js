@@ -69,7 +69,7 @@ const activeNativeTraits = new Set([
   'AT_IMPACT', 'AT_AIRBULLET', 'AT_AERIAL_SHOT', 'AT_BERSERKER_IMPACT',
   'AT_DARKKING_PROTECT_DAMAGE', 'AT_DESTRUCTION', 'AT_GUILE', 'AT_MADNESS', 'AT_MADNESS_POWER_UP', 'AT_CS_INT',
   'AT_CHIYOME_HEAL', 'AT_CHIYOME_DAMAGE', 'AT_YEOPO_SKILL', 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
-  'AT_YEOPO_DAMAGE', 'AT_GS_YACHA_ANGER_RANGE_UP', 'AT_GS_YACHA_MYSTERY',
+  'AT_YEOPO_DAMAGE', 'AT_GS_YACHA_ANGER_RANGE_UP', 'AT_GS_YACHA_MYSTERY', 'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP',
   'AT_GS_HANGSAM_DESTROY', 'AT_GS_HANGSAM_HWAMUSIN_VIT',
   'AT_DARKKING_MYSTERY', 'AT_DARKKING_DESTROY', 'AT_DARKKING_GODFIRE_HP',
   'AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE', 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP'
@@ -292,8 +292,13 @@ function nativeTraitRule(id) {
     : '原作：Lv. 1 得 1 點，之後每 20 級 1 點，Lv. 200 起每 10 級 1 點'
 }
 
+function nativeTraitCost(key) {
+  // 影壁依原作每級要 2 點；保留現有其他特性嘅收費同舊配點。
+  return key === 'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP' ? 2 : 1
+}
+
 function spentNativeTraitPoints(profile, id) {
-  return Object.values(profile.nativeRanks?.[id] ?? {}).reduce((sum, rank) => sum + rank, 0)
+  return Object.entries(profile.nativeRanks?.[id] ?? {}).reduce((sum, [key, rank]) => sum + rank * nativeTraitCost(key), 0)
 }
 
 function nativeTraitPoints(profile, id) {
@@ -310,7 +315,7 @@ function resetNativeTraits(profile, id) {
 
 function trainNativeTrait(profile, id, key) {
   const trait = growth.nativeTraits[id]?.[key]
-  if (!Object.hasOwn(profile.roster, id) || !trait || !activeNativeTraits.has(key) || !nativeTraitPoints(profile, id)) return false
+  if (!Object.hasOwn(profile.roster, id) || !trait || !activeNativeTraits.has(key) || nativeTraitPoints(profile, id) < nativeTraitCost(key)) return false
   if (!nativeTraitPrerequisiteMet(profile, id, key)) return false
   const ranks = profile.nativeRanks[id] ??= {}
   if ((ranks[key] ?? 0) >= trait.maxRank) return false
@@ -321,6 +326,7 @@ function trainNativeTrait(profile, id, key) {
 function nativeTraitPrerequisiteMet(profile, id, key) {
   const prerequisite = {
     AT_GS_YACHA_ANGER_RANGE_UP: 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
+    AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP: 'AT_GS_YACHA_MYSTERY',
     AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE: 'AT_GS_HANGSAM_DESTROY',
     AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP: 'AT_GS_HANGSAM_HWAMUSIN_VIT'
   }[key]

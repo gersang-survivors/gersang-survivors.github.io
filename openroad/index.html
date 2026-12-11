@@ -18,14 +18,14 @@
   <script defer src="ui-icons.js"></script>
   <script defer src="progression-data.js?v=ring-gear"></script>
   <script defer src="field-extras.js"></script>
-  <script defer src="progression.js?v=trait-reset"></script>
-  <script defer src="game.js?v=trait-reset"></script>
+  <script defer src="progression.js?v=shadow-wall"></script>
+  <script defer src="game.js?v=town-cleanup"></script>
 </head>
 <body>
   <main class="shell">
     <header>
       <div><h1>巨商<span>・</span>萬里商途</h1><p id="routeName">新手村 · 新手軍營</p></div>
-      <button id="soundToggle" class="sound-toggle" type="button" aria-label="聲音">♪</button><div class="player"><canvas id="portrait" width="48" height="48" aria-hidden="true"></canvas><div><strong>曹鐵西</strong><div><span id="silver" class="silver">銀兩 0</span> <span id="credit">信用 1</span></div></div></div>
+      <button id="soundToggle" class="sound-toggle" type="button" aria-label="聲音">♪</button><div class="player"><canvas id="portrait" width="80" height="80" aria-hidden="true"></canvas><div><strong>曹鐵西</strong><div><span id="silver" class="silver">銀兩 0</span> <span id="credit">信用 1</span></div></div></div>
     </header>
     <section class="playfield" aria-label="故事戰場">
       <canvas id="field" width="1000" height="560" aria-label="戰場"></canvas>
@@ -34,7 +34,7 @@
       <div id="townHint" class="town-hint" hidden>拖住行路，或撳 NPC 名牌</div>
       <div id="hud" class="hud" hidden>
         <div class="hero-status" aria-label="主角狀態">
-          <canvas id="battlePortrait" width="48" height="48" aria-hidden="true"></canvas>
+          <canvas id="battlePortrait" width="80" height="80" role="img" aria-label="曹鐵西大頭像"></canvas>
           <div class="hero-meters">
             <label id="level" for="experience">Lv. 1</label>
             <progress id="health" aria-label="主角體力" max="100" value="100"></progress>

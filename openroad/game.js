@@ -710,6 +710,7 @@ function panel(title, text, options = [], tab = null, speaker = null) {
   get('townSpots').hidden = true
   get('townHint').hidden = true
   canvas.closest('main').dataset.mode = tab ? 'camp' : mode
+  get('bossBar').hidden = true
   get('panelTitle').textContent = title
   get('panelText').textContent = text
   get('panelExtra').replaceChildren()
@@ -771,7 +772,7 @@ function enterTown() {
   canvas.closest('main').dataset.mode = 'town'
   get('routeName').textContent = '新手村 · ' + growth.quests[0].map
   get('scrim').hidden = true
-  for (const id of ['hud', 'hint', 'fieldSquad', 'battleToast', 'lootToast', 'joystick']) get(id).hidden = true
+  for (const id of ['hud', 'hint', 'bossBar', 'fieldSquad', 'battleToast', 'lootToast', 'joystick']) get(id).hidden = true
   setDock('town')
   const spots = get('townSpots')
   if (!spots.childElementCount) {
@@ -1777,6 +1778,11 @@ function nativeTraitDesk(id, notice = '') {
     if (key === 'AT_BOKUTEN_CRITICAL_UP') detail = '神道流命中地面敵人後，全隊對佢嘅暴擊機率增加 ' + next[0] + '%，維持 10 秒。'
     if (key === 'AT_MADNESS_POWER_UP') detail = '狂氣刀刃傷害 +' + next[0] + '%；命中後 10 秒內，敵人受到地屬性傷害 +' + next[1] + '%。'
     if (key === 'AT_CS_INT') detail = '智慧光環嘅全隊技能冷卻速度額外增加 ' + next[0] / 5 + '%（以原作回魔量換算）。'
+    if (key === 'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP') {
+      detail = '全隊受傷減少 ' + next[0] + '%（取最高級影壁）；自己技能冷卻速度 +' + next[1] / 5
+        + '%（萬里商途：原作最大魔力換算）。Lv. 5 致命傷觸發守護連結：保護自己同受擊隊友 5 秒，冷卻 120 秒。'
+      if (!prerequisiteMet) detail = '需要神秘 Lv. 1。' + detail
+    }
     if (key === 'AT_GS_YACHA_ANGER_RANGE_UP') {
       detail = '普攻射程增加 ' + next[0] + ' 格。每受擊 ' + next[1] + ' 次，傷害增加 ' + next[2] +
         '%，最多增加 ' + next[3] + '%。攻速增加 ' + next[4] + '%。'
@@ -1796,8 +1802,8 @@ function nativeTraitDesk(id, notice = '') {
       detail = (prerequisiteMet ? '' : '需要火神 Lv. 1。') + '炎狼傷害增加 ' + next[0] + '%。Lv. 5 可每 2 秒重新部署火武神。'
     }
     return {label: trait.name + ' Lv. ' + rank + '/' + trait.maxRank, glyph: ['trait', window.UI_ICONS?.traits?.[id]?.[key]],
-      detail: (live ? rank >= trait.maxRank ? '滿級 · ' : '下一級 · ' : '待接入戰鬥 · ') + detail,
-      disabled: !live || !prerequisiteMet || !points || rank >= trait.maxRank, click: () => {
+      detail: (live ? rank >= trait.maxRank ? '滿級 · ' : '下一級 · ' + nativeTraitCost(key) + ' 點 · ' : '待接入戰鬥 · ') + detail,
+      disabled: !live || !prerequisiteMet || points < nativeTraitCost(key) || rank >= trait.maxRank, click: () => {
         if (trainNativeTrait(profile, id, key)) { save(); nativeTraitDesk(id) }
       }}
   })
@@ -2136,6 +2142,32 @@ const faceSheet = (() => {
 })()
 
 // 原作 PORTRAIT_INVENTORY 大頭像；未有就用細人仔
+function loadHeroPortraits() {
+  const icons = [get('portrait'), get('battlePortrait')]
+  for (const icon of icons) {
+    const surface = icon.getContext('2d')
+    surface.clearRect(0, 0, icon.width, icon.height)
+    surface.fillStyle = '#ead296'
+    surface.font = '700 23px system-ui'
+    surface.textAlign = 'center'
+    surface.textBaseline = 'middle'
+    surface.fillText('曹', icon.width / 2, icon.height / 2)
+    icon.dataset.portrait = 'initial'
+  }
+  const face = new Image()
+  face.addEventListener('load', () => {
+    if (face.naturalWidth !== 80 || face.naturalHeight !== 80) return
+    for (const icon of icons) {
+      const surface = icon.getContext('2d')
+      surface.clearRect(0, 0, icon.width, icon.height)
+      surface.imageSmoothingEnabled = true
+      surface.drawImage(face, 0, 0, icon.width, icon.height)
+      icon.dataset.portrait = 'original'
+    }
+  }, {once: true})
+  artUrl('hero-portrait-c0.webp').then(url => { face.src = url }).catch(() => {})
+}
+
 function drawUnitFace(canvas, unit) {
   const spot = faceSheet?.units[unit]
   if (!spot || !faceSheet.image.complete || !faceSheet.image.naturalWidth) return false
@@ -2909,13 +2941,54 @@ function earthVulnerability(target, element) {
   return element === '地' && target.enemy && target.earthExposure?.until > run.time ? target.earthExposure.percent / 100 : 0
 }
 
-function damage(target, amount, critical = false, label = '', effect = 'hit', damageKind = 'physical', element = '') {
+function isShadowWallTeammate(target) {
+  return !target.enemy && (target === run.player || run.allies.includes(target))
+}
+
+function shadowWallReduction(target) {
+  if (!isShadowWallTeammate(target)) return 0
+  let best = 0
+  for (const keeper of run.allies) {
+    if (keeper.hp > 0 && keeper.downedAt == null) {
+      best = Math.max(best, keeper.nativeTraits?.AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP ?? 0)
+    }
+  }
+  return best / 100
+}
+
+function shadowWallRecovery(unit) {
+  return (unit.nativeTraits?.AT_GS_YACHA_WALL_MANA_UP ?? 0) / 500
+}
+
+function afterShadowWallDamage(target, dealt, instantDeath = false) {
+  const next = target.hp - dealt
+  if (next > 0 || instantDeath || !isShadowWallTeammate(target)) return next
+  const now = run.time
+  if (target.shadowWallProtectedUntil > now) return 1
+  const keeper = run.allies.find(friend =>
+    friend.hp > 0 && friend.downedAt == null && (friend.shadowWallReadyAt ?? 0) <= now &&
+    (friend.nativeTraits?.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION ?? 0) > 0)
+  if (!keeper) return next
+  const traits = keeper.nativeTraits
+  const seconds = traits.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION / 1000
+  keeper.shadowWallReadyAt = now + traits.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION_COOLTIME / 1000
+  for (const friend of keeper === target ? [target] : [keeper, target]) {
+    friend.shadowWallProtectedUntil = Math.max(now + seconds, friend.shadowWallProtectedUntil ?? 0)
+    run.skillBursts.push({x: friend.x, y: friend.y, attach: friend, kind: 'bindSeal',
+      start: now, duration: seconds, lift: 15})
+  }
+  showBattleToast('守護連結', seconds + ' 秒內保住最後 1 點體力')
+  return 1
+}
+
+function damage(target, amount, critical = false, label = '', effect = 'hit', damageKind = 'physical', element = '', instantDeath = false) {
   if (target.hp <= 0) return
   if (target.invulnerableUntil > run.time) return
   if (target.mystery && Math.random() < .15) return
   if (target.fireBeads) amount = absorbFireBeadDamage(target, amount)
   if (target.damageTaken && run.time < target.damageTaken.until) amount *= target.damageTaken.rate
   amount *= 1 - (target.summonGuard ?? 0)
+  amount *= 1 - shadowWallReduction(target)
   amount *= 1 - (target.nativeTraits?.AT_GS_YACHA_PROTECT_DAMAGED_DOWN_UP ?? 0) / 100
   if (!critical && target.enemy && target.criticalMark?.until > run.time) {
     critical = Math.random() * 100 < target.criticalMark.chance
@@ -2949,8 +3022,8 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     target.shield.amount -= soaked
     if (target.shield.amount <= 0) target.shield = null
     if (soaked >= dealt) return
-    target.hp -= dealt - soaked
-  } else target.hp -= dealt
+    target.hp = afterShadowWallDamage(target, dealt - soaked, instantDeath)
+  } else target.hp = afterShadowWallDamage(target, dealt, instantDeath)
   if (target.enemy && target.link && run.time < target.link.until && !linkSpreading) {
     // 生死界：連住嘅怪一齊受傷
     linkSpreading = true
@@ -3384,7 +3457,7 @@ function castTroopSkill(unit, target, ability) {
   const recalling = ability.order === 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL' && activeFireGuardian(unit)
   if (recalling && (!unit.nativeTraits?.AT_GS_HANGSAM_HWAMUSIN_RE_RECALL || run.time < unit.guardian.recallAt)) return
   if (!recalling) {
-    const recovery = wisdomBonus() + (unit.passiveAttributes?.MysteryRecovery ?? 0) / 100
+    const recovery = wisdomBonus() + (unit.passiveAttributes?.MysteryRecovery ?? 0) / 100 + shadowWallRecovery(unit)
     unit.skillReadyAt[ability.order] = run.time + ability.cooldown * (unit.skillRecovery ?? 1) / recovery
   }
   const power = battleSkillDamage(unit, ability.order)
@@ -5568,7 +5641,7 @@ function updateHud() {
   get('level').textContent = 'Lv. ' + run.level
   get('reportNow').hidden = !run.questReady
   const boss = run.finalBoss, bossBar = get('bossBar')
-  bossBar.hidden = !boss || boss.hp <= 0
+  bossBar.hidden = mode !== 'play' || !boss || boss.hp <= 0
   if (!bossBar.hidden) {
     bossBar.querySelector('span').textContent = '首領 · ' + boss.name
     bossBar.querySelector('i').style.width = (100 * Math.max(0, boss.hp) / boss.maxHp).toFixed(1) + '%'
@@ -6991,8 +7064,7 @@ async function ready() {
         }
       } catch {}
     }
-    drawHero(makeActor('hero', 0, 0), 24, 43, .73, get('portrait').getContext('2d'))
-    get('battlePortrait').getContext('2d').drawImage(get('portrait'), 0, 0)
+    loadHeroPortraits()
     fit()
     enterTown()
     let previous = performance.now()
