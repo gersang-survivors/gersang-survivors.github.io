@@ -662,6 +662,10 @@ const divineArcherCredit = 8_000_000
 const divineArcherGround = {...chapters[2], name: '霧林遺址', title: '神弓試煉', wait: 32, goal: 16, markers: [],
   monsters: ['M01', 'M20'], bossCode: 'E49', bossName: '試煉・狂虎', bossAt: [320, -105], bossHealth: 1200, bossDamage: 21}
 
+const practiceSeconds = 30
+const practiceGround = {name:'漢陽練習場', title:'30 秒輸出測試', wait: Infinity, goal: Infinity, spawn:[-45,40],
+  markers:[], rocks:[], palette:['valleyFloor','valleyRough']}
+
 function loadProfile() {
   // 遊戲設定：新存檔起始銀兩 2000，夠請兵同買雞肉
   const profile = {silver: 2000, unlocked: 0, mastery: 0}
@@ -704,7 +708,7 @@ const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
-const activeChapter = () => run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.coastMission ?? freeField ?? chapters[stageIndex]
+const activeChapter = () => run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const normalProjectiles = {
   arrow: {air: true, impact: null},
   shot: {sprite: 'gunBullet', speed: 820, air: true, impact: null},
@@ -1782,6 +1786,7 @@ function trainingHall(city = currentHall) {
   if (hall.extra) choices.push(
     {label: '招募怪物', detail: '戰鬥同合成材料', click: () => recruitHall('monster')},
     {label: '怪物收服委託', detail: '用封印書招募新戰友', click: sealHall},
+    {label: '練習場 · 輸出測試', detail: '地面／對空 · 30 秒傷害報告', click: practiceDesk},
     {label: '合成怪物', click: fusionHall},
     {label: '印度轉職', click: () => recipeDesk('india')},
     {label: '傳說將帥', click: () => recipeDesk('legend')})
@@ -2881,16 +2886,68 @@ function updateFieldSquad() {
   })
 }
 
-function start(hunterTrial = false, coastMission = null, secondTrial = false) {
+function practiceDesk() {
+  mode = 'recruit'
+  const names = profile.squad.slice(0, squadLimitFor(profile,false)).map(id => growth.units[id].name)
+  panel('漢陽練習場', '用現有裝備同出戰陣容測 30 秒。靶唔會反擊，不計物品消耗、經驗或任務。' +
+    '\n隊伍：' + (names.join('、') || '只出主角') + '。', [
+    {label:'測試地面輸出', detail:'單一地面靶 · 無基礎抗性', click:()=>startPractice('ground')},
+    {label:'測試對空輸出', detail:'單一飛行靶 · 只有對空招式打到', click:()=>startPractice('air')},
+    {label:'返回漢陽訓練所', click:()=>trainingHall(0)}
+  ],'squadTab')
+}
+
+function startPractice(type) {
+  if (type !== 'ground' && type !== 'air') return
+  freeField = null
+  stageIndex = 0
+  start(false,null,false,type)
+}
+
+function makePracticeTarget(type) {
+  const sprite = type === 'air' ? 'caveBat' : 'valleyTiger'
+  loadMercenaryArt(sprite)
+  return makeActor(sprite,64,-7,{enemy:true, practiceDummy:true, airHeight:type==='air'?52:0,
+    hp:500000, maxHp:500000, speed:0, reach:0, damage:0, cooldown:Infinity})
+}
+
+function recordPracticeDamage(target, label, dealt) {
+  // 只計靶件；上限係靶當時剩餘體力，唔會將溢出傷害當成有效命中。
+  if (!run.practice || !target.practiceDummy) return
+  const hits = run.practice.hits
+  const key = label || '普攻／未標明'
+  const part = hits.get(key) ?? {damage:0,hits:0}
+  part.damage += dealt;part.hits += 1
+  hits.set(key,part)
+  run.practice.damage += dealt
+}
+
+function practiceResult(details = false) {
+  const practice = run.practice
+  const seconds = Math.min(practiceSeconds,run.time)
+  const fmt = n=>Math.round(n).toLocaleString('zh-HK')
+  const rows = [...practice.hits].sort((a,b)=>b[1].damage-a[1].damage)
+  const summary = (practice.type==='air'?'對空':'地面') + ' · ' + seconds.toFixed(1) + ' 秒 · 傷害 ' +
+    fmt(practice.damage) + ' · 每秒 ' + fmt(seconds > 0 ? practice.damage / seconds : 0) +
+    '\n\n' + (rows.length ? (details ? rows : rows.slice(0,5)).map(([name,r])=>name+'　'+fmt(r.damage)+'（'+fmt(r.hits)+' 次）').join('\n') : '冇命中。')
+  panel('輸出測試結果',summary,[
+    ...(rows.length>5 ? [{label:details?'收起招式明細':'睇晒招式明細',click:()=>practiceResult(!details)}] : []),
+    {label:'用同一陣容再測',click:()=>startPractice(practice.type)},
+    {label:practice.type==='air'?'改測地面':'改測對空',click:()=>startPractice(practice.type==='air'?'ground':'air')},
+    {label:'返村換裝備或陣容',click:()=>{enterTown();practiceDesk()}}
+  ])
+}
+
+function start(hunterTrial = false, coastMission = null, secondTrial = false, practiceType = null) {
   prepareSkillArt()
   hunterTrial = hunterTrial === true
   const divineArcher = secondTrial || (!hunterTrial && profile.heroJob === 'divineArcher')
   const hunter = divineArcher || (!hunterTrial && profile.heroJob === 'hunter')
   const divineBowEquipped = secondTrial || (divineArcher && profile.equippedGear.weapon === divineBowId && heroGearFits(profile, divineBow))
   const hunterBowEquipped = !divineBowEquipped && hunter && profile.equippedGear.weapon === hunterBowId && heroGearFits(profile, hunterBow)
-  const isolated = hunterTrial || secondTrial || Boolean(coastMission)
+  const isolated = hunterTrial || secondTrial || Boolean(coastMission || practiceType)
   const questStart = isolated ? {board: {}} : snapshotQuestProgress()
-  const chapter = secondTrial ? divineArcherGround : hunterTrial ? hunterTrainingGround : coastMission ?? freeField ?? chapters[stageIndex]
+  const chapter = practiceType ? practiceGround : secondTrial ? divineArcherGround : hunterTrial ? hunterTrainingGround : coastMission ?? freeField ?? chapters[stageIndex]
   const gear = gearBonuses(profile)
   if (hunterTrial && profile.equippedGear.weapon === hunterBowId) gear.damage -= hunterBow.stats.damage
   if (secondTrial) gear.damage += divineBow.stats.damage - (gear.weaponDamage ?? 0)
@@ -2904,7 +2961,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false) {
   })
   run = {
     questStart, hunterTrial, secondTrial, coastMission, isolated,
-    time: 0, nextWave: .5, bossSpawned: false, bossBeaten: false, kills: 0,
+    practice: practiceType ? {type:practiceType, damage:0, hits:new Map()} : null,
+    time: 0, nextWave: practiceType ? Infinity : .5, bossSpawned: false, bossBeaten: false, kills: 0,
     hunt: isolated ? null : activeHunt(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
     sideHunt: !isolated && profile.sideState === 'accepted',
     trainingOrder: freeField ? profile.trainingOrder : null,
@@ -2930,7 +2988,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false) {
       updateTroopStats(ally, {}, might)
       return ally
     }),
-    enemies: (chapter.sentries ?? []).map(([x, y]) => makeActor('chief', x, y,
+    enemies: practiceType ? [makePracticeTarget(practiceType)] : (chapter.sentries ?? []).map(([x, y]) => makeActor('chief', x, y,
       {enemy: true, sentry: true, hp: 172, maxHp: 172, damage: 12, reach: 43, speed: 79})),
     sentriesDefeated: 0, gems: [], shots: [], hits: [], fallen: [], lootVisuals: [], pickups: [], loot: {}, summons: [],
     damageNumbers: [], troopEffects: [], skillBursts: [], iceWalls: [],
@@ -3092,6 +3150,12 @@ function complete(won, withdrew = false) {
   mode = 'result'
   bgm(won ? 'win' : 'lose', false)
   const chapter = activeChapter()
+  if (run.practice) {
+    get('hud').hidden = true
+    get('hint').hidden = true
+    practiceResult()
+    return
+  }
   if (run.secondTrial) {
     const passed = won && run.storyBoss?.hp <= 0 && run.bossBeaten && objectiveMet(chapter)
     if (passed) { profile.divineArcherTrialPassed = true; save() }
@@ -3213,6 +3277,7 @@ function pause() {
   const ready = run.allies.filter(ally => { const route = trialPromotion(ally); return route && ally.battleLevel >= route.level })
   panel('暫停', '本局卡片：' + (active.length ? active.join('、') : '未揀卡'), [
     {label: '繼續', click: resume},
+    ...(run.practice ? [{label:'結束測試睇結果',click:()=>complete(false,true)}] : []),
     {label: profile.reducedVfx ? '切換完整特效' : '切換精簡特效',
       detail: profile.reducedVfx ? '目前：精簡 · 無閃屏同震鏡' : '目前：完整 · 精簡模式會保留危險警示',
       click: () => { profile.reducedVfx = !profile.reducedVfx; save(); mode = 'play'; pause() }},
@@ -3680,6 +3745,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     target.angerHits = Math.min((target.angerHits ?? 0) + 1,
       Math.ceil(traits.AT_GS_YACHA_ANGER_ABILITY_MAXSTACK / traits.AT_GS_YACHA_ANGER_DAMAGE_UP) * traits.AT_GS_YACHA_ANGER_HIT_MAXSTACK)
   }
+  if (target.practiceDummy) recordPracticeDamage(target,label,Math.min(target.hp,dealt))
   if (!target.enemy && target.shield && run.time < target.shield.until && target.shield.amount > 0) {
     // 護盾先食傷害
     const soaked = Math.min(target.shield.amount, dealt)
@@ -3688,6 +3754,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (soaked >= dealt) return
     target.hp = afterShadowWallDamage(target, dealt - soaked, instantDeath)
   } else target.hp = afterShadowWallDamage(target, dealt, instantDeath)
+  if (target.practiceDummy && target.hp <= 0) target.hp = target.maxHp
   if (target.enemy && target.link && run.time < target.link.until && !linkSpreading) {
     // 生死界：連住嘅怪一齊受傷
     linkSpreading = true
@@ -5178,6 +5245,7 @@ function splitPanda(panda) {
 }
 
 function charmEnemy(unit, enemy, duration, label, lasting = false) {
+  if (enemy.practiceDummy) return
   run.enemies = run.enemies.filter(other => other !== enemy)
   for (const other of run.enemies) if (other.taunter === enemy) other.taunter = null
   const thrall = callSummon(unit, enemy.sprite, {x: enemy.x, y: enemy.y}, {
@@ -6441,7 +6509,7 @@ function updateHud() {
   const pendingButton = get('upgradeNow'), pending = run.pendingUpgrades ?? 0
   pendingButton.hidden = !pending
   if (pending && pendingButton.textContent !== '強化 ×' + pending) pendingButton.textContent = '強化 ×' + pending
-  const sec = freeField ? Math.max(0, Math.ceil(chapter.duration - run.time)) : Math.floor(run.time)
+  const sec = run.practice ? Math.max(0,Math.ceil(practiceSeconds-run.time)) : freeField ? Math.max(0, Math.ceil(chapter.duration - run.time)) : Math.floor(run.time)
   get('clock').textContent = freeField && run.time >= chapter.duration
     ? run.finalBoss?.hp > 0 ? '首領戰' : chapter.coast ? '等候船長' : clockText(sec)
     : clockText(sec)
@@ -6458,7 +6526,7 @@ function updateHud() {
       : '首領倒數 ' + Math.max(0, Math.ceil(chapter.wait - run.time)) + ' 秒'
   const warning = run.enemies.some(enemy => enemy.rush?.phase === 'windup')
   const sweepWarning = run.enemies.some(enemy => enemy.sweep?.phase === 'windup')
-  get('hint').textContent = freeField
+  get('hint').textContent = run.practice ? (run.practice.type==='air'?'對空靶':'地面靶') + ' · 累積傷害 ' + run.practice.damage.toLocaleString('zh-HK') : freeField
     ? (warning ? '頭目準備衝鋒' : sweepWarning ? '離開船長紅圈' :
       '第 ' + Math.max(1, run.survival.wave + 1) + '/' + survivalWaves.length + ' 波 · 擊倒 ' + run.kills +
       (run.sideHunt ? ' · ' + huntSummary(growth.sideQuest, profile.sideCounts) :
@@ -6493,6 +6561,7 @@ function stepBattleFrame(elapsed) {
 }
 
 function update(dt) {
+  if (run.practice) dt = Math.min(dt, Math.max(0,practiceSeconds - run.time))
   const chapter = activeChapter()
   const {player, allies} = run
   run.time += dt
@@ -6614,7 +6683,7 @@ function update(dt) {
   run.iceWalls = run.iceWalls.filter(wall => run.time < wall.until)
   for (const enemy of run.enemies) {
     const basicOnly = enemy.taunter?.hp > 0 && run.time < enemy.tauntBasicUntil
-    if (enemy.hp <= 0 || run.time < (enemy.stunnedUntil ?? 0) ||
+    if (enemy.practiceDummy || enemy.hp <= 0 || run.time < (enemy.stunnedUntil ?? 0) ||
         (!basicOnly && (tickBossRush(enemy, player, chapter, dt) || tickCaptainSweep(enemy, player))) ||
         tickAttack(enemy, dt)) continue
     if (enemy.sentry && distance(enemy, player) > 255) { setAction(enemy, 'idle'); continue }
@@ -6720,7 +6789,8 @@ function update(dt) {
     save()
     showBattleToast('不死鳥羽毛', '主角原地復活 · 剩餘 ' + profile.mall.phoenix)
   }
-  if (player.hp <= 0 || run.escort?.hp <= 0) complete(false)
+  if (run.practice && run.time >= practiceSeconds) complete(true)
+  else if (player.hp <= 0 || run.escort?.hp <= 0) complete(false)
   else if (freeField ? run.finalBossDown || (!chapter.coast && run.time >= chapter.duration && !run.finalBoss) : run.bossBeaten && objectiveMet(chapter)) complete(true)
   else if (run.xp >= run.nextLevel) levelUp()
 }
