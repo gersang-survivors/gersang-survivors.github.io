@@ -387,7 +387,7 @@ const passiveSkills = {
   ORDER_COURAGE: '勇猛 · 原作 Lv. 100 起提高友軍攻擊，最高 16%（遊戲設定：Lv. 100 時 8%，每 10 級 +1%）',
   ORDER_AROUSAL: '精密 · 遊戲設定：Lv. 100 起全隊傷害 +5%，每 10 級再 +0.5%（原作 200 級起計）',
   ORDER_CHIYOME_PASSIVE: '主人的領域（水） · 範圍內水屬性傭兵傷害 +20%，特性可再提高傷害同範圍',
-  ORDER_MANSEONYA_DRAGON_RALLY: '主人的領域（雷） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「雷」屬性傭兵（包括自己）傷害 +20%',
+  ORDER_MANSEONYA_DRAGON_RALLY: '主人的領域（雷） · 需至少 1 級雷主；只增強範圍內雷屬性友軍嘅技能，同款取最高。',
   ORDER_SULTANA_PASSIVE: '主人的領域（地） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「地」屬性傭兵（包括自己）傷害 +20%',
   ORDER_YEOPO_HWAJU_PASSIVE: '主人的領域（火） · 範圍內火屬性傭兵傷害 +20%，特性可再提高傷害同範圍',
   ORDER_WIND_BLESS_BUF: '主人的領域（風） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「風」屬性傭兵（包括自己）傷害 +20%'
@@ -4283,7 +4283,9 @@ Object.assign(growth.damageFormulas, {
 
 function battleSkillDamage(unit, order, extra = {}, phase = 'damage') {
   const raw = skillDamage(unit, order, extra, phase)
-  if (!growth.damageFormulas[order]?.damage || raw <= 0) return raw
+  if (raw <= 0) return raw
+  const domain = order === 'ORDER_LIGHTNING_ARROW' ? 1 : thunderSkillDomain(unit)
+  if (!growth.damageFormulas[order]?.damage) return raw * domain
   const timing = growth.skillTimings[order]
   const timedHits = timing?.durationMs && timing.intervalMs ? Math.ceil(timing.durationMs / timing.intervalMs) : 1
   const spread = Math.sqrt(skillOverlap[order] ?? timedHits)
@@ -4296,7 +4298,7 @@ function battleSkillDamage(unit, order, extra = {}, phase = 'damage') {
     threshold * (1 + .35 * Math.log1p((converted - threshold) / threshold))
   // All 60 rays can hit a target at the impact point. Use one fixed scale for every ray.
   const skillScale = order === 'ORDER_MECHANIC_NOVA' ? .6 : 1
-  return adjusted * skillScale * (raw / Math.max(1, rawPrimary))
+  return adjusted * skillScale * (raw / Math.max(1, rawPrimary)) * domain
 }
 
 const dragonCycle = 1.438
@@ -4997,9 +4999,12 @@ function castBatchThree(unit, ability, target, center, power, damageKind) {
       if (!prey) return true
       const burst = {x: prey.x, y: prey.y, attach: prey, lift: prey.airHeight, kind: 'dragonRage', start: run.time, duration: 3}
       run.skillBursts.push(burst)
+      const fury = 1 + (unit.nativeTraits?.AT_MANSEONYA_DRAGON_RAGE_DAMAGE ?? 0) / 100
+      const shred = unit.nativeTraits?.AT_MANSEONYA_MAGICRES_DOWN ?? 0
       pulse({pulses: Array(6).fill(prey), attach: prey, retarget: true, burst, at: run.time + .3, interval: .5, radius: 160,
-        airborne: true, stunPercent: 20, stunDuration: 1.5, secondary: battleSkillDamage(unit, ability.order, {}, 'secondary'),
-        kind: 'dragonRage'})
+        airborne: true, stunPercent: 20, stunDuration: 1.5, damage: power * fury,
+        secondary: battleSkillDamage(unit, ability.order, {}, 'secondary') * fury, kind: 'dragonRage',
+        afterHit: shred ? enemy => applyResistanceShred(enemy,'magic','legendarySupport',shred,10,'manseonya') : null})
       return true
     }
   }
@@ -5364,6 +5369,11 @@ function squadAuras() {
     for (const order of skills) {
       const element = domainSkills[order]
       if (!element) continue
+      if (order === 'ORDER_MANSEONYA_DRAGON_RALLY') {
+        const skillBonus = ally.nativeTraits?.AT_MANSEONYA_DAMANGE ?? 0
+        if (skillBonus > 0) domains.push({ally,element,range:(7 + (ally.nativeTraits?.AT_MANSEONYA_AREA ?? 0)) * 32,damage:skillBonus,skillOnly:true})
+        continue
+      }
       let range = Infinity, damage = 20
       if (order === 'ORDER_CHIYOME_PASSIVE') {
         range = (10 + (ally.nativeTraits?.AT_CHIYOME_PASSIVE_AREA ?? 0)) * 32
@@ -5380,11 +5390,21 @@ function squadAuras() {
   return run.auraCache
 }
 
+function thunderSkillDomain(unit) {
+  if (!run || unit.enemy || attackElement(unit) !== '雷') return 1
+  let max = 0
+  for (const entry of squadAuras().domains) {
+    if (entry.skillOnly && entry.element === '雷' && entry.ally.hp > 0 && entry.ally.downedAt == null &&
+      distance(unit,entry.ally) <= entry.range) max = Math.max(max,entry.damage)
+  }
+  return 1 + max / 100
+}
+
 function auraMultiplier(unit) {
   if (unit.enemy || !run) return 1
   const {global, domains, fortune, awakenedKings} = squadAuras()
   const element = unit.battleId ? unitElement(unit.battleId) : ''
-  const damage = Math.max(0, ...domains.filter(domain => domain.element === element && domain.ally.hp > 0 &&
+  const damage = Math.max(0, ...domains.filter(domain => !domain.skillOnly && domain.element === element && domain.ally.hp > 0 &&
     distance(unit, domain.ally) <= domain.range).map(domain => domain.damage))
   // 富豪由阿克巴本人發出；活動位置每次判定，唔會黐住沙兵或疊加。
   let extra = 0

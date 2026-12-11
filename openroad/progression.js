@@ -50,6 +50,13 @@ growth.nativeTraits.T49 = {
   AT_BURN_DAMAGE:{name:'灼傷',detail:'灼傷持續傷害 +%d%%，並降低受灼傷地面敵人魔抗 %d 點；同款灼傷唔疊加。',maxRank:10,
     effects:{AT_BURN_DAMAGE:[20,40,60,80,100,120,140,160,180,200],AT_BURN_MAGICRESIST:[1,2,3,4,5,6,8,10,12,15]}}
 }
+// 仙人萬善爺：舊客戶端嘅龍之鼓舞對應台版正式公告嘅雷主。
+growth.nativeTraits.V15 = {
+  AT_MANSEONYA_DRAGON_RAGE_DAMAGE:{name:'憤怒',detail:'龍之憤怒傷害 +%d%%；命中飛行敵人降低魔抗 %d 點，維持 10 秒。',maxRank:10,
+    effects:{AT_MANSEONYA_DRAGON_RAGE_DAMAGE:[10,20,30,40,50,60,75,90,120,150],AT_MANSEONYA_MAGICRES_DOWN:[1,2,3,4,5,6,8,10,12,15]}},
+  AT_MANSEONYA_DAMANGE:{name:'雷主',detail:'解鎖主人的領域（雷）：範圍內雷屬性友軍技能傷害 +%d%%，以原有 7 格為基礎再擴闊 %d 格。唔加普攻。',maxRank:10,
+    effects:{AT_MANSEONYA_DAMANGE:[1,1,2,2,3,3,4,5,6,7],AT_MANSEONYA_AREA:[1,2,3,4,5,6,7,8,9,10]}}
+}
 const celestialMaterials = {
   3817:'瘟神之石像（200級）',3828:'猿公之石像（200級）',3839:'雷獸之石像（200級）',
   3861:'白虎之石像（200級）',3872:'朱雀之石像（200級）',3883:'玄武之石像（200級）',3894:'青龍之石像（200級）',
@@ -188,7 +195,7 @@ const activeNativeTraits = new Set([
   'AT_CHIYOME_HEAL', 'AT_CHIYOME_DAMAGE', 'AT_YEOPO_SKILL', 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
   'AT_YEOPO_DAMAGE', 'AT_GS_YACHA_ANGER_RANGE_UP', 'AT_GS_YACHA_MYSTERY', 'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP',
   'AT_GALE', 'AT_WINDDRAGON_IMPACT', 'AT_ELECTRIC_SHOCK', 'AT_SHOCK', 'AT_HEUKGWI_STRENGTHENING', 'AT_HEUKGWI_CONCENTRATE',
-  'AT_YEOMRYONG_DAMAGE_UP', 'AT_BURN_DAMAGE',
+  'AT_YEOMRYONG_DAMAGE_UP', 'AT_BURN_DAMAGE', 'AT_MANSEONYA_DRAGON_RAGE_DAMAGE', 'AT_MANSEONYA_DAMANGE',
   'AT_GS_HANGSAM_DESTROY', 'AT_GS_HANGSAM_HWAMUSIN_VIT',
   'AT_DARKKING_MYSTERY', 'AT_DARKKING_DESTROY', 'AT_DARKKING_GODFIRE_HP',
   'AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE', 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP'
