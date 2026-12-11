@@ -50,6 +50,37 @@ const divineBow = {id: divineBowId, slot: 'weapon', name: '神弓之弓', weapon
   summary: '神弓專用 · 攻擊 +24 · 連射四支異元素箭（6 秒冷卻）', stats: {damage: 24}}
 heroGear.push(divineBow)
 growth.equipment[divineBowId] = divineBow
+// 原作 Ability.lua JobAbility[32]；特性分兩條，每條第二項需要先投兩點。
+const divineTraits = {
+  diffusion: {name: '擴散', a: [10,20,30,40,50], b: [1,1,2,2,3]},
+  impact: {name: '衝擊', pre: 'diffusion', a: [20,30,40,50,60], b: [1,1,2,2,3]},
+  explosion: {name: '爆炸', weapon: true, a: [10,20,30,40,50]},
+  precision: {name: '精密', pre: 'explosion', weapon: true, a: [2,4,6,8,10]}
+}
+function divineTraitLimit(job, exp) {
+  if (job !== 'divineArcher') return 0
+  const levels = Math.max(0, Math.min(260, grade(growth.experience, count(exp))) - 250)
+  return 5 + levels + Math.floor(levels / 10)
+}
+function sanitizeDivineTraits(saved, job, exp) {
+  let remaining = divineTraitLimit(job, exp)
+  const traits = {}
+  for (const [key, def] of Object.entries(divineTraits)) {
+    if (def.pre && (traits[def.pre] ?? 0) < 2) continue
+    const rank = Math.min(def.a.length, remaining, count(saved?.[key]))
+    if (rank) traits[key] = rank
+    remaining -= rank
+  }
+  return traits
+}
+function divineTraitSpent(traits) {
+  return Object.values(traits).reduce((a,b) => a + b, 0)
+}
+function divineTraitBonuses(traits) {
+  const at = (key, which = 'a') => divineTraits[key][which]?.[(traits[key] ?? 0) - 1] ?? 0
+  return {damage:at('diffusion'), time:at('diffusion','b'), impact:at('impact'), stun:at('impact','b'),
+    explosion:at('explosion'), precision:at('precision')}
+}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',

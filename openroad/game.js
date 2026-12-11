@@ -667,6 +667,7 @@ function loadProfile() {
     coast: readCoastStory(saved, progress.claimed), divine: readDivine(saved?.divine, progress.roster),
     heroJob: ['hunter', 'divineArcher'].includes(saved?.heroJob) ? saved.heroJob : 'starter',
     hunterTrialPassed: saved?.hunterTrialPassed === true || ['hunter', 'divineArcher'].includes(saved?.heroJob),
+    heroTraits: sanitizeDivineTraits(saved?.heroTraits, saved?.heroJob, saved?.heroExperience),
     divineArcherTrialPassed: saved?.divineArcherTrialPassed === true || saved?.heroJob === 'divineArcher',
     hunterBowClaimed: saved?.hunterBowClaimed === true || (saved?.gearInventory?.[hunterBowId] ?? 0) > 0}
 }
@@ -1806,6 +1807,49 @@ function divineArcherPromotionDesk() {
     ], 'storyTab')
 }
 
+function divineTraitText(key, rank) {
+  const {a,b} = divineTraits[key]
+  const v = a[rank - 1] ?? 0
+  const w = b?.[rank - 1] ?? 0
+  if (key === 'diffusion') return '設伏傷害 +' + v + '% · 持續 +' + w + ' 秒'
+  if (key === 'impact') return '首領暈眩機率 +' + v + ' 百分點 · 持續 +' + w + ' 秒'
+  if (key === 'explosion') return '連射打中正受設伏灼燒嘅敵人：傷害 +' + v + '%'
+  return '連射命中後：打擊及法術抗性 −' + v + ' 點 · 2 秒（首領減半）'
+}
+
+function divineTraitDesk(confirmReset = false) {
+  if (profile.heroJob !== 'divineArcher') return heroPromotionDesk()
+  mode = 'journey'
+  const max = divineTraitLimit(profile.heroJob, profile.heroExperience)
+  const spent = divineTraitSpent(profile.heroTraits)
+  if (confirmReset === true) {
+    panel('重置神弓特性？', '還返 ' + spent + ' 點。唔會改動等級、武器或傭兵。', [
+      {label: '確認重置', click: () => { profile.heroTraits = {}; save(); divineTraitDesk() }},
+      {label: '取消', click: () => divineTraitDesk()}
+    ], 'storyTab')
+    return
+  }
+  const rows = Object.entries(divineTraits).map(([key, def]) => {
+    const rank = profile.heroTraits[key] ?? 0
+    const blocked = def.pre && (profile.heroTraits[def.pre] ?? 0) < 2
+    return {label: def.name + ' · ' + rank + '/' + def.a.length, detail:
+      (def.weapon ? '神弓之弓 · ' : '設伏 · ') + (blocked ? '需要「' + divineTraits[def.pre].name + '」Lv. 2 · ' : '') +
+      (rank >= def.a.length ? '已滿：' + divineTraitText(key, rank) : '下一級：' + divineTraitText(key, rank + 1)),
+      disabled: Boolean(blocked || rank >= def.a.length || spent >= max),
+      click: () => {
+        if (profile.heroJob !== 'divineArcher' || (profile.heroTraits[key] ?? 0) !== rank || blocked ||
+            divineTraitSpent(profile.heroTraits) >= max || rank >= def.a.length) return
+        profile.heroTraits[key] = rank + 1
+        save()
+        divineTraitDesk()
+      }}
+  })
+  if (spent) rows.push({label: '重置神弓特性', detail: '免費退還 ' + spent + ' 點', click: () => divineTraitDesk(true)})
+  rows.push({label: '返回神弓', click: heroPromotionDesk})
+  panel('神弓特性', '可用 ' + (max - spent) + ' / ' + max + ' 點。撳一項用 1 點升一級。\n' +
+    '二轉有 5 點，升至 Lv.260 共 16 點。爆炸同精密只會喺裝上神弓之弓時生效。', rows, 'storyTab')
+}
+
 function heroPromotionDesk() {
   mode = 'journey'
   const level = grade(growth.experience, profile.heroExperience)
@@ -1814,6 +1858,7 @@ function heroPromotionDesk() {
     const equipped = profile.equippedGear.weapon === divineBowId
     panel('曹鐵西 · 神弓', '二轉火屬性 · 設伏會燒同短暫暈眩地面敵人。' +
       (equipped ? '\n已裝備神弓之弓，啟用四屬性連射。' : '\n裝備神弓之弓可啟用四屬性連射。'), [
+      {label: '神弓特性', click: () => divineTraitDesk()},
       {label: '查看神弓之弓', item: divineBowId, click: () => itemDetail(divineBowId)}, back
     ], 'storyTab')
     return
@@ -2773,7 +2818,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false) {
     buffs: isolated ? {} : Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
     marks: chapter.markers.map(([x, y]) => ({x, y, active: false})),
     player: makeActor('hero', ...chapter.spawn,
-      {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard, hunter, divineArcher, divineBowEquipped, element: divineArcher ? '火' : '', hunterTrapReadyAt: 2, hunterBowEquipped, hunterVolleyReadyAt: 2.5,
+      {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard, hunter, divineArcher, divineBowEquipped, element: divineArcher ? '火' : '',
+        archerTraits: divineTraitBonuses(secondTrial ? {} : profile.heroTraits), hunterTrapReadyAt: 2, hunterBowEquipped, hunterVolleyReadyAt: 2.5,
         damage: Math.round((46 + profile.mastery * 4 + gear.damage) * (might ? 1.25 : 1)),
         reach: divineArcher ? 205 : hunter ? 185 : 122}),
     allies: deployed.map((id, slot) => {
@@ -5834,17 +5880,22 @@ function tickHunterTrap(unit) {
   const point = {x: target.x, y: target.y}
   const caught = new Set()
   const divine = unit.divineArcher
+  const buffs = divine ? unit.archerTraits : null
+  const duration = 6 + (buffs?.time ?? 0)
   unit.hunterTrapReadyAt = run.time + (divine ? 8 : 10)
   run.skillBursts.push({...point, kind: 'bindSeal', start: run.time, duration: 1})
-  run.skillBursts.push({...point, kind: 'groundFire', lag: 0, start: run.time, duration: 6})
-  run.troopEffects.push({kind: 'hunterTrap', pulses: Array.from({length: 6}, () => point), next: 0,
-    at: run.time + .25, interval: 1, radius: divine ? 140 : 120, damage: attackPower(unit) * (divine ? .8 : .52), damageKind: 'magic',
+  run.skillBursts.push({...point, kind: 'groundFire', lag: 0, start: run.time, duration})
+  run.troopEffects.push({kind: 'hunterTrap', pulses: Array.from({length: duration}, () => point), next: 0,
+    at: run.time + .25, interval: 1, radius: divine ? 140 : 120, damage: attackPower(unit) * (divine ? .8 * (1 + (buffs?.damage ?? 0) / 100) : .52), damageKind: 'magic',
     element: divine ? '火' : '', airborne: false, label: divine ? '設伏' : '設置陷阱', onHit: foe => {
       if (!caught.has(foe)) {
         caught.add(foe)
-        if (!foe.boss || (divine && !foe.rush && !foe.sweep && Math.random() < .05)) stopEnemy(foe, 1)
+        if (!foe.boss) stopEnemy(foe, 1)
+        else if (divine && !foe.rush && !foe.sweep && Math.random() < (.05 + (buffs?.impact ?? 0) / 100)) {
+          stopEnemy(foe, 1 + (buffs?.stun ?? 0))
+        }
       }
-    }})
+    }, afterHit: divine ? foe => { if (!(foe.invulnerableUntil > run.time)) foe.divineTrapUntil = run.time + 1.05 } : undefined})
   return true
 }
 
@@ -5854,11 +5905,17 @@ function launchHunterVolley(unit, target, x, y, angle) {
   if (unit.divineBowEquipped) {
     if (run.time < unit.hunterVolleyReadyAt) return false
     unit.hunterVolleyReadyAt = run.time + 6
+    const {explosion, precision} = unit.archerTraits
     for (const [i, [element, color]] of [['火','#ff9858'], ['水','#6fd5ff'], ['雷','#fce587'], ['風','#a6f5bc']].entries()) {
       const spread = (i - 1.5) * 8
       run.shots.push({sprite: 'arrow', x: x - Math.sin(angle) * spread, y: y + Math.cos(angle) * spread,
         angle, target, damage: attackPower(unit) * .56, damageKind: 'magic', element, skillLabel: '連射',
-        hunterTrail: color, hunterSpeed: 510 + i * 35, life: .65})
+        hunterTrail: color, hunterSpeed: 510 + i * 35, life: .65, trapDamageBonus: explosion,
+        onHit: precision ? foe => {
+          if (foe.invulnerableUntil > run.time) return
+          const points = foe.boss ? precision / 2 : precision
+          for (const kind of ['physical','magic']) applyResistanceShred(foe, kind, 'heroResistance', points, 2)
+        } : undefined})
     }
     showBattleToast('連射', '神弓之弓')
     return true
@@ -6467,7 +6524,8 @@ function update(dt) {
           run.hits.push({x: aim.x, y: aim.y, sprite: impact, frames: impactFrames,
             time: impactTime, duration: impactTime, scale: 1})
         }
-        damage(shot.target, shot.damage, critical, shot.skillLabel ?? (shot.hunterTrail ? '三連箭' : stab ? '刺擊術' : flame ? '火焰刺擊術' : ''),
+        const damageAmount = shot.damage * (shot.target.divineTrapUntil > run.time ? 1 + (shot.trapDamageBonus ?? 0) / 100 : 1)
+        damage(shot.target, damageAmount, critical, shot.skillLabel ?? (shot.hunterTrail ? '三連箭' : stab ? '刺擊術' : flame ? '火焰刺擊術' : ''),
           stab ? 'stabImpact' : impact === undefined ? 'hit' : null, shot.damageKind, shot.element)
         if (shot.onHit && shot.target.hp > 0) shot.onHit(shot.target, shot)
         if (flame) {
