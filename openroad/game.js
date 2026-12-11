@@ -647,7 +647,7 @@ function loadProfile() {
     ? Math.min(entry.max ?? 999, saved.mall[entry.key]) : 0
   return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall, board: readBoard(saved),
     deferUpgrades: saved?.deferUpgrades === true, autoPromote: saved?.autoPromote === true, seenPromoteTip: saved?.seenPromoteTip === true,
-    seenTutorial: saved?.seenTutorial === true,
+    seenTutorial: saved?.seenTutorial === true, reducedVfx: saved?.reducedVfx === true,
     coast: readCoastStory(saved, progress.claimed),
     heroJob: saved?.heroJob === 'hunter' ? 'hunter' : 'starter',
     hunterTrialPassed: saved?.hunterTrialPassed === true || saved?.heroJob === 'hunter',
@@ -2838,6 +2838,9 @@ function pause() {
   const ready = run.allies.filter(ally => { const route = trialPromotion(ally); return route && ally.battleLevel >= route.level })
   panel('暫停', '本局卡片：' + (active.length ? active.join('、') : '未揀卡'), [
     {label: '繼續', click: resume},
+    {label: profile.reducedVfx ? '切換完整特效' : '切換精簡特效',
+      detail: profile.reducedVfx ? '目前：精簡 · 無閃屏同震鏡' : '目前：完整 · 精簡模式會保留危險警示',
+      click: () => { profile.reducedVfx = !profile.reducedVfx; save(); mode = 'play'; pause() }},
     ...(run.pendingUpgrades ? [{label: '揀強化（待選 ' + run.pendingUpgrades + ' 張）', click: () => { mode = 'play'; openUpgrade() }}] : []),
     ...ready.map(ally => ({label: '可轉職 · ' + growth.units[ally.battleId].name, detail: '戰 Lv. ' + ally.battleLevel + ' · 撳入去逐個確認',
       click: () => { mode = 'play'; openTroop(ally) }})),
@@ -6593,6 +6596,34 @@ function drawHeroMarker(player) {
   ctx.restore()
 }
 
+const reducedBurstKeep = new Set(['sweep', 'extinguish', 'promotion'])
+function drawReducedGroundEffects() {
+  // 指示友方技能位置，唔代表精確傷害範圍；冰牆照實際半徑畫。
+  const seen = new Set()
+  ctx.save()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = '#e7aa70'
+  ctx.globalAlpha = .7
+  for (const b of run.skillBursts) {
+    if (!groundBursts.has(b.kind) || run.time < b.start || run.time >= b.start + b.duration || b.attach?.hp <= 0) continue
+    const x = (b.attach ? b.attach.x + (b.ox ?? 0) : b.x) - camera.x
+    const y = (b.attach ? b.attach.y + (b.oy ?? 0) : b.y) - camera.y
+    if (x < -20 || x > canvas.width + 20 || y < -12 || y > canvas.height + 12) continue
+    const cell = Math.floor(x / 44) + ':' + Math.floor(y / 29)
+    if (seen.has(cell)) continue
+    seen.add(cell)
+    ctx.beginPath(); ctx.ellipse(x, y, 17, 8, 0, 0, Math.PI * 2); ctx.stroke()
+    if (seen.size >= 24) break
+  }
+  ctx.strokeStyle = '#a7ddeb'
+  for (const wall of run.iceWalls) {
+    const x = wall.x - camera.x, y = wall.y - camera.y, r = wall.radius
+    if (wall.until <= run.time || x < -r || x > canvas.width + r || y < -r || y > canvas.height + r) continue
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke()
+  }
+  ctx.restore()
+}
+
 function drawGroundFires() {
   const embers = []
   let open = false
@@ -7040,11 +7071,12 @@ function draw() {
   if (!run) { drawTown(); return }
   const shaking = run.shake && run.time >= run.shake.at && run.time < run.shake.until
   const sx = shaking ? (Math.random() - .5) * 2 * run.shake.power : 0, sy = shaking ? (Math.random() - .5) * 2 * run.shake.power : 0
-  camera.x += sx; camera.y += sy
-  try { drawScene() } finally { camera.x -= sx; camera.y -= sy }
+  const shakeX = profile.reducedVfx ? 0 : sx, shakeY = profile.reducedVfx ? 0 : sy
+  camera.x += shakeX; camera.y += shakeY
+  try { drawScene() } finally { camera.x -= shakeX; camera.y -= shakeY }
   // 雷擊術：閃爍效果
   const flash = run.flashAt ? run.time - run.flashAt : -1
-  if (flash >= 0 && flash < .22) {
+  if (!profile.reducedVfx && flash >= 0 && flash < .22) {
     ctx.save()
     ctx.fillStyle = 'rgba(235, 240, 255, ' + (.42 * (1 - flash / .22)).toFixed(3) + ')'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -7097,10 +7129,14 @@ function drawScene() {
       fire.x - camera.x, fire.y - camera.y, fire.radius * 2 / 558)
   }
   // 貼地嘅特效（地面火、法陣）畫喺人物下面；地面火一次過畫，重疊嘅餘燼同光效合併
-  if (run) drawGroundFires()
-  for (const burst of run?.skillBursts ?? []) if (groundBursts.has(burst.kind) && burst.kind !== 'groundFire') drawSkillBurst(burst)
-  const dragonDances = run?.skillBursts.filter(burst => burst.kind === 'dragonDance') ?? []
-  for (const dance of dragonDances) drawDragonDance(dance, true)
+  if (profile.reducedVfx) drawReducedGroundEffects()
+  else {
+    drawGroundFires()
+    for (const burst of run.skillBursts) {
+      if (burst.kind === 'dragonDance') drawDragonDance(burst, true)
+      else if (groundBursts.has(burst.kind) && burst.kind !== 'groundFire') drawSkillBurst(burst)
+    }
+  }
   const actors = run ? [run.player, ...run.allies, ...run.summons, ...run.fallen, ...run.enemies]
     : [makeActor('hero', 173, 38, {direction: 1})]
   for (const unit of [...objects, ...actors].sort((a, b) => a.y - b.y)) {
@@ -7123,8 +7159,10 @@ function drawScene() {
     frame('lootArt', 'ground-' + item.id, item.x - camera.x, item.y - camera.y - 10, 1.25)
     ctx.restore()
   }
-  for (const burst of run?.skillBursts ?? []) {
-    if (burst.kind === 'dragonDance') drawDragonDance(burst, false)
+  for (const burst of run.skillBursts) {
+    if (profile.reducedVfx) {
+      if (reducedBurstKeep.has(burst.kind)) drawSkillBurst(burst)
+    } else if (burst.kind === 'dragonDance') drawDragonDance(burst, false)
     else if (!groundBursts.has(burst.kind)) drawSkillBurst(burst)
   }
   for (const shot of run?.shots ?? []) {
@@ -7230,10 +7268,12 @@ function drawScene() {
     ctx.restore()
   }
   for (const hit of run?.hits ?? []) {
+    const x = hit.x - camera.x, y = hit.y - camera.y
+    if (burstOutsideView(x, y) || (profile.reducedVfx && hit.scale > .8)) continue
     const sprite = hit.sprite ?? 'hit', atlas = art[sprite]
     const fraction = clamp(1 - hit.time / (hit.duration ?? .21), 0, .999)
     frame(sprite, Math.floor(fraction * (hit.frames ?? atlas.frameCount)),
-      hit.x - camera.x, hit.y - camera.y, hit.scale ?? .29)
+      x, y, hit.scale ?? .29)
   }
   if (run?.damageNumbers.length) {
     ctx.save()
@@ -7247,6 +7287,7 @@ function drawScene() {
       ctx.fillStyle = number.kind === 'player' ? '#ff8b78' : number.kind === 'critical' || number.label ? '#ffca62' : '#fff1d8'
       const x = number.x - camera.x
       const y = number.y - camera.y - (damageNumberLifetime - number.time) * 44
+      if (x < -120 || x > canvas.width + 120 || y < -32 || y > canvas.height + 32) continue
       // 喺主角身上嘅字變淡，唔好遮住主角
       const overHero = Math.abs(x - heroX) < 70 && y > heroY - 100 && y < heroY + 20
       ctx.globalAlpha = Math.min(1, number.time / .23) * (overHero && number.kind !== 'player' ? .3 : 1)
