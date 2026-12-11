@@ -381,10 +381,10 @@ const passiveSkills = {
   ORDER_MANA_UP: '智慧 · 遊戲設定：原作全員回法力改為全隊技能冷卻加快（Lv. 100 時 10%，之後每 2 級 +1%）',
   ORDER_COURAGE: '勇猛 · 原作 Lv. 100 起提高友軍攻擊，最高 16%（遊戲設定：Lv. 100 時 8%，每 10 級 +1%）',
   ORDER_AROUSAL: '精密 · 遊戲設定：Lv. 100 起全隊傷害 +5%，每 10 級再 +0.5%（原作 200 級起計）',
-  ORDER_CHIYOME_PASSIVE: '主人的領域（水） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「水」屬性傭兵（包括自己）傷害 +20%',
+  ORDER_CHIYOME_PASSIVE: '主人的領域（水） · 範圍內水屬性傭兵傷害 +20%，特性可再提高傷害同範圍',
   ORDER_MANSEONYA_DRAGON_RALLY: '主人的領域（雷） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「雷」屬性傭兵（包括自己）傷害 +20%',
   ORDER_SULTANA_PASSIVE: '主人的領域（地） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「地」屬性傭兵（包括自己）傷害 +20%',
-  ORDER_YEOPO_HWAJU_PASSIVE: '主人的領域（火） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「火」屬性傭兵（包括自己）傷害 +20%',
+  ORDER_YEOPO_HWAJU_PASSIVE: '主人的領域（火） · 範圍內火屬性傭兵傷害 +20%，特性可再提高傷害同範圍',
   ORDER_WIND_BLESS_BUF: '主人的領域（風） · 原作：同屬性友軍攻擊力增加。遊戲設定：全隊「風」屬性傭兵（包括自己）傷害 +20%'
 }
 const domainSkills = {ORDER_CHIYOME_PASSIVE: '水', ORDER_MANSEONYA_DRAGON_RALLY: '雷', ORDER_SULTANA_PASSIVE: '地',
@@ -403,8 +403,8 @@ function unitElement(id) {
 Object.assign(troopAbilities, {
   ORDER_FILING_OFF: {name: '熊貓召喚術', detail: '原作：召喚熊貓，被打死會分裂（最多分 3 次、同時最多 8 隻）。遊戲設定：熊貓有施術者 1.5 倍體力、1.2 倍攻擊，出場挑撥附近怪 4 秒，維持 15 秒', range: 240, cooldown: 16, pick: 'spot'},
   ORDER_NINJARECALL: {name: '召喚女忍者', detail: '原作：召喚女忍者用連發炮彈（濺射）；100 級 2 隻、150 級 3 隻。遊戲設定：維持 12 秒，覺醒阿莫嘅女忍者命中令怪受傷 +10%', range: 240, cooldown: 15, pick: 'spot'},
-  ORDER_CATAPULT_RECALL: {name: '召喚鐵弩', detail: '原作：弩車發射猛毒箭，5 秒內減敵物抗 Lv/10%。遊戲設定：弩車原地唔郁，維持 15 秒', range: 240, cooldown: 15, pick: 'spot'},
-  ORDER_STRONGER_CATAPULT_RECALL: {name: '召喚弩車', detail: '原作：強化弩車同時射 3 隻怪，猛毒箭減物抗 Lv/10%（5 秒）。遊戲設定：原地唔郁，維持 15 秒', range: 240, cooldown: 15, pick: 'spot'},
+  ORDER_CATAPULT_RECALL: {name: '召喚鐵弩', detail: '弩車發射猛毒箭，5 秒內減敵人物抗，降幅按施術者等級計。遊戲設定：弩車原地唔郁，維持 15 秒', range: 240, cooldown: 15, pick: 'spot'},
+  ORDER_STRONGER_CATAPULT_RECALL: {name: '召喚弩車', detail: '強化弩車同時射 3 隻怪，猛毒箭減物抗 5 秒，降幅按施術者等級計。遊戲設定：原地唔郁，維持 15 秒', range: 240, cooldown: 15, pick: 'spot'},
   ORDER_SUMMONS: {name: '將軍的召喚', detail: '遊戲設定：召喚足輕刀兵同鐵砲兵各 1 名助戰 12 秒（原作係瞬間召回一個單位）', range: 200, cooldown: 21, pick: 'spot'},
   ORDER_CONDUCTING: {name: '將軍的指揮', detail: '原作：將我軍移動到指定位置。遊戲設定：主角被圍或者隊友散開時，全隊即時集合到主角身邊，攻速 +20%（8 秒）', range: 400, cooldown: 21, pick: 'rally'},
   ORDER_SUMMON_DOLL: {name: '娃娃招喚術', detail: '原作：造出冰娃娃（反射傷害）；100 級起加冰鳥（冷氣攻擊）。遊戲設定：娃娃反彈近身傷害 30%，冰鳥命中有機會凍住怪 1 秒，維持 14 秒', range: 220, cooldown: 15, pick: 'spot'},
@@ -437,8 +437,8 @@ Object.assign(troopAbilities, {
   ORDER_DOCHEOL_DESTRUCTION: {name: '饕餮的破壞', detail: '原作：將自身力量轉移俾隊友。遊戲設定：最強隊友攻擊 +20%，12 秒', range: 288, cooldown: 16, pick: 'allyBoost'},
   ORDER_GUNGGI_GUILE: {name: '窮奇的狡猾', detail: '原作：將自身智力轉移俾隊友。遊戲設定：最強隊友技能傷害 +25%，12 秒', range: 288, cooldown: 16, pick: 'allyFocus'},
   ORDER_GHOSTLANGE: {name: '鬼槍', detail: '原作：一次 3 支槍矛連續放 4 次，怪物集中時傷害更大；不可對空', range: 320, cooldown: 8},
-  ORDER_FEATHERSRAIN_SKILL: {name: '天羽時', detail: '原作：羽毛喺範圍 4 內旋轉，每 0.5 秒打一次，維持 10 秒，對空對地都打', range: 288, cooldown: 12},
-  ORDER_FREEZE_RAIN: {name: '冰羽', detail: '原作：大範圍（8）冰羽，1.2 秒內打 3 次，6% 冰結', range: 320, cooldown: 9},
+  ORDER_FEATHERSRAIN_SKILL: {name: '天羽時', detail: '原作：羽毛喺範圍 4 內旋轉，每 0.5 秒打一次，維持 10 秒，對空對地都打', range: 288, cooldown: 12, anyTarget: true},
+  ORDER_FREEZE_RAIN: {name: '冰羽', detail: '原作：對空對地，1.2 秒內打 3 次，6% 冰結', range: 320, cooldown: 9, anyTarget: true},
   ORDER_ICE_SPEAR: {name: '冰之槍', detail: '原作：冰槍落下，範圍 3，2.2 秒內每 0.4 秒打一次', range: 288, cooldown: 8},
   ORDER_RECALL_HWASIN: {name: '召喚火神', detail: '原作：召喚火焰饕餮，用火焰鈎近身攻擊，有機會挑撥。遊戲設定：體力 = 施術者 1.5 倍，維持 15 秒', range: 320, cooldown: 18, pick: 'spot'},
   ORDER_DARKKING_GOD_OF_FIRE_RECALL: {name: '火神', detail: '原作：召喚太初之火神，被挑撥嘅怪 4 秒內只打火神。遊戲設定：體力 = 施術者 2.5 倍，維持 18 秒', range: 320, cooldown: 18, pick: 'spot'},
@@ -1750,6 +1750,7 @@ function nativeTraitDesk(id) {
     })
     if (resistanceTraits.includes(key)) detail = '命中後降低敵人魔抗 ' + next[0] + ' 點，維持 10 秒，以最高嘅生效降幅計。'
     if (key === 'AT_BOKUTEN_CRITICAL_UP') detail = '神道流命中地面敵人後，全隊對佢嘅暴擊機率增加 ' + next[0] + '%，維持 10 秒。'
+    if (key === 'AT_CS_INT') detail = '智慧光環嘅全隊技能冷卻速度額外增加 ' + next[0] / 5 + '%（以原作回魔量換算）。'
     return {label: trait.name + ' Lv. ' + rank + '/' + trait.maxRank, glyph: ['trait', window.UI_ICONS?.traits?.[id]?.[key]],
       detail: (live ? rank >= trait.maxRank ? '滿級 · ' : '下一級 · ' : '待接入戰鬥 · ') + detail,
       disabled: !live || !points || rank >= trait.maxRank, click: () => {
@@ -2803,8 +2804,9 @@ function chooseMonsterDrop(rates) {
 function monsterDamageMultiplier(target, kind) {
   const base = growth.monsterResists[target.monsterCode]?.[kind] ?? 0
   let reduction = 0
-  if (kind === 'magic' && target.magicShreds) {
-    for (const effect of Object.values(target.magicShreds)) {
+  const effects = target.resistanceShreds?.[kind]
+  if (effects) {
+    for (const effect of Object.values(effects)) {
       if (effect.until > run.time) reduction = Math.max(reduction, effect.points)
     }
   }
@@ -2814,9 +2816,10 @@ function monsterDamageMultiplier(target, kind) {
   return (215 - Math.min(260, resistance) * .8) / 215
 }
 
-function applyMagicShred(target, order, points, seconds) {
+function applyResistanceShred(target, kind, order, points, seconds) {
   if (!points) return
-  const effects = target.magicShreds ??= {}
+  const shreds = target.resistanceShreds ??= {}
+  const effects = shreds[kind] ??= {}
   effects[order] = {points, until: run.time + seconds}
 }
 
@@ -2826,6 +2829,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   if (target.invulnerableUntil > run.time) return
   if (target.mystery && Math.random() < .15) return
   if (target.damageTaken && run.time < target.damageTaken.until) amount *= target.damageTaken.rate
+  amount *= 1 - (target.nativeTraits?.AT_GS_YACHA_PROTECT_DAMAGED_DOWN_UP ?? 0) / 100
   if (!critical && target.enemy && target.criticalMark?.until > run.time) {
     critical = Math.random() * 100 < target.criticalMark.chance
   }
@@ -3018,20 +3022,45 @@ function troopSkillTarget(unit, ability) {
   return target
 }
 
+function borrowedAttribute(unit, stat) {
+  const transfer = unit.borrowedAttributes?.[stat]
+  return transfer?.until > run?.time ? transfer.points : 0
+}
+
+function transferNativeAttribute(unit, target, stat, rankEffect) {
+  const points = Math.floor((unit.skillInputs?.[stat] ?? 0) * (unit.nativeTraits?.[rankEffect] ?? 0) / 100)
+  if (!points) return
+  const transfers = target.borrowedAttributes ??= {}
+  if (points >= borrowedAttribute(target, stat)) transfers[stat] = {points, until: run.time + 12}
+}
+
+function battleAttributes(unit) {
+  const base = unit.skillInputs ?? {}
+  if (!unit.borrowedAttributes) return base
+  const strength = borrowedAttribute(unit, 'Strength')
+  return {...base, Strength: (base.Strength ?? 0) + strength,
+    Dexterity: (base.Dexterity ?? 0) + borrowedAttribute(unit, 'Dexterity'),
+    Intelligence: (base.Intelligence ?? 0) + borrowedAttribute(unit, 'Intelligence'),
+    AttackPower: (base.AttackPower ?? 0) + strength * .4}
+}
+
 function attackPower(unit, normal = false) {
   const orders = inspiresNearby(unit)
   const bonus = Math.max(0, ...orders.map(ally => ally.nativeTraits?.AT_RAGE ?? 0))
   // 天賦必殺：普攻 12% 機會 3 倍
   const crit = normal && unit.talentCrit && Math.random() < .12 ? 3 : 1
   const stealth = normal && unit.stealthUntil > run?.time ? 1.3 : 1
-  return (unit.damage * (orders.length ? 1.18 : 1) + bonus / 5) * crit * auraMultiplier(unit) * boostOf(unit) * stealth
+  const trained = normal ? 1 + (unit.nativeTraits?.AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP ?? 0) / 100 : 1
+  const base = unit.damage + borrowedAttribute(unit, 'Strength') * .4 + borrowedAttribute(unit, 'Intelligence') * .2
+  return (base * (orders.length ? 1.18 : 1) + bonus / 5) * crit * auraMultiplier(unit) * boostOf(unit) * stealth * trained
 }
 
 // 智慧（原作全員回法力）：遊戲改為全隊技能冷卻加快
 function wisdomBonus() {
-  const levels = (run?.allies ?? []).filter(ally => ally.hp > 0 && ally.rosterLevel >= 100 &&
-    growth.units[ally.battleId]?.skills.includes('ORDER_MANA_UP')).map(ally => ally.rosterLevel)
-  return levels.length ? 1 + (10 + Math.floor((Math.max(...levels) - 100) / 2)) / 100 : 1
+  const bonuses = (run?.allies ?? []).filter(ally => ally.hp > 0 && ally.rosterLevel >= 100 &&
+    growth.units[ally.battleId]?.skills.includes('ORDER_MANA_UP')).map(ally =>
+    10 + Math.floor((ally.rosterLevel - 100) / 2) + (ally.nativeTraits?.AT_CS_INT ?? 0) / 5)
+  return 1 + Math.max(0, ...bonuses) / 100
 }
 
 function inspiresNearby(unit) {
@@ -3042,7 +3071,7 @@ function inspiresNearby(unit) {
 function skillDamage(unit, order, extra = {}, phase = 'damage') {
   const formula = growth.damageFormulas[order]
   const expression = formula?.[phase]
-  const inputs = unit.skillInputs ?? {AttackPower: attackPower(unit), Level: unit.rosterLevel ?? 1,
+  const inputs = unit.skillInputs ? battleAttributes(unit) : {AttackPower: attackPower(unit), Level: unit.rosterLevel ?? 1,
     Strength: 0, Dexterity: 0, Vital: 0, Intelligence: 0}
   const command = unit.skillInputs ? Math.max(0, ...inspiresNearby(unit).map(ally => ally.nativeTraits?.AT_RAGE ?? 0)) : 0
   const amount = expression ? formulaValue(expression, {...inputs, AttackPower: inputs.AttackPower + command, ...extra}) : attackPower(unit)
@@ -4033,8 +4062,9 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
     case 'ORDER_CHIYOME_KAI_MAGICRES_DOWN': {
       // 原作：以自己為中心範圍 23（成個畫面）；遊戲設定：魔抗下降 30 點、10 秒
       run.skillBursts.push({...self, attach: unit, kind: 'chiyomeKai', start: run.time, duration: 1.2})
-      pulse({pulses: [self], at: run.time + .4, radius: 420, airborne: 'both', noDamage: true, kind: 'chiyomeKai', onHit: enemy => {
-        applyMagicShred(enemy, 'chiyomeKai', 30, 10)
+      const radius = 420 + (unit.nativeTraits?.AT_CHIYOME_ACTIVE_AREA ?? 0) * 32
+      pulse({pulses: [self], at: run.time + .4, radius, airborne: 'both', noDamage: true, kind: 'chiyomeKai', onHit: enemy => {
+        applyResistanceShred(enemy, 'magic', 'chiyomeKai', 30 + (unit.nativeTraits?.AT_CHIYOME_MAGICRES_DOWN ?? 0), 10)
         mark('kaiDown', 1.4)(enemy)
       }})
       return true
@@ -4109,7 +4139,20 @@ function squadAuras() {
     if (skills.includes('ORDER_AROUSAL') && level >= 100) {
       global *= 1 + (5 + Math.floor((level - 100) / 10) * .5 + (ally.nativeTraits?.AT_AROUSAL_POWER_UP ?? 0)) / 100
     }
-    for (const order of skills) if (domainSkills[order]) domains.push(domainSkills[order])
+    for (const order of skills) {
+      const element = domainSkills[order]
+      if (!element) continue
+      let range = Infinity, damage = 20
+      if (order === 'ORDER_CHIYOME_PASSIVE') {
+        range = (10 + (ally.nativeTraits?.AT_CHIYOME_PASSIVE_AREA ?? 0)) * 32
+        damage += ally.nativeTraits?.AT_CHIYOME_DAMAGE ?? 0
+      }
+      if (order === 'ORDER_YEOPO_HWAJU_PASSIVE') {
+        range = (25 + (ally.nativeTraits?.AT_YEOPO_AREA ?? 0)) * 32
+        damage += ally.nativeTraits?.AT_YEOPO_SKILL ?? 0
+      }
+      domains.push({ally, element, range, damage})
+    }
   }
   run.auraCache = {at: run.time, global, domains}
   return run.auraCache
@@ -4119,7 +4162,9 @@ function auraMultiplier(unit) {
   if (unit.enemy || !run) return 1
   const {global, domains} = squadAuras()
   const element = unit.battleId ? unitElement(unit.battleId) : ''
-  return global * (element && domains.includes(element) ? 1.2 : 1)
+  const damage = Math.max(0, ...domains.filter(domain => domain.element === element && domain.ally.hp > 0 &&
+    distance(unit, domain.ally) <= domain.range).map(domain => domain.damage))
+  return global * (1 + damage / 100)
 }
 
 function boostOf(unit) {
@@ -4127,12 +4172,12 @@ function boostOf(unit) {
 }
 
 function rateOf(unit) {
-  const rate = unit.attackRate ?? 1
+  const rate = (unit.attackRate ?? 1) + borrowedAttribute(unit, 'Dexterity') * .004
   return unit.haste && run && run.time < unit.haste.until ? rate * unit.haste.rate : rate
 }
 
 function pickSkillTarget(unit, ability) {
-  const range = ability.range
+  const range = ability.order === 'ORDER_CHIYOME_ZAI_HEAL' ? chiyomeHealRadius(unit) : ability.range
   const friends = [run.player, ...run.allies].filter(friend => friend.hp > 0 && friend.downedAt == null)
   const enemyNear = (point, reach) => closest(point, run.enemies, reach, enemy => enemy.hp > 0)
   switch (ability.pick) {
@@ -4254,7 +4299,7 @@ function shieldFriend(friend, amount, duration) {
 function castBatchSix(unit, ability, target, center, power, damageKind) {
   const label = ability.name
   const level = unit.skillInputs?.Level ?? unit.rosterLevel ?? 1
-  const inputs = unit.skillInputs ?? {}
+  const inputs = battleAttributes(unit)
   const normal = Math.max(1, attackPower(unit))
   const around = (point, count, spread = 22) => Array.from({length: count}, (_, i) => {
     const angle = i * Math.PI * 2 / Math.max(1, count) + Math.random() * .4
@@ -4295,15 +4340,12 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
     case 'ORDER_STRONGER_CATAPULT_RECALL': {
       const stronger = ability.order === 'ORDER_STRONGER_CATAPULT_RECALL'
       for (const old of run.summons) if (old.summoner === unit && old.fixed) old.until = run.time
-      const venom = Math.min(.3, level / 1000)
+      const venom = Math.floor(level / 10)
       const near = {x: unit.x + (center.x - unit.x) * .25, y: unit.y + (center.y - unit.y) * .25 + 14}
       callSummon(unit, stronger ? 'summonBallistaUp' : 'summonBallista', near, {fixed: true, attackType: 'arrow',
         reach: 300, damage: Math.round(normal * (stronger ? 1.3 : 1.5)), hp: Math.round(unit.maxHp * 1.2),
         until: run.time + 15, multiShot: stronger ? 3 : 1, attackRate: .9, scale: 1,
-        onShotHit: enemy => {
-          enemy.vulnerable = Math.max(enemy.vulnerableUntil > run.time ? enemy.vulnerable : 0, venom)
-          enemy.vulnerableUntil = run.time + 5
-        }})
+        onShotHit: enemy => applyResistanceShred(enemy, 'physical', 'ballistaVenom', venom, 5)})
       return true
     }
     case 'ORDER_SUMMONS': {
@@ -4402,6 +4444,7 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
     }
     case 'ORDER_CHAOS_MADNESS': {
       target.haste = {rate: 1.25, until: run.time + 12}
+      transferNativeAttribute(unit, target, 'Dexterity', 'AT_MADNESS')
       run.skillBursts.push({x: target.x, y: target.y, attach: target, kind: 'statusRing', color: '#c77dff', radius: 40, start: run.time, duration: 12})
       return true
     }
@@ -4414,12 +4457,14 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
     }
     case 'ORDER_CHIYOME_ZAI_HEAL': {
       const tick = Math.max(6, (inputs.Vital ?? 0) / 7 + (inputs.Intelligence ?? 0) / 5) * (unit.skillPower ?? 1) * .25
-      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'statusRing', color: '#7dffb0', radius: 180, start: run.time, duration: 5})
+      const radius = chiyomeHealRadius(unit)
+      const healing = 1 + (unit.nativeTraits?.AT_CHIYOME_HEAL ?? 0) / 100
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'statusRing', color: '#7dffb0', radius, start: run.time, duration: 5})
       run.troopEffects.push({pulses: Array(5).fill(unit), attach: unit, next: 0, at: run.time + .2, interval: 1, radius: 0,
         damage: 0, noDamage: true, label, kind: 'zaiHeal', onPulse: () => {
           for (const friend of [run.player, ...run.allies]) {
-            if (friend.hp <= 0 || friend.downedAt != null || distance(friend, unit) > 180) continue
-            friend.hp = Math.min(friend.maxHp, friend.hp + Math.min(friend.maxHp * .08, tick))
+            if (friend.hp <= 0 || friend.downedAt != null || distance(friend, unit) > radius) continue
+            friend.hp = Math.min(friend.maxHp, friend.hp + Math.min(friend.maxHp * .08, tick) * healing)
           }
         }})
       return true
@@ -4499,7 +4544,26 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
 // 解除負面狀態：遊戲入面隊友會受嘅只有被定身同減速
 function cleanse(friend) {
   friend.stunnedUntil = 0
-  friend.slowUntil = 0
+  friend.slowedUntil = 0
+}
+
+function chiyomeHealRadius(unit) {
+  return 180 + (unit.nativeTraits?.AT_CHIYOME_ACTIVE_AREA ?? 0) * 32
+}
+
+function tickTraitPurification(unit) {
+  const interval = unit.nativeTraits?.AT_CHIYOME_PURIFICATION
+  if (!interval) return
+  unit.nextPurification ??= run.time + interval
+  if (run.time < unit.nextPurification) return
+  unit.nextPurification = run.time + interval
+  const radius = chiyomeHealRadius(unit)
+  for (const friend of [run.player, ...run.allies]) {
+    if (friend.hp <= 0 || distance(unit, friend) > radius) continue
+    if (!(friend.stunnedUntil > run.time || friend.slowedUntil > run.time)) continue
+    cleanse(friend)
+    run.skillBursts.push({x: friend.x, y: friend.y, attach: friend, kind: 'healSpell', start: run.time, duration: .7})
+  }
 }
 
 // ===== 第七批：凶獸、明王路線技能 =====
@@ -4542,6 +4606,8 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
       const destruction = ability.order === 'ORDER_DOCHEOL_DESTRUCTION'
       if (destruction) target.boost = {damage: 1.2, until: run.time + 12}
       else target.focus = {power: 1.25, until: run.time + 12}
+      transferNativeAttribute(unit, target, destruction ? 'Strength' : 'Intelligence',
+        destruction ? 'AT_DESTRUCTION' : 'AT_GUILE')
       run.skillBursts.push({x: target.x, y: target.y, attach: target, kind: 'statusRing',
         color: destruction ? '#ff7a3a' : '#7ad0ff', radius: 40, start: run.time, duration: 12})
       return true
@@ -4798,7 +4864,7 @@ function tickTroopEffects() {
       const airborneFactor = enemy.airHeight ? 1 + (effect.airborneBonus ?? 0) / 100 : 1
       damage(enemy, amount * core * airborneFactor, triple ? 3 : false, effect.label, 'hit', effect.damageKind)
       // Preserve each source's expiry so a weaker effect can remain after the strongest one expires.
-      if (enemy.hp > 0 && effect.magicShred) applyMagicShred(enemy, effect.kind, effect.magicShred, 10)
+      if (enemy.hp > 0 && effect.magicShred) applyResistanceShred(enemy, 'magic', effect.kind, effect.magicShred, 10)
       if (enemy.hp > 0 && effect.criticalMark) {
         enemy.criticalMark = {chance: effect.criticalMark, until: run.time + 10}
       }
@@ -5199,6 +5265,7 @@ function flyPiercingArrow(shot, step) {
   for (const impact of impacts.sort((a, b) => a.at - b.at)) {
     const prior = line.hit.size
     damage(impact.enemy, shot.damage * .76 ** prior, false, prior ? '穿透' : '', shot.basic?.impact, shot.damageKind)
+    if (impact.enemy.hp > 0) shot.onHit?.(impact.enemy, shot)
     line.hit.add(impact.enemy)
     if (line.hit.size === line.maxHits) {
       travelled = impact.at
@@ -5336,6 +5403,8 @@ function update(dt) {
     run.skillBursts.push({x: ally.x, y: ally.y, radius: 40, kind: 'promotion', start: run.time, duration: .6})
   }
   for (const ally of [...allies.filter(unit => unit.downedAt == null), ...run.summons]) {
+    if (ally.hp <= 0) continue
+    tickTraitPurification(ally)
     if (ally.lockedUntil > run.time) { setAction(ally, ally.lockAction ?? 'idle'); continue }
     if (ally.fixed) {
       // 弩車：原地唔郁，射程內有怪就射
