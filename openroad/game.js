@@ -1316,6 +1316,96 @@ function fieldHasQuestTarget(field) {
     Object.entries(profile.board.active).some(([id, counts]) => boardQuest(id)?.monsters.some(mob => open(counts, mob)))
 }
 
+
+function fieldStart(field) {
+  if (!availableHuntFields().includes(field)) return
+  freeField = {...field, name: fieldName(field), markers: []}
+  stageIndex = field.tier
+  start()
+}
+
+function huntIndex() {
+  const entries = new Map()
+  for (const field of availableHuntFields()) {
+    for (const code of new Set(allFieldMonsters(field))) {
+      if (!entries.has(code)) {
+        const drops = Object.entries(growth.dropRates[code] ?? {}).filter(([, rate]) => rate > 0)
+          .map(([id]) => growth.dropNames[id] ?? growth.equipment[id]?.name ?? fusionItems[id] ?? id)
+        entries.set(code, {code, name: growth.expeditionMonsterNames[code] ?? code,
+          level: monsterLevels[code] ?? null, flying: code === 'M20', drops, fields: []})
+      }
+      entries.get(code).fields.push(field)
+    }
+  }
+  return [...entries.values()].sort((a, b) => (a.level ?? Infinity) - (b.level ?? Infinity) || a.name.localeCompare(b.name, 'zh-HK'))
+}
+
+function bestiary(query = '') {
+  mode = 'expedition'
+  get('routeName').textContent = townStops[1].label
+  const entries = huntIndex()
+  panel('狩獵圖鑑', '查怪物、掉落同地點。未打過、未有道具都可以查。只顯示已開放嘅巡獵地圖。', [
+    {label: '返回傳送地圖', click: () => expeditionDesk()},
+    ...entries.map(entry => ({label: entry.name,
+      detail: [entry.level !== null ? 'Lv. ' + entry.level : '', entry.flying ? '會飛' : '',
+        entry.fields.length + ' 個地點', entry.drops.length + ' 種一般掉落'].filter(Boolean).join(' · '),
+      click: () => bestiaryMonster(entry.code, search.value)}))
+  ], 'travelTab', townStops[1].portrait)
+  const extra = get('panelExtra')
+  const label = document.createElement('label')
+  const search = document.createElement('input')
+  search.type = 'search'
+  search.id = 'bestiarySearch'
+  search.placeholder = '例如：洞窟、飛行、兇獸之魂'
+  search.value = query
+  Object.assign(search.style, {display: 'block', width: '100%', margin: '6px 0', padding: '9px', font: 'inherit',
+    borderRadius: '8px', border: '1px solid #8e8365', background: '#171a1c', color: '#fff0d1'})
+  label.htmlFor = search.id
+  label.textContent = '搜尋怪物、地圖或道具'
+  const status = document.createElement('p')
+  status.setAttribute('role', 'status')
+  const row = document.createElement('li')
+  row.append(label, search, status)
+  extra.append(row)
+  extra.hidden = false
+  const rows = [...get('actions').children].slice(1)
+  const norm = value => value.normalize('NFKC').toLocaleLowerCase('zh-HK')
+  const hay = entries.map(entry => norm([entry.name, entry.code, ...(entry.flying ? ['飛行'] : []),
+    ...entry.fields.map(fieldName), ...entry.drops].join(' ')))
+  const filter = () => {
+    const words = norm(search.value).trim().split(/\s+/).filter(Boolean)
+    let count = 0
+    for (const [i, row] of rows.entries()) {
+      const show = words.every(word => hay[i].includes(word))
+      row.style.display = show ? '' : 'none'
+      if (show) count++
+    }
+    status.textContent = count ? count + ' 隻怪物' : '搵唔到，試下用短啲嘅字。'
+  }
+  search.addEventListener('input', filter)
+  filter()
+  get('actions').closest('.sheet').scrollTop = 0
+}
+
+function bestiaryMonster(code, query) {
+  const entry = huntIndex().find(mob => mob.code === code)
+  if (!entry) return bestiary(query)
+  mode = 'expedition'
+  const facts = [entry.level !== null ? 'Lv. ' + entry.level : '', entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。'].filter(Boolean).join(' · ')
+  panel(entry.name, facts + '\n\n一般擊殺掉落：' + (entry.drops.length ? entry.drops.join('、') : '冇獨立掉落表。') +
+    '\n以下係可出發嘅狩獵地點。', [
+    {label: '返回狩獵圖鑑', click: () => bestiary(query)},
+    ...entry.fields.map(field => {
+      const [low, high] = fieldLevel(field)
+      const bossCode = field.captain?.code ?? [...field.monsters].sort((a, b) => (monsterLevels[a] ?? 1) - (monsterLevels[b] ?? 1)).at(-1)
+      const role = bossCode === code ? (field.monsters.includes(code) ? '普通敵群／最終首領' : '最終首領') : '普通敵群'
+      return {label: fieldName(field), field, detail: role + ' · 推薦 Lv. ' + (low === high ? low : low + '–' + high) +
+        ' · ' + clockText(field.duration), click: () => fieldStart(field)}
+    })
+  ], 'travelTab', townStops[1].portrait)
+  get('actions').closest('.sheet').scrollTop = 0
+}
+
 function expeditionDesk(filterQuest, section) {
   mode = 'expedition'
   if (!filterQuest?.monsters && !section) {
@@ -1326,6 +1416,7 @@ function expeditionDesk(filterQuest, section) {
     panel('傳送地圖', '揀去邊度。', [
       {label: '城鎮', detail: '招募傭兵、合成、轉職', click: () => expeditionDesk(null, 'towns')},
       {label: '狩獵地圖', detail: fields.length + ' 張地圖 · 按推薦等級排列', click: () => expeditionDesk(null, 'hunt')},
+      {label: '狩獵圖鑑', detail: '查怪物、地點同未入手嘅掉落', click: () => bestiary()},
       {label: '任務目標', detail: targets.length ? targets.length + ' 張地圖有你接咗嘅任務目標' : '而家冇接住要殺怪嘅任務',
         disabled: !targets.length, click: () => expeditionDesk(null, 'quest')},
       {label: '返回村莊', click: enterTown}
@@ -1364,11 +1455,7 @@ function expeditionDesk(filterQuest, section) {
       (codes.includes('M20') ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
       (profile.trainingOrder && field.tier >= 2 ? ' · 軍需訓練' : ''),
-      click: () => {
-        freeField = {...field, name: fieldName(field), markers: []}
-        stageIndex = field.tier
-        start()
-      }}
+      click: () => fieldStart(field)}
   })
   if (filtered) {
     const side = filterQuest === growth.sideQuest
