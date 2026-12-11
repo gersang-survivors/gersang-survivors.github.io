@@ -44,6 +44,12 @@ const hunterBow = {id: hunterBowId, slot: 'weapon', name: '青鹿角弓', weapon
   summary: '獵人專用 · 攻擊 +14 · 自動三連箭（4 秒冷卻）', stats: {damage: 14}}
 heroGear.push(hunterBow)
 growth.equipment[hunterBowId] = hunterBow
+// 原作二轉 B10；CharSecondImpact.txt、Item/weapon.txt 指向獎勵武器 7436。
+const divineBowId = '7436'
+const divineBow = {id: divineBowId, slot: 'weapon', name: '神弓之弓', weaponType: 'arrow', heroJob: 'divineArcher', level: 250,
+  summary: '神弓專用 · 攻擊 +24 · 連射四支異元素箭（6 秒冷卻）', stats: {damage: 24}}
+heroGear.push(divineBow)
+growth.equipment[divineBowId] = divineBow
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -202,7 +208,7 @@ function spareGear(profile, id) {
 }
 
 function heroGearFits(profile, item) {
-  return !item.heroJob || (profile.heroJob === item.heroJob &&
+  return !item.heroJob || ((profile.heroJob === item.heroJob || profile.heroJob === 'divineArcher' && item === hunterBow) &&
     grade(growth.experience, profile.heroExperience ?? 0) >= item.level)
 }
 

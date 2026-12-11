@@ -638,6 +638,12 @@ const divineTargets = [
   field: expeditionFields.find(field => field.captain?.code === code)}))
 const hunterTrainingGround = {...chapters[0], name: '新手軍營・獵人試煉', title: '獵人試煉', goal: 18, wait: 38}
 
+const divineArcherLevel = 250
+const divineArcherCredit = 8_000_000
+// 試煉由《萬里商途》重新設計，唔複製原作任務或消耗材料。
+const divineArcherGround = {...chapters[2], name: '霧林遺址', title: '神弓試煉', wait: 32, goal: 16, markers: [],
+  monsters: ['M01', 'M20'], bossCode: 'E49', bossName: '試煉・狂虎', bossAt: [320, -105], bossHealth: 1200, bossDamage: 21}
+
 function loadProfile() {
   // 遊戲設定：新存檔起始銀兩 2000，夠請兵同買雞肉
   const profile = {silver: 2000, unlocked: 0, mastery: 0}
@@ -659,8 +665,9 @@ function loadProfile() {
     deferUpgrades: saved?.deferUpgrades === true, autoPromote: saved?.autoPromote === true, seenPromoteTip: saved?.seenPromoteTip === true,
     seenTutorial: saved?.seenTutorial === true, reducedVfx: saved?.reducedVfx === true,
     coast: readCoastStory(saved, progress.claimed), divine: readDivine(saved?.divine, progress.roster),
-    heroJob: saved?.heroJob === 'hunter' ? 'hunter' : 'starter',
-    hunterTrialPassed: saved?.hunterTrialPassed === true || saved?.heroJob === 'hunter',
+    heroJob: ['hunter', 'divineArcher'].includes(saved?.heroJob) ? saved.heroJob : 'starter',
+    hunterTrialPassed: saved?.hunterTrialPassed === true || ['hunter', 'divineArcher'].includes(saved?.heroJob),
+    divineArcherTrialPassed: saved?.divineArcherTrialPassed === true || saved?.heroJob === 'divineArcher',
     hunterBowClaimed: saved?.hunterBowClaimed === true || (saved?.gearInventory?.[hunterBowId] ?? 0) > 0}
 }
 
@@ -678,7 +685,7 @@ const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
-const activeChapter = () => run?.hunterTrial ? hunterTrainingGround : run?.coastMission ?? freeField ?? chapters[stageIndex]
+const activeChapter = () => run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const normalProjectiles = {
   arrow: {air: true, impact: null},
   shot: {sprite: 'gunBullet', speed: 820, air: true, impact: null},
@@ -986,7 +993,7 @@ function journeyDesk(station) {
     {label: '玄旭嘅告示板', detail: '每日、每週任務 · 信用經驗', click: () => boardDesk()},
     {label: '主線 · 鹽風海路', detail: !profile.claimed[3] ? '攻下白石關後開放' :
       profile.coast.step >= coastStory.length ? '商路已重開' : coastStory[profile.coast.step].title, click: coastStoryDesk},
-    {label: '主角轉職 · 獵人', detail: profile.heroJob === 'hunter' ? '已轉職 · 弓箭、設置陷阱' : '曹鐵西 Lv. 150 起可挑戰', click: heroPromotionDesk},
+    {label: '主角轉職 · ' + (profile.heroJob === 'divineArcher' ? '神弓' : '獵人'), detail: profile.heroJob === 'divineArcher' ? '已二轉 · 火屬性、設伏' : profile.heroJob === 'hunter' ? '已一轉 · 可查看神弓試煉' : '曹鐵西 Lv. 150 起可挑戰', click: heroPromotionDesk},
     {label: '玩法講解', detail: '操作、轉職、強化卡、任務', click: () => showTutorial(0, () => journeyDesk())},
     {label: '返回村莊', click: enterTown}]
   const index = instructorIndex(quest ?? growth.quests.at(-1))
@@ -1593,7 +1600,7 @@ function itemIcon(id) {
   const name = 'bag-' + id
   canvas.dataset.item = id
   if (art.lootArt?.frames[name]) frame('lootArt', name, 32, 32, 1, false, canvas.getContext('2d'))
-  else if (id === hunterBowId) {
+  else if (id === hunterBowId || id === divineBowId) {
     // 自畫符號；唔會未獲授權就將原作素材上 GitHub。
     const ink = canvas.getContext('2d')
     ink.lineCap = 'round'; ink.strokeStyle = '#6ad8cb'; ink.lineWidth = 4
@@ -1687,7 +1694,7 @@ function itemDetail(id) {
   const spare = gear ? spareGear(profile, id) : owned
   const lines = ['持有 ' + owned + ' 個' + (gear && spare < owned ? '（' + (owned - spare) + ' 個裝備緊）' : '')]
   if (gear) {
-    lines.push(gearSlots[gear.slot] + ' · 需要 Lv. ' + gear.level + (gear.heroJob ? ' · 獵人專用' : gear.weaponType ? ' · 限' + gear.weaponType : ''))
+    lines.push(gearSlots[gear.slot] + ' · 需要 Lv. ' + gear.level + (gear.heroJob ? (gear.heroJob === 'divineArcher' ? ' · 神弓專用' : ' · 獵人／神弓可用') : gear.weaponType ? ' · 限' + gear.weaponType : ''))
     const summary = gear.summary ?? Object.entries(gear.stats).filter(([stat]) => attributeNames[stat])
       .map(([stat, value]) => attributeNames[stat] + (value > 0 ? ' +' : ' ') + value).join(' · ')
     if (summary) lines.push(summary)
@@ -1699,7 +1706,7 @@ function itemDetail(id) {
   const choices = []
   if (gear?.heroJob && owned > 0) {
     const equipped = profile.equippedGear[gear.slot] === id
-    choices.push({label: equipped ? '卸下青鹿角弓' : '裝備畀主角', disabled: !heroGearFits(profile, gear),
+    choices.push({label: equipped ? '卸下' + gear.name : '裝備畀主角', disabled: !heroGearFits(profile, gear),
       click: () => { if (equipItem(profile, id)) { save(); itemDetail(id) } }})
   } else if (gear && spare > 0) {
     const fits = [...profile.squad, ...Object.keys(profile.roster).filter(unit => !profile.squad.includes(unit))]
@@ -1765,15 +1772,57 @@ function hunterEligible() {
   return grade(growth.experience, profile.heroExperience) >= 150
 }
 
+function divineArcherEligible() {
+  return profile.heroJob === 'hunter' && grade(growth.experience, profile.heroExperience) >= divineArcherLevel &&
+    profile.creditPoints >= divineArcherCredit
+}
+
+function startDivineArcherTrial() {
+  if (!divineArcherEligible() || profile.divineArcherTrialPassed) return
+  freeField = null
+  stageIndex = 0
+  start(false, null, true)
+}
+
+function divineArcherPromotionDesk() {
+  mode = 'journey'
+  const back = {label: '返回轉職', click: heroPromotionDesk}
+  if (!divineArcherEligible()) {
+    panel('曹鐵西 · 神弓二轉', '需要一轉獵人、主角 Lv. 250 同 800 萬信用經驗。\n目前 Lv. ' +
+      grade(growth.experience, profile.heroExperience) + ' · 信用經驗 ' + profile.creditPoints.toLocaleString('zh-HK'), [back], 'storyTab')
+    return
+  }
+  panel('曹鐵西 · 神弓二轉', profile.divineArcherTrialPassed
+    ? '試煉已通過。二轉保留等級、裝備同傭兵；獲得神弓之弓，但唔會自動換裝。'
+    : '試煉借用神弓技能同專武，打倒 16 隻敵人同狂虎。可以帶原有隊伍，唔消耗道具，冇一般戰利品。', [
+      profile.divineArcherTrialPassed ? {label: '確認二轉做神弓', click: () => {
+        if (!divineArcherEligible() || !profile.divineArcherTrialPassed) return
+        profile.heroJob = 'divineArcher'
+        profile.gearInventory[divineBowId] = Math.max(profile.gearInventory[divineBowId] ?? 0, 1)
+        save()
+        heroPromotionDesk()
+      }} : {label: '開始神弓試煉', click: startDivineArcherTrial},
+      back
+    ], 'storyTab')
+}
+
 function heroPromotionDesk() {
   mode = 'journey'
   const level = grade(growth.experience, profile.heroExperience)
   const back = {label: '返回新手村', click: enterTown}
+  if (profile.heroJob === 'divineArcher') {
+    const equipped = profile.equippedGear.weapon === divineBowId
+    panel('曹鐵西 · 神弓', '二轉火屬性 · 設伏會燒同短暫暈眩地面敵人。' +
+      (equipped ? '\n已裝備神弓之弓，啟用四屬性連射。' : '\n裝備神弓之弓可啟用四屬性連射。'), [
+      {label: '查看神弓之弓', item: divineBowId, click: () => itemDetail(divineBowId)}, back
+    ], 'storyTab')
+    return
+  }
   if (profile.heroJob === 'hunter') {
     const equipped = profile.equippedGear.weapon === hunterBowId
     const detail = equipped ? '已裝備青鹿角弓。三連箭可打地面同飛行敵人。' :
       profile.hunterBowClaimed ? '可以喺背包或元泰裝備青鹿角弓，啟用三連箭。' : '完成一轉後可以領一把青鹿角弓。'
-    const choices = [back]
+    const choices = [{label: '神弓二轉', detail: '主角 Lv. 250 · 信用經驗 800 萬', click: divineArcherPromotionDesk}, back]
     if (!profile.hunterBowClaimed) choices.unshift({label:'領取青鹿角弓', item:hunterBowId, detail:'一次性專武 · 唔會改動現有裝備', click: claimHunterBow})
     else choices.unshift({label:'查看青鹿角弓', item:hunterBowId, click: () => itemDetail(hunterBowId)})
     panel('曹鐵西 · 獵人', '弓箭射程更遠，遇到地面敵人會自動設置陷阱。\n' + detail, choices, 'storyTab')
@@ -1807,7 +1856,7 @@ function claimHunterBow() {
 }
 
 function startHunterTrial() {
-  if (!hunterEligible() || profile.hunterTrialPassed || profile.heroJob === 'hunter') return
+  if (!hunterEligible() || profile.hunterTrialPassed || profile.heroJob !== 'starter') return
   freeField = null
   stageIndex = 0
   start(true)
@@ -1815,7 +1864,7 @@ function startHunterTrial() {
 
 function equipmentSummary(unitId) {
   const loadout = equippedLoadout(profile, unitId)
-  const slots = unitId ? Object.keys(gearSlots) : [...(profile.heroJob === 'hunter' ? ['weapon'] : []), 'hands', 'waist', 'feet']
+  const slots = unitId ? Object.keys(gearSlots) : [...(profile.heroJob !== 'starter' ? ['weapon'] : []), 'hands', 'waist', 'feet']
   return slots.map(slot => gearSlots[slot] + ' · ' + (growth.equipment[loadout?.[slot]]?.name ?? '空位')).join('\n')
 }
 
@@ -2691,16 +2740,19 @@ function updateFieldSquad() {
   })
 }
 
-function start(hunterTrial = false, coastMission = null) {
+function start(hunterTrial = false, coastMission = null, secondTrial = false) {
   prepareSkillArt()
   hunterTrial = hunterTrial === true
-  const hunter = !hunterTrial && profile.heroJob === 'hunter'
-  const hunterBowEquipped = hunter && profile.equippedGear.weapon === hunterBowId && heroGearFits(profile, hunterBow)
-  const isolated = hunterTrial || Boolean(coastMission)
+  const divineArcher = secondTrial || (!hunterTrial && profile.heroJob === 'divineArcher')
+  const hunter = divineArcher || (!hunterTrial && profile.heroJob === 'hunter')
+  const divineBowEquipped = secondTrial || (divineArcher && profile.equippedGear.weapon === divineBowId && heroGearFits(profile, divineBow))
+  const hunterBowEquipped = !divineBowEquipped && hunter && profile.equippedGear.weapon === hunterBowId && heroGearFits(profile, hunterBow)
+  const isolated = hunterTrial || secondTrial || Boolean(coastMission)
   const questStart = isolated ? {board: {}} : snapshotQuestProgress()
-  const chapter = hunterTrial ? hunterTrainingGround : coastMission ?? freeField ?? chapters[stageIndex]
+  const chapter = secondTrial ? divineArcherGround : hunterTrial ? hunterTrainingGround : coastMission ?? freeField ?? chapters[stageIndex]
   const gear = gearBonuses(profile)
   if (hunterTrial && profile.equippedGear.weapon === hunterBowId) gear.damage -= hunterBow.stats.damage
+  if (secondTrial) gear.damage += divineBow.stats.damage - (gear.weaponDamage ?? 0)
   const might = !isolated && profile.mall.might > 0
   const deployed = profile.squad.slice(0, squadLimitFor(profile, !isolated))
   const offsets = deployed.map((_, i) => {
@@ -2710,7 +2762,7 @@ function start(hunterTrial = false, coastMission = null) {
     return [Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius * .78)]
   })
   run = {
-    questStart, hunterTrial, coastMission, isolated,
+    questStart, hunterTrial, secondTrial, coastMission, isolated,
     time: 0, nextWave: .5, bossSpawned: false, bossBeaten: false, kills: 0,
     hunt: isolated ? null : activeHunt(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
     sideHunt: !isolated && profile.sideState === 'accepted',
@@ -2721,9 +2773,9 @@ function start(hunterTrial = false, coastMission = null) {
     buffs: isolated ? {} : Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
     marks: chapter.markers.map(([x, y]) => ({x, y, active: false})),
     player: makeActor('hero', ...chapter.spawn,
-      {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard, hunter, hunterTrapReadyAt: 2, hunterBowEquipped, hunterVolleyReadyAt: 2.5,
+      {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard, hunter, divineArcher, divineBowEquipped, element: divineArcher ? '火' : '', hunterTrapReadyAt: 2, hunterBowEquipped, hunterVolleyReadyAt: 2.5,
         damage: Math.round((46 + profile.mastery * 4 + gear.damage) * (might ? 1.25 : 1)),
-        reach: hunter ? 185 : 122}),
+        reach: divineArcher ? 205 : hunter ? 185 : 122}),
     allies: deployed.map((id, slot) => {
       const spec = growth.units[id]
       const [dx, dy] = offsets[slot]
@@ -2896,6 +2948,17 @@ function complete(won, withdrew = false) {
   mode = 'result'
   bgm(won ? 'win' : 'lose', false)
   const chapter = activeChapter()
+  if (run.secondTrial) {
+    const passed = won && run.storyBoss?.hp <= 0 && run.bossBeaten && objectiveMet(chapter)
+    if (passed) { profile.divineArcherTrialPassed = true; save() }
+    get('hud').hidden = true
+    get('hint').hidden = true
+    panel(passed ? '神弓試煉通過' : '神弓試煉未通過', passed ? '可返村確認二轉。' : '要擊倒 16 隻敵人同狂虎。', [
+      passed ? {label: '返村辦理二轉', click: () => { enterTown(); divineArcherPromotionDesk() }}
+        : {label: '再試一次', click: startDivineArcherTrial}, {label: '返回村莊', click: enterTown}
+    ])
+    return
+  }
   if (run.hunterTrial) {
     const passed = won && run.bossBeaten && objectiveMet(chapter)
     if (passed) { profile.hunterTrialPassed = true; save() }
@@ -5766,17 +5829,21 @@ function flyArc(shot) {
 // 原作陷阱：地面、網縛 1 秒、火場 6 秒；試玩版用自動施放同現有傷害比例。
 function tickHunterTrap(unit) {
   if (!unit.hunter || unit.hp <= 0 || run.time < unit.hunterTrapReadyAt) return false
-  const target = closest(unit, run.enemies, 235, foe => !foe.airHeight)
+  const target = closest(unit, run.enemies, unit.divineArcher ? 265 : 235, foe => !foe.airHeight)
   if (!target) return false
   const point = {x: target.x, y: target.y}
   const caught = new Set()
-  unit.hunterTrapReadyAt = run.time + 10
+  const divine = unit.divineArcher
+  unit.hunterTrapReadyAt = run.time + (divine ? 8 : 10)
   run.skillBursts.push({...point, kind: 'bindSeal', start: run.time, duration: 1})
   run.skillBursts.push({...point, kind: 'groundFire', lag: 0, start: run.time, duration: 6})
   run.troopEffects.push({kind: 'hunterTrap', pulses: Array.from({length: 6}, () => point), next: 0,
-    at: run.time + .25, interval: 1, radius: 120, damage: attackPower(unit) * .52, damageKind: 'magic',
-    airborne: false, label: '設置陷阱', onHit: foe => {
-      if (!foe.boss && !caught.has(foe)) { caught.add(foe); stopEnemy(foe, 1) }
+    at: run.time + .25, interval: 1, radius: divine ? 140 : 120, damage: attackPower(unit) * (divine ? .8 : .52), damageKind: 'magic',
+    element: divine ? '火' : '', airborne: false, label: divine ? '設伏' : '設置陷阱', onHit: foe => {
+      if (!caught.has(foe)) {
+        caught.add(foe)
+        if (!foe.boss || (divine && !foe.rush && !foe.sweep && Math.random() < .05)) stopEnemy(foe, 1)
+      }
     }})
   return true
 }
@@ -5784,6 +5851,18 @@ function tickHunterTrap(unit) {
 // 原作 TRIPLEARROW 三連箭；萬里商途保留三支、可對空，冷卻同傷害用本作平衡。
 const hunterArrowTrails = ['#9bedce', '#9dd9ff', '#ffb46e']
 function launchHunterVolley(unit, target, x, y, angle) {
+  if (unit.divineBowEquipped) {
+    if (run.time < unit.hunterVolleyReadyAt) return false
+    unit.hunterVolleyReadyAt = run.time + 6
+    for (const [i, [element, color]] of [['火','#ff9858'], ['水','#6fd5ff'], ['雷','#fce587'], ['風','#a6f5bc']].entries()) {
+      const spread = (i - 1.5) * 8
+      run.shots.push({sprite: 'arrow', x: x - Math.sin(angle) * spread, y: y + Math.cos(angle) * spread,
+        angle, target, damage: attackPower(unit) * .56, damageKind: 'magic', element, skillLabel: '連射',
+        hunterTrail: color, hunterSpeed: 510 + i * 35, life: .65})
+    }
+    showBattleToast('連射', '神弓之弓')
+    return true
+  }
   if (!unit.hunterBowEquipped || run.time < unit.hunterVolleyReadyAt) return false
   unit.hunterVolleyReadyAt = run.time + 4
   const power = attackPower(unit) * .48
@@ -5815,7 +5894,7 @@ function tickAttack(unit, dt) {
         const volley = launchHunterVolley(unit, target, unit.x + offsetX, unit.y + offsetY, swing.angle)
         for (const enemy of volley ? others : [target, ...others]) {
           run.shots.push({sprite: unit.hunter ? 'arrow' : 'stone', x: unit.x + offsetX, y: unit.y + offsetY,
-            angle: swing.angle, target: enemy, damage: attackPower(unit) * (enemy === target ? 1 : .55), life: .58})
+            angle: swing.angle, target: enemy, damage: attackPower(unit) * (enemy === target ? 1 : .55), element: unit.element, life: .58})
         }
       }
     } else if (swing.skill) {
@@ -6158,7 +6237,7 @@ function updateHud() {
   get('health').value = run.player.hp
   get('experience').max = run.nextLevel
   get('experience').value = run.xp
-  get('level').textContent = (run.player.hunter ? '獵人 · ' : '') + 'Lv. ' + run.level
+  get('level').textContent = (run.player.divineArcher ? '神弓 · ' : run.player.hunter ? '獵人 · ' : '') + 'Lv. ' + run.level
   get('reportNow').hidden = !run.questReady
   const boss = run.finalBoss ?? run.storyBoss, bossBar = get('bossBar')
   bossBar.hidden = mode !== 'play' || !boss || boss.hp <= 0
@@ -6180,7 +6259,7 @@ function updateHud() {
     : chapter.goal ? '擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal
       : (chapter.river ? '點亮烽火 ' : '調查哨塔 ') + run.marks.filter(m => m.active).length + '/' + run.marks.length
   const state = run.bossSpawned ? (run.bossBeaten ? '首領已擊敗' : '首領已出場')
-    : run.coastMission && !objectiveMet(chapter) ? '完成目標引出船長'
+    : (run.coastMission || run.secondTrial) && !objectiveMet(chapter) ? (run.secondTrial ? '擊倒敵人引出狂虎' : '完成目標引出船長')
       : '首領倒數 ' + Math.max(0, Math.ceil(chapter.wait - run.time)) + ' 秒'
   const warning = run.enemies.some(enemy => enemy.rush?.phase === 'windup')
   const sweepWarning = run.enemies.some(enemy => enemy.sweep?.phase === 'windup')
@@ -6322,16 +6401,17 @@ function update(dt) {
     run.nextWave = run.time + (run.coastMission ? 3.0 : Math.max(1.65, 2.7 - run.time * .008 - stageIndex * .19))
   }
   if (!freeField && !run.bossSpawned && run.time >= chapter.wait) {
-    if (!run.coastMission) run.bossSpawned = spawn(chapter, true)
+    if (!run.coastMission && !run.secondTrial) run.bossSpawned = spawn(chapter, true)
     else if (objectiveMet(chapter)) {
       const sprite = expeditionMonsters[chapter.bossCode]
       loadMercenaryArt(sprite)
       run.storyBoss = makeActor(sprite, ...chapter.bossAt, {enemy: true, boss: true, monsterCode: chapter.bossCode,
         name: chapter.bossName, hp: chapter.bossHealth, maxHp: chapter.bossHealth, damage: chapter.bossDamage,
-        reach: 59, speed: 88, sweepAt: run.time + 1.5, scale: 1.3})
+        reach: 59, speed: 88, canRush: run.secondTrial, rushAt: run.time + 2,
+        sweepAt: run.secondTrial ? null : run.time + 1.5, scale: 1.3})
       run.enemies.push(run.storyBoss)
       run.bossSpawned = true
-      showBattleToast('船長現身', chapter.bossName)
+      showBattleToast(run.secondTrial ? '試煉首領現身' : '船長現身', chapter.bossName)
     }
   }
   run.iceWalls = run.iceWalls.filter(wall => run.time < wall.until)
@@ -6387,7 +6467,7 @@ function update(dt) {
           run.hits.push({x: aim.x, y: aim.y, sprite: impact, frames: impactFrames,
             time: impactTime, duration: impactTime, scale: 1})
         }
-        damage(shot.target, shot.damage, critical, shot.hunterTrail ? '三連箭' : stab ? '刺擊術' : flame ? '火焰刺擊術' : '',
+        damage(shot.target, shot.damage, critical, shot.skillLabel ?? (shot.hunterTrail ? '三連箭' : stab ? '刺擊術' : flame ? '火焰刺擊術' : ''),
           stab ? 'stabImpact' : impact === undefined ? 'hit' : null, shot.damageKind, shot.element)
         if (shot.onHit && shot.target.hp > 0) shot.onHit(shot.target, shot)
         if (flame) {
