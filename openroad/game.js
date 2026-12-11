@@ -441,8 +441,8 @@ Object.assign(troopAbilities, {
   ORDER_FREEZE_RAIN: {name: '冰羽', detail: '原作：對空對地，1.2 秒內打 3 次，6% 冰結', range: 320, cooldown: 9, anyTarget: true},
   ORDER_ICE_SPEAR: {name: '冰之槍', detail: '原作：冰槍落下，範圍 3，2.2 秒內每 0.4 秒打一次', range: 288, cooldown: 8},
   ORDER_RECALL_HWASIN: {name: '召喚火神', detail: '原作：召喚火焰饕餮，用火焰鈎近身攻擊，有機會挑撥。遊戲設定：體力 = 施術者 1.5 倍，維持 15 秒', range: 320, cooldown: 18, pick: 'spot'},
-  ORDER_DARKKING_GOD_OF_FIRE_RECALL: {name: '火神', detail: '原作：召喚太初之火神，被挑撥嘅怪 4 秒內只打火神。遊戲設定：體力 = 施術者 2.5 倍，維持 18 秒', range: 320, cooldown: 18, pick: 'spot'},
-  ORDER_GS_HANGSAM_HWAMUSIN_RECALL: {name: '火武神降臨', detail: '原作：火武神代主人承受 50% 傷害。遊戲設定：體力 = 施術者 3 倍，維持 20 秒，出場挑撥 4 秒', range: 320, cooldown: 20, pick: 'spot'},
+  ORDER_DARKKING_GOD_OF_FIRE_RECALL: {name: '火神', detail: '太初之火神挑釁地面怪，受擊會儲火球。儲滿三粒引爆，空中怪受到一半傷害。維持 18 秒。', range: 320, cooldown: 18, pick: 'spot'},
+  ORDER_GS_HANGSAM_HWAMUSIN_RECALL: {name: '火武神降臨', detail: '火武神代主人承受 50% 傷害，向地面怪自動放炎狼，維持 20 秒。', range: 320, cooldown: 20, pick: 'spot'},
   ORDER_DARKKING_PROTECT: {name: '保佑', detail: '原作：範圍 3 暴雪，5% 冰結。遊戲設定：8 秒內自己受傷減半，暴雪每秒打身邊嘅怪', range: 140, cooldown: 14, pick: 'self'},
   ORDER_DARKKING_PROVOCATION: {name: '挑撥', detail: '原作：範圍 4 內嘅怪 10 秒只打自己', range: 200, cooldown: 12, taunt: {radius: 180, duration: 10}},
   ORDER_GS_YACHA_PROVOCATION: {name: '挑撥', detail: '原作：10 秒內附近嘅怪（地面同空中）只打自己', range: 240, cooldown: 12, taunt: {radius: 220, duration: 10}},
@@ -450,6 +450,8 @@ Object.assign(troopAbilities, {
 })
 Object.assign(passiveSkills, {
   ORDER_DARK_DEBUFF: '噩夢 · 遊戲設定：普攻命中令怪 3 秒內受傷 +10%',
+  ORDER_DARKKING_DESTROY: '明王的破壞 · 自動轉移部分力量俾力量最高嘅傭兵',
+  ORDER_DARKKING_MYSTERY: '明王的神秘 · 自動轉移部分智力俾智力最高嘅傭兵',
   ORDER_GS_HANGSAM_DESTROY: '破壞 · 遊戲設定：普攻 20% 機會喺目標身上爆炸，打周圍嘅怪',
   ORDER_GS_HANGSAM_WEAPON_BUFF: '天結 · 原作：20% 機會發動，維持 4 秒。遊戲設定：普攻 20% 機會令自己攻擊 +20%（4 秒）',
   ORDER_GS_YACHA_MYSTERY: '神祕 · 遊戲設定：受攻擊時 15% 機會完全閃避'
@@ -1764,6 +1766,16 @@ function nativeTraitDesk(id) {
     if (key === 'AT_GS_HANGSAM_HWAMUSIN_VIT') detail = '火武神體力增加 ' + next[0] + '%，減傷 ' + next[1] + '%。'
     if (key === 'AT_GS_HANGSAM_DESTROY') detail = '向一名隊友轉移自身力量嘅 ' + (10 + next[0]) + '%，同屬性四天王優先。'
     if (key === 'AT_GS_YACHA_MYSTERY') detail = '向一名隊友轉移自身智力嘅 ' + (10 + next[0]) + '%，同屬性四天王優先。'
+    if (key === 'AT_DARKKING_MYSTERY') detail = '轉移自身智力嘅 ' + (5 + next[0]) + '%，受惠傭兵嘅技能冷卻速度額外增加 ' + next[0] / 5 + '%（以原作回魔加成換算）。'
+    if (key === 'AT_DARKKING_DESTROY') detail = '轉移自身力量嘅 ' + (10 + next[0]) + '%。'
+    if (key === 'AT_DARKKING_GODFIRE_HP') detail = '火神力量同體力增加 ' + next[0] + '%，吸收傷害增加 ' + next[1] + ' 個百分點。'
+    if (key === 'AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE') {
+      detail = (prerequisiteMet ? '' : '需要破壞 Lv. 1。') + '炎狼每下令敵人受傷增加 ' + next[0] + '%，維持 5 秒，最多疊加 ' +
+        Math.max(1, next[1]) + ' 層。Lv. 5 提高召喚射程同挑釁範圍。'
+    }
+    if (key === 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP') {
+      detail = (prerequisiteMet ? '' : '需要火神 Lv. 1。') + '炎狼傷害增加 ' + next[0] + '%。Lv. 5 可每 2 秒重新部署火武神。'
+    }
     return {label: trait.name + ' Lv. ' + rank + '/' + trait.maxRank, glyph: ['trait', window.UI_ICONS?.traits?.[id]?.[key]],
       detail: (live ? rank >= trait.maxRank ? '滿級 · ' : '下一級 · ' : '待接入戰鬥 · ') + detail,
       disabled: !live || !prerequisiteMet || !points || rank >= trait.maxRank, click: () => {
@@ -1958,6 +1970,8 @@ function updateTroopStats(unit, upgrades = run.upgrades) {
   unit.talentGuard = (1 - .05 * (talents.armor ?? 0)) * .88 ** (upgrades.shield ?? 0)
   unit.experienceRate = (1 + .25 * (talents.insight ?? 0)) * (1 + .5 * (upgrades.tactics ?? 0))
   unit.abilities = abilitiesFor(unit.battleId)
+  const fireGod = unit.abilities.find(ability => ability.order === 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL')
+  if (fireGod) fireGod.range += (unit.nativeTraits.AT_GS_HANGSAM_RECALL_RANGE ?? 0) * 16
   unit.ability = unit.abilities[0] ?? null
   unit.skillReadyAt ??= {}
   unit.inspires = unit.rosterLevel >= 100 && form.skills.includes('ORDER_ATTACKPOWER_UP')
@@ -2846,6 +2860,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   if (target.hp <= 0) return
   if (target.invulnerableUntil > run.time) return
   if (target.mystery && Math.random() < .15) return
+  if (target.fireBeads) amount = absorbFireBeadDamage(target, amount)
   if (target.damageTaken && run.time < target.damageTaken.until) amount *= target.damageTaken.rate
   amount *= 1 - (target.summonGuard ?? 0)
   amount *= 1 - (target.nativeTraits?.AT_GS_YACHA_PROTECT_DAMAGED_DOWN_UP ?? 0) / 100
@@ -2863,8 +2878,9 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   const trait = damageKind === 'magic' ? 'AT_JM_RESIST' : 'AT_ENCOURAGE'
   const auraResist = Math.max(0, ...guards.map(ally => ally.nativeTraits?.[trait] ?? 0))
   const gearResist = damageKind === 'magic' ? target.equipmentMagicResist : target.equipmentPhysicalResist
+  const ember = target.emberExposure?.until > run.time ? target.emberExposure : null
   const multiplier = (typeof critical === 'number' ? critical : critical ? 1.6 : 1) *
-    (target.vulnerableUntil > run.time ? 1 + target.vulnerable : 1)
+    (1 + (target.vulnerableUntil > run.time ? target.vulnerable : 0) + (ember ? ember.stacks * ember.rate : 0))
   const damageCap = target.nativeTraits?.AT_YEOPO_MAX_DMG
   const dealt = Math.max(1, Math.round(Math.min(damageCap ? target.maxHp * damageCap / 100 : Infinity, amount * multiplier * weakness *
     (target.enemy ? monsterDamageMultiplier(target, damageKind) : run.guard * (target.gearGuard ?? 1) * (target.talentGuard ?? 1) * (1 - (gearResist ?? 0)) *
@@ -3014,6 +3030,11 @@ function startAttack(unit, target, skill = null) {
 }
 
 function troopSkillTarget(unit, ability) {
+  if (ability.order === 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL' && activeFireGuardian(unit)) {
+    if (!unit.nativeTraits?.AT_GS_HANGSAM_HWAMUSIN_RE_RECALL || run.time < unit.guardian.recallAt) return null
+    return closest(unit, run.enemies, ability.range, enemy => !enemy.airHeight &&
+      distance(unit.guardian, enemy) > 160 && !blocked(activeChapter(), enemy.x, enemy.y, 8))
+  }
   if (ability.pick && ability.pick !== 'spot') return pickSkillTarget(unit, ability)
   if (ability.extinguish) {
     return run.hostileFires.find(fire => !fire.extinguished && distance(unit, fire) <= ability.range) ?? null
@@ -3154,7 +3175,8 @@ const skillOverlap = {
   // 第五批
   ORDER_MADNESS_BLADE: 3, ORDER_SHOGUN_ANGRY: 2, ORDER_SHOGUN_ANGRY_LV1: 2, ORDER_SHOGUN_ANGRY_LV2: 2, ORDER_SHOGUN_ANGRY_LV3: 2,
   ORDER_AROUSAL_SEONMU_METEOR: 6, ORDER_YEOPO_FLAME_FURY: 3, ORDER_YEOPO_FLAME_FURY_ZONE: 3,
-  ORDER_SULTANA_RECALL: 10, ORDER_SAND_SOLDIER: 10, ORDER_MECHANIC_SIEGE_MODE: 12
+  ORDER_SULTANA_RECALL: 10, ORDER_SAND_SOLDIER: 10, ORDER_MECHANIC_SIEGE_MODE: 12,
+  ORDER_GS_HANGSAM_HWAMUSIN_FLAME_WAVE: 3
 }
 
 // 第五批原作傷害公式（SkillDamgeFormula.lua）：progression 未收錄嘅喺度補返
@@ -3166,6 +3188,8 @@ Object.assign(growth.damageFormulas, {
   ORDER_AROUSAL_SEONMU_METEOR: {damage: ['+', ['+', ['*', 'AttackPower', 15], ['*', 15, 'Level']], ['*', 'Strength', 10]]},
   ORDER_YEOPO_FLAME_FURY: {damage: ['*', ['+', ['+', 'AttackPower', 'Vital'], 'Strength'], 12]},
   ORDER_YEOPO_FLAME_FURY_ZONE: {damage: ['*', ['+', ['+', 'AttackPower', 'Vital'], 'Strength'], 30]},
+  ORDER_GS_HANGSAM_HWAMUSIN_FLAME_WAVE: {damage: ['+', ['+', ['*', 'AttackPower', 35], ['*', 'Strength', 36]], ['*', 'Level', 32]]},
+  ORDER_GODOFFIRE_ANGER: {damage: ['+', ['*', 'AttackPower', 20], ['*', 'Vital', 10]]},
   ORDER_SULTANA_RECALL: {damage: ['+', ['+', ['*', 'AttackPower', 30], ['*', 'Intelligence', 25]], ['*', 'Level', 30]]},
   ORDER_ATB5_MPHPBURN: {damage: ['*', ['+', 400, 'Intelligence'], 3]}  // 法力當 100：(100 × 4 + 智力) × 3
 }, ...['ORDER_THUNDERSHOT', 'ORDER_FIREENERGYPA', 'ORDER_SAND_SOLDIER', 'ORDER_RUSH', 'ORDER_MECHANIC_SIEGE_MODE', 'ORDER_THUNDER_WHEEL']
@@ -3304,7 +3328,12 @@ function castTroopSkill(unit, target, ability) {
     target = troopSkillTarget(unit, ability)
   }
   if (!target) return
-  unit.skillReadyAt[ability.order] = run.time + ability.cooldown * (unit.skillRecovery ?? 1) / wisdomBonus()
+  const recalling = ability.order === 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL' && activeFireGuardian(unit)
+  if (recalling && (!unit.nativeTraits?.AT_GS_HANGSAM_HWAMUSIN_RE_RECALL || run.time < unit.guardian.recallAt)) return
+  if (!recalling) {
+    const recovery = wisdomBonus() + (unit.passiveAttributes?.MysteryRecovery ?? 0) / 100
+    unit.skillReadyAt[ability.order] = run.time + ability.cooldown * (unit.skillRecovery ?? 1) / recovery
+  }
   const power = battleSkillDamage(unit, ability.order)
   const damageKind = growth.skillDamageKinds[ability.order] ?? 'magic'
   const center = {x: target.x, y: target.y}
@@ -3581,6 +3610,7 @@ function castTroopSkill(unit, target, ability) {
       if (enemy.hp <= 0 || enemy.airHeight || distance(enemy, unit) > radius) continue
       enemy.taunter = unit
       enemy.tauntUntil = run.time + duration * (enemy.finalBoss ? .7 : 1)
+      enemy.tauntBasicUntil = 0
     }
     run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'tauntShout', start: run.time, duration})
     run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'tauntRing', radius, start: run.time, duration: .5})
@@ -4303,12 +4333,13 @@ function callSummon(owner, sprite, at, props = {}) {
   return summon
 }
 
-function tauntAround(unit, radius, duration) {
+function tauntAround(unit, radius, duration, basicOnly = false) {
   unit.tauntUntil = run.time + duration
   for (const enemy of run.enemies) {
     if (enemy.hp <= 0 || enemy.airHeight || distance(enemy, unit) > radius) continue
     enemy.taunter = unit
     enemy.tauntUntil = run.time + duration * (enemy.finalBoss ? .7 : 1)
+    enemy.tauntBasicUntil = basicOnly ? enemy.tauntUntil : 0
   }
   run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'tauntRing', radius, start: run.time, duration: .5})
 }
@@ -4715,24 +4746,37 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_DARKKING_GOD_OF_FIRE_RECALL': {
-      // 太初之火神：原作召喚物多 25% 生命；天開：被挑撥嘅怪 4 秒內只打火神
       for (const old of run.summons) if (old.summoner === unit && old.sprite === 'summonPrimalFire') old.until = run.time
-      const god = callSummon(unit, 'summonPrimalFire', center, {reach: 60, damage: Math.round(normal * 1.6),
-        damageKind: 'physical', hp: Math.round(unit.maxHp * 2.5), until: run.time + 18, scale: .85, mobility: 1})
+      const factor = 1 + (unit.nativeTraits?.AT_DARKKING_GODFIRE_HP ?? 0) / 100
+      const hp = Math.round((unit.maxHp * 2.5 + (battleAttributes(unit).Strength ?? 0) * .1) * factor)
+      const fireBeads = {charge: 0, count: 0, threshold: hp / 8,
+        absorption: .3 + (unit.nativeTraits?.AT_DARKKING_GODFIRE_BEAD ?? 0) / 100}
+      const god = callSummon(unit, 'summonPrimalFire', center, {reach: 60, damage: Math.round(normal * 1.6 * factor),
+        damageKind: 'physical', hp, fireBeads, until: run.time + 18, scale: .85, mobility: 1})
       tauntAround(god, 160, 4)
       run.skillBursts.push({x: god.x, y: god.y - 40, attach: god, kind: 'tauntShout', start: run.time, duration: .8})
       return true
     }
     case 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL': {
       // 火武神降臨：原作火武神代主人承受 50% 傷害
+      if (activeFireGuardian(unit)) {
+        if (!unit.nativeTraits?.AT_GS_HANGSAM_HWAMUSIN_RE_RECALL || run.time < unit.guardian.recallAt ||
+            blocked(activeChapter(), center.x, center.y, 8)) return true
+        const god = unit.guardian
+        Object.assign(god, {x: center.x, y: center.y, attack: null, returning: false, patrolGoal: null, recallAt: run.time + 2})
+        run.skillBursts.push({...center, kind: 'cloneAppear', start: run.time, duration: .58})
+        strengthenFireTaunt(god)
+        return true
+      }
       for (const old of run.summons) if (old.summoner === unit && old.sprite === 'summonHwamusin') old.until = run.time
       const vitality = 1 + (unit.nativeTraits?.AT_GS_HANGSAM_HWAMUSIN_VIT ?? 0) / 100
       const god = callSummon(unit, 'summonHwamusin', center, {reach: 58, damage: Math.round(normal * 1.8),
-        damageKind: 'magic', hp: Math.round(unit.maxHp * 3 * vitality),
+        damageKind: 'magic', hp: Math.round((unit.maxHp * 3 + (battleAttributes(unit).Strength ?? 0) * .1) * vitality),
         summonGuard: (unit.nativeTraits?.AT_GS_HANGSAM_HWAMUSIN_DAMAGED_DOWN_UP ?? 0) / 100,
-        until: run.time + 20, scale: .85, mobility: 1.1})
+        nextFlame: run.time, recallAt: run.time + 2, until: run.time + 20, scale: .85, mobility: 1.1})
       unit.guardian = god
-      tauntAround(god, 160, 4)
+      god.onShotHit = () => { if (Math.random() < .25) strengthenFireTaunt(god) }
+      strengthenFireTaunt(god)
       return true
     }
     case 'ORDER_DARKKING_PROTECT': {
@@ -4757,6 +4801,60 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
     }
   }
   return false
+}
+
+function activeFireGuardian(unit) {
+  const god = unit.guardian
+  return god && god.hp > 0 && god.until > run.time && run.summons.includes(god)
+}
+
+function strengthenFireTaunt(god) {
+  if (run.time < (god.nextEnhancedTaunt ?? 0)) return
+  god.nextEnhancedTaunt = run.time + 5
+  tauntAround(god, (25 + (god.summoner.nativeTraits?.AT_GS_HANGSAM_PROVOCATION_RANGE ?? 0)) * 16, 4, true)
+}
+
+function absorbFireBeadDamage(god, amount) {
+  const beads = god.fireBeads
+  const absorbed = amount * beads.absorption
+  beads.charge += absorbed
+  // Use the original 1:5:10 thresholds, scaled to the summon HP in this build.
+  const count = beads.charge >= beads.threshold ? 3 : beads.charge >= beads.threshold / 2 ? 2 : beads.charge >= beads.threshold / 10 ? 1 : 0
+  if (count > beads.count) {
+    run.skillBursts.push({x: god.x, y: god.y, attach: god, kind: 'statusRing', color: '#ff884b',
+      radius: 20 + count * 8, start: run.time, duration: .5})
+  }
+  beads.count = count
+  if (count === 3) {
+    const center = {x: god.x, y: god.y}
+    const power = battleSkillDamage(god.summoner, 'ORDER_GODOFFIRE_ANGER')
+    run.skillBursts.push({...center, kind: 'flameHit', start: run.time, duration: .55})
+    run.troopEffects.push({pulses: [center], next: 0, at: run.time + .15, interval: 0, radius: 224,
+      airborne: 'both', label: '火神之怒', damageKind: 'magic', damage: power,
+      amountFor: enemy => power * (enemy.airHeight ? .5 : 1)})
+    beads.charge = 0
+    beads.count = 0
+  }
+  return amount - absorbed
+}
+
+function tickFireWolf(god) {
+  if (god.nextFlame == null || god.nextFlame > run.time) return
+  const target = closest(god, run.enemies, 320, enemy => !enemy.airHeight)
+  if (!target) return
+  const center = {x: target.x, y: target.y}
+  const traits = god.summoner.nativeTraits
+  const power = battleSkillDamage(god.summoner, 'ORDER_GS_HANGSAM_HWAMUSIN_FLAME_WAVE') *
+    (1 + (traits?.AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP ?? 0) / 100)
+  const rate = (traits?.AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE ?? 0) / 100
+  god.nextFlame = run.time + 1
+  run.skillBursts.push({...center, kind: 'flameHit', start: run.time, duration: .55})
+  run.troopEffects.push({pulses: repeatedPulses(center, 1, .4), next: 0, at: run.time, interval: .4, radius: 160,
+    label: '炎狼', damageKind: 'magic', damage: power, afterHit: rate ? enemy => {
+      const previous = enemy.emberExposure?.until > run.time ? enemy.emberExposure.stacks : 0
+      enemy.emberExposure = {rate, stacks: Math.min(Math.max(1, traits.AT_GS_HANGSAM_ADD_DAMAGE_OVERLAP), previous + 1),
+        until: run.time + 5}
+    } : null})
 }
 
 // 明王被動：噩夢（普攻令怪受傷 +10%）、天結、破壞
@@ -4793,18 +4891,21 @@ function tickMyeongwangShares() {
   run.nextMyeongwangShare = run.time + .25
   for (const ally of run.allies) ally.passiveAttributes = null
   for (const king of run.allies) {
-    if (king.hp <= 0 || (!king.destroyBlast && !king.mystery)) continue
-    const fire = king.destroyBlast
+    const baseFire = king.battleId === 'T89', baseWater = king.battleId === 'T87'
+    if (king.hp <= 0 || (!king.destroyBlast && !king.mystery && !baseFire && !baseWater)) continue
+    const fire = king.destroyBlast || baseFire
     const stat = fire ? 'Strength' : 'Intelligence'
-    const devaForms = fire ? ['T49', 'V06'] : ['T50', 'V08']
-    const points = Math.floor((king.skillInputs?.[stat] ?? 0) *
-      (10 + (king.nativeTraits?.[fire ? 'AT_GS_HANGSAM_DESTROY' : 'AT_GS_YACHA_MYSTERY'] ?? 0)) / 100)
+    const devaForms = baseFire || baseWater ? [] : fire ? ['T49', 'V06'] : ['T50', 'V08']
+    const effect = baseFire ? 'AT_DARKKING_DESTROY' : baseWater ? 'AT_DARKKING_MYSTERY' :
+      fire ? 'AT_GS_HANGSAM_DESTROY' : 'AT_GS_YACHA_MYSTERY'
+    const rank = king.nativeTraits?.[effect] ?? 0
+    const points = Math.floor((king.skillInputs?.[stat] ?? 0) * ((baseWater ? 5 : 10) + rank) / 100)
     if (!points) continue
     let target = null, best = -Infinity
     for (const ally of run.allies) {
       if (ally === king || ally.hp <= 0 || !ally.skillInputs) continue
       const preferred = devaForms.includes(ally.battleId)
-      const score = ally.skillInputs[stat]
+      const score = ally.skillInputs[stat] ?? 0
       if (!target || (preferred && !devaForms.includes(target.battleId)) ||
           (preferred === devaForms.includes(target.battleId) && score > best)) {
         target = ally
@@ -4814,6 +4915,7 @@ function tickMyeongwangShares() {
     if (!target) continue
     const attributes = target.passiveAttributes ??= {}
     attributes[stat] = Math.max(attributes[stat] ?? 0, points)
+    if (baseWater) attributes.MysteryRecovery = Math.max(attributes.MysteryRecovery ?? 0, rank / 5)
   }
 }
 
@@ -4952,6 +5054,7 @@ function tickTroopEffects() {
       const core = effect.coreRadius && distance(enemy, center) <= effect.coreRadius ? 2 : 1
       const airborneFactor = enemy.airHeight ? 1 + (effect.airborneBonus ?? 0) / 100 : 1
       damage(enemy, amount * core * airborneFactor, triple ? 3 : false, effect.label, 'hit', effect.damageKind)
+      if (enemy.hp > 0) effect.afterHit?.(enemy)
       if (enemy.hp > 0 && effect.magicShred) {
         applyResistanceShred(enemy, 'magic', effect.shredGroup ?? effect.kind, effect.magicShred, 10)
       }
@@ -5497,6 +5600,7 @@ function update(dt) {
     if (ally.hp <= 0) continue
     tickTraitPurification(ally)
     if (ally.lockedUntil > run.time) { setAction(ally, ally.lockAction ?? 'idle'); continue }
+    tickFireWolf(ally)
     if (ally.fixed) {
       // 弩車：原地唔郁，射程內有怪就射
       if (tickAttack(ally, dt)) continue
@@ -5520,7 +5624,8 @@ function update(dt) {
     if (tickAttack(ally, dt)) continue
     if (ally.cooldown <= 0) {
       for (const ability of ally.abilities ?? []) {
-        if (run.time < (ally.skillReadyAt[ability.order] ?? 0)) continue
+        const recalling = ability.order === 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL' && activeFireGuardian(ally)
+        if (!recalling && run.time < (ally.skillReadyAt[ability.order] ?? 0)) continue
         const target = troopSkillTarget(ally, ability)
         if (!target) continue
         startAttack(ally, target, ability)
@@ -5543,8 +5648,10 @@ function update(dt) {
   if (!freeField && !run.bossSpawned && run.time >= chapter.wait) run.bossSpawned = spawn(chapter, true)
   run.iceWalls = run.iceWalls.filter(wall => run.time < wall.until)
   for (const enemy of run.enemies) {
-    if (enemy.hp <= 0 || run.time < (enemy.stunnedUntil ?? 0) || tickBossRush(enemy, player, chapter, dt) ||
-        tickCaptainSweep(enemy, player) || tickAttack(enemy, dt)) continue
+    const basicOnly = enemy.taunter?.hp > 0 && run.time < enemy.tauntBasicUntil
+    if (enemy.hp <= 0 || run.time < (enemy.stunnedUntil ?? 0) ||
+        (!basicOnly && (tickBossRush(enemy, player, chapter, dt) || tickCaptainSweep(enemy, player))) ||
+        tickAttack(enemy, dt)) continue
     if (enemy.sentry && distance(enemy, player) > 255) { setAction(enemy, 'idle'); continue }
     // 近身嘅傭兵會被纏住；首領照追主角
     let prey = player

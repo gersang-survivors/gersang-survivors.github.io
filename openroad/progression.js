@@ -70,7 +70,9 @@ const activeNativeTraits = new Set([
   'AT_DARKKING_PROTECT_DAMAGE', 'AT_DESTRUCTION', 'AT_GUILE', 'AT_MADNESS', 'AT_CS_INT',
   'AT_CHIYOME_HEAL', 'AT_CHIYOME_DAMAGE', 'AT_YEOPO_SKILL', 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
   'AT_YEOPO_DAMAGE', 'AT_GS_YACHA_ANGER_RANGE_UP', 'AT_GS_YACHA_MYSTERY',
-  'AT_GS_HANGSAM_DESTROY', 'AT_GS_HANGSAM_HWAMUSIN_VIT'
+  'AT_GS_HANGSAM_DESTROY', 'AT_GS_HANGSAM_HWAMUSIN_VIT',
+  'AT_DARKKING_MYSTERY', 'AT_DARKKING_DESTROY', 'AT_DARKKING_GODFIRE_HP',
+  'AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE', 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP'
 ])
 const storyRewards = [
   {experience: 52000, credit: 16000, unit: 'M30'},
@@ -306,7 +308,12 @@ function trainNativeTrait(profile, id, key) {
 }
 
 function nativeTraitPrerequisiteMet(profile, id, key) {
-  return key !== 'AT_GS_YACHA_ANGER_RANGE_UP' || (profile.nativeRanks[id]?.AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP ?? 0) > 0
+  const prerequisite = {
+    AT_GS_YACHA_ANGER_RANGE_UP: 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
+    AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE: 'AT_GS_HANGSAM_DESTROY',
+    AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP: 'AT_GS_HANGSAM_HWAMUSIN_VIT'
+  }[key]
+  return !prerequisite || (profile.nativeRanks[id]?.[prerequisite] ?? 0) > 0
 }
 
 function nativeTraitEffects(profile, id) {
