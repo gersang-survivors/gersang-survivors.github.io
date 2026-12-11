@@ -615,16 +615,29 @@ const coastStory = [
     spawn: [41,247], palette: ['seaCaveFloor','seaCaveRough'],
     mud: [[-150,-221,147,101], [220,103,550,220]],
     rocks: [[-292,166,78],[315,198,63],[-179,-247,69],[180,-88,55],[421,-64,81]],
-    reward: {silver:2500, hero:20000, credit:4800, troop:20000}}
+    reward: {silver:2500, hero:20000, credit:4800, troop:20000}},
+  {name: '潮閘鹽倉', title: '最後一程鹽車', contact: 0, wait: 0, goal: 12,
+    story: '船員返到碼頭，先發現裝鹽嘅倉印被偷咗。韓逸留低一架未送到嘅鹽車：護送佢穿過潮閘，守倉嘅倭寇先會現身。',
+    terrain: '留喺鹽車綠圈內佢先會行。敵人靠近會攔車兼破壞車身，清走佢哋先繼續。鹽車入倉後安全，小心頭目嘅紅線衝鋒。',
+    ending: '倉印交返畀船員，鹽車平安入倉。今次由山口送到海岸嘅貨，終於可以重新出發。',
+    objective: '護送鹽車', markers: [], monsters: ['M57','M63','M26'],
+    escort: [[-420,239],[-235,219],[-57,124],[126,26],[212,-65],[237,-155],[374,-211]],
+    bossCode: 'N42', bossName: '攔路・倭寇頭目', bossAt: [490,-240], bossHealth: 1300, bossDamage: 19,
+    spawn: [-455,261], palette: ['valleyRough','caveRough'],
+    wall: {y: -65, half: 38, gates: [-330, 212], gateHalf: 66},
+    rocks: [[-350,128,57],[-42,10,55],[70,197,55],[335,39,62],[81,-220,63],[458,-134,45]],
+    reward: {silver:3400, hero:40000, credit:7200, troop:40000, item:'654'}}
 ]
 
+growth.dropNames['654'] ??= growth.equipment['654'].name
+
 // 通關後解鎖普通狩獵；唔會重新發主線獎勵或者重置主線。
-const coastHunts = coastStory.map((mission, i) => ({
+const coastHunts = coastStory.slice(0, 2).map((mission, i) => ({
   coast: true, label: mission.name + '・巡獵', map: 45, tier: i, duration: 300 + 30 * i,
   monsters: mission.monsters, captain: {code: mission.bossCode, at: mission.bossAt},
   spawn: mission.spawn, rocks: mission.rocks, river: mission.river, mud: mission.mud, palette: mission.palette
 }))
-const availableHuntFields = () => profile.coast.step >= coastStory.length ? [...expeditionFields, ...coastHunts] : expeditionFields
+const availableHuntFields = () => profile.coast.step >= coastHunts.length ? [...expeditionFields, ...coastHunts] : expeditionFields
 
 
 // 原作任務 72183–72187：主角 Lv.185、按次序挑戰五隻首領。
@@ -1057,8 +1070,8 @@ function coastStoryDesk() {
     panel('主線 · 鹽風海路', '白石關仲未打通。完成驛站試煉「白石關破陣」先會收到運鹽船嘅消息。', choices, 'storyTab', contact.portrait)
     return
   }
+  if (state.step >= coastHunts.length) choices.unshift({label:'巡獵鹽風海路', detail: '兩張地圖 · 正常戰鬥經驗、掉落同討伐進度', click: () => expeditionDesk(null, 'coast')})
   if (!mission) {
-    choices.unshift({label:'巡獵鹽風海路', detail: '兩張地圖 · 正常戰鬥經驗、掉落同討伐進度', click: () => expeditionDesk(null, 'coast')})
     panel('鹽風海路 · 已完成', coastStory.at(-1).ending + '\n\n兩個地點已開放巡獵，可以重返海路清理餘黨。', choices, 'storyTab', contact.portrait)
     return
   }
@@ -1074,29 +1087,31 @@ function coastStoryDesk() {
   panel(mission.title, '鹽風海路 ' + (state.step + 1) + '/' + coastStory.length + ' · ' + mission.name +
     '\n\n' + (state.cleared ? mission.ending : mission.story + '\n\n' + mission.terrain) +
     '\n\n一次性獎勵：銀兩 ' + reward.silver + ' · 主角／每位出戰傭兵經驗 ' + reward.hero +
-    ' · 信用經驗 ' + reward.credit, choices, 'storyTab', contact.portrait)
+    ' · 信用經驗 ' + reward.credit + (reward.item ? ' · ' + growth.dropNames[reward.item] + ' ×1' : ''), choices, 'storyTab', contact.portrait)
 }
 
 function startCoastMission(mission) {
   if (mode !== 'journey' && mode !== 'result') return
   if (!profile.claimed[3] || coastStory[profile.coast.step] !== mission || !profile.coast.accepted || profile.coast.cleared) return
   freeField = null
+  if (mission.escort) stageIndex = 1
   start(false, mission)
 }
 
 function finishCoastMission(mission) {
   const state = profile.coast
   if (!profile.claimed[3] || coastStory[state.step] !== mission || !state.accepted || !state.cleared) return
-  const {silver, hero, credit, troop} = mission.reward
+  const {silver, hero, credit, troop, item} = mission.reward
   profile.silver += silver
   profile.heroExperience += hero
   profile.creditPoints += credit
+  if (item) profile.loot[item] = (profile.loot[item] ?? 0) + 1
   for (const id of state.deployed) if (Object.hasOwn(profile.roster, id)) profile.roster[id] += troop
   profile.coast = {step: state.step + 1, accepted: false, cleared: false, deployed: []}
   save()
   const contact = townStops[mission.contact]
-  panel('已覆命 · ' + mission.title, mission.ending, [
-    {label: profile.coast.step < coastStory.length ? '跟進潮汐圖' : '查看主線', click: coastStoryDesk},
+  panel('已覆命 · ' + mission.title, mission.ending + (item ? '\n\n已領取 ' + growth.dropNames[item] : ''), [
+    {label: profile.coast.step === 1 ? '跟進潮汐圖' : profile.coast.step < coastStory.length ? '繼續鹽風海路' : '查看主線', click: coastStoryDesk},
     {label: '返回村莊', click: enterTown}], 'storyTab', contact.portrait)
 }
 
@@ -2817,6 +2832,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false) {
     upgrades: {}, lastOffers: [], deployedIds: [...deployed],
     buffs: isolated ? {} : Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
     marks: chapter.markers.map(([x, y]) => ({x, y, active: false})),
+    escort: chapter.escort ? {x: chapter.escort[0][0], y: chapter.escort[0][1], waypoints: chapter.escort,
+      index: 1, hp: 160, maxHp: 160, arrived: false, situation: '跟住鹽車'} : null,
     player: makeActor('hero', ...chapter.spawn,
       {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard, hunter, divineArcher, divineBowEquipped, element: divineArcher ? '火' : '',
         archerTraits: divineTraitBonuses(secondTrial ? {} : profile.heroTraits), hunterTrapReadyAt: 2, hunterBowEquipped, hunterVolleyReadyAt: 2.5,
@@ -3027,7 +3044,7 @@ function complete(won, withdrew = false) {
     get('hud').hidden = true
     get('hint').hidden = true
     panel(passed ? '完成 · ' + chapter.title : '未完成 · ' + chapter.title,
-      passed ? chapter.ending + '\n\n返村覆命領獎。' : '未完成目標，今局唔會消耗道具。可以再出發。',
+      passed ? chapter.ending + '\n\n返村覆命領獎。' : run.escort?.hp <= 0 ? '鹽車俾敵人破壞咗。下次留近車身，優先清走攔車嘅敵人。' : '未完成目標，今局唔會消耗道具。可以再出發。',
       [passed ? {label:'返村覆命', click: () => {enterTown(); coastStoryDesk()}} :
         {label:'再試一次', click: () => startCoastMission(chapter)}, {label:'返回村莊', click:enterTown}])
     return
@@ -6119,8 +6136,44 @@ function updateSurvivalWaves(chapter) {
   run.nextWave = run.time + wave.interval
 }
 
+function tickEscort(player, dt) {
+  const cart = run.escort
+  if (!cart || cart.arrived || cart.hp <= 0) return
+  const radius = 83
+  let attackers = 0
+  for (const enemy of run.enemies) {
+    if (enemy.hp > 0 && !enemy.airHeight && !((enemy.stunnedUntil ?? 0) > run.time) &&
+        distance(cart, enemy) <= radius && ++attackers >= 4) break
+  }
+  if (attackers) {
+    cart.hp = Math.max(0, cart.hp - attackers * 3 * dt)
+    cart.situation = '敵人攔車'
+    return
+  }
+  if (distance(cart, player) > 155) {
+    cart.situation = '走近鹽車'
+    return
+  }
+  cart.situation = '護送前進'
+  const [tx,ty] = cart.waypoints[cart.index]
+  const step = dt * 65
+  const dist = Math.hypot(tx - cart.x, ty - cart.y)
+  if (dist <= step) {
+    cart.x = tx; cart.y = ty
+    cart.index += 1
+    if (cart.index === cart.waypoints.length) {
+      cart.arrived = true
+      cart.situation = '鹽車已入倉'
+      showBattleToast('鹽車已入倉', '守住貨物，打低頭目')
+    }
+  } else {
+    cart.x += (tx - cart.x) * step / dist
+    cart.y += (ty - cart.y) * step / dist
+  }
+}
+
 function objectiveMet(chapter) {
-  return run.kills >= chapter.goal && run.marks.every(mark => mark.active) &&
+  return (!run.escort || (run.escort.hp > 0 && run.escort.arrived)) && run.kills >= chapter.goal && run.marks.every(mark => mark.active) &&
     run.sentriesDefeated >= (chapter.sentries?.length ?? 0)
 }
 
@@ -6310,13 +6363,15 @@ function updateHud() {
     ? run.finalBoss?.hp > 0 ? '首領戰' : chapter.coast ? '等候船長' : clockText(sec)
     : clockText(sec)
   const marks = run.marks.filter(m => m.active).length
-  const objective = run.coastMission ? chapter.objective + ' ' + marks + '/' + run.marks.length +
+  const cart = run.escort
+  const objective = cart ? cart.situation + ' · 車身 ' + Math.ceil(100 * cart.hp / cart.maxHp) + '% · 擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal
+    : run.coastMission ? chapter.objective + ' ' + marks + '/' + run.marks.length +
     (chapter.goal ? ' · 擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal : '')
     : chapter.sentries ? '守關精英 ' + run.sentriesDefeated + '/' + chapter.sentries.length
     : chapter.goal ? '擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal
       : (chapter.river ? '點亮烽火 ' : '調查哨塔 ') + run.marks.filter(m => m.active).length + '/' + run.marks.length
   const state = run.bossSpawned ? (run.bossBeaten ? '首領已擊敗' : '首領已出場')
-    : (run.coastMission || run.secondTrial) && !objectiveMet(chapter) ? (run.secondTrial ? '擊倒敵人引出狂虎' : '完成目標引出船長')
+    : (run.coastMission || run.secondTrial) && !objectiveMet(chapter) ? (run.secondTrial ? '擊倒敵人引出狂虎' : cart ? '護送入倉引出頭目' : '完成目標引出船長')
       : '首領倒數 ' + Math.max(0, Math.ceil(chapter.wait - run.time)) + ' 秒'
   const warning = run.enemies.some(enemy => enemy.rush?.phase === 'windup')
   const sweepWarning = run.enemies.some(enemy => enemy.sweep?.phase === 'windup')
@@ -6457,18 +6512,20 @@ function update(dt) {
     for (let n = 0; n < count && run.enemies.length < (run.coastMission ? 18 : 38); n++) spawn(chapter)
     run.nextWave = run.time + (run.coastMission ? 3.0 : Math.max(1.65, 2.7 - run.time * .008 - stageIndex * .19))
   }
+  tickEscort(player, dt)
   if (!freeField && !run.bossSpawned && run.time >= chapter.wait) {
     if (!run.coastMission && !run.secondTrial) run.bossSpawned = spawn(chapter, true)
     else if (objectiveMet(chapter)) {
       const sprite = expeditionMonsters[chapter.bossCode]
       loadMercenaryArt(sprite)
+      const rushBoss = run.secondTrial || Boolean(chapter.escort)
       run.storyBoss = makeActor(sprite, ...chapter.bossAt, {enemy: true, boss: true, monsterCode: chapter.bossCode,
         name: chapter.bossName, hp: chapter.bossHealth, maxHp: chapter.bossHealth, damage: chapter.bossDamage,
-        reach: 59, speed: 88, canRush: run.secondTrial, rushAt: run.time + 2,
-        sweepAt: run.secondTrial ? null : run.time + 1.5, scale: 1.3})
+        reach: 59, speed: 88, canRush: rushBoss, rushAt: run.time + 2,
+        sweepAt: rushBoss ? null : run.time + 1.5, scale: 1.3})
       run.enemies.push(run.storyBoss)
       run.bossSpawned = true
-      showBattleToast(run.secondTrial ? '試煉首領現身' : '船長現身', chapter.bossName)
+      showBattleToast(run.secondTrial ? '試煉首領現身' : chapter.escort ? '倭寇頭目現身' : '船長現身', chapter.bossName)
     }
   }
   run.iceWalls = run.iceWalls.filter(wall => run.time < wall.until)
@@ -6580,7 +6637,7 @@ function update(dt) {
     save()
     showBattleToast('不死鳥羽毛', '主角原地復活 · 剩餘 ' + profile.mall.phoenix)
   }
-  if (player.hp <= 0) complete(false)
+  if (player.hp <= 0 || run.escort?.hp <= 0) complete(false)
   else if (freeField ? run.finalBossDown || (!chapter.coast && run.time >= chapter.duration && !run.finalBoss) : run.bossBeaten && objectiveMet(chapter)) complete(true)
   else if (run.xp >= run.nextLevel) levelUp()
 }
@@ -7373,6 +7430,27 @@ function drawTown() {
   for (const actor of [...scenery, ...facilities, town.player].sort((a, b) => a.y - b.y)) drawActor(actor)
 }
 
+function drawEscort(cart) {
+  const x = cart.x - camera.x, y = cart.y - camera.y
+  const goal = cart.waypoints.at(-1)
+  ctx.save()
+  if (!cart.arrived) {
+    ctx.strokeStyle = cart.situation === '敵人攔車' ? '#ec7360' : '#9cdaa1'
+    ctx.lineWidth = 1.5
+    ctx.beginPath(); ctx.arc(x, y, cart.situation === '敵人攔車' ? 83 : 155, 0, Math.PI * 2); ctx.stroke()
+    ctx.strokeStyle = '#d9c485'
+    ctx.strokeRect(goal[0] - camera.x - 28, goal[1] - camera.y - 14, 56, 28)
+  }
+  ctx.fillStyle = '#35271a'; ctx.fillRect(x - 17, y - 5, 7, 10); ctx.fillRect(x + 10, y - 5, 7, 10)
+  ctx.fillStyle = '#8d6740'; ctx.fillRect(x - 23, y - 17, 46, 15)
+  ctx.fillStyle = '#d0b17c'; ctx.fillRect(x - 20, y - 19, 40, 10)
+  ctx.fillStyle = '#f2dfb5'; ctx.fillRect(x - 13, y - 27, 11, 10); ctx.fillRect(x + 1, y - 29, 11, 12)
+  ctx.fillStyle = '#211e1c'; ctx.fillRect(x - 25, y - 39, 50, 6)
+  ctx.fillStyle = cart.hp < cart.maxHp * .35 ? '#ef866a' : '#a7e6aa'
+  ctx.fillRect(x - 24, y - 38, 48 * Math.max(0,cart.hp) / cart.maxHp, 4)
+  ctx.restore()
+}
+
 function draw() {
   if (!run) { drawTown(); return }
   const shaking = run.shake && run.time >= run.shake.at && run.time < run.shake.until
@@ -7412,6 +7490,7 @@ function drawScene() {
       objects.push({sprite: 'tree', x: x + seed, y: side * (455 + seed), static: true, frame: seed % 8})
     }
   }
+  if (run.escort) drawEscort(run.escort)
   for (const marker of run?.marks ?? []) {
     objects.push({sprite: 'outpost', x: marker.x, y: marker.y, static: true, frame: marker.active ? 1 : 0, scale: .64})
     ctx.strokeStyle = marker.active ? '#a4ab78' : '#fadd8c'
