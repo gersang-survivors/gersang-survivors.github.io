@@ -478,7 +478,7 @@ const celestialMoves = {
   ORDER_ICEABSORPTION: {name:'寒冰吸收',detail:'近身冰擊，可打地面同飛行怪，吸收實際傷害嘅 30% 回血。', range:105,cooldown:5,radius:84,hits:1,interval:0,color:'#4fbff0',anyTarget:true,drain:.3},
   ORDER_AVALANCHE: {name:'雪崩',detail:'地面範圍連續落冰，命中普通怪有 15% 機會短暈。', range:350,cooldown:6,radius:102,hits:2,interval:1,color:'#a1e1ff',stunPercent:15},
   ORDER_RECALL_HEUKGWI: {name:'召喚黑鬼',detail:'黑鬼挑撥地面怪；失去相當於一半體力上限嘅累計血量時，喺身邊爆冰。每位多聞最多一隻。',range:260,cooldown:14,color:'#9ebdf5'},
-  ORDER_YEOMRYONG: {name:'炎龍殺陣',detail:'地面範圍每秒受到火焰法術傷害，連續 5 段。', range:352,cooldown:8,radius:160,hits:5,interval:1,color:'#ff6b43'}
+  ORDER_YEOMRYONG: {name:'炎龍殺陣',detail:'地面範圍連續 5 段火焰法術傷害；命中附加 7 秒灼傷，重複命中更新時間，唔疊加。', range:352,cooldown:8,radius:160,hits:5,interval:1,color:'#ff6b43'}
 }
 Object.assign(troopAbilities,celestialMoves)
 passiveSkills.ORDER_LIGHTNING_ARROW = '閃電箭 · 普攻改用雷屬性法術箭；普通怪有 15% 機會感電減速 3 秒。'
@@ -4491,19 +4491,25 @@ function castTroopSkill(unit, target, ability) {
     const windBonus = dragonWind ? (unit.nativeTraits?.AT_GALE ?? 0) : 0
     const thunderBonus = thunderDragon ? (unit.nativeTraits?.AT_ELECTRIC_SHOCK ?? 0) : 0
     const snowBonus = ability.order === 'ORDER_AVALANCHE' ? (unit.nativeTraits?.AT_HEUKGWI_CONCENTRATE ?? 0) : 0
+    const jigukFire = ability.order === 'ORDER_YEOMRYONG' && unit.battleId === 'T49'
+    const fireBonus = jigukFire ? (unit.nativeTraits?.AT_YEOMRYONG_DAMAGE_UP ?? 0) : 0
+    // 原作有獨立灼傷；本作用未計火劫嘅直接傷害 20% 作每秒基礎傷害。
+    const burnPower = jigukFire ? power * .2 * (1 + (unit.nativeTraits?.AT_BURN_DAMAGE ?? 0) / 100) : 0
+    const burnShred = jigukFire ? (unit.nativeTraits?.AT_BURN_MAGICRESIST ?? 0) : 0
     const impact = dragonWind ? (unit.nativeTraits?.AT_WINDDRAGON_IMPACT ?? 0) : 0
     run.skillBursts.push({...origin,kind:celestial.wind ? 'celestialWind' : 'celestialRing',color:celestial.color,radius:celestial.radius,
       wind:celestial.wind,angle,
       start:run.time,duration:.37+celestial.interval*(celestial.hits-1),style:ability.order})
     run.troopEffects.push({pulses:Array(celestial.hits).fill(origin),next:0,at:run.time+.3,
       interval:celestial.interval,radius:celestial.radius,
-      damage:power*(1+(windBonus+thunderBonus+snowBonus)/100),damageKind,label:ability.name,element,stunPercent:celestial.stunPercent,
+      damage:power*(1+(windBonus+thunderBonus+snowBonus+fireBonus)/100),damageKind,label:ability.name,element,stunPercent:celestial.stunPercent,
       tripleChance:thunderDragon ? (unit.nativeTraits?.AT_SHOCK ?? 0) : 0,
       onHit: impact ? enemy => {
         const current = enemy.resistanceShreds?.physical?.windDragon
         if (!(current?.until > run.time) || current.points <= impact)
           applyResistanceShred(enemy,'physical','windDragon',impact,10)
       } : null,
+      afterHit:jigukFire ? enemy => applyJigukBurn(enemy,burnPower,burnShred) : null,
       onPulse:celestial.lightning ? (_effect,at)=>{
         run.skillBursts.push({x:at.x,y:at.y,kind:'celestialSpark',color:celestial.color,start:run.time,duration:.34})
       } : null,
@@ -6085,8 +6091,34 @@ function tickMyeongwangShares() {
   }
 }
 
+function applyJigukBurn(enemy, power, shred) {
+  const seconds = 7
+  let burn = enemy.jigukBurn
+  if (!burn || burn.next || burn.until <= run.time) {
+    burn = {kind:'jigukBurn',attach:enemy,pulses:[null],next:0,at:run.time+1,until:run.time+seconds,damage:power,shred}
+    enemy.jigukBurn = burn
+    run.troopEffects.push(burn)
+  } else {
+    burn.damage = Math.max(burn.damage, power)
+    burn.shred = Math.max(burn.shred, shred)
+    burn.until = run.time + seconds
+  }
+  applyResistanceShred(enemy,'magic','jigukBurn',burn.shred,seconds)
+}
+
 function tickTroopEffects() {
   for (const effect of run.troopEffects) {
+    if (effect.kind === 'jigukBurn') {
+      const enemy = effect.attach
+      if (enemy.hp <= 0 || enemy.airHeight || enemy.jigukBurn !== effect || effect.at > effect.until + 1e-6) {
+        effect.next = 1
+        continue
+      }
+      if (run.time < effect.at) continue
+      damage(enemy,effect.damage,false,'炎龍殺陣・灼傷','hit','magic','火')
+      effect.at += 1
+      continue
+    }
     if (run.time < effect.at) continue
     if (effect.retarget && effect.attach.hp <= 0) {
       // 龍之憤怒：目標死咗就轉追附近體力最高嘅敵人
