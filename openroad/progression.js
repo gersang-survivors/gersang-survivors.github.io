@@ -1,6 +1,9 @@
 'use strict'
 
 const growth = window.PROGRESSION_DATA
+// 原作 M63 KIND_ON_HOOK，地面單體打擊；沿用鐵鉤海賊影格，面板數值係本作平衡。
+growth.units.M63 = {name:'鐵鉤海賊', sprite:'hookPirate', attack:'melee', damageKind:'physical', weaponType:'sword',
+  weaponDamage:7, reach:67, damage:38, attributes:[30,10,17,0], skills:[]}
 // 原作比例：所有角色同怪物都用原圖大小顯示，唔再個別放大縮細
 for (const unit of Object.values(growth.units)) unit.scale = 1
 const squadBase = 3

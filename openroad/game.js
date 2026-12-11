@@ -232,6 +232,11 @@ const recruitStock = {
     // 原作用精靈怪物證書攞嘅小精靈（遊戲設定：銀兩招募）
     {id: 'H45', cost: 600}, {id: 'H46', cost: 600}]
 }
+// 原作怪物代碼／普通攻擊；擊殺條件同封印書數量係《萬里商途》委託設定。
+const sealContracts = [
+  {id:'M27', required:12, books:1, description:'遠程，可對空', gate:'完成白石關破陣', available:p=>p.claimed[3]},
+  {id:'M63', required:16, books:2, description:'近戰，長鉤打地面', gate:'完成折帆礁灣', available:p=>p.coast.step>=2}
+]
 const troopNations = {1: '朝鮮', 10: '日本', 100: '中國', 1000: '台灣'}
 const promotionLabels = {advancedSoldier: '進階', firstPromotion: '一轉', generalPromotion: '二轉',
   factionPromotion: '二轉', remodel: '改造', awakening: '覺醒', india: '印度轉職'}
@@ -677,7 +682,7 @@ function loadProfile() {
   return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall, board: readBoard(saved),
     deferUpgrades: saved?.deferUpgrades === true, autoPromote: saved?.autoPromote === true, seenPromoteTip: saved?.seenPromoteTip === true,
     seenTutorial: saved?.seenTutorial === true, reducedVfx: saved?.reducedVfx === true,
-    coast: readCoastStory(saved, progress.claimed), divine: readDivine(saved?.divine, progress.roster),
+    coast: readCoastStory(saved, progress.claimed), seals: readSealContracts(saved?.seals, progress.roster), divine: readDivine(saved?.divine, progress.roster),
     heroJob: ['hunter', 'divineArcher'].includes(saved?.heroJob) ? saved.heroJob : 'starter',
     hunterTrialPassed: saved?.hunterTrialPassed === true || ['hunter', 'divineArcher'].includes(saved?.heroJob),
     heroTraits: sanitizeDivineTraits(saved?.heroTraits, saved?.heroJob, saved?.heroExperience),
@@ -1776,6 +1781,7 @@ function trainingHall(city = currentHall) {
   const choices = [{label: '招募' + troopNations[hall.nation] + '傭兵', click: () => recruitHall('soldier', hall.nation)}]
   if (hall.extra) choices.push(
     {label: '招募怪物', detail: '戰鬥同合成材料', click: () => recruitHall('monster')},
+    {label: '怪物收服委託', detail: '用封印書招募新戰友', click: sealHall},
     {label: '合成怪物', click: fusionHall},
     {label: '印度轉職', click: () => recipeDesk('india')},
     {label: '傳說將帥', click: () => recipeDesk('legend')})
@@ -2031,6 +2037,81 @@ function gearShop() {
     click: () => autoEquipAll([null, ...profile.squad, ...Object.keys(profile.roster).filter(id => !profile.squad.includes(id))], gearShop)})
   choices.unshift(...questItems)
   panel('商人・元泰', equipmentSummary(), choices, 'gearTab', townStops[2].portrait)
+}
+
+function readSealContracts(value, roster) {
+  return Object.fromEntries(sealContracts.flatMap(c => {
+    const amount = value?.[c.id]
+    return Object.hasOwn(roster,c.id) || !Number.isSafeInteger(amount) || amount < 0 ? [] : [[c.id,Math.min(c.required,amount)]]
+  }))
+}
+
+function sealStatus(c) {
+  if (Object.hasOwn(profile.roster,c.id)) return '已加入名冊'
+  if (!c.available(profile)) return c.gate + '後開放'
+  const kills = profile.seals[c.id]
+  return kills === undefined ? '未接委託' : kills < c.required ? '擊退 ' + kills + '/' + c.required :
+    '可以覆命 · 需要 ' + c.books + ' 本封印書'
+}
+
+function sealHall() {
+  mode = 'recruit'
+  panel('怪物收服委託', '接委託後，喺一般巡獵打低目標先會計。完成後返漢陽，用封印書招募一次。', [
+    ...sealContracts.map(c => ({label:growth.units[c.id].name, unit:c.id, detail:c.description + ' · ' + sealStatus(c), click:()=>sealDesk(c)})),
+    {label:'返回訓練所', click:()=>trainingHall(0)}
+  ],'squadTab')
+}
+
+function sealDesk(c) {
+  mode = 'recruit'
+  const received = Object.hasOwn(profile.roster,c.id)
+  const available = !received && c.available(profile)
+  const amount = profile.seals[c.id]
+  const books = fusionItemCount(profile,'3506')
+  const rows = []
+  if (available && amount === undefined) rows.push({label:'接受收服委託',click:()=>{
+    if (!c.available(profile) || Object.hasOwn(profile.roster,c.id) || Object.hasOwn(profile.seals,c.id)) return
+    profile.seals[c.id] = 0
+    save();sealDesk(c)
+  }})
+  else if (available && amount < c.required) rows.push({label:'睇目標狩獵地點',click:()=>{
+    mode = 'expedition'
+    const fields = availableHuntFields().filter(f=>allFieldMonsters(f).includes(c.id))
+    panel(growth.units[c.id].name + ' · 委託地點','一般巡獵先計擊殺。',[
+      ...fields.map(f=>({label:fieldName(f), field:f, detail:'一局 ' + clockText(f.duration), click:()=>fieldStart(f)})),
+      {label:'返回委託',click:()=>sealDesk(c)}
+    ],'travelTab')
+  }})
+  else if (available && amount >= c.required) rows.push({label:'用封印書招募',detail:'消耗 ' + c.books + ' 本 · 唔扣銀兩',
+    disabled:books < c.books, click:()=>enlistSealedMonster(c)})
+  if (available && books < c.books) rows.push({label:'去浩俊換領封印書',click:exchangeDesk})
+  rows.push({label:'返回收服委託',click:sealHall})
+  panel(growth.units[c.id].name,sealStatus(c) + '\n' + c.description + '\n目標：擊退 ' + c.required +
+    ' 隻同類 · 封印書持有 ' + books + ' 本。',rows,'squadTab')
+}
+
+function enlistSealedMonster(c) {
+  if (!c.available(profile) || Object.hasOwn(profile.roster,c.id) ||
+      (profile.seals[c.id] ?? 0) < c.required || fusionItemCount(profile,'3506') < c.books) return
+  const stock = Math.min(c.books,profile.items['3506'] ?? 0)
+  profile.items['3506'] = (profile.items['3506'] ?? 0) - stock
+  if (stock < c.books) profile.loot['3506'] -= c.books - stock
+  profile.roster[c.id] = 0
+  delete profile.seals[c.id]
+  if (profile.squad.length < squadLimitFor(profile)) profile.squad.push(c.id)
+  save()
+  panel('已收服 · ' + growth.units[c.id].name,profile.squad.includes(c.id) ? '已加入出戰隊伍。' : '隊伍滿員，已加入後備名冊。',[
+    {label:'出戰陣容',click:barracks},{label:'返回收服委託',click:sealHall}
+  ],'squadTab')
+}
+
+function countSealKill(id) {
+  if (!freeField || run.isolated || !Object.hasOwn(profile.seals,id)) return
+  const contract = sealContracts.find(c=>c.id===id)
+  if (!contract?.available(profile) || profile.seals[id]>=contract.required) return
+  profile.seals[id] += 1
+  if (profile.seals[id]===contract.required) showBattleToast('收服目標完成',growth.units[id].name + ' · 返漢陽覆命')
+  save()
 }
 
 function recruitHall(group, nation) {
@@ -3082,6 +3163,7 @@ function complete(won, withdrew = false) {
     const progress = runQuestProgress()
     const showResult = () => {
       const choices = [...reportChoices()]
+      if (sealContracts.some(c => (profile.seals[c.id] ?? 0) >= c.required)) choices.push({label:'返回收服委託',click:()=>{enterTown();sealHall()}})
       if (currentDivine().cleared) choices.push({label: '向雲師覆命', click: () => { enterTown(); divineDesk() }})
       // 任務冇推進：俾個掣直接去有目標嘅地圖
       for (const line of progress.filter(line => !line.gained && !line.done && line.quest)) {
@@ -3680,6 +3762,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
       }
     }
     if (!run.isolated) countBoardKill(target.monsterCode)
+    countSealKill(target.monsterCode)
     if (run.sideHunt && profile.sideState === 'accepted') {
       const objective = growth.sideQuest.monsters.find(mob => mob.code === target.monsterCode)
       const done = profile.sideCounts[target.monsterCode] ?? 0
