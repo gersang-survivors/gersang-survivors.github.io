@@ -4,6 +4,10 @@ const get = id => document.getElementById(id)
 const canvas = get('field')
 const ctx = canvas.getContext('2d')
 const art = window.LOCAL_ART
+// Local originals are separate from asset manifests used by phone/cloud exports.
+if (!document.documentElement.dataset.artSource && !window.CloudArt?.enabled) {
+  Object.assign(art, window.OPENROAD_LOCAL_ONLY_ART || {})
+}
 // 減 lag：技能圖（skill-art）唔再開機全部載入（全部解碼要 700MB），用到先載，戰鬥開始預載最近用過嘅
 const coreAttackArt = new Set(['arrow', 'stone', 'hit', 'stabFlight', 'stabImpact', 'flameSting', 'flameHit', 'paralysisShot',
   'caveFloor', 'caveRough'])  // 洞窟地板係地圖，唔可以遲載
@@ -18,13 +22,13 @@ let skillArtUsed = new Set()
 
 function requestSkillArt(key) {
   const atlas = art[key]
-  if (!atlas?.skillLazy || atlas.bitmaps || atlas.pending) return atlas?.pending
+  if (!atlas?.skillLazy || atlas.bitmaps || atlas.pending || atlas.unavailable) return atlas?.pending
   // 先喺背景解碼好先交畀畫面用，避免第一次畫嗰下卡
   const temp = {pages: atlas.pages, frames: atlas.frames}
   atlas.pending = loadAtlas(temp, new Map())
     .then(() => Promise.all(temp.bitmaps.map(img => img.decode?.().catch(() => {}))))
     .then(() => { atlas.bitmaps = temp.bitmaps })
-    .catch(() => {})
+    .catch(() => { if (atlas.optional) atlas.unavailable = true })
     .finally(() => { atlas.pending = null })
   return atlas.pending
 }
@@ -6407,7 +6411,7 @@ function flySkillLine(shot, step) {
 
 // 地面火：維持 3 秒，每 0.5 秒燒附近地面敵人（遊戲設定：每下 = 技能傷害 12%）
 const groundBursts = new Set(['groundFire', 'baguaGround', 'snakeTrap', 'gujimoFire',
-  'sandStorm', 'yeopoZone', 'yeopoFloor', 'ironwallBottom', 'shogunSpread', 'snakeStoneDebuff', 'madnessDebuff'])
+  'sandStorm', 'yeopoZone', 'yeopoFloor', 'ironwallBottom', 'shogunSpread', 'snakeStoneDebuff', 'madnessDebuff', 'divineTrapFire'])
 
 function leaveGroundFire(point, amount, label, damageKind, element) {
   // 減 lag：同一時間最多 30 團地面火，太近嘅唔再加
@@ -6446,8 +6450,8 @@ function tickHunterTrap(unit) {
   const buffs = divine ? unit.archerTraits : null
   const duration = 6 + (buffs?.time ?? 0)
   unit.hunterTrapReadyAt = run.time + (divine ? 8 : 10)
-  run.skillBursts.push({...point, kind: 'bindSeal', start: run.time, duration: 1})
-  run.skillBursts.push({...point, kind: 'groundFire', lag: 0, start: run.time, duration})
+  run.skillBursts.push({...point, kind: divine ? 'divineTrapNet' : 'bindSeal', start: run.time, duration: 1})
+  run.skillBursts.push({...point, kind: divine ? 'divineTrapFire' : 'groundFire', lag: 0, start: run.time, duration})
   run.troopEffects.push({kind: 'hunterTrap', pulses: Array.from({length: duration}, () => point), next: 0,
     at: run.time + .25, interval: 1, radius: divine ? 140 : 120, damage: attackPower(unit) * (divine ? .8 * (1 + (buffs?.damage ?? 0) / 100) : .52), damageKind: 'magic',
     element: divine ? '火' : '', airborne: false, label: divine ? '設伏' : '設置陷阱', onHit: foe => {
@@ -7775,6 +7779,23 @@ function drawSkillBurst(burst) {
     y = (burst.attach ? burst.attach.y + (burst.oy ?? 0) : burst.y) - camera.y
   // 畫面外嘅特效直接略過（會移動嘅特效睇埋終點）
   if (burstOutsideView(x, y, burst.to)) return
+  if (burst.kind === 'divineTrapFire' || burst.kind === 'divineTrapNet') {
+    const fire = burst.kind === 'divineTrapFire'
+    const atlas = art[burst.kind]
+    if (atlas?.bitmaps) {
+      const age = run.time - burst.start
+      const phase = fire ? (age / 1.078) % 1 : progress
+      ctx.save()
+      if (fire) ctx.globalAlpha = clamp((burst.start + burst.duration - run.time) / .4, 0, 1)
+      frame(burst.kind, Math.floor(phase * atlas.frameCount), x, y, fire ? .62 : .53)
+      ctx.restore()
+      return
+    }
+    if (atlas) { skillArtUsed.add(burst.kind); requestSkillArt(burst.kind) }
+    // Public/older packs retain the same effects and indicators without the private art.
+    drawSkillBurst({...burst, kind: fire ? 'groundFire' : 'bindSeal'})
+    return
+  }
   if (burst.kind === 'celestialSpark') {
     ctx.save()
     ctx.globalAlpha=fade
