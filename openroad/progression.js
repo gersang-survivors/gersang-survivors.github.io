@@ -59,7 +59,9 @@ const troopTalents = {
   legacy: {name: '傳承', branch: 'C', step: 4, max: 1, cost: 3, glyph: '承', detail: '開局局內 Lv. +2，一開波就轉得職'}
 }
 const talentBranches = {A: '攻 · 武道', B: '守 · 金剛', C: '術 · 兵法'}
+const awakenedKingCommonTrait = 'AT_AWAKENING_VIDYARAJA_COMMON_ABILITY'
 const activeNativeTraits = new Set([
+  awakenedKingCommonTrait,
   'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING',
   'AT_DASH', 'AT_ENCOURAGE', 'AT_AMBUSH_DAMAGE', 'AT_RAGE',
   'AT_BOMBSHELL_POWER_UP', 'AT_BOMBSHELL_MAGIC_RESIST_DOWN',

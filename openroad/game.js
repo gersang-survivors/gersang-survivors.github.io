@@ -1927,6 +1927,8 @@ function nativeTraitDesk(id, notice = '') {
         '%，最多增加 ' + next[3] + '%。攻速增加 ' + next[4] + '%。'
       if (!prerequisiteMet) detail = '需要庇護 Lv. 1。' + detail
     }
+    if (key === awakenedKingCommonTrait) detail = '自身屬性 +15；出戰存活時，隊中有屬性嘅成員 +' + next[0] +
+      '（地屬性 +2）。兩位明王嘅共同光環唔疊加；萬里商途每點換算 +1% 對敵傷害。'
     if (key === 'AT_GS_HANGSAM_HWAMUSIN_VIT') detail = '火武神體力增加 ' + next[0] + '%，減傷 ' + next[1] + '%。'
     if (key === 'AT_GS_HANGSAM_DESTROY') detail = '向一名隊友轉移自身力量嘅 ' + (10 + next[0]) + '%，同屬性四天王優先。'
     if (key === 'AT_GS_YACHA_MYSTERY') detail = '向一名隊友轉移自身智力嘅 ' + (10 + next[0]) + '%，同屬性四天王優先。'
@@ -4524,11 +4526,13 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
 // ===== 第六批技能：召喚、護盾、控制、自身強化、治療 =====
 // 全隊被動光環（勇猛、精密、主人的領域）：每秒重算一次
 function squadAuras() {
-  if (!run) return {global: 1, domains: [], fortune: []}
+  if (!run) return {global: 1, domains: [], fortune: [], awakenedKings: []}
   if (run.auraCache && run.time - run.auraCache.at < 1) return run.auraCache
   let global = 1
-  const domains = [], fortune = []
+  const domains = [], fortune = [], awakenedKings = []
   for (const ally of run.allies) {
+    // 保留光環來源；每次出手檢查存活狀態，倒下/復起唔需要等下一次快取。
+    if (ally.nativeTraits?.[awakenedKingCommonTrait] > 0) awakenedKings.push(ally)
     if (ally.hp <= 0 || ally.downedAt != null) continue
     const skills = growth.units[ally.battleId]?.skills ?? []
     const level = ally.rosterLevel ?? 1
@@ -4554,13 +4558,13 @@ function squadAuras() {
       domains.push({ally, element, range, damage})
     }
   }
-  run.auraCache = {at: run.time, global, domains, fortune}
+  run.auraCache = {at: run.time, global, domains, fortune, awakenedKings}
   return run.auraCache
 }
 
 function auraMultiplier(unit) {
   if (unit.enemy || !run) return 1
-  const {global, domains, fortune} = squadAuras()
+  const {global, domains, fortune, awakenedKings} = squadAuras()
   const element = unit.battleId ? unitElement(unit.battleId) : ''
   const damage = Math.max(0, ...domains.filter(domain => domain.element === element && domain.ally.hp > 0 &&
     distance(unit, domain.ally) <= domain.range).map(domain => domain.damage))
@@ -4571,7 +4575,17 @@ function auraMultiplier(unit) {
       extra = Math.max(extra, entry.points)
     }
   }
-  return global * (1 + (damage + extra) / 100)
+  // +15 係修得共同特性嘅明王自身加成，唔係第二個隊伍光環。
+  // 地屬性只攞 +2，冇屬性唔攞；兩個來源取最高。召喚物以主人施法傷害計，避免雙重加成。
+  const own = element && unit.nativeTraits?.[awakenedKingCommonTrait] > 0 ? 15 : 0
+  let common = 0
+  if (element && awakenedKings.length && run.allies.includes(unit)) {
+    for (const king of awakenedKings) {
+      const points = king.nativeTraits?.[awakenedKingCommonTrait] ?? 0
+      if (points > 0 && king.hp > 0 && king.downedAt == null) common = Math.max(common, element === '地' ? 2 : points)
+    }
+  }
+  return global * (1 + (damage + extra + own + common) / 100)
 }
 
 function boostOf(unit) {
