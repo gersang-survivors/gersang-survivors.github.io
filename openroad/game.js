@@ -595,6 +595,9 @@ const chapters = [
   }
 ]
 
+// 萬里商途精簡版一轉試煉：沿用山口戰場，唔當係原作武道場完整流程。
+const hunterTrainingGround = {...chapters[0], name: '新手軍營・獵人試煉', title: '獵人試煉', goal: 18, wait: 38}
+
 function loadProfile() {
   // 遊戲設定：新存檔起始銀兩 2000，夠請兵同買雞肉
   const profile = {silver: 2000, unlocked: 0, mastery: 0}
@@ -614,14 +617,16 @@ function loadProfile() {
     ? Math.min(entry.max ?? 999, saved.mall[entry.key]) : 0
   return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall, board: readBoard(saved),
     deferUpgrades: saved?.deferUpgrades === true, autoPromote: saved?.autoPromote === true, seenPromoteTip: saved?.seenPromoteTip === true,
-    seenTutorial: saved?.seenTutorial === true}
+    seenTutorial: saved?.seenTutorial === true,
+    heroJob: saved?.heroJob === 'hunter' ? 'hunter' : 'starter',
+    hunterTrialPassed: saved?.hunterTrialPassed === true || saved?.heroJob === 'hunter'}
 }
 
 const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
-const activeChapter = () => freeField ?? chapters[stageIndex]
+const activeChapter = () => run?.hunterTrial ? hunterTrainingGround : freeField ?? chapters[stageIndex]
 const normalProjectiles = {
   arrow: {air: true, impact: null},
   shot: {sprite: 'gunBullet', speed: 820, air: true, impact: null},
@@ -927,6 +932,7 @@ function journeyDesk(station) {
   const quest = growth.quests[profile.journeyStep]
   const choices = [{label: '白七嘅委託', detail: growth.sideQuest.title, click: tombQuestDesk},
     {label: '玄旭嘅告示板', detail: '每日、每週任務 · 信用經驗', click: () => boardDesk()},
+    {label: '主角轉職 · 獵人', detail: profile.heroJob === 'hunter' ? '已轉職 · 弓箭、設置陷阱' : '曹鐵西 Lv. 150 起可挑戰', click: heroPromotionDesk},
     {label: '玩法講解', detail: '操作、轉職、強化卡、任務', click: () => showTutorial(0, () => journeyDesk())},
     {label: '返回村莊', click: enterTown}]
   const index = instructorIndex(quest ?? growth.quests.at(-1))
@@ -1467,6 +1473,45 @@ function trainingHall(city = currentHall) {
   choices.push({label: '傭兵陣容同轉職', click: barracks}, {label: '傳送返新手村', click: enterTown})
   panel(hall.name + ' · ' + troopNations[hall.nation] + '訓練所', '銀兩 ' + profile.silver + ' · 出戰 ' +
     profile.squad.length + '/' + squadLimitFor(profile), choices, 'squadTab')
+}
+
+function hunterEligible() {
+  return grade(growth.experience, profile.heroExperience) >= 150
+}
+
+function heroPromotionDesk() {
+  mode = 'journey'
+  const level = grade(growth.experience, profile.heroExperience)
+  const back = {label: '返回新手村', click: enterTown}
+  if (profile.heroJob === 'hunter') {
+    panel('曹鐵西 · 獵人', '已完成一轉。弓箭射程更遠，遇到地面敵人會自動設置陷阱。\n' +
+      '試煉版沿用現有裝備同戰場造型；專武技能未開放。', [back], 'storyTab')
+    return
+  }
+  if (!hunterEligible()) {
+    panel('曹鐵西 · 獵人轉職', '需要局外 Lv. 150。目前 Lv. ' + level + '。打完獵人試煉先可以一轉。', [back], 'storyTab')
+    return
+  }
+  panel('曹鐵西 · 獵人轉職', profile.hunterTrialPassed
+    ? '已通過試煉。確認後永久轉做獵人，保留主角等級、裝備、背包同傭兵。'
+    : '萬里商途一轉試煉：擊倒 18 隻敵人同首領。可以帶原有傭兵；唔消耗商城道具，冇一般掉落或經驗獎勵。', [
+    profile.hunterTrialPassed
+      ? {label: '確認轉職做獵人', click: () => {
+        if (profile.heroJob === 'hunter' || !profile.hunterTrialPassed || !hunterEligible()) return
+        profile.heroJob = 'hunter'
+        save()
+        heroPromotionDesk()
+      }}
+      : {label: '開始獵人試煉', click: startHunterTrial},
+    back
+  ], 'storyTab')
+}
+
+function startHunterTrial() {
+  if (!hunterEligible() || profile.hunterTrialPassed || profile.heroJob === 'hunter') return
+  freeField = null
+  stageIndex = 0
+  start(true)
 }
 
 function equipmentSummary(unitId) {
@@ -2293,10 +2338,12 @@ function updateFieldSquad() {
   })
 }
 
-function start() {
+function start(hunterTrial = false) {
   prepareSkillArt()
-  const questStart = snapshotQuestProgress()
-  const chapter = activeChapter()
+  hunterTrial = hunterTrial === true
+  const hunter = !hunterTrial && profile.heroJob === 'hunter'
+  const questStart = hunterTrial ? {board: {}} : snapshotQuestProgress()
+  const chapter = hunterTrial ? hunterTrainingGround : freeField ?? chapters[stageIndex]
   const gear = gearBonuses(profile)
   const deployed = profile.squad.slice(0, squadLimitFor(profile))
   const offsets = deployed.map((_, i) => {
@@ -2306,19 +2353,20 @@ function start() {
     return [Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius * .78)]
   })
   run = {
-    questStart,
+    questStart, hunterTrial,
     time: 0, nextWave: .5, bossSpawned: false, bossBeaten: false, kills: 0,
-    hunt: activeHunt(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
-    sideHunt: profile.sideState === 'accepted',
+    hunt: hunterTrial ? null : activeHunt(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
+    sideHunt: !hunterTrial && profile.sideState === 'accepted',
     trainingOrder: freeField ? profile.trainingOrder : null,
     level: 1, xp: 0, nextLevel: 8, haste: 1, gather: 92,
     speed: 181 + gear.speed, split: 0, splash: 76, critChance: 0, guard: 1, pierce: 0,
     upgrades: {}, lastOffers: [], deployedIds: [...deployed],
-    buffs: Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
+    buffs: hunterTrial ? {} : Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
     marks: chapter.markers.map(([x, y]) => ({x, y, active: false})),
     player: makeActor('hero', ...chapter.spawn,
-      {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard,
-        damage: Math.round((46 + profile.mastery * 4 + gear.damage) * ((profile.mall?.might ?? 0) > 0 ? 1.25 : 1)), reach: 122}),
+      {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard, hunter, hunterTrapReadyAt: 2,
+        damage: Math.round((46 + profile.mastery * 4 + gear.damage) * (!hunterTrial && (profile.mall?.might ?? 0) > 0 ? 1.25 : 1)),
+        reach: hunter ? 185 : 122}),
     allies: deployed.map((id, slot) => {
       const spec = growth.units[id]
       const [dx, dy] = offsets[slot]
@@ -2490,6 +2538,16 @@ function complete(won, withdrew = false) {
   mode = 'result'
   bgm(won ? 'win' : 'lose', false)
   const chapter = activeChapter()
+  if (run.hunterTrial) {
+    const passed = won && run.bossBeaten && objectiveMet(chapter)
+    if (passed) { profile.hunterTrialPassed = true; save() }
+    get('hud').hidden = true
+    get('hint').hidden = true
+    panel(passed ? '獵人試煉通過' : '獵人試煉未通過', passed ? '可返村確認轉職。' : '擊倒 18 隻敵人同首領，再試一次。',
+      [passed ? {label: '返村辦理轉職', click: () => { enterTown(); heroPromotionDesk() }}
+        : {label: '再試一次', click: startHunterTrial}, {label: '返回村莊', click: enterTown}])
+    return
+  }
   // 遊戲設定：新手期銀兩唔夠用，過關獎勵同每隻怪銀兩都加多咗
   const loot = (won ? 150 + stageIndex * 60 : 0) + Math.floor(run.kills / 2)
   profile.silver += loot
@@ -2606,7 +2664,7 @@ const upgradeCards = [
     applies: ally => ally.attackType === 'arrow', apply: state => { state.pierce += 1 }},
   {id: 'cleave', label: '近戰橫掃', detail: '近戰普攻波及目標附近多 1 隻怪，造成一半傷害', max: 2, group: 'troop',
     applies: ally => ally.attackType === 'melee'},
-  {id: 'power', label: '飛石精研', detail: '主角傷害 +15、攻速 +12%、射程 +9', max: 3, apply: state => {
+  {id: 'power', label: '遠攻精研', detail: '主角傷害 +15、攻速 +12%、射程 +9', max: 3, apply: state => {
     state.player.damage += 15
     state.player.reach += 9
     state.haste += .12
@@ -3091,7 +3149,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     run.fallen.push({sprite: target.sprite, x: target.x, y: target.y, airHeight: target.airHeight,
       scale: target.scale ?? 1,
       death: {first: frames[0], count, length, remaining: length + .3}})
-    const item = chooseMonsterDrop(growth.dropRates[target.monsterCode])
+    const item = run.hunterTrial ? null : chooseMonsterDrop(growth.dropRates[target.monsterCode])
     if (item !== null) {
       profile.loot[item] = (profile.loot[item] ?? 0) + 1
       run.loot[item] = (run.loot[item] ?? 0) + 1
@@ -3111,7 +3169,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
         }
       }
     }
-    countBoardKill(target.monsterCode)
+    if (!run.hunterTrial) countBoardKill(target.monsterCode)
     if (run.sideHunt && profile.sideState === 'accepted') {
       const objective = growth.sideQuest.monsters.find(mob => mob.code === target.monsterCode)
       const done = profile.sideCounts[target.monsterCode] ?? 0
@@ -3121,7 +3179,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
         if (tombQuestDone()) showBattleToast('委託完成', '撳暫停結算並覆命')
       }
     }
-    trainDeployedTroops()
+    if (!run.hunterTrial) trainDeployedTroops()
     if (target.boss) run.bossBeaten = true
     if (target.finalBoss) {
       // 首領掉寶：額外 6 次掉落判定，至少一件
@@ -5308,6 +5366,24 @@ function flyArc(shot) {
   shot.life = 0
 }
 
+// 原作陷阱：地面、網縛 1 秒、火場 6 秒；試玩版用自動施放同現有傷害比例。
+function tickHunterTrap(unit) {
+  if (!unit.hunter || unit.hp <= 0 || run.time < unit.hunterTrapReadyAt) return false
+  const target = closest(unit, run.enemies, 235, foe => !foe.airHeight)
+  if (!target) return false
+  const point = {x: target.x, y: target.y}
+  const caught = new Set()
+  unit.hunterTrapReadyAt = run.time + 10
+  run.skillBursts.push({...point, kind: 'bindSeal', start: run.time, duration: 1})
+  run.skillBursts.push({...point, kind: 'groundFire', lag: 0, start: run.time, duration: 6})
+  run.troopEffects.push({kind: 'hunterTrap', pulses: Array.from({length: 6}, () => point), next: 0,
+    at: run.time + .25, interval: 1, radius: 120, damage: attackPower(unit) * .52, damageKind: 'magic',
+    airborne: false, label: '設置陷阱', onHit: foe => {
+      if (!foe.boss && !caught.has(foe)) { caught.add(foe); stopEnemy(foe, 1) }
+    }})
+  return true
+}
+
 function tickAttack(unit, dt) {
   const swing = unit.attack
   if (!swing) return false
@@ -5325,7 +5401,7 @@ function tickAttack(unit, dt) {
         const others = run.enemies.filter(enemy => enemy !== target && enemy.hp > 0 && distance(unit, enemy) < unit.reach)
           .sort((a, b) => distance(unit, a) - distance(unit, b)).slice(0, run.split)
         for (const enemy of [target, ...others]) {
-          run.shots.push({sprite: 'stone', x: unit.x + offsetX, y: unit.y + offsetY,
+          run.shots.push({sprite: unit.hunter ? 'arrow' : 'stone', x: unit.x + offsetX, y: unit.y + offsetY,
             angle: swing.angle, target: enemy, damage: attackPower(unit) * (enemy === target ? 1 : .55), life: .58})
         }
       }
@@ -5665,7 +5741,7 @@ function updateHud() {
   get('health').value = run.player.hp
   get('experience').max = run.nextLevel
   get('experience').value = run.xp
-  get('level').textContent = 'Lv. ' + run.level
+  get('level').textContent = (run.player.hunter ? '獵人 · ' : '') + 'Lv. ' + run.level
   get('reportNow').hidden = !run.questReady
   const boss = run.finalBoss, bossBar = get('bossBar')
   bossBar.hidden = mode !== 'play' || !boss || boss.hp <= 0
@@ -5753,6 +5829,7 @@ function update(dt) {
     damage(player, 7, false, '灼燒', 'hit', 'magic')
     fire.at = run.time + .9
   }
+  tickHunterTrap(player)
   if (!tickAttack(player, dt) && player.cooldown <= 0) {
     const target = closest(player, run.enemies, player.reach)
     if (target) startAttack(player, target)
@@ -5924,7 +6001,7 @@ function update(dt) {
   for (const mark of run.marks) if (distance(player, mark) < 48) mark.active = true
   camera.x += (player.x - canvas.width / 2 - camera.x) * Math.min(1, dt * 7)
   camera.y += (player.y - canvas.height / 2 - camera.y) * Math.min(1, dt * 7)
-  if (player.hp <= 0 && profile.mall.phoenix > 0) {
+  if (!run.hunterTrial && player.hp <= 0 && profile.mall.phoenix > 0) {
     profile.mall.phoenix -= 1
     player.hp = player.maxHp
     save()
