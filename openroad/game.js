@@ -596,6 +596,28 @@ const chapters = [
 ]
 
 // 萬里商途精簡版一轉試煉：沿用山口戰場，唔當係原作武道場完整流程。
+// 萬里商途原創主線：地圖同故事係新設計，海賊代碼沿用原作圖鑑。
+const coastStory = [
+  {name: '鹽風河口', title: '斷纜嘅運鹽船', contact: 0, wait: 12, goal: 0,
+    story: '白石關重開，等候過關嘅運鹽船卻冇到。韓逸請你沿鹽風河口查兩處斷纜，搵出失蹤船隊嘅方向。',
+    terrain: '河道只有南、北兩道橋。行近兩處金色標記調查，再擊退追兵船長。',
+    ending: '斷纜有刀痕。你喺礁石旁搵到半張潮汐圖，另一半應該喺潮退先露出嘅礁灣。',
+    objective: '查斷纜', markers: [[-315,-120],[267,133]], monsters: ['M57','M63'],
+    bossCode: 'N43', bossName: '河口追兵船長', bossAt: [382,-69], bossHealth: 410, bossDamage: 12,
+    spawn: [-347,172], river: true, rocks: [[-426,-195,60],[-193,54,55],[182,-105,57],[413,134,68]],
+    reward: {silver:1400, hero:12000, credit:2400, troop:12000}},
+  {name: '折帆礁灣', title: '潮退之前', contact: 3, wait: 20, goal: 12,
+    story: '守衛按潮汐圖找到海賊泊船位。沿礁灣找出兩處囚船記號，清走埋伏，再攔住海賊船長，替運鹽船打通出海口。',
+    terrain: '濕礁會減速。紅圈係船長掃擊範圍，見紅圈就退，等佢收招先返去攻擊。',
+    ending: '被困船員重回碼頭。兩張潮汐圖拼好，商路終於由白石關接通海灣。',
+    objective: '找囚船記號', markers: [[-360,-91],[281,-188]], monsters: ['M63','M57'],
+    bossCode: 'N43', bossName: '海賊船長', bossAt: [5,-294], bossHealth: 770, bossDamage: 14,
+    spawn: [41,247], palette: ['seaCaveFloor','seaCaveRough'],
+    mud: [[-150,-221,147,101], [220,103,550,220]],
+    rocks: [[-292,166,78],[315,198,63],[-179,-247,69],[180,-88,55],[421,-64,81]],
+    reward: {silver:2500, hero:20000, credit:4800, troop:20000}}
+]
+
 const hunterTrainingGround = {...chapters[0], name: '新手軍營・獵人試煉', title: '獵人試煉', goal: 18, wait: 38}
 
 function loadProfile() {
@@ -618,15 +640,26 @@ function loadProfile() {
   return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall, board: readBoard(saved),
     deferUpgrades: saved?.deferUpgrades === true, autoPromote: saved?.autoPromote === true, seenPromoteTip: saved?.seenPromoteTip === true,
     seenTutorial: saved?.seenTutorial === true,
+    coast: readCoastStory(saved, progress.claimed),
     heroJob: saved?.heroJob === 'hunter' ? 'hunter' : 'starter',
     hunterTrialPassed: saved?.hunterTrialPassed === true || saved?.heroJob === 'hunter'}
+}
+
+function readCoastStory(saved, claimed) {
+  const value = saved?.coast
+  const step = claimed[3] && Number.isSafeInteger(value?.step) ? clamp(value.step, 0, coastStory.length) : 0
+  const accepted = claimed[3] === true && step < coastStory.length && value?.accepted === true
+  const cleared = accepted && value?.cleared === true
+  const deployed = cleared && Array.isArray(value?.deployed) ? [...new Set(value.deployed.filter(id =>
+    typeof id === 'string' && Object.hasOwn(growth.units, id)))].slice(0, 10) : []
+  return {step, accepted, cleared, deployed}
 }
 
 const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
-const activeChapter = () => run?.hunterTrial ? hunterTrainingGround : freeField ?? chapters[stageIndex]
+const activeChapter = () => run?.hunterTrial ? hunterTrainingGround : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const normalProjectiles = {
   arrow: {air: true, impact: null},
   shot: {sprite: 'gunBullet', speed: 820, air: true, impact: null},
@@ -932,6 +965,8 @@ function journeyDesk(station) {
   const quest = growth.quests[profile.journeyStep]
   const choices = [{label: '白七嘅委託', detail: growth.sideQuest.title, click: tombQuestDesk},
     {label: '玄旭嘅告示板', detail: '每日、每週任務 · 信用經驗', click: () => boardDesk()},
+    {label: '主線 · 鹽風海路', detail: !profile.claimed[3] ? '攻下白石關後開放' :
+      profile.coast.step >= coastStory.length ? '商路已重開' : coastStory[profile.coast.step].title, click: coastStoryDesk},
     {label: '主角轉職 · 獵人', detail: profile.heroJob === 'hunter' ? '已轉職 · 弓箭、設置陷阱' : '曹鐵西 Lv. 150 起可挑戰', click: heroPromotionDesk},
     {label: '玩法講解', detail: '操作、轉職、強化卡、任務', click: () => showTutorial(0, () => journeyDesk())},
     {label: '返回村莊', click: enterTown}]
@@ -981,6 +1016,61 @@ function journeyDesk(station) {
   if (action) choices.unshift(action)
   panel(quest.title, '新手軍營 ' + (profile.journeyStep + 1) + '/' + growth.quests.length + '\n' + status.text,
     choices, 'storyTab', contact.portrait)
+}
+
+function coastStoryDesk() {
+  const state = profile.coast
+  const mission = coastStory[state.step]
+  const contact = townStops[mission?.contact ?? 3]
+  mode = 'journey'
+  get('routeName').textContent = contact.label + ' · 鹽風海路'
+  const choices = [{label:'返回任務', click: () => journeyDesk()}, {label:'返回村莊', click: enterTown}]
+  if (!profile.claimed[3]) {
+    choices.unshift({label:'查看驛站試煉', click: chapterMenu})
+    panel('主線 · 鹽風海路', '白石關仲未打通。完成驛站試煉「白石關破陣」先會收到運鹽船嘅消息。', choices, 'storyTab', contact.portrait)
+    return
+  }
+  if (!mission) {
+    choices.unshift({label:'查看傳送地圖', click: expeditionDesk})
+    panel('鹽風海路 · 已完成', coastStory.at(-1).ending, choices, 'storyTab', contact.portrait)
+    return
+  }
+  const reward = mission.reward
+  if (state.cleared) choices.unshift({label:'向' + contact.label.split('・').at(-1) + '覆命', click: () => finishCoastMission(mission)})
+  else if (state.accepted) choices.unshift({label:'出發去' + mission.name, click: () => startCoastMission(mission)})
+  else choices.unshift({label:'接受任務', click: () => {
+    if (!profile.claimed[3] || coastStory[state.step] !== mission || state.accepted) return
+    state.accepted = true
+    save()
+    coastStoryDesk()
+  }})
+  panel(mission.title, '鹽風海路 ' + (state.step + 1) + '/' + coastStory.length + ' · ' + mission.name +
+    '\n\n' + (state.cleared ? mission.ending : mission.story + '\n\n' + mission.terrain) +
+    '\n\n一次性獎勵：銀兩 ' + reward.silver + ' · 主角／每位出戰傭兵經驗 ' + reward.hero +
+    ' · 信用經驗 ' + reward.credit, choices, 'storyTab', contact.portrait)
+}
+
+function startCoastMission(mission) {
+  if (mode !== 'journey' && mode !== 'result') return
+  if (!profile.claimed[3] || coastStory[profile.coast.step] !== mission || !profile.coast.accepted || profile.coast.cleared) return
+  freeField = null
+  start(false, mission)
+}
+
+function finishCoastMission(mission) {
+  const state = profile.coast
+  if (!profile.claimed[3] || coastStory[state.step] !== mission || !state.accepted || !state.cleared) return
+  const {silver, hero, credit, troop} = mission.reward
+  profile.silver += silver
+  profile.heroExperience += hero
+  profile.creditPoints += credit
+  for (const id of state.deployed) if (Object.hasOwn(profile.roster, id)) profile.roster[id] += troop
+  profile.coast = {step: state.step + 1, accepted: false, cleared: false, deployed: []}
+  save()
+  const contact = townStops[mission.contact]
+  panel('已覆命 · ' + mission.title, mission.ending, [
+    {label: profile.coast.step < coastStory.length ? '跟進潮汐圖' : '查看主線', click: coastStoryDesk},
+    {label: '返回村莊', click: enterTown}], 'storyTab', contact.portrait)
 }
 
 function tombQuestDone() {
@@ -2338,12 +2428,13 @@ function updateFieldSquad() {
   })
 }
 
-function start(hunterTrial = false) {
+function start(hunterTrial = false, coastMission = null) {
   prepareSkillArt()
   hunterTrial = hunterTrial === true
   const hunter = !hunterTrial && profile.heroJob === 'hunter'
-  const questStart = hunterTrial ? {board: {}} : snapshotQuestProgress()
-  const chapter = hunterTrial ? hunterTrainingGround : freeField ?? chapters[stageIndex]
+  const isolated = hunterTrial || Boolean(coastMission)
+  const questStart = isolated ? {board: {}} : snapshotQuestProgress()
+  const chapter = hunterTrial ? hunterTrainingGround : coastMission ?? freeField ?? chapters[stageIndex]
   const gear = gearBonuses(profile)
   const deployed = profile.squad.slice(0, squadLimitFor(profile))
   const offsets = deployed.map((_, i) => {
@@ -2353,19 +2444,19 @@ function start(hunterTrial = false) {
     return [Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius * .78)]
   })
   run = {
-    questStart, hunterTrial,
+    questStart, hunterTrial, coastMission, isolated,
     time: 0, nextWave: .5, bossSpawned: false, bossBeaten: false, kills: 0,
-    hunt: hunterTrial ? null : activeHunt(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
-    sideHunt: !hunterTrial && profile.sideState === 'accepted',
+    hunt: isolated ? null : activeHunt(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
+    sideHunt: !isolated && profile.sideState === 'accepted',
     trainingOrder: freeField ? profile.trainingOrder : null,
     level: 1, xp: 0, nextLevel: 8, haste: 1, gather: 92,
     speed: 181 + gear.speed, split: 0, splash: 76, critChance: 0, guard: 1, pierce: 0,
     upgrades: {}, lastOffers: [], deployedIds: [...deployed],
-    buffs: hunterTrial ? {} : Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
+    buffs: isolated ? {} : Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
     marks: chapter.markers.map(([x, y]) => ({x, y, active: false})),
     player: makeActor('hero', ...chapter.spawn,
       {hp: 100 + gear.health, maxHp: 100 + gear.health, gearGuard: gear.guard, hunter, hunterTrapReadyAt: 2,
-        damage: Math.round((46 + profile.mastery * 4 + gear.damage) * (!hunterTrial && (profile.mall?.might ?? 0) > 0 ? 1.25 : 1)),
+        damage: Math.round((46 + profile.mastery * 4 + gear.damage) * (!isolated && (profile.mall?.might ?? 0) > 0 ? 1.25 : 1)),
         reach: hunter ? 185 : 122}),
     allies: deployed.map((id, slot) => {
       const spec = growth.units[id]
@@ -2396,7 +2487,7 @@ function start(hunterTrial = false) {
     run.bossSpawned = true
   }
   camera = {x: run.player.x - canvas.width / 2, y: run.player.y - canvas.height / 2}
-  bgm(fieldMusic[freeField?.map] ?? 'battle')
+  bgm(coastMission ? 'sea' : fieldMusic[freeField?.map] ?? 'battle')
   get('routeName').textContent = chapter.title ? chapter.name + ' · ' + chapter.title : chapter.name
   resume()
 }
@@ -2415,6 +2506,7 @@ function resume() {
 
 function reportChoices() {
   const choices = []
+  if (run?.isolated) return choices
   const quest = activeHunt()
   if (quest && questStatus(quest).done) {
     choices.push({label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => journeyDesk()})
@@ -2548,6 +2640,23 @@ function complete(won, withdrew = false) {
         : {label: '再試一次', click: startHunterTrial}, {label: '返回村莊', click: enterTown}])
     return
   }
+  if (run.coastMission) {
+    const state = profile.coast
+    const passed = won && run.bossBeaten && objectiveMet(chapter) &&
+      profile.claimed[3] && coastStory[state.step] === chapter && state.accepted
+    if (passed) {
+      state.cleared = true
+      state.deployed = [...run.deployedIds]
+      save()
+    }
+    get('hud').hidden = true
+    get('hint').hidden = true
+    panel(passed ? '完成 · ' + chapter.title : '未完成 · ' + chapter.title,
+      passed ? chapter.ending + '\n\n返村覆命領獎。' : '未完成目標，今局唔會消耗道具。可以再出發。',
+      [passed ? {label:'返村覆命', click: () => {enterTown(); coastStoryDesk()}} :
+        {label:'再試一次', click: () => startCoastMission(chapter)}, {label:'返回村莊', click:enterTown}])
+    return
+  }
   // 遊戲設定：新手期銀兩唔夠用，過關獎勵同每隻怪銀兩都加多咗
   const loot = (won ? 150 + stageIndex * 60 : 0) + Math.floor(run.kills / 2)
   profile.silver += loot
@@ -2605,7 +2714,12 @@ function complete(won, withdrew = false) {
   const next = stageIndex + 1
   const choices = [...reportChoices(), {label: '回城整備', click: enterTown}]
   if (won && next < chapters.length) choices.push({label: '下一章 · ' + chapters[next].name, click: () => briefing(next)})
-  else choices.push({label: '再挑戰一次', click: start})
+  else {
+    if (won && stageIndex === 3 && profile.coast.step < coastStory.length) choices.push({
+      label:'繼續主線 · 鹽風海路', click:() => {enterTown(); coastStoryDesk()}
+    })
+    choices.push({label: '再挑戰一次', click: start})
+  }
   const rewards = ['銀兩 +' + loot, '出戰經驗 +' + reward.experience]
   if (reward.credit) rewards.push('信用經驗 +' + reward.credit)
   if (reward.unit) rewards.push(reward.unit)
@@ -3149,7 +3263,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     run.fallen.push({sprite: target.sprite, x: target.x, y: target.y, airHeight: target.airHeight,
       scale: target.scale ?? 1,
       death: {first: frames[0], count, length, remaining: length + .3}})
-    const item = run.hunterTrial ? null : chooseMonsterDrop(growth.dropRates[target.monsterCode])
+    const item = run.isolated ? null : chooseMonsterDrop(growth.dropRates[target.monsterCode])
     if (item !== null) {
       profile.loot[item] = (profile.loot[item] ?? 0) + 1
       run.loot[item] = (run.loot[item] ?? 0) + 1
@@ -3169,7 +3283,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
         }
       }
     }
-    if (!run.hunterTrial) countBoardKill(target.monsterCode)
+    if (!run.isolated) countBoardKill(target.monsterCode)
     if (run.sideHunt && profile.sideState === 'accepted') {
       const objective = growth.sideQuest.monsters.find(mob => mob.code === target.monsterCode)
       const done = profile.sideCounts[target.monsterCode] ?? 0
@@ -3179,7 +3293,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
         if (tombQuestDone()) showBattleToast('委託完成', '撳暫停結算並覆命')
       }
     }
-    if (!run.hunterTrial) trainDeployedTroops()
+    if (!run.isolated) trainDeployedTroops()
     if (target.boss) run.bossBeaten = true
     if (target.finalBoss) {
       // 首領掉寶：額外 6 次掉落判定，至少一件
@@ -5475,7 +5589,7 @@ function spawn(chapter, boss = false, formation = null) {
     const wave = formation?.wave
     const elite = formation?.elite ?? false
     const hardy = /^E(8\d|9\d|100)$/.test(selected) ? 28 : selected === 'D54' ? 62 : selected === 'D63' ? 25 : selected === 'E34' ? 40 : selected === 'E33' ? 30 : sprite === 'boar' ? 9 : 0
-    const baseHp = boss ? 215 + stageIndex * 60 : 38 + stageIndex * 11 + hardy
+    const baseHp = run.coastMission ? 56 + profile.coast.step * 12 : boss ? 215 + stageIndex * 60 : 38 + stageIndex * 11 + hardy
     // 強怪（地圖入面等級高嘅）血同攻擊多少少
     const [lowLevel, highLevel] = freeField ? fieldLevel({monsters: fieldStrengthOrder(chapter)}) : [1, 1]
     const strength = freeField ? 1 + .5 * clamp(((monsterLevels[selected] ?? 1) - lowLevel) / Math.max(1, highLevel - lowLevel), 0, 1) : 1
@@ -5489,7 +5603,7 @@ function spawn(chapter, boss = false, formation = null) {
       airHeight: selected === 'M20' ? 52 : 0,
       canRush: (boss && !!chapter.wall) || Boolean(finalBoss),
       attackType: ({chief: 'arrow', gunPirate: 'shot'})[sprite],
-      damage: finalBoss ? finalBoss.damage : (boss ? 14 : 7 + stageIndex) * (wave?.damage ?? 1) * (elite ? 1.4 : 1) * Math.sqrt(strength),
+      damage: finalBoss ? finalBoss.damage : (run.coastMission ? 8 + profile.coast.step * 2 : boss ? 14 : 7 + stageIndex) * (wave?.damage ?? 1) * (elite ? 1.4 : 1) * Math.sqrt(strength),
       reach: boss || selected === 'D54' ? 51 : (sprite === 'gunPirate' || sprite === 'chief') ? 104 : 34,
       speed: finalBoss ? 78 + stageIndex * 6 : (boss ? 85 : 65 + stageIndex * 9) * (wave?.speed ?? 1) * (elite ? 1.08 : 1)}))
     if (finalBoss) run.finalBoss = run.enemies.at(-1)
@@ -5743,7 +5857,7 @@ function updateHud() {
   get('experience').value = run.xp
   get('level').textContent = (run.player.hunter ? '獵人 · ' : '') + 'Lv. ' + run.level
   get('reportNow').hidden = !run.questReady
-  const boss = run.finalBoss, bossBar = get('bossBar')
+  const boss = run.finalBoss ?? run.storyBoss, bossBar = get('bossBar')
   bossBar.hidden = mode !== 'play' || !boss || boss.hp <= 0
   if (!bossBar.hidden) {
     bossBar.querySelector('span').textContent = '首領 · ' + boss.name
@@ -5754,11 +5868,15 @@ function updateHud() {
   if (pending && pendingButton.textContent !== '強化 ×' + pending) pendingButton.textContent = '強化 ×' + pending
   const sec = freeField ? Math.max(0, Math.ceil(chapter.duration - run.time)) : Math.floor(run.time)
   get('clock').textContent = freeField && run.time >= chapter.duration && run.finalBoss?.hp > 0 ? '首領戰' : clockText(sec)
-  const objective = chapter.sentries ? '守關精英 ' + run.sentriesDefeated + '/' + chapter.sentries.length
+  const marks = run.marks.filter(m => m.active).length
+  const objective = run.coastMission ? chapter.objective + ' ' + marks + '/' + run.marks.length +
+    (chapter.goal ? ' · 擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal : '')
+    : chapter.sentries ? '守關精英 ' + run.sentriesDefeated + '/' + chapter.sentries.length
     : chapter.goal ? '擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal
       : (chapter.river ? '點亮烽火 ' : '調查哨塔 ') + run.marks.filter(m => m.active).length + '/' + run.marks.length
   const state = run.bossSpawned ? (run.bossBeaten ? '首領已擊敗' : '首領已出場')
-    : '首領倒數 ' + Math.max(0, Math.ceil(chapter.wait - run.time)) + ' 秒'
+    : run.coastMission && !objectiveMet(chapter) ? '完成目標引出船長'
+      : '首領倒數 ' + Math.max(0, Math.ceil(chapter.wait - run.time)) + ' 秒'
   const warning = run.enemies.some(enemy => enemy.rush?.phase === 'windup')
   const sweepWarning = run.enemies.some(enemy => enemy.sweep?.phase === 'windup')
   get('hint').textContent = freeField
@@ -5766,7 +5884,7 @@ function updateHud() {
       '第 ' + Math.max(1, run.survival.wave + 1) + '/' + survivalWaves.length + ' 波 · 擊倒 ' + run.kills +
       (run.sideHunt ? ' · ' + huntSummary(growth.sideQuest, profile.sideCounts) :
         run.hunt ? ' · ' + huntSummary(run.hunt) : ''))
-    : objective + ' · ' + (warning ? '督守準備衝鋒' : state)
+    : objective + ' · ' + (warning ? '督守準備衝鋒' : sweepWarning ? '離開船長紅圈' : state)
   const toast = get('battleToast')
   toast.hidden = mode !== 'play' || !run.toast || run.time >= run.toast.until
   if (!toast.hidden && toast.textContent !== run.toast.line) toast.textContent = run.toast.line
@@ -5894,11 +6012,23 @@ function update(dt) {
   }
   if (freeField) updateSurvivalWaves(chapter)
   else if (run.time >= run.nextWave) {
-    const count = 2 + (run.time > 28 ? 1 : 0) + (stageIndex === 2 ? 1 : 0)
-    for (let n = 0; n < count && run.enemies.length < 38; n++) spawn(chapter)
-    run.nextWave = run.time + Math.max(1.65, 2.7 - run.time * .008 - stageIndex * .19)
+    const count = run.coastMission ? (run.bossSpawned ? 1 : 2) : 2 + (run.time > 28 ? 1 : 0) + (stageIndex === 2 ? 1 : 0)
+    for (let n = 0; n < count && run.enemies.length < (run.coastMission ? 18 : 38); n++) spawn(chapter)
+    run.nextWave = run.time + (run.coastMission ? 3.0 : Math.max(1.65, 2.7 - run.time * .008 - stageIndex * .19))
   }
-  if (!freeField && !run.bossSpawned && run.time >= chapter.wait) run.bossSpawned = spawn(chapter, true)
+  if (!freeField && !run.bossSpawned && run.time >= chapter.wait) {
+    if (!run.coastMission) run.bossSpawned = spawn(chapter, true)
+    else if (objectiveMet(chapter)) {
+      const sprite = expeditionMonsters[chapter.bossCode]
+      loadMercenaryArt(sprite)
+      run.storyBoss = makeActor(sprite, ...chapter.bossAt, {enemy: true, boss: true, monsterCode: chapter.bossCode,
+        name: chapter.bossName, hp: chapter.bossHealth, maxHp: chapter.bossHealth, damage: chapter.bossDamage,
+        reach: 59, speed: 88, sweepAt: run.time + 1.5, scale: 1.3})
+      run.enemies.push(run.storyBoss)
+      run.bossSpawned = true
+      showBattleToast('船長現身', chapter.bossName)
+    }
+  }
   run.iceWalls = run.iceWalls.filter(wall => run.time < wall.until)
   for (const enemy of run.enemies) {
     const basicOnly = enemy.taunter?.hp > 0 && run.time < enemy.tauntBasicUntil
@@ -6001,7 +6131,7 @@ function update(dt) {
   for (const mark of run.marks) if (distance(player, mark) < 48) mark.active = true
   camera.x += (player.x - canvas.width / 2 - camera.x) * Math.min(1, dt * 7)
   camera.y += (player.y - canvas.height / 2 - camera.y) * Math.min(1, dt * 7)
-  if (!run.hunterTrial && player.hp <= 0 && profile.mall.phoenix > 0) {
+  if (!run.isolated && player.hp <= 0 && profile.mall.phoenix > 0) {
     profile.mall.phoenix -= 1
     player.hp = player.maxHp
     save()
