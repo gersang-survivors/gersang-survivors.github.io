@@ -43,6 +43,7 @@ function prepareSkillArt() {
   if (profile.squad.includes('T62')) for (const key of ['kingBodyT62',...chaosThornKeys]) wanted.add(key)
   if (profile.squad.includes('T86')) for (const key of ['kundariSpearRain','kundariShred','kingBodyT86-idle']) wanted.add(key)
   if (profile.squad.includes('V29')) for (const key of ['kingBodyV29-idle','kundariAwakenedFlash','kundariAwakenedSpark']) wanted.add(key)
+  if (profile.squad.includes('E42')) for (const key of ['kingBodyE42','haetaeOriginalSplash']) wanted.add(key)
   if (profile.squad.includes('H47')) wanted.add('kingBodyH47')
   for (const key of skillArtKeys) {
     if (!wanted.has(key) && art[key].bitmaps && !art[key].pending && !art[key].resident) art[key].bitmaps = null
@@ -125,6 +126,8 @@ Object.assign(growth.dropNames, {33: '松茸菇', 1109: '花紋錦', 2541: '舊�
 growth.monsterDrops.M89 = [2541, 33, 1109, 4109]
 growth.dropRates.M89 = {2541: 880, 33: 2200, 1109: 5500, 4109: 50}
 const ridgeMapArt = 'ridgeMapOriginal'
+const creekMapArt = 'creekMapOriginal'
+growth.expeditionRegions[7] = '大觀嶺溪谷'
 const ridgeMonsterArt = 'ridgeGhostOriginal'
 const expeditionFields = [
   {map: 366, zone: '北郊', cover: [912, 229], tier: 0, duration: 300,
@@ -143,6 +146,12 @@ const expeditionFields = [
     palette: ['valleyRough','valleyFloor'],
     rocks: [[-181,-182,58],[-113,98,43],[-9,-124,56],[93,141,52],[238,28,69],[333,-145,59]],
     mud: [[145,151,444,225]]},
+  // Original MapIndex 7 and its native low-tier monsters; the battle layout is adapted.
+  {map: 7, tier: 1, duration: 360, monsters: ['M01', 'M08'], spawn: [-338, 147],
+    originalCover: creekMapArt, adaptation: '原作地名・改編戰場',
+    palette: ['valleyFloor', 'valleyRough'],
+    rocks: [[-268,-155,62], [-157,-213,53], [105,-166,58], [219,-81,55], [333,-150,67]],
+    mud: [[-136,49,235,132], [198,124,380,191]]},
   {map: 45, tier: 2, duration: 420, monsters: ['M57', 'M63'], spawn: [58, 243],
     palette: ['seaCaveFloor', 'seaCaveRough'],
     rocks: [[-87, 138, 55], [107, 99, 65], [-224, -128, 77], [209, -213, 60], [24, -277, 62]],
@@ -258,7 +267,9 @@ const recruitStock = {
     {id: 'M64', cost: 190}, {id: 'M51', cost: 185}, {id: 'M55', cost: 180}, {id: 'M59', cost: 175},
     {id: 'M56', cost: 190}, {id: 'M62', cost: 200}, {id: 'M72', cost: 200},
     // 原作用精靈怪物證書攞嘅小精靈（遊戲設定：銀兩招募）
-    {id: 'H45', cost: 600}, {id: 'H46', cost: 600}, {id: 'H47', cost: 600}]
+    {id: 'H45', cost: 600}, {id: 'H46', cost: 600}, {id: 'H47', cost: 600},
+    // 原作由怪物轉職；萬里商途先開放白石關後以銀兩招募。
+    {id: 'E42', step: 4, cost: 450}]
 }
 // 原作怪物代碼／普通攻擊；擊殺條件同封印書數量係《萬里商途》委託設定。
 const sealContracts = [
@@ -338,6 +349,7 @@ const troopAbilities = {
   ORDER_FIREATTACK: {name: '封鎖彈', detail: '炮彈落地爆炸，中心傷害最強', range: 224, cooldown: 4.6},
   ORDER_SNAKE_TRAP: {name: '招喚蛇群', detail: '蛇群喺目標一帶亂竄 4.1 秒，每 0.4 秒咬一次', range: 240, cooldown: 9},
   ORDER_GS_GUNDARI_THOUSAND_FLASH:{name:'落天閃光',detail:'對地及對空；每段有機會觸電，飛行敵人魔抗 −10。',range:352,cooldown:10,anyTarget:true},
+  ORDER_MONSTER_CHEONGDONGSAJA: {name:'水花',detail:'向地面敵人施放，水花維持 5 秒，每 0.3 秒造成法術傷害。',range:224,cooldown:9},
   ORDER_DARKKING_SPEAR_RAIN: {name:'明王的雷鳴',detail:'地空都中；飛行怪只受一半傷害，另減 10 點魔抗、維持 10 秒。',range:352,cooldown:10,anyTarget:true},
   ORDER_GUJIMODARKFIRE: {name: '暗黑暴風', detail: '黑暗火焰漩渦維持 2.5 秒，每 0.5 秒打擊', range: 240, cooldown: 7.2},
   ORDER_BULLS_RUSH: {name: '公牛突進', detail: '一群火牛向前衝刺，1.4 秒內打 2 次，可連續施放', range: 304, cooldown: 5.4},
@@ -737,6 +749,21 @@ coastStory.push({
   reward: {silver:4000, hero:46000, credit:8000, troop:46000}
 })
 
+// Chapter 10 keeps old story save indexes. MapIndex 5 (DaeGuan1) and
+// MonsterBook M01/M02/M08 are source-verified; the combat geometry and story are adapted.
+const daeguanStoryField = expeditionFields.find(field => field.map === 5 && !field.zone)
+coastStory.push({
+  arc: '大觀嶺商道', map: daeguanStoryField.map, name: fieldName(daeguanStoryField),
+  title: '大觀嶺失蹤嘅商隊', contact: 0, wait: 24, goal: 20,
+  story: '貨單上有個熟悉嘅商號，韓逸認出係經大觀嶺運貨嘅商隊。車隊冇按時返村，入山搵返兩處遺落嘅路牌，再清理擋住商道嘅敵人。呢一章係萬里商途原創劇情。',
+  terrain: '地名、預覽小地圖同怪物沿用原作大觀嶺山谷；戰鬥地形係改編，唔係原作地圖復刻。路牌喺西面山路同東北面；避開谷中央嘅泥地。',
+  ending: '你清開山路之後，商隊終於由岩石後面安全撤走。韓逸收到消息：有商隊成員喺另一條山路見過偷走貨物嘅人。',
+  objective: '查明路牌', markers: [[-270,-105],[270,-187]], monsters: daeguanStoryField.monsters,
+  bossCode:'M01', bossName:'攔路・山谷猛虎', bossAt:[48,-250], bossHealth:1800, bossDamage:22,
+  spawn:daeguanStoryField.spawn, palette:daeguanStoryField.palette, mud:daeguanStoryField.mud, rocks:daeguanStoryField.rocks,
+  reward:{silver:4400, hero:50000, credit:8500, troop:50000}
+})
+
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -862,9 +889,11 @@ async function syncCloudSave() {
   } catch {}
 }
 addEventListener('visibilitychange', () => {
-  if (document.hidden && cloudPushTimer) pushCloudSave()
+  if (!document.hidden) return
+  clearMovementInput()
+  if (cloudPushTimer) pushCloudSave()
   // 切去背景自動暫停，返嚟唔會蝕時間
-  if (document.hidden && mode === 'play') pause()
+  if (mode === 'play') pause()
 })
 
 function save() {
@@ -891,9 +920,7 @@ function setDock(tab) {
 }
 
 function panel(title, text, options = [], tab = null, speaker = null) {
-  keys.clear()
-  pointer = null
-  get('joystick').hidden = true
+  clearMovementInput()
   get('battleToast').hidden = true
   get('lootToast').hidden = true
   setDock(tab)
@@ -959,8 +986,7 @@ function enterTown() {
   loadHeroPortraits()
   town.goal = null
   town.route = []
-  keys.clear()
-  pointer = null
+  clearMovementInput()
   canvas.closest('main').dataset.mode = 'town'
   get('routeName').textContent = '新手村 · ' + growth.quests[0].map
   get('scrim').hidden = true
@@ -1196,11 +1222,11 @@ function campaignJournal() {
     click:()=>briefing(i),disabled:i>profile.unlocked}))
   const later = coastStory.map((mission,i)=>{
     const current = profile.claimed[3] && i===profile.coast.step
-    return {label:(chapters.length+i+1)+'　'+mission.title,detail:mission.name+' · 原創戰場 · '+
+    return {label:(chapters.length+i+1)+'　'+mission.title,detail:mission.name+(mission.map === daeguanStoryField.map ? ' · 原作地名／改編戰場 · ' : ' · 原創戰場 · ')+
       (profile.claimed[3]&&i<profile.coast.step?'已完成':current ? (profile.coast.cleared?'可以覆命':profile.coast.accepted?'可出發':'可接任務') :
         profile.claimed[3]?'先完成上一關':'先攻下白石關'),click:coastStoryDesk,disabled:!current}
   })
-  journalPanel('原創主線 · 白石關至鹽風海路','第 1–4 關：搵守夜人、打通白石關。\n第 5–7 關：沿潮汐圖追查海賊，再護送鹽車入倉。\n第 8 關：重返鹽風河口，護住重開後第一班商船。\n第 9 關：重返折帆礁灣，追查假航燈嘅貨單。\n以下係原創劇情戰場，唔係原作地圖嘅復刻。',[
+  journalPanel('原創主線 · 白石關至大觀嶺','第 1–4 關：搵守夜人、打通白石關。\n第 5–7 關：沿潮汐圖追查海賊，再護送鹽車入倉。\n第 8 關：重返鹽風河口，護住重開後第一班商船。\n第 9 關：重返折帆礁灣，追查假航燈嘅貨單。\n第 10 關：入大觀嶺山谷，尋找失聯商隊。\n劇情屬本作原創，戰鬥地形並非原作地圖復刻。',[
     ...(next?[{label:'繼續主線 · '+next.action, detail:next.mission.name+' · '+(next.action==='去覆命'?'搵'+next.contact:storyMissionGuide(next.mission).objective),click:next.click}]:[]),
     ...early,...later,
     ...(profile.coast.step>=coastHunts.length?[{label:'重返鹽風海路巡獵',detail:'普通狩獵 · 唔重領主線獎勵',click:()=>expeditionDesk(null,'coast')}]:[]),
@@ -1305,7 +1331,8 @@ function coastStoryDesk() {
   const mission = coastStory[state.step]
   const contact = townStops[mission?.contact ?? 3]
   mode = 'journey'
-  get('routeName').textContent = contact.label + ' · 鹽風海路'
+  const arc = mission?.arc ?? (mission ? '鹽風海路' : coastStory.at(-1).arc ?? '鹽風海路')
+  get('routeName').textContent = contact.label + ' · ' + arc
   const choices = [{label:'返回主線列表', click: campaignJournal}, {label:'返回村莊', click: enterTown}]
   if (!profile.claimed[3]) {
     choices.unshift({label:'查看驛站試煉', click: chapterMenu})
@@ -1314,12 +1341,12 @@ function coastStoryDesk() {
   }
   if (state.step >= coastHunts.length) choices.unshift({label:'巡獵鹽風海路', detail: '兩張地圖 · 正常戰鬥經驗、掉落同討伐進度', click: () => expeditionDesk(null, 'coast')})
   if (!mission) {
-    panel('鹽風海路 · 已完成', coastStory.at(-1).ending + '\n\n兩個地點已開放巡獵，可以重返海路清理餘黨。', choices, 'storyTab', contact.portrait)
+    panel(arc + ' · 已完成', coastStory.at(-1).ending + '\n\n兩個地點已開放巡獵，可以重返海路清理餘黨。', choices, 'storyTab', contact.portrait)
     return
   }
   const reward = mission.reward
   if (state.cleared) choices.unshift({label:'向' + contact.label.split('・').at(-1) + '覆命', click: () => finishCoastMission(mission)})
-  else if (state.accepted) choices.unshift({label:'出發去' + mission.name, click: () => startCoastMission(mission)})
+  else if (state.accepted) choices.unshift({label:'出發去' + mission.name, field:mission.map === daeguanStoryField.map ? daeguanStoryField : undefined, click: () => startCoastMission(mission)})
   else choices.unshift({label:'接受任務', click: () => {
     if (!profile.claimed[3] || coastStory[state.step] !== mission || state.accepted) return
     state.accepted = true
@@ -1327,7 +1354,7 @@ function coastStoryDesk() {
     coastStoryDesk()
   }})
   const guide = storyMissionGuide(mission)
-  panel(mission.title, '原創主線 · 鹽風海路 ' + (state.step + 1) + '/' + coastStory.length + ' · ' + mission.name +
+  panel(mission.title, '原創主線 · ' + arc + ' · 第 ' + (chapters.length + state.step + 1) + ' 關 · ' + mission.name +
     '\n\n' + (state.cleared ? '下一步：向' + contact.label + '覆命。\n\n' + mission.ending :
       '戰鬥目標：' + guide.objective + '\n常見敵人：' + guide.mobs + '\n\n' + mission.story + '\n\n' + mission.terrain) +
     '\n\n一次性獎勵：銀兩 ' + reward.silver + ' · 主角／每位出戰傭兵經驗 ' + reward.hero +
@@ -1355,7 +1382,7 @@ function finishCoastMission(mission) {
   save()
   const contact = townStops[mission.contact]
   panel('已覆命 · ' + mission.title, mission.ending + (item ? '\n\n已領取 ' + growth.dropNames[item] : ''), [
-    {label: profile.coast.step === 1 ? '跟進潮汐圖' : profile.coast.step < coastStory.length ? '繼續鹽風海路' : '查看主線', click: coastStoryDesk},
+    {label: profile.coast.step === 1 ? '跟進潮汐圖' : profile.coast.step < coastStory.length ? '繼續' + (coastStory[profile.coast.step].arc ?? '鹽風海路') : '查看主線', click: coastStoryDesk},
     {label: '返回村莊', click: enterTown}], 'storyTab', contact.portrait)
 }
 
@@ -1447,6 +1474,7 @@ function currentDivine() {
 }
 
 const damunRingRewardText = '萬里商途獎勵：帶多聞或覺醒多聞出戰，打低每日神獸訓練嘅最終首領；覆命時出戰嘅多聞須達 Lv.210。每個存檔限領一枚。'
+const jungjangRingRewardText = '萬里商途獎勵：帶增長或覺醒增長出戰，擊敗每日神獸訓練第二關狂魔紅雀；覆命時出戰嘅增長須達 Lv.210。每個存檔限領一枚。'
 function divineDesk() {
   const contact = growth.beginnerNpcs.MAPNPC1206
   mode = 'journey'
@@ -1472,6 +1500,7 @@ function divineDesk() {
   panel('雲師・每日神獸訓練', '需要主角 Lv. ' + divineLevel + '。每關打低一隻首領後覆命，按本機日期每日重置。\n' +
     '每關：信用經驗 +' + divineCredit.toLocaleString('zh-HK') + '、今局出戰傭兵每位經驗 +' + divineExp.toLocaleString('zh-HK') +
     (ownedEquipmentCount(damunRingId) ? '' : '\n\n多聞之戒 · ' + damunRingRewardText) +
+    (ownedEquipmentCount(jungjangRingId) ? '' : '\n\n增長之戒 · ' + jungjangRingRewardText) +
     '\n\n' + stages + (target ? '' : '\n今日五關已完成。'), choices, 'storyTab', contact.portrait)
 }
 
@@ -1480,14 +1509,17 @@ function finishDivine(day) {
   profile.creditPoints += divineCredit
   const paid = day.deployed.filter(id => Object.hasOwn(profile.roster, id))
   const damunRingAwarded = awardDamunRing(profile,day)
+  const jungjangRingAwarded = awardJungjangRing(profile,day)
   for (const id of paid) profile.roster[id] += divineExp
   profile.divine = {...day, step: day.step + 1, accepted: false, cleared: false, deployed: []}
   save()
   const contact = growth.beginnerNpcs.MAPNPC1206
   panel('已覆命 · ' + divineTargets[day.step].name, '信用經驗 +' + divineCredit.toLocaleString('zh-HK') +
     ' · ' + paid.length + ' 位出戰傭兵獲得經驗。' + (profile.divine.step === divineTargets.length ? '\n今日五關已完成。' : '') +
-    (damunRingAwarded ? '\n首次獎勵：多聞天王的戒指已放入背包。' : ''),
+    (damunRingAwarded ? '\n首次獎勵：多聞天王的戒指已放入背包。' : '') +
+    (jungjangRingAwarded ? '\n首次獎勵：增長天王的戒指已放入背包。' : ''),
     [...(damunRingAwarded ? [{label:'查看多聞天王的戒指',item:damunRingId,click:() => itemDetail(damunRingId)}] : []),
+      ...(jungjangRingAwarded ? [{label:'查看增長天王的戒指',item:jungjangRingId,click:() => itemDetail(jungjangRingId)}] : []),
       {label: '返回雲師', click: divineDesk}, {label: '返回村莊', click: enterTown}], 'storyTab', contact.portrait)
 }
 
@@ -1672,7 +1704,7 @@ function expeditionCover(field) {
     }
   }
   paintMonsters()
-  if (field.originalCover && !art[ridgeMonsterArt]?.bitmaps) requestSkillArt(ridgeMonsterArt)?.then(paintMonsters)
+  if (allFieldMonsters(field).includes('M89') && !art[ridgeMonsterArt]?.bitmaps) requestSkillArt(ridgeMonsterArt)?.then(paintMonsters)
   cover.append(monsters)
   return cover
 }
@@ -1701,11 +1733,11 @@ function fieldHasQuestTarget(field) {
 }
 
 
-// 原作 MapPortal 10/11 連接山谷同稜線；本作喺狩獵結算後先轉場，唔帶未結算嘅戰鬥狀態。
-function linkedDaeguanHunt(field) {
-  if (field.coast) return null
-  const map = field.map === 5 ? 6 : field.map === 6 ? 5 : null
-  return map == null ? null : availableHuntFields().find(candidate => !candidate.coast && candidate.map === map) ?? null
+// MapPortal 10/11, 12/13: ridge and creek each connect to the original valley.
+function linkedDaeguanHunts(field) {
+  if (field.coast) return []
+  const maps = field.map === 5 ? [6, 7] : field.map === 6 || field.map === 7 ? [5] : []
+  return availableHuntFields().filter(candidate => !candidate.coast && maps.includes(candidate.map))
 }
 
 function fieldStart(field) {
@@ -1910,6 +1942,7 @@ function itemIcon(id) {
   canvas.dataset.item = id
   const originalKey = String(id) === jigukRingId ? 'jigukRingOriginal' :
     String(id) === damunRingId ? 'damunRingOriginal' :
+    String(id) === jungjangRingId ? 'jungjangRingOriginal' :
     Object.hasOwn(ridgeDropSale, id) ? 'ridgeDropsOriginal' : null
   const originalAtlas = art[originalKey]
   const drawOriginalItem = () => {
@@ -2057,6 +2090,7 @@ function itemDetail(id) {
   if (id === jigukRingId) lines.push('持國及覺醒持國可用 · 不可出售',
     '萬里商途獎勵：出戰 Lv.210 或以上嘅持國，並勝出第 3 階或以上嘅自由巡獵。每個存檔限領一次。')
   if (id === damunRingId) lines.push('多聞及覺醒多聞可用 · 不可出售', damunRingRewardText)
+  if (id === jungjangRingId) lines.push('增長及覺醒增長可用 · 不可出售', jungjangRingRewardText)
   if (Object.hasOwn(ridgeDropSale, id)) lines.push('巡獵收購品 · 每個賣 ' + itemPrice(id) + ' 銀兩')
   const uses = itemUses(id)
   if (uses.length) lines.push('', '用途：', ...uses.slice(0, 6), ...(uses.length > 6 ? ['…等 ' + uses.length + ' 項'] : []))
@@ -2109,7 +2143,7 @@ function itemDetail(id) {
     choices.push({label: '賣 1 個', detail: '+' + price + ' 銀兩' + (uses.length ? ' · 留意：合成要用' : ''), click: () => sell(1)})
     if (spare > 1) choices.push({label: '賣晒（' + spare + ' 個）', detail: '+' + price * spare + ' 銀兩', click: () => sell(spare)})
   }
-  if (id === damunRingId && owned === 0) choices.push({label:'去雲師・每日神獸訓練',click:divineDesk})
+  if ([damunRingId,jungjangRingId].includes(id) && owned === 0) choices.push({label:'去雲師・每日神獸訓練',click:divineDesk})
   choices.push({label: '返回背包', click: () => lootLedger()})
   panel(name, lines.join('\n'), choices, 'bagTab')
   const icon = itemIcon(id)
@@ -2140,6 +2174,7 @@ function trainingHall(city = currentHall) {
     {label: '神獸同四天王', detail:'各方神獸配麒麟，可合成火／水／雷／風四天王', click: () => recipeDesk('celestial')},
     {label: '天王裝備 · 持國之戒', item:jigukRingId, detail:'自由巡獵獎勵 · 持國或覺醒持國 Lv.210', click: () => jigukRingDesk()},
     {label: '天王裝備 · 多聞之戒', item:damunRingId, detail:'雲師覆命獎勵 · 多聞或覺醒多聞 Lv.210', click: () => itemDetail(damunRingId)},
+    {label: '天王裝備 · 增長之戒', item:jungjangRingId, detail:'狂魔紅雀覆命獎勵 · 增長或覺醒增長 Lv.210', click: () => itemDetail(jungjangRingId)},
     {label: '印度轉職', click: () => recipeDesk('india')},
     {label: '傳說將帥', click: () => recipeDesk('legend')})
   choices.push({label: '傭兵陣容同轉職', click: barracks}, {label: '傳送返新手村', click: enterTown})
@@ -3212,6 +3247,7 @@ function loadHeroPortraits() {
 function drawLocalKingPortrait(canvas, unit, queue = false) {
   const key = art.localOriginalMenuFaces?.frames[unit] ? 'localOriginalMenuFaces'
     : art.localAwakenedKundariFace?.frames[unit] ? 'localAwakenedKundariFace'
+    : art.localHaetaeFace?.frames[unit] ? 'localHaetaeFace'
     : art.localKundariFamilyFaces?.frames[unit] ? 'localKundariFamilyFaces'
     : art.localAwakenedBeastPortraits?.frames[unit] ? 'localAwakenedBeastPortraits'
     : awakenedCelestialAffinity.has(unit) ? 'localAwakenedKingPortraits' : 'localKingPortraits'
@@ -3482,7 +3518,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     run.bossSpawned = true
   }
   camera = {x: run.player.x - canvas.width / 2, y: run.player.y - canvas.height / 2}
-  bgm(coastMission ? 'sea' : fieldMusic[freeField?.map] ?? 'battle')
+  bgm(fieldMusic[coastMission?.map ?? freeField?.map] ?? (coastMission ? 'sea' : 'battle'))
   get('routeName').textContent = chapter.title ? chapter.name + ' · ' + chapter.title : chapter.name
   resume()
 }
@@ -3702,7 +3738,7 @@ function complete(won, withdrew = false) {
     get('hint').hidden = true
     const field = freeField
     const progress = runQuestProgress()
-    const connectedField = won ? linkedDaeguanHunt(field) : null
+    const connectedFields = won ? linkedDaeguanHunts(field) : []
     const showResult = () => {
       const choices = [...reportChoices()]
       if (sealContracts.some(c => (profile.seals[c.id] ?? 0) >= c.required)) choices.push({label:'返回收服委託',click:()=>{enterTown();sealHall()}})
@@ -3719,7 +3755,7 @@ function complete(won, withdrew = false) {
           {label:'查看戒指',item:jigukRingId,click:() => {enterTown();itemDetail(jigukRingId)}},
           {label:'返回結算',click:showResult}
         ])})
-      if (connectedField) {
+      for (const connectedField of connectedFields) {
         const [low, high] = fieldLevel(connectedField)
         choices.push({
           label: '沿山路去' + fieldName(connectedField), field: connectedField,
@@ -4516,7 +4552,7 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 
 // Equivalent hits on one target, including overlaps where projectiles spread out.
 // A hit budget changes the damage scale and leaves each hit and collision intact.
-Object.assign(growth.skillDamageKinds,{ORDER_GS_GUNDARI_THOUSAND_FLASH:'magic',ORDER_DARKKING_SPEAR_RAIN:'magic',ORDER_HIGH_THORNPAIN:'magic',[awakenedJungjangOrder]:'magic',[awakenedDamunOrder]:'magic',[awakenedGwangmokOrder]:'physical',[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
+Object.assign(growth.skillDamageKinds,{ORDER_MONSTER_CHEONGDONGSAJA:'magic',ORDER_GS_GUNDARI_THOUSAND_FLASH:'magic',ORDER_DARKKING_SPEAR_RAIN:'magic',ORDER_HIGH_THORNPAIN:'magic',[awakenedJungjangOrder]:'magic',[awakenedDamunOrder]:'magic',[awakenedGwangmokOrder]:'physical',[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
 Object.assign(growth.damageFormulas,{
   ORDER_WRATH:{damage:['*',3,['+',['+',['*','AttackPower',10],['*','Level',5]],['*','Strength',10]]],implemented:true},
   ORDER_NOERYONG:{damage:['+',['+',['*','AttackPower',7],['*','Dexterity',13]],['*','Level',10]],implemented:true},
@@ -4527,6 +4563,7 @@ Object.assign(growth.damageFormulas,{
   ORDER_WHIRLPOOL:{damage:['*',3,['+',['*','AttackPower',2.5],['*','Vital',4.5]]],implemented:true},
   // 回合技能數值：本作平衡，按力量同武器攻擊成長。
   ORDER_GS_GUNDARI_THOUSAND_FLASH:{damage:['+',['+',['*','AttackPower',7],['*','Dexterity',18]],['*','Level',10]],implemented:true},
+  ORDER_MONSTER_CHEONGDONGSAJA:{damage:['+',['*','AttackPower',40],['*','Level',35]],implemented:true},
   ORDER_DARKKING_SPEAR_RAIN:{damage:['+',['+',['*','AttackPower',7],['*','Dexterity',21]],['*','Level',10]],implemented:true},
   ORDER_HIGH_THORNPAIN:{damage:['+',['+',['*','AttackPower',8],['*','Dexterity',15]],['*','Level',15]],implemented:true},
   [awakenedJungjangOrder]:{damage:['+',['+',['*','AttackPower',15],['*','Dexterity',28]],['*','Level',15]],implemented:true},
@@ -4537,7 +4574,7 @@ Object.assign(growth.damageFormulas,{
   ORDER_YEOMRYONG:{damage:['+',['*','AttackPower',12],['*','Strength',20]],implemented:true}
 })
 const skillOverlap = {
-  ORDER_HIGH_THORNPAIN:4, ORDER_DARKKING_SPEAR_RAIN:5, ORDER_GS_GUNDARI_THOUSAND_FLASH:5,
+  ORDER_MONSTER_CHEONGDONGSAJA:17, ORDER_HIGH_THORNPAIN:4, ORDER_DARKKING_SPEAR_RAIN:5, ORDER_GS_GUNDARI_THOUSAND_FLASH:5,
   [awakenedJungjangOrder]:2, [awakenedDamunOrder]:4, [awakenedGwangmokOrder]:3, [awakenedJigukOrder]:2, ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3, ORDER_WINDKICK:3, ORDER_BREATH_OF_WIND_DRAGON:3,
   ORDER_MAGIC6C: 2,
   ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
@@ -4718,7 +4755,7 @@ function castTroopSkill(unit, target, ability) {
 
 function performTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder || ability.order === awakenedDamunOrder || ability.order === frostTigerOrder || ability.order === 'ORDER_HIGH_THORNPAIN') && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
+  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder || ability.order === awakenedDamunOrder || ability.order === frostTigerOrder || ability.order === 'ORDER_HIGH_THORNPAIN' || ability.order === 'ORDER_MONSTER_CHEONGDONGSAJA') && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
       (ability.pick && ability.pick !== 'spot')) {
     target = troopSkillTarget(unit, ability)
   }
@@ -5016,6 +5053,13 @@ function performTroopSkill(unit, target, ability) {
         }
         return 1.6*(1+bands*(t.AT_GS_GUNDARI_STIGMA_CRITICAL_DAMAGE??0)/100)
       }})
+    return
+  }
+  if (ability.order === 'ORDER_MONSTER_CHEONGDONGSAJA') {
+    const radius=4*16,duration=5,interval=.3,kind='haetaeSplash'
+    run.skillBursts.push({...center,kind,radius,start:run.time,duration})
+    run.troopEffects.push({pulses:repeatedPulses(center,duration,interval),next:0,at:run.time,interval,
+      radius,airborne:false,damage:power,damageKind,kind,label:ability.name})
     return
   }
   if (ability.order === 'ORDER_DARKKING_SPEAR_RAIN') {
@@ -7440,7 +7484,7 @@ function updateHud() {
     : chapter.goal ? '擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal
       : (chapter.river ? '點亮烽火 ' : '調查哨塔 ') + run.marks.filter(m => m.active).length + '/' + run.marks.length
   const state = run.bossSpawned ? (run.bossBeaten ? '首領已擊敗' : '首領已出場')
-    : (run.coastMission || run.secondTrial) && !objectiveMet(chapter) ? (run.secondTrial ? '擊倒敵人引出狂虎' : cart ? '護送入倉引出頭目' : '完成目標引出船長')
+    : (run.coastMission || run.secondTrial) && !objectiveMet(chapter) ? (run.secondTrial ? '擊倒敵人引出狂虎' : cart ? '護送入倉引出頭目' : chapter.map === daeguanStoryField.map ? '完成目標引出首領' : '完成目標引出船長')
       : '首領倒數 ' + Math.max(0, Math.ceil(chapter.wait - run.time)) + ' 秒'
   const warning = run.enemies.some(enemy => enemy.rush?.phase === 'windup')
   const sweepWarning = run.enemies.some(enemy => enemy.sweep?.phase === 'windup')
@@ -8115,7 +8159,7 @@ function drawActor(unit) {
     if (!drawOriginalKingBody(unit, x, y)) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
   }
   else if (unit.monsterCode === 'M89' && drawOriginalRidgeGhost(unit, x, y)) {}
-  else if (!(['T62','T86','H47','V29'].includes(unit.battleId) && drawOriginalKingBody(unit,x,y)) &&
+  else if (!(['T62','T86','H47','V29','E42'].includes(unit.battleId) && drawOriginalKingBody(unit,x,y)) &&
     (!unit.sultanaClone || !drawSultanaOriginalClone(unit, x, y, group, flip))) {
     drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
   }
@@ -8399,6 +8443,16 @@ function drawSkillBurst(burst) {
     y = (burst.attach ? burst.attach.y + (burst.oy ?? 0) : burst.y) - camera.y
   // 畫面外嘅特效直接略過（會移動嘅特效睇埋終點）
   if (burstOutsideView(x, y, burst.to)) return
+  if (burst.kind === 'haetaeSplash') {
+    const key='haetaeOriginalSplash'
+    if (!profile.reducedVfx && art[key]?.bitmaps) {
+      frame(key,Math.floor(((run.time-burst.start)%1.94)/1.94*27),x,y,.95)
+    } else {
+      if(!profile.reducedVfx) requestSkillArt(key)
+      drawSkillBurst({...burst,kind:'statusRing',color:'#8ee0ff'})
+    }
+    return
+  }
   if (burst.kind === 'kundariAwakenedFlash') {
     const key='kundariAwakenedFlash', spark='kundariAwakenedSpark', age=run.time-burst.start
     if (art[key]?.bitmaps) {
@@ -9117,7 +9171,7 @@ function fit() {
 }
 window.addEventListener('resize', fit)
 // 手機轉橫／轉直：iOS 轉向時 resize 會早過版面更新，所以每幀檢查畫布外框有冇變，變咗就重新計，唔會變扁
-window.addEventListener('orientationchange', () => setTimeout(fit, 250))
+window.addEventListener('orientationchange', () => { clearMovementInput(); setTimeout(fit, 250) })
 window.visualViewport?.addEventListener('resize', fit)
 // 用 ResizeObserver 睇住畫布外框，唔使每幀讀 clientWidth（會逼瀏覽器重排）
 let refitPending = false
@@ -9138,9 +9192,21 @@ window.addEventListener('keydown', event => {
   }
 })
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()))
-window.addEventListener('blur', () => { keys.clear(); pointer = null; get('joystick').hidden = true })
+function clearPointerInput() {
+  const id = pointer?.id
+  pointer = null
+  if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+  const joystick = get('joystick')
+  joystick.hidden = true
+  joystick.firstElementChild.style.transform = ''
+}
+function clearMovementInput() {
+  keys.clear()
+  clearPointerInput()
+}
+window.addEventListener('blur', clearMovementInput)
 canvas.addEventListener('pointerdown', event => {
-  if ((mode !== 'play' && mode !== 'town') || pointer) return
+  if ((mode !== 'play' && mode !== 'town') || pointer || event.button !== 0) return
   canvas.setPointerCapture(event.pointerId)
   pointer = {id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0}
   if (event.pointerType !== 'mouse') {
@@ -9160,9 +9226,7 @@ canvas.addEventListener('pointermove', event => {
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   canvas.addEventListener(type, event => {
     if (pointer?.id !== event.pointerId) return
-    pointer = null
-    get('joystick').hidden = true
-    get('joystick').firstElementChild.style.transform = ''
+    clearPointerInput()
   })
 }
 
@@ -9290,9 +9354,9 @@ async function ready() {
       const availableSultana = sultana.filter(([key]) => list.includes(key))
       const menuKey = 'localOriginalMenuFaces'
       const menuFaces = list.includes(menuKey) ? Object.keys(art[menuKey].frames) : []
-      const kundariChecks=[['kingBodyV29-idle',0],['localAwakenedKundariFace','V29'],['kundariAwakenedFlash',10],['kundariAwakenedSpark',4],['kingBodyH47',69],['kingBodyT86-idle',0],['localKundariFamilyFaces','H47'],['localKundariFamilyFaces','T86'],['kundariSpearRain',10],['kundariShred',4]].filter(([key])=>list.includes(key))
+      const kundariChecks=[['kingBodyE42',133],['localHaetaeFace','E42'],['haetaeOriginalSplash',13],['kingBodyV29-idle',0],['localAwakenedKundariFace','V29'],['kundariAwakenedFlash',10],['kundariAwakenedSpark',4],['kingBodyH47',69],['kingBodyT86-idle',0],['localKundariFamilyFaces','H47'],['localKundariFamilyFaces','T86'],['kundariSpearRain',10],['kundariShred',4]].filter(([key])=>list.includes(key))
       const chaos = ['kingBodyT62','localAwakenedBeastPortraits','chaosAwakenedThorn0','chaosAwakenedThorn1','chaosAwakenedThorn2'].filter(key=>list.includes(key))
-      const ridgeProbe = [[ridgeMapArt,0,0,0,85],[ridgeMonsterArt,84,183,20,60]].filter(([key]) => list.includes(key))
+      const ridgeProbe = [[ridgeMapArt,0,0,0,52],[creekMapArt,0,120,0,52],[ridgeMonsterArt,84,105,53,37]].filter(([key]) => list.includes(key))
       await Promise.all([...checks, ...new Set(kundariChecks.map(([key])=>key)), ...chaos, ...ridgeProbe.map(([key])=>key), ...availableSultana.map(([key]) => key), ...(menuFaces.length ? [menuKey] : [])].map(requestSkillArt))
       const sample = document.createElement("canvas")
       const baseHeight=hasJungjang?720:hasDamun?610:hasGwangmok?420:checks.length>3?280:140
@@ -9309,7 +9373,10 @@ async function ready() {
       const damunRingTop = ridgeDropsTop+(hasRidgeDrops?55:0)
       const hasDamunRing=list.includes('damunRingOriginal')
       if(hasDamunRing) await requestSkillArt('damunRingOriginal')
-      sample.width=240; sample.height=damunRingTop+(hasDamunRing?55:0)
+      const jungjangRingTop=damunRingTop+(hasDamunRing?55:0)
+      const hasJungjangRing=list.includes('jungjangRingOriginal')
+      if(hasJungjangRing) await requestSkillArt('jungjangRingOriginal')
+      sample.width=240; sample.height=jungjangRingTop+(hasJungjangRing?55:0)
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -9334,6 +9401,7 @@ async function ready() {
       if (hasJigukRing) drawn.push(display("jigukRingOriginal","12564",8,ringTop+4,40))
       if (hasRidgeDrops) drawn.push(...[33,1109,2541].map((id,i)=>display("ridgeDropsOriginal",id,8+i*73,ridgeDropsTop+4,40)))
       if(hasDamunRing) drawn.push(display('damunRingOriginal','12562',8,damunRingTop+4,40))
+      if(hasJungjangRing) drawn.push(display('jungjangRingOriginal','12563',8,jungjangRingTop+4,40))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"
