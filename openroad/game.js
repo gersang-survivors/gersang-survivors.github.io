@@ -196,6 +196,13 @@ const expeditionOriginalFaces={E56:creekSnakePortrait,D65:daidunHideoutFaces,D52
 growth.expeditionRegions[312]='噩夢的根源2層'
 growth.expeditionMonsterNames.I35='龜首山'
 growth.expeditionMonsterNames.I36='海馬人'
+// Map312 decoded Character List/MonsterBook; odds per 100,000 kills.
+const nightmareRootSecondGoods=Object.freeze({"6402":"水之精靈石","7538":"老舊的背殼","7539":"海馬人的頭髮","7540":"海馬人的盔甲"})
+for(const [id,name] of Object.entries(nightmareRootSecondGoods)) growth.dropNames[id] ??= name
+growth.monsterDrops.I35=[6214,7270,6850,7538,6402,6261]
+growth.dropRates.I35={"6214":140,"7270":80,"6850":80,"7538":2100,"6402":100,"6261":100}
+growth.monsterDrops.I36=[6214,7270,6850,7540,7539,6457,6261]
+growth.dropRates.I36={"6214":110,"7270":30,"6850":30,"7540":900,"7539":1500,"6457":100,"6261":100}
 growth.expeditionRegions[311]='噩夢的根源1層'
 growth.expeditionMonsterNames.I45='熔岩蟹'
 growth.expeditionMonsterNames.I38='溺死鬼'
@@ -478,7 +485,7 @@ const expeditionFields = [
   // Native Map312 HM2F and selected original opponents; survival arena is an OpenRoad adaptation.
   {map:312,tier:3,duration:525,requireLevel:200,monsters:['I35','I36'],
     captain:{code:'I36',at:[155,-151]},spawn:[-130,145],originalCover:'nightmareRootSecondMapOriginal',
-    adaptation:'原作地圖：噩夢的根源2層｜改編：水域巡獵生存戰、波次與首領配置；原作特殊技能及掉落尚未實裝',palette:['tombFloor','tombRough'],
+    adaptation:'原作地圖及掉落：噩夢的根源2層｜改編：水域巡獵生存戰、波次與首領配置；原作特殊技能尚未實裝',palette:['tombFloor','tombRough'],
     rocks:[[-154,-98,42],[5,-22,48],[158,60,44],[-26,188,38]],
     fires:[[-91,78,42],[73,-88,48]]},
   {map: 93, tier: 3, duration: 450, monsters: ['E99', 'E100'], captain: {code: 'E84', at: [200, -150]}, spawn: [-150, 180],
@@ -1471,6 +1478,20 @@ coastStory.push({
   spawn:nightmareArmorField.spawn,palette:nightmareArmorField.palette,rocks:nightmareArmorField.rocks,fires:nightmareArmorField.fires,
   reward:{silver:14400,hero:110000,troop:110000,credit:17300}
 })
+// HM2F is original geography; the gate guardians and story are adapted.
+const nightmareGateField=expeditionFields.find(f=>f.map===312)
+coastStory.push({
+  arc:'山河見聞',map:312,name:fieldName(nightmareGateField),sourceMap:true,originalCover:nightmareGateField.originalCover,
+  title:'合力封住噩夢源頭',contact:2,wait:0,goal:0,
+  story:'元泰搵到噩夢嘅源頭。兩隻龜首山守住入口；打低第一隻，另一隻會接收佢嘅力量，移動同攻擊變強。可以先將兩隻打到低血，再逐一收尾。清晒守衛先會引出空中嘅海馬人。',
+  terrain:'沿用原作噩夢的根源二層 Map 312、小地圖同原作怪物；雙守衛、封印劇情同生存戰場係萬里商途改編。',
+  ending:'噩夢源頭已封住，商隊終於可以安穩返村。返去同元泰交代。',
+  objective:'擊倒雙守衛，再擊退空中海馬人',markers:[],monsters:['I35'],
+  twinGate:{code:'I35',posts:[[-72,65],[74,64]]},
+  bossCode:'I36',bossAirHeight:52,bossName:'噩夢源頭・海馬人',bossAt:nightmareGateField.captain.at,bossHealth:8400,bossDamage:51,
+  spawn:nightmareGateField.spawn,palette:nightmareGateField.palette,rocks:nightmareGateField.rocks,fires:nightmareGateField.fires,
+  reward:{silver:15200,hero:115000,troop:115000,credit:18000}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -1865,7 +1886,7 @@ function storyMissionGuide(mission) {
   const mobs = (mission.monsters ?? mission.mobs.map(sprite=>storyMobCodes[sprite]))
     .map(code=>growth.units[code]?.name ?? growth.expeditionMonsterNames[code]).filter(Boolean)
   const tasks = []
-  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor) tasks.push(mission.objective)
+  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate) tasks.push(mission.objective)
   if (mission.markers.length) {
     const verb = mission.objective ?? (mission.river ? '點亮烽火' : '調查哨塔')
     tasks.push(verb + ' ×' + mission.markers.length)
@@ -2758,7 +2779,8 @@ function itemIcon(id) {
     art.nightmareFirstDropsOriginal?.frames[id] ? 'nightmareFirstDropsOriginal' :
     art.nightmareSecondDropsOriginal?.frames[id] ? 'nightmareSecondDropsOriginal' :
     art.nightmareRoomDropsOriginal?.frames[id] ? 'nightmareRoomDropsOriginal' :
-    art.nightmareRootFirstDropsOriginal?.frames[id] ? 'nightmareRootFirstDropsOriginal' : null)
+    art.nightmareRootFirstDropsOriginal?.frames[id] ? 'nightmareRootFirstDropsOriginal' :
+    art.nightmareRootSecondDropsOriginal?.frames[id] ? 'nightmareRootSecondDropsOriginal' : null)
   const originalAtlas = art[originalItemKey]
   const drawOriginalItem = () => {
     // The two native mirrors point to the exact same sprite frame.
@@ -2783,7 +2805,7 @@ function itemIcon(id) {
     ink.strokeStyle = '#e8dba6'; ink.lineWidth = 2
     ink.beginPath(); ink.moveTo(18,10); ink.lineTo(25,32); ink.lineTo(18,54)
     ink.moveTo(10,32); ink.lineTo(52,32); ink.lineTo(45,26); ink.moveTo(52,32); ink.lineTo(45,38); ink.stroke()
-  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id) || Object.hasOwn(ghostHideoutGoods,id) || Object.hasOwn(sumiMountainGoods,id) || Object.hasOwn(nightmareFirstGoods,id) || Object.hasOwn(nightmareSecondGoods,id) || Object.hasOwn(nightmareRoomGoods,id) || Object.hasOwn(nightmareRootFirstGoods,id)) {
+  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id) || Object.hasOwn(ghostHideoutGoods,id) || Object.hasOwn(sumiMountainGoods,id) || Object.hasOwn(nightmareFirstGoods,id) || Object.hasOwn(nightmareSecondGoods,id) || Object.hasOwn(nightmareRoomGoods,id) || Object.hasOwn(nightmareRootFirstGoods,id) || Object.hasOwn(nightmareRootSecondGoods,id)) {
     // Generic manuscript-style marker when the owner's original pack isn't present.
     const ink = canvas.getContext('2d')
     ink.fillStyle = '#3d534f'; ink.fillRect(11,11,42,42)
@@ -3181,7 +3203,7 @@ function itemDetail(id, back = lootLedger) {
     const current = heroGear.find(item => item.id === profile.equippedGear[gear.slot])
     const equipped = current?.id === id
     choices.push({label: equipped ? '卸下' + gear.name : '裝備畀主角', disabled: !equipped && (!heroGearFits(profile, gear) || spare <= 0),
-      detail: equipped ? '' : [current ? '換走 ' + current.name : '空位', heroEquipmentComparison(gear, current)].join(' · '),
+      detail: equipped ? '' : [current ? '換走 ' + current.name : '空位', heroEquipmentComparison(gear, equipmentApplies(profile,current,current?.id) ? current : undefined)].join(' · '),
       click: () => { if (equipItem(profile, id)) { save(); itemDetail(id, back) } }})
   }
   if (gear && !gear.heroJob && (spare > 0 || sharedHeroGearIds.has(id) && owned > 0)) {
@@ -3192,7 +3214,7 @@ function itemDetail(id, back = lootLedger) {
       const previous = profile.troopGear[unit]?.[gear.slot]
       const current = growth.equipment[previous]
       choices.push({label: previous === id ? '從 ' + growth.units[unit].name + ' 卸下' : '裝備畀 ' + growth.units[unit].name,
-        unit, detail: previous === id ? '已裝備' : [current ? '換走 ' + current.name : '空位', equipmentComparison(gear, current)].join(' · '),
+        unit, detail: previous === id ? '已裝備' : [current ? '換走 ' + current.name : '空位', equipmentComparison(gear, equipmentApplies(profile,current,previous,unit) ? current : undefined)].join(' · '),
         click: () => { if (equipItem(profile, id, unit)) { save(); itemDetail(id, back) } }})
     }
     if (!fits.length) choices.push({label: '冇傭兵用得', detail: '要合武器類型同等級', disabled: true, click: () => {}})
@@ -3414,7 +3436,11 @@ function heroGearSlots() {
 function equipmentSummary(unitId) {
   const loadout = equippedLoadout(profile, unitId)
   const slots = unitId ? Object.keys(gearSlots) : heroGearSlots()
-  return slots.map(slot => gearSlots[slot] + ' · ' + (growth.equipment[loadout?.[slot]]?.name ?? '空位')).join('\n')
+  return slots.map(slot => {
+    const item = growth.equipment[loadout?.[slot]]
+    return gearSlots[slot] + ' · ' + (item?.name ?? '空位') +
+      (item && !equipmentApplies(profile, item, loadout?.[slot], unitId) ? '（未生效）' : '')
+  }).join('\n')
 }
 
 function jigukRingDesk() {
@@ -3447,9 +3473,11 @@ function equipmentChoices(unitId, refresh, slot) {
     const summary = item.summary ?? Object.entries(item.stats).filter(([stat]) => attributeNames[stat])
       .map(([stat, value]) => attributeNames[stat] + (value > 0 ? ' +' : ' ') + value).join(' · ')
     const action = equipped ? '卸下' : spare > 0 ? '裝備' : '買入並裝備'
-    const availability = equipped ? '已裝備' : spare > 0 ? '可用 ' + spare + ' 件' : item.cost + ' 銀兩'
+    const active = equipped && equipmentApplies(profile,item,item.id,unitId)
+    const availability = equipped ? (active ? '已裝備' : '已裝備，未生效') : spare > 0 ? '可用 ' + spare + ' 件' : item.cost + ' 銀兩'
     const currentId = loadout?.[item.slot]
-    const current = unitId ? growth.equipment[currentId] : heroGear.find(entry => entry.id === currentId)
+    const worn = unitId ? growth.equipment[currentId] : heroGear.find(entry => entry.id === currentId)
+    const current = equipmentApplies(profile,worn,currentId,unitId) ? worn : undefined
     return {label: item.name + ' · ' + action, item: item.id,
       detail: [requirement, summary, availability, equipped ? '' : unitId ? equipmentComparison(item,current) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
       disabled: !equipped && (locked || spare <= 0 && (!item.cost || profile.silver < item.cost)), click: () => {
@@ -3475,7 +3503,9 @@ function autoEquip(unitId) {
   const slots = unitId ? Object.keys(gearSlots) : heroGearSlots()
   const changed = []
   for (const slot of slots) {
-    const current = loadout[slot] && (unitId ? growth.equipment[loadout[slot]] : heroGear.find(entry => entry.id === loadout[slot]))
+    const currentId = loadout[slot]
+    const worn = currentId && (unitId ? growth.equipment[loadout[slot]] : heroGear.find(entry => entry.id === loadout[slot]))
+    const current = equipmentApplies(profile,worn,currentId,unitId) ? worn : undefined
     let best = null
     for (const item of pool) {
       if (item.slot !== slot || item.id === loadout[slot] || spareGear(profile, item.id) <= 0) continue
@@ -4685,6 +4715,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     upgrades: {}, lastOffers: [], deployedIds: [...deployed],
     buffs: isolated ? {} : Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
     marks: chapter.markers.map(([x, y]) => ({x, y, active: false})),
+    twinGate: chapter.twinGate ? {guards:[],defeated:0} : null,
     reactiveArmor: chapter.reactiveArmor ? {guard:null,lastKind:null,done:false} : null,
     lureSeal: chapter.lureSeal ? {guard:null,tracking:false,broken:false,done:false} : null,
     cargoSort: chapter.cargoSort ? {carry:-1,loaded:chapter.cargoSort.loads.map(()=>false),inside:-1,done:false} : null,
@@ -4734,6 +4765,17 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     sentriesDefeated: 0, gems: [], shots: [], hits: [], fallen: [], lootVisuals: [], pickups: [], loot: {}, summons: [],
     damageNumbers: [], troopEffects: [], skillBursts: [], iceWalls: [],
     hostileFires: (chapter.fires ?? []).map(([x, y, radius]) => ({x, y, radius, at: 0, extinguished: false}))
+  }
+  if (chapter.twinGate) {
+    const {code,posts}=chapter.twinGate
+    for (const [index,at] of posts.entries()) {
+      const guard=makeActor(expeditionMonsters[code],...at,{
+        enemy:true,monsterCode:code,name:index===0?'左門守衛':'右門守衛',
+        hp:2100,maxHp:2100,damage:29,reach:47,speed:76,scale:1.12
+      })
+      run.twinGate.guards.push(guard)
+      run.enemies.push(guard)
+    }
   }
   if (chapter.reactiveArmor) {
     const {code,at}=chapter.reactiveArmor
@@ -5684,7 +5726,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (target.finalBoss) {
       recordDivineVictory(target)
       // 有原作掉率嘅改編首領只用上面一個判定；其他首領保留本作額外抽獎。
-      const rates = (['D52','M132','M47','M81','D178','D18','G194','G77','J139','J134','I10','I38'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
+      const rates = (['D52','M132','M47','M81','D178','D18','G194','G77','J139','J134','I10','I38','I36'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
       let got = 0
       for (let roll = 0; roll < 6 || (!got && roll < 40); roll++) {
         const bonus = chooseMonsterDrop(rates)
@@ -5697,6 +5739,18 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
       save()
       showBattleToast('擊敗首領', target.name ?? '')
       run.finalBossDown = true
+    }
+    if (run.twinGate?.guards.includes(target)) {
+      run.twinGate.defeated++
+      const survivor=run.twinGate.guards.find(guard=>guard.hp>0)
+      if (survivor && !survivor.twinGateEmpowered) {
+        survivor.twinGateEmpowered=true
+        survivor.damage=Math.round(survivor.damage*1.45)
+        survivor.speed*=1.30
+        showBattleToast('剩低嘅守衛已強化','守衛 1 / 2')
+      } else if (run.twinGate.defeated===2) {
+        showBattleToast('雙守衛已倒下','擊退空中海馬人')
+      }
     }
     if (target === run.reactiveArmor?.guard) {
       run.reactiveArmor.done=true
@@ -7596,7 +7650,7 @@ function pickSkillTarget(unit, ability) {
     case 'charm': {
       if (ability.order === 'ORDER_TEMPTATION_MEESIL' &&
         run.summons.some(other => other.charmedBy === unit && other.hp > 0)) return null
-      const prey = run.enemies.filter(enemy => enemy.hp > 0 && !enemy.boss && !enemy.finalBoss && distance(unit, enemy) <= range)
+      const prey = run.enemies.filter(enemy => canCharmEnemy(enemy) && distance(unit, enemy) <= range)
       return prey.sort((a, b) => b.hp - a.hp)[0] ?? null
     }
   }
@@ -7700,8 +7754,16 @@ function splitPanda(panda) {
   })
 }
 
+function canCharmEnemy(enemy) {
+  // Charm removes the hostile actor without a defeat event. Keep scripted
+  // objective actors on the field so their normal defeat can advance the quest.
+  return !!enemy && enemy.hp > 0 && !enemy.boss && !enemy.finalBoss && !enemy.practiceDummy &&
+    !enemy.sentry && !enemy.cargoCarrier && !enemy.bridgeShooter && !run.twinGate?.guards.includes(enemy) &&
+    enemy !== run.reactiveArmor?.guard && enemy !== run.lureSeal?.guard && enemy !== run.diversion?.keeper
+}
+
 function charmEnemy(unit, enemy, duration, label, lasting = false) {
-  if (enemy.practiceDummy) return
+  if (!canCharmEnemy(enemy) || !run.enemies.includes(enemy)) return
   run.enemies = run.enemies.filter(other => other !== enemy)
   for (const other of run.enemies) if (other.taunter === enemy) other.taunter = null
   const thrall = callSummon(unit, enemy.sprite, {x: enemy.x, y: enemy.y}, {
@@ -9458,7 +9520,7 @@ function tickTestimony(chapter, dt) {
 }
 function objectiveMet(chapter) {
   return (!run.escort || (run.escort.hp > 0 && run.escort.arrived)) && run.kills >= chapter.goal && run.marks.every(mark => mark.active) &&
-    run.sentriesDefeated >= (chapter.sentries?.length ?? 0) && (!chapter.cargo || run.cargo?.phase === 'returned') && (!chapter.testimony || run.testimony?.status === 'finished') && (!chapter.gates || run.gatePuzzle?.index === chapter.gates.length) && (!chapter.coldRescue || run.coldRescue?.saved.length === chapter.coldRescue.people.length) && (!chapter.ledgerDiversion || run.diversion?.taken) && (!chapter.ventControl || run.vents?.mask === 0) && (!chapter.watchfield || run.watchfield?.taken) && (!chapter.counterweight || run.counterweight?.seated) && (!chapter.bridgeRepair || run.bridgeRepair?.done) && (!chapter.surveyRope || run.surveyRope?.phase==='done') && (!chapter.studyDrill || (run.studyDrill?.seen.near && run.studyDrill?.seen.far)) && (!chapter.realmPuzzle || run.realmPuzzle?.ink.every(Boolean)) && (!chapter.echoSurvey || run.echoSurvey?.taken) && (!chapter.sluiceGauge || run.sluiceGauge?.done) && (!chapter.sealRelay || run.sealRelay?.done) && (!chapter.compassPosts || run.compassPosts?.done) && (!chapter.cargoSort || run.cargoSort?.done) && (!chapter.lureSeal || run.lureSeal?.done) && (!chapter.reactiveArmor || run.reactiveArmor?.done)
+    run.sentriesDefeated >= (chapter.sentries?.length ?? 0) && (!chapter.cargo || run.cargo?.phase === 'returned') && (!chapter.testimony || run.testimony?.status === 'finished') && (!chapter.gates || run.gatePuzzle?.index === chapter.gates.length) && (!chapter.coldRescue || run.coldRescue?.saved.length === chapter.coldRescue.people.length) && (!chapter.ledgerDiversion || run.diversion?.taken) && (!chapter.ventControl || run.vents?.mask === 0) && (!chapter.watchfield || run.watchfield?.taken) && (!chapter.counterweight || run.counterweight?.seated) && (!chapter.bridgeRepair || run.bridgeRepair?.done) && (!chapter.surveyRope || run.surveyRope?.phase==='done') && (!chapter.studyDrill || (run.studyDrill?.seen.near && run.studyDrill?.seen.far)) && (!chapter.realmPuzzle || run.realmPuzzle?.ink.every(Boolean)) && (!chapter.echoSurvey || run.echoSurvey?.taken) && (!chapter.sluiceGauge || run.sluiceGauge?.done) && (!chapter.sealRelay || run.sealRelay?.done) && (!chapter.compassPosts || run.compassPosts?.done) && (!chapter.cargoSort || run.cargoSort?.done) && (!chapter.lureSeal || run.lureSeal?.done) && (!chapter.reactiveArmor || run.reactiveArmor?.done) && (!chapter.twinGate || run.twinGate?.defeated===2)
 }
 
 function finishRush(boss) {
@@ -9742,6 +9804,7 @@ function updateHud() {
   const marks = run.marks.filter(m => m.active).length
   const cart = run.escort
   const objective = cart ? cart.situation + ' · 車身 ' + Math.ceil(100 * cart.hp / cart.maxHp) + '%' + (chapter.goal ? ' · 擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal : '')
+    : run.twinGate && run.twinGate.defeated<2 ? (run.twinGate.defeated===1 ? '雙守衛 1 / 2 · 剩低嘅守衛已強化' : '雙守衛 0 / 2 · 先削弱兩隻再收尾')
     : run.reactiveArmor && !run.reactiveArmor.done ? (run.reactiveArmor.lastKind === 'physical' ? '轉甲守衛 · 而家抗物理，試用法術' : run.reactiveArmor.lastKind === 'magic' ? '轉甲守衛 · 而家抗法術，試用物理' : '擊倒轉甲守衛 · 交替用物理同法術')
     : run.lureSeal && !run.lureSeal.done ? (run.lureSeal.broken ? '熔殼已破 · 擊倒熔岩蟹' : run.lureSeal.tracking ? '熔岩蟹追緊你 · 引佢踩入鎮印' : '走近熔岩蟹 · 引佢追你')
     : run.cargoSort ? cargoSortHint(chapter)
@@ -12486,7 +12549,10 @@ async function ready() {
       const nightmareRootFirstDropsTop=nightmareRoomDropsTop+Math.ceil(nightmareRoomDropIds.length/6)*42
       const nightmareRootFirstDropIds=Object.keys(art.nightmareRootFirstDropsOriginal?.frames ?? {})
       if(nightmareRootFirstDropIds.length) await requestSkillArt('nightmareRootFirstDropsOriginal')
-      sample.width=240; sample.height=nightmareRootFirstDropsTop+Math.ceil(nightmareRootFirstDropIds.length/6)*42
+      const nightmareRootSecondDropsTop=nightmareRootFirstDropsTop+Math.ceil(nightmareRootFirstDropIds.length/6)*42
+      const nightmareRootSecondDropIds=Object.keys(art.nightmareRootSecondDropsOriginal?.frames ?? {})
+      if(nightmareRootSecondDropIds.length) await requestSkillArt('nightmareRootSecondDropsOriginal')
+      sample.width=240; sample.height=nightmareRootSecondDropsTop+Math.ceil(nightmareRootSecondDropIds.length/6)*42
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -12535,6 +12601,7 @@ async function ready() {
       drawn.push(...nightmareSecondDropIds.map((id,i)=>display('nightmareSecondDropsOriginal',id,i%6*40,nightmareSecondDropsTop+Math.floor(i/6)*42,33)))
       drawn.push(...nightmareRoomDropIds.map((id,i)=>display('nightmareRoomDropsOriginal',id,i%6*40,nightmareRoomDropsTop+Math.floor(i/6)*42,33)))
       drawn.push(...nightmareRootFirstDropIds.map((id,i)=>display('nightmareRootFirstDropsOriginal',id,i%6*40,nightmareRootFirstDropsTop+Math.floor(i/6)*42,33)))
+      drawn.push(...nightmareRootSecondDropIds.map((id,i)=>display('nightmareRootSecondDropsOriginal',id,i%6*40,nightmareRootSecondDropsTop+Math.floor(i/6)*42,33)))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"

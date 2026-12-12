@@ -290,6 +290,14 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
   .shell[data-mode="upgrade"] .sheet p { font-size: 13px; margin: 3px 0 8px; }
   .shell[data-mode="upgrade"] .actions button { min-height: 44px; touch-action: pan-y; }
 }
+/* Short landscape can lose a full row to browser chrome.
+   Add columns before clipping a troop; keep every target 44px. */
+@media (orientation: landscape) and (max-height: 319px) {
+  .field-squad { grid-template-rows: repeat(4, 44px); }
+}
+@media (orientation: landscape) and (max-height: 269px) {
+  .field-squad { grid-template-rows: repeat(3, 44px); }
+}
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 420px) and (max-width: 569px) {
   .shell[data-mode="upgrade"] .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shell[data-mode="upgrade"] .actions button[data-card-group] { grid-column: auto; }
