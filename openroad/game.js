@@ -197,6 +197,13 @@ const expeditionOriginalFaces={E56:creekSnakePortrait,D65:daidunHideoutFaces,D52
 growth.expeditionRegions[59]='隆山 2層'
 growth.expeditionMonsterNames.D14='惡狼'
 growth.expeditionMonsterNames.D15='猿人'
+// Map59 decoded Character List/MonsterBook; odds per 100,000 kills.
+const ryungsanSecondGoods=Object.freeze({"145":"薄荷","985":"肉類"})
+for(const [id,name] of Object.entries(ryungsanSecondGoods)) growth.dropNames[id] ??= name
+growth.monsterDrops.D14=[2203,985,145,4109,6261]
+growth.dropRates.D14={"2203":5500,"985":2200,"145":2200,"4109":50,"6261":50}
+growth.monsterDrops.D15=[2203,985,145,4109,6261]
+growth.dropRates.D15={"2203":5500,"985":2200,"145":2200,"4109":50,"6261":50}
 growth.expeditionRegions[312]='噩夢的根源2層'
 growth.expeditionMonsterNames.I35='龜首山'
 growth.expeditionMonsterNames.I36='海馬人'
@@ -428,7 +435,7 @@ const expeditionFields = [
   // Original Map59 RyungSan02 and two selected native opponents; gameplay layout adapted.
   {map:59,tier:1,duration:360,monsters:['D14','D15'],
     captain:{code:'D15',at:[135,-147]},spawn:[-124,151],originalCover:'ryungsanSecondMapOriginal',
-    adaptation:'原作地圖：隆山 2層｜改編：山道伏擊生存戰、波次與首領配置；未實裝原作特殊技能及掉落',palette:['tombFloor','tombRough'],
+    adaptation:'原作地圖：隆山 2層｜改編：山道伏擊生存戰、波次與首領配置；原作掉落；未實裝原作特殊技能',palette:['tombFloor','tombRough'],
     rocks:[[-132,-70,28],[32,-52,65],[169,49,38],[-18,141,33]],
     fires:[[-122,36,27],[112,-107,36]]},
   {map:60,tier:1,duration:390,monsters:['D19','D18'],
@@ -767,7 +774,7 @@ Object.assign(troopAbilities, {
   ORDER_CHAOS_MADNESS: {name: '混沌的狂氣', detail: '原作：將自己敏捷 10% 轉俾隊友。遊戲設定：最強隊友攻速 +25%，12 秒', range: 288, cooldown: 18, pick: 'ally'},
   ORDER_PERCENT_HEAL: {name: '恢復', detail: '回復 (Lv/2.5+10)% 體力（本作上限 90%），並解除暈眩同緩速。優先救低血量隊友，否則會幫仍受影響嘅附近隊友解狀態。', range: 240, cooldown: 8, pick: 'healCleanse'},
   ORDER_CHIYOME_ZAI_HEAL: {name: '號令箴言', detail: '站定吟唱 10 秒，每秒為附近我軍回復體質 ÷ 7 + 智力 ÷ 5；移動或倒下就中止。遊戲設定：每次基礎回復最多為目標體力上限 8%，再計治療特性', range: 200, cooldown: 12, pick: 'heal'},
-  ORDER_REMOVE_MEESIL: {name: '淨化', detail: '原作：取消我軍異常狀態，即時恢復等同美室智力嘅體力（遊戲設定：最多回復 35% 體力）', range: 320, cooldown: 20, pick: 'heal'},
+  ORDER_REMOVE_MEESIL: {name: '淨化', detail: '解除範圍內隊友嘅暈眩同緩速，並回復等同美室智力嘅體力（每位最多 35% 體力上限）。優先救低血量隊友，滿血受控亦會觸發。', range: 320, cooldown: 20, pick: 'healCleanse'},
   ORDER_SILENCE: {name: '沉默', detail: '原作：敵人無法使用法術。遊戲設定：目標同附近怪 4 秒唔可以攻擊（首領 2 秒），仍然識行', range: 288, cooldown: 18, pick: 'strong'},
   ORDER_PEACE: {name: '休戰符', detail: '遊戲設定：範圍內所有怪 3 秒唔可以攻擊（首領 1.5 秒）', range: 240, cooldown: 20, pick: 'crowd'},
   ORDER_FASTEN: {name: '誘惑', detail: '原作：敵人無法動彈，自己亦不能行動，被定住嘅敵人無敵。遊戲設定：優先定首領 3 秒，普通怪 5 秒', range: 300, cooldown: 30, pick: 'strong'},
@@ -1516,6 +1523,18 @@ coastStory.push({
   spawn:guilinDispatchField.spawn,palette:guilinDispatchField.palette,rocks:guilinDispatchField.rocks,fires:guilinDispatchField.fires,
   reward:{silver:15500,hero:117000,troop:117000,credit:18300}
 })
+coastStory.push({
+  arc:'南路商盟',map:171,name:fieldName(guilinDispatchField),sourceMap:true,originalCover:guilinDispatchField.originalCover,
+  title:'借照契燈打開商盟偏門',contact:2,wait:0,goal:0,
+  story:'桂林商戶約好喺內城偏門交換盟契。護契頭目借兩盞照契燈護身。企入亮燈嘅圈，全隊就可以打足傷害；頭目半血會改用另一盞。唔入圈仍然打得入，只係慢啲。',
+  terrain:'沿用原作桂林內城 Map 171、小地圖同原作怪物；照契燈、偏門劇情及首領招式係萬里商途改編。',
+  ending:'偏門已通，桂林商戶將盟契交咗畀你。返去搵元泰交收。',
+  objective:'企入亮住嘅照契燈圈，擊敗護契頭目',markers:[],monsters:['D176'],
+  contractLanterns:{posts:[[18,-126],[104,-190]],radius:35,guardRate:.35},
+  bossCode:'D178',bossName:'桂林護契頭目',bossAt:guilinDispatchField.captain.at,bossHealth:8000,bossDamage:48,
+  spawn:guilinDispatchField.spawn,palette:guilinDispatchField.palette,rocks:guilinDispatchField.rocks,fires:guilinDispatchField.fires,
+  reward:{silver:15800,hero:119000,troop:119000,credit:18600}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -1910,7 +1929,7 @@ function storyMissionGuide(mission) {
   const mobs = (mission.monsters ?? mission.mobs.map(sprite=>storyMobCodes[sprite]))
     .map(code=>growth.units[code]?.name ?? growth.expeditionMonsterNames[code]).filter(Boolean)
   const tasks = []
-  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch) tasks.push(mission.objective)
+  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch || mission.contractLanterns) tasks.push(mission.objective)
   if (mission.markers.length) {
     const verb = mission.objective ?? (mission.river ? '點亮烽火' : '調查哨塔')
     tasks.push(verb + ' ×' + mission.markers.length)
@@ -2804,7 +2823,8 @@ function itemIcon(id) {
     art.nightmareSecondDropsOriginal?.frames[id] ? 'nightmareSecondDropsOriginal' :
     art.nightmareRoomDropsOriginal?.frames[id] ? 'nightmareRoomDropsOriginal' :
     art.nightmareRootFirstDropsOriginal?.frames[id] ? 'nightmareRootFirstDropsOriginal' :
-    art.nightmareRootSecondDropsOriginal?.frames[id] ? 'nightmareRootSecondDropsOriginal' : null)
+    art.nightmareRootSecondDropsOriginal?.frames[id] ? 'nightmareRootSecondDropsOriginal' :
+    art.ryungsanSecondDropsOriginal?.frames[id] ? 'ryungsanSecondDropsOriginal' : null)
   const originalAtlas = art[originalItemKey]
   const drawOriginalItem = () => {
     // The two native mirrors point to the exact same sprite frame.
@@ -2829,7 +2849,7 @@ function itemIcon(id) {
     ink.strokeStyle = '#e8dba6'; ink.lineWidth = 2
     ink.beginPath(); ink.moveTo(18,10); ink.lineTo(25,32); ink.lineTo(18,54)
     ink.moveTo(10,32); ink.lineTo(52,32); ink.lineTo(45,26); ink.moveTo(52,32); ink.lineTo(45,38); ink.stroke()
-  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id) || Object.hasOwn(ghostHideoutGoods,id) || Object.hasOwn(sumiMountainGoods,id) || Object.hasOwn(nightmareFirstGoods,id) || Object.hasOwn(nightmareSecondGoods,id) || Object.hasOwn(nightmareRoomGoods,id) || Object.hasOwn(nightmareRootFirstGoods,id) || Object.hasOwn(nightmareRootSecondGoods,id)) {
+  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id) || Object.hasOwn(ghostHideoutGoods,id) || Object.hasOwn(sumiMountainGoods,id) || Object.hasOwn(nightmareFirstGoods,id) || Object.hasOwn(nightmareSecondGoods,id) || Object.hasOwn(nightmareRoomGoods,id) || Object.hasOwn(nightmareRootFirstGoods,id) || Object.hasOwn(nightmareRootSecondGoods,id) || Object.hasOwn(ryungsanSecondGoods,id)) {
     // Generic manuscript-style marker when the owner's original pack isn't present.
     const ink = canvas.getContext('2d')
     ink.fillStyle = '#3d534f'; ink.fillRect(11,11,42,42)
@@ -3080,21 +3100,40 @@ const nativeHeavenlyRingBooks = Object.freeze({
   '7802': {id:'6526', name:'增長天王的戒指', stats:'敏捷 +400 · 體質 +50 · 智力 +50', heart:'8625', heartName:'閃電的守護神之心', reward:'12563'}
 })
 
+function nativeHeavenlyRingMaterials(bookId) {
+  const recipe = nativeHeavenlyRingBooks[bookId]
+  return [
+    [bookId,growth.dropNames[bookId],1], ['4990','蚩尤天王指環',3], [recipe.heart,recipe.heartName,30],
+    ['6852','元氣丹',20], ['4626','封印之力碎片',200]
+  ].map(([id,name,need]) => {
+    const owned = growth.equipment[id] ? spareGear(profile,id) : fusionItemCount(profile,id)
+    return {id,name,need,owned,missing:Math.max(0,need-owned)}
+  })
+}
+
+function nativeHeavenlyRingIndex(back = gearShop) {
+  panel('天王戒指 · 原作製造配方',
+    '未有製造書都可以查閱。畫面只顯示材料進度，未開放製造。',
+    [...Object.entries(nativeHeavenlyRingBooks).map(([id,recipe]) => {
+      const materials = nativeHeavenlyRingMaterials(id)
+      const ready = materials.filter(material => !material.missing).length
+      return {label:recipe.name,item:id,detail:'Lv.235 · 材料 ' + ready + ' / ' + materials.length + ' 項齊',
+        click:() => nativeHeavenlyRingRecipe(id,() => nativeHeavenlyRingIndex(back))}
+    }),{label:'返回',click:back}])
+}
+
 function nativeHeavenlyRingRecipe(bookId, back) {
   if (!Object.hasOwn(nativeHeavenlyRingBooks,bookId)) return
   const recipe = nativeHeavenlyRingBooks[bookId]
-  const materials = [
-    [bookId,growth.dropNames[bookId],1], ['4990','蚩尤天王指環',3], [recipe.heart,recipe.heartName,30],
-    ['6852','元氣丹',20], ['4626','封印之力碎片',200]
-  ]
-  const rows = materials.map(([id,name,need]) => {
-    const owned = growth.equipment[id] ? spareGear(profile,id) : fusionItemCount(profile,id)
-    const missing = Math.max(0,need-owned)
-    return name + ' · ' + owned + '/' + need + (missing ? '（欠 ' + missing + '）' : '（齊）')
+  const materials = nativeHeavenlyRingMaterials(bookId)
+  const rows = materials.map(({name,owned,need,missing}) =>
+    name + ' · ' + owned + '/' + need + (missing ? '（欠 ' + missing + '）' : '（齊）'))
+  const choices = materials.map(({id,name,missing}) => {
+    const hasSource = itemSources(id).length > 0
+    return {label:'查看' + name + (hasSource ? '掉落' : '資料'),item:id,
+      detail:(missing ? '欠 ' + missing + ' 個' : '已齊') + (hasSource ? '' : ' · 未確認本作掉落'),
+      click:() => itemDetail(id,() => nativeHeavenlyRingRecipe(bookId,back),{recipeMaterialName:name})}
   })
-  const choices = materials.flatMap(([id,name]) => itemSources(id).length ? [{
-    label:'查看' + name + '掉落',item:id,click:() => itemDetail(id,() => nativeHeavenlyRingRecipe(bookId,back))
-  }] : [])
   choices.push({label:'返回',click:back})
   panel('原作配方 · ' + recipe.name, [
     '原作製造版 Lv.235 · ' + recipe.stats,
@@ -3104,10 +3143,10 @@ function nativeHeavenlyRingRecipe(bookId, back) {
   ].join('\\n'),choices)
 }
 
-function itemDetail(id, back = lootLedger) {
+function itemDetail(id, back = lootLedger, {recipeMaterialName = null} = {}) {
   const names = {...growth.dropNames, ...fusionItems}
   const gear = growth.equipment[id]
-  const name = names[id] ?? gear?.name ?? id
+  const name = names[id] ?? gear?.name ?? recipeMaterialName ?? id
   const owned = gear ? ownedEquipmentCount(id) : fusionItemCount(profile, id)
   const spare = gear ? spareGear(profile, id) : owned
   const lines = ['持有 ' + owned + ' 個' + (gear && spare < owned ? '（' + (owned - spare) + ' 個裝備緊）' : '')]
@@ -3180,8 +3219,17 @@ function itemDetail(id, back = lootLedger) {
   const sources = itemSources(id)
   if (sources.length) lines.push('', '掉落：' + sources.slice(0, 5).map(source => source.name).join('、'))
   const choices = []
-  if (nativeRingBook) choices.push({label:'查看原作配方同材料',item:id,
+  if (nativeRingBook && !recipeMaterialName) choices.push({label:'查看原作配方同材料',item:id,
     click:() => nativeHeavenlyRingRecipe(id,() => itemDetail(id,back))})
+  if (!recipeMaterialName && !nativeRingBook) {
+    for (const [bookId,recipe] of Object.entries(nativeHeavenlyRingBooks)) {
+      const material = nativeHeavenlyRingMaterials(bookId).find(row => row.id === id)
+      if (!material) continue
+      choices.push({label:'原作配方 · ' + recipe.name,item:bookId,detail:'需要 ' + material.need + ' 個',
+        click:() => nativeHeavenlyRingRecipe(bookId,() => itemDetail(id,back))})
+    }
+  }
+  if (recipeMaterialName && !sources.length) lines.push('暫未確認呢件材料喺本作嘅掉落來源。')
   if (id === iltahongMirrorId || id === oldIltahongMirrorId) {
     const blocked = iltahongMirrorStatus()
     choices.push({label:'整修成一朵紅之鏡臺',item:iltahongMirrorId,
@@ -3281,7 +3329,7 @@ function itemDetail(id, back = lootLedger) {
     const quest = {id: 'item-' + id, title: name, monsters: sources.map(source => ({...source, quantity: 1}))}
     choices.push({label: '去打' + name, detail: '列出有呢啲怪嘅地圖', click: () => expeditionDesk(quest)})
   }
-  if (spare > 0 && (!gear?.heroJob || id === oldCatDollId || hwarangGearIds.has(id)) && !gear?.nonTrade) {
+  if (!recipeMaterialName && spare > 0 && (!gear?.heroJob || id === oldCatDollId || hwarangGearIds.has(id)) && !gear?.nonTrade) {
     const price = itemPrice(id)
     const sell = amount => {
       // Recheck at click time: a sold copy must never be one already equipped.
@@ -3636,6 +3684,7 @@ function gearShop() {
   }
   choices.push({label: '返回村莊', click: enterTown})
   choices.unshift({label: '查看背包', click: lootLedger},
+    {label:'查閱天王戒指原作配方',item:'7799',detail:'只查材料 · 唔使持有製造書',click:() => nativeHeavenlyRingIndex()},
     {label:'武器整修 · 一朵紅之鏡臺',item:iltahongMirrorId,detail:'第 14 關後 · 使用未裝備嘅舊鏡臺',click:() => itemDetail(iltahongMirrorId,gearShop)},
     {label:'防具 · 惡靈盔甲',item:evilSpiritArmorId,detail:'Lv.160 · 力量 +85 · 防禦 +200 · 打擊抗性 +50',click:() => itemDetail(evilSpiritArmorId)},
     {label:'防具 · 惡靈面具',item:evilSpiritMaskId,detail:'Lv.160 · 力量 +50 · 防禦 +100 · 物抗／法抗各 +20',click:() => itemDetail(evilSpiritMaskId)},
@@ -4951,7 +5000,7 @@ function resultBoard({won, loot, credit, heroGain, trained, progress}) {
     title.textContent = '掉落'
     const grid = document.createElement('div')
     grid.className = 'bag-grid result-drops'
-    for (const [id, amount] of drops.slice(0, 12)) {
+    const appendDrop = (target, [id, amount]) => {
       const cell = document.createElement('button')
       cell.type = 'button'
       cell.className = 'bag-cell'
@@ -4961,9 +5010,21 @@ function resultBoard({won, loot, credit, heroGain, trained, progress}) {
       label.textContent = growth.dropNames[id] ?? id
       cell.append(itemIcon(id), count, label)
       cell.addEventListener('click', () => { enterTown(); itemDetail(id) })
-      grid.append(cell)
+      target.append(cell)
     }
+    for (const drop of drops.slice(0, 12)) appendDrop(grid, drop)
     board.append(title, grid)
+    if (drops.length > 12) {
+      const more = document.createElement('details')
+      more.className = 'result-more-drops'
+      const summary = document.createElement('summary')
+      summary.textContent = '其餘掉落 · ' + (drops.length - 12) + ' 款'
+      const remaining = document.createElement('div')
+      remaining.className = 'bag-grid result-drops'
+      for (const drop of drops.slice(12)) appendDrop(remaining, drop)
+      more.append(summary, remaining)
+      board.append(more)
+    }
   }
   if (trained.length) {
     const title = document.createElement('h3')
@@ -5657,6 +5718,14 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     }
     armor.lastKind=damageKind
   }
+  if (run?.storyBoss === target && (amount>0 || fixed>0)) {
+    const chapter=activeChapter()
+    const index=activeContractLantern(chapter,target)
+    if (index>=0 && !insideContractLantern(chapter,index)) {
+      amount*=chapter.contractLanterns.guardRate
+      fixed*=chapter.contractLanterns.guardRate
+    }
+  }
   if (target.fireBeads) amount = absorbFireBeadDamage(target, amount)
   if (target.damageTaken && run.time < target.damageTaken.until) amount *= target.damageTaken.rate
   amount *= 1 - (target.summonGuard ?? 0)
@@ -5792,7 +5861,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (target.finalBoss) {
       recordDivineVictory(target)
       // 有原作掉率嘅改編首領只用上面一個判定；其他首領保留本作額外抽獎。
-      const rates = (['D52','M132','M47','M81','D178','D18','G194','G77','J139','J134','I10','I38','I36'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
+      const rates = (['D52','M132','M47','M81','D178','D18','G194','G77','J139','J134','I10','I38','I36','D15'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
       let got = 0
       for (let roll = 0; roll < 6 || (!got && roll < 40); roll++) {
         const bonus = chooseMonsterDrop(rates)
@@ -7824,6 +7893,16 @@ function splitPanda(panda) {
   })
 }
 
+function activeContractLantern(chapter,boss) {
+  return chapter.contractLanterns && boss && boss.hp>0 ? (boss.hp>boss.maxHp*.5 ? 0 : 1) : -1
+}
+
+function insideContractLantern(chapter,index) {
+  if (index<0 || !run.player || run.player.hp<=0) return false
+  const [x,y]=chapter.contractLanterns.posts[index]
+  return Math.hypot(run.player.x-x,run.player.y-y)<=chapter.contractLanterns.radius
+}
+
 function canCharmEnemy(enemy) {
   // Charm removes the hostile actor without a defeat event. Keep scripted
   // objective actors on the field so their normal defeat can advance the quest.
@@ -8033,7 +8112,7 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_REMOVE_MEESIL': {
-      const amount = Math.max(20, (inputs.Intelligence ?? 0) * .5 * (unit.skillPower ?? 1))
+      const amount = Math.max(0, inputs.Intelligence ?? 0)
       for (const friend of [run.player, ...run.allies]) {
         if (friend.hp <= 0 || friend.downedAt != null || distance(friend, unit) > ability.range) continue
         friend.hp = Math.min(friend.maxHp, friend.hp + Math.min(friend.maxHp * .35, amount))
@@ -9894,7 +9973,9 @@ function updateHud() {
     : clockText(sec))
   const marks = run.marks.filter(m => m.active).length
   const cart = run.escort
+  const contractIndex=activeContractLantern(chapter,run.storyBoss)
   const objective = cart ? cart.situation + ' · 車身 ' + Math.ceil(100 * cart.hp / cart.maxHp) + '%' + (chapter.goal ? ' · 擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal : '')
+    : contractIndex>=0 ? ((contractIndex===0 ? '西' : '東')+'燈已亮 · '+(insideContractLantern(chapter,contractIndex) ? '護契頭目已失去護罩' : '企入光圈，回復全隊輸出'))
     : run.dispatch ? (run.dispatch.outcome==='escaped' ? '斥候已報信 · 擊退備戰頭目' : run.dispatch.outcome==='intercepted' ? '已截停斥候 · 突襲內城頭目' : '追截報信斥候 · 唔好俾佢跑到出口')
     : run.twinGate && run.twinGate.defeated<2 ? (run.twinGate.defeated===1 ? '雙守衛 1 / 2 · 剩低嘅守衛已強化' : '雙守衛 0 / 2 · 先削弱兩隻再收尾')
     : run.reactiveArmor && !run.reactiveArmor.done ? (run.reactiveArmor.lastKind === 'physical' ? '轉甲守衛 · 而家抗物理，試用法術' : run.reactiveArmor.lastKind === 'magic' ? '轉甲守衛 · 而家抗法術，試用物理' : '擊倒轉甲守衛 · 交替用物理同法術')
@@ -11733,6 +11814,20 @@ function drawScene() {
     }
   }
   if (run.escort) drawEscort(run.escort)
+  if (chapter.contractLanterns) {
+    const {posts,radius}=chapter.contractLanterns
+    const active=activeContractLantern(chapter,run.storyBoss)
+    ctx.save()
+    ctx.font='bold 14px sans-serif';ctx.textAlign='center'
+    posts.forEach(([x,y],i)=>{
+      const hot=i===active
+      ctx.strokeStyle=hot?'#ffe689':'#85857f';ctx.fillStyle=hot?'rgba(255,230,137,.16)':'rgba(119,119,110,.08)'
+      ctx.lineWidth=hot?3:1.5
+      ctx.beginPath();ctx.arc(x-camera.x,y-camera.y,radius,0,Math.PI*2);ctx.fill();ctx.stroke()
+      ctx.fillStyle=ctx.strokeStyle;ctx.fillText((i===0?'西':'東')+(hot?'燈・亮':'燈'),x-camera.x,y-camera.y-radius-7)
+    })
+    ctx.restore()
+  }
   if (run.dispatch && !run.dispatch.outcome) {
     const [x,y]=chapter.dispatch.exit
     const guard=run.dispatch.runner
@@ -12670,7 +12765,10 @@ async function ready() {
       const nightmareRootSecondDropsTop=nightmareRootFirstDropsTop+Math.ceil(nightmareRootFirstDropIds.length/6)*42
       const nightmareRootSecondDropIds=Object.keys(art.nightmareRootSecondDropsOriginal?.frames ?? {})
       if(nightmareRootSecondDropIds.length) await requestSkillArt('nightmareRootSecondDropsOriginal')
-      sample.width=240; sample.height=nightmareRootSecondDropsTop+Math.ceil(nightmareRootSecondDropIds.length/6)*42
+      const ryungsanSecondDropsTop=nightmareRootSecondDropsTop+Math.ceil(nightmareRootSecondDropIds.length/6)*42
+      const ryungsanSecondDropIds=Object.keys(art.ryungsanSecondDropsOriginal?.frames ?? {})
+      if(ryungsanSecondDropIds.length) await requestSkillArt('ryungsanSecondDropsOriginal')
+      sample.width=240; sample.height=ryungsanSecondDropsTop+Math.ceil(ryungsanSecondDropIds.length/6)*42
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -12720,6 +12818,7 @@ async function ready() {
       drawn.push(...nightmareRoomDropIds.map((id,i)=>display('nightmareRoomDropsOriginal',id,i%6*40,nightmareRoomDropsTop+Math.floor(i/6)*42,33)))
       drawn.push(...nightmareRootFirstDropIds.map((id,i)=>display('nightmareRootFirstDropsOriginal',id,i%6*40,nightmareRootFirstDropsTop+Math.floor(i/6)*42,33)))
       drawn.push(...nightmareRootSecondDropIds.map((id,i)=>display('nightmareRootSecondDropsOriginal',id,i%6*40,nightmareRootSecondDropsTop+Math.floor(i/6)*42,33)))
+      drawn.push(...ryungsanSecondDropIds.map((id,i)=>display('ryungsanSecondDropsOriginal',id,i%6*40,ryungsanSecondDropsTop+Math.floor(i/6)*42,33)))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"

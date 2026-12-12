@@ -461,3 +461,11 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 .bestiary-search-controls #bestiarySearch::-webkit-search-cancel-button { display: none; }
 .bestiary-search-controls button { min-width: 48px; min-height: 44px; padding: 0 8px; border: 1px solid #8e8365; border-radius: 8px; color: var(--gold); background: #304838; }
 .bestiary-search-controls button:disabled { opacity: .55; }
+
+.result-more-drops summary {
+  min-height: 44px; box-sizing: border-box; padding: 11px 10px; cursor: pointer;
+  border: 1px solid #8e8365; border-radius: 8px; color: var(--gold); background: #304838;
+}
+.result-more-drops summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; }
+.result-more-drops[open] .result-drops { margin-top: 6px; }
+.result-more-drops:not([open]) .result-drops { display: none; }
