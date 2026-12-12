@@ -1,6 +1,9 @@
 'use strict'
 
 const growth = window.PROGRESSION_DATA
+// E44 羅漢銅人, a source prerequisite for D55. Basic reach/damage use OpenRoad scales.
+growth.units.E44 = {name:'羅漢銅人',sprite:'merc-M57',attributes:[130,100,120,50],attack:'arrow',
+  damageKind:'magic',weaponType:'bracelet',weaponDamage:62,reach:104,damage:56,skills:['ORDER_MONSTER_NAHANDONGIN']}
 // E42 (獬豸) is one of source MonsterUpperGeneralList's three ingredients for future D55.
 growth.units.E42 = {name:'獬豸',sprite:'merc-M57',attributes:[90,110,100,50],attack:'arrow',
   damageKind:'magic',weaponType:'0',weaponDamage:43,reach:112,damage:52,skills:['ORDER_MONSTER_CHEONGDONGSAJA']}
@@ -335,6 +338,18 @@ function awardJungjangRing(profile,day) {
   profile.gearInventory[jungjangRingId] = 1
   return true
 }
+// 原作 accessary 編號 12561；狂魔邪武覆命嘅獎勵路線係本作設計。
+const gwangmokRingId = '12561'
+growth.equipment[gwangmokRingId] = {name:'廣目天王指環（不可交易）',slot:'ring',level:210,
+  stats:{strength:100,vitality:200,intelligence:100},units:['T52','V07'],nonTrade:true}
+function awardGwangmokRing(profile,day) {
+  const ring = growth.equipment[gwangmokRingId]
+  if (!day.accepted || !day.cleared || divineTargets[day.step]?.code !== 'E82' ||
+      count(profile.gearInventory[gwangmokRingId]) + count(profile.loot[gwangmokRingId]) > 0 ||
+      !day.deployed.some(id => ring.units.includes(id) && Object.hasOwn(profile.roster,id) && unitLevel(profile,id) >= ring.level)) return false
+  profile.gearInventory[gwangmokRingId] = 1
+  return true
+}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -470,14 +485,14 @@ function readEquipment(saved, roster) {
   for (const id of legacy.map(canonical)) if (growth.equipment[id]) gearInventory[id] = 1
   for (const [key, amount] of Object.entries(saved?.gearInventory ?? {})) {
     const id = canonical(key)
-    if (growth.equipment[id] && count(amount)) gearInventory[id] = [damunRingId,jungjangRingId].includes(id) ? 1 : Math.max(gearInventory[id] ?? 0, amount)
+    if (growth.equipment[id] && count(amount)) gearInventory[id] = [damunRingId,jungjangRingId,gwangmokRingId].includes(id) ? 1 : Math.max(gearInventory[id] ?? 0, amount)
   }
   const available = Object.fromEntries(gearStock.map(({id}) => [id, (gearInventory[id] ?? 0) + count(saved?.loot?.[id])]))
   const readLoadout = (loadout, unitId) => Object.fromEntries(Object.entries(loadout ?? {}).flatMap(([slot, key]) => {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
