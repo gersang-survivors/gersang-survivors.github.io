@@ -345,8 +345,9 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 .bag-cell span { font-size: 11px; line-height: 1.2; text-align: center; max-height: 2.4em; overflow: hidden; }
 .actions:has([data-card-group="bag-tab"]) { grid-template-columns: repeat(4, 1fr); }
 .actions:has([data-card-group="bag-tab"]) > :not([data-card-group="bag-tab"]) { grid-column: 1 / -1; }
-.actions button[data-card-group="bag-tab"] { min-height: 40px; padding: 6px 4px; justify-content: center; text-align: center; font-size: 14px; }
+.actions button[data-card-group="bag-tab"] { min-height: 48px; padding: 6px 4px; justify-content: center; text-align: center; font-size: 14px; }
 .actions button[data-card-group="bag-tab"] small { font-size: 11px; }
+.actions button[data-card-group="bag-tab"][aria-pressed="true"] { border-color: var(--gold); background: #435638; box-shadow: inset 0 0 0 1px var(--gold); }
 .actions .bag-cell { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; min-height: 0; text-align: center; font-size: 11px; }
 .actions .bag-cell canvas { width: 44px; height: 44px; }
 .actions .bag-cell span { display: block; width: 100%; }
