@@ -544,7 +544,7 @@ growth.equipment[oldStoneRodId] = {name:'舊石咒棒',slot:'weapon',weaponType:
   stats:{damage:16.5},summary:'原作武器傷害 13–20 · 本作取平均 +16.5'}
 // Original 變質的馬賊頭目 drop 427: no merchant stock and no new inventory pool.
 const oldPunishmentAxeId = '427'
-growth.equipment[oldPunishmentAxeId] = {name:'舊笞刑斧',slot:'weapon',weaponType:'axe',level:76,
+growth.equipment[oldPunishmentAxeId] = {name:'舊笞刑斧',slot:'weapon',weaponType:'axe',basicDamageKind:'physical',level:76,
   units:['U55','U64','U70','E115','T36'],
   stats:{damage:79.5},summary:'原作武器傷害 64–95 · 本作取平均 +79.5'}
 // Original 幽靈海底王 loot 2479: source bracelet weapon (not an accessory), no merchant stock.
@@ -566,12 +566,12 @@ growth.equipment[emperorGlovesId] = {name:'黃帝的手套',slot:'hands',level:2
   stats:{strength:200,vitality:50,intelligence:25,armor:100,physical:10}}
 // Native weapon 638: magic basic attacks for C_Beads, no additional item skill.
 const heavenlyBeadsId = '638'
-growth.equipment[heavenlyBeadsId] = {name:'天神佛珠',slot:'weapon',weaponType:'beads',level:79,
+growth.equipment[heavenlyBeadsId] = {name:'天神佛珠',slot:'weapon',weaponType:'beads',basicDamageKind:'magic',level:79,
   units:['U12','U43','U52','U57','U61','U73','T8','T32','T68'],
   stats:{damage:40.5},summary:'原作武器傷害 32–49 · 本作取平均 +40.5'}
 // Native item 247 arrows, C_Bow mercenaries only in this version; C_Main version not modeled.
 const greatPowerBowId = '247'
-growth.equipment[greatPowerBowId] = {name:'大力弓',slot:'weapon',weaponType:'arrow',level:70,
+growth.equipment[greatPowerBowId] = {name:'大力弓',slot:'weapon',weaponType:'arrow',basicDamageKind:'physical',level:70,
   units:['U2','U5','U102','U30','U32','U44','U45','T2','T40','T54','H46','M18'],
   stats:{damage:42},summary:'原作武器傷害 34–50 · 本作取平均 +42'}
 // Original Armor 2270; merchant price and milestone are the OpenRoad acquisition.
@@ -773,7 +773,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId,oldStoneRodId,oldPunishmentAxeId,oldBaekjeBraceletId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId,oldStoneRodId,oldBaekjeBraceletId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
@@ -829,7 +829,7 @@ function equipItem(profile, id, unitId) {
 function equipmentApplies(profile, item, id, unitId, battleId = unitId) {
   if (!item) return false
   if (!unitId) return heroGearFits(profile, item)
-  return gearFits(battleId, item) && !((Object.hasOwn(creekNativeWeapons,id) || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId) && unitLevel(profile, unitId) < item.level)
+  return gearFits(battleId, item) && !((Object.hasOwn(creekNativeWeapons,id) || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
 }
 
 function gearBonuses(profile, unitId, battleId = unitId) {
