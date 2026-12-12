@@ -116,7 +116,7 @@
   }
 
   const artworkHash = /^[a-f0-9]{64}\.png$/
-  const safeAtlasKey = /^(?:localHero-(?:hunter|divineArcher)-(?:idle|move|attack)|local(?:Awakened)?KingPortraits|kingBody(?:T|V)\d{1,3}(?:-(?:idle|move|attack|cast|down))?|divineTrap(?:Fire|Net)|jigukOriginalBurn|jigukAwakenedFire|sultanaOriginal(?:Idle|Attack|Floor))$/
+  const safeAtlasKey = /^(?:localHero-(?:hunter|divineArcher)-(?:idle|move|attack)|local(?:Awakened)?KingPortraits|kingBody(?:T|V)\d{1,3}(?:-(?:idle|move|attack|cast|down))?|divineTrap(?:Fire|Net)|jigukOriginalBurn|jigukAwakenedFire|gwangmokAwakenedWind(?:Bottom|07|09|12)|sultanaOriginal(?:Idle|Attack|Floor))$/
   function validateOriginals(record) {
     if (record?.format !== 'openroad-originals-1') return null
     const result = {portraits:Object.create(null), atlases:Object.create(null)}

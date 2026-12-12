@@ -472,7 +472,9 @@ const tankUnits = new Set(['U86', 'U115', 'U87', 'T1', 'V1', 'U55', 'U64', 'U70'
 
 // CharInfo、Battlemenu、SkillInfo；220–350 px 同冷卻為萬里商途節奏；黑鬼受擊爆冰門檻亦係本作平衡。
 const awakenedJigukOrder = 'ORDER_GS_JIGUK_YEOMHWA'
+const awakenedGwangmokOrder = 'ORDER_GS_GWANGMOK_WINDSPEAR'
 const celestialMoves = {
+  [awakenedGwangmokOrder]:{name:'風極盡滅',detail:'三段風屬性打擊，只打地面。體質越高越強；普攻可打飛行怪。',range:262,cooldown:4.6,radius:112,color:'#a7ffd5'},
   [awakenedJigukOrder]:{name:'焰火無極陣',detail:'兩段地面火屬性法術；每次施法使灼傷加一層並更新 5 秒，最多十層。施法後 5 秒力量 +20%；普攻可打飛行怪。',range:352,cooldown:3.4,radius:96,color:'#ff7848'},
   // The field radius / recovery are Open Road tuning. The source skills use Vital and hit ground units.
   ORDER_WINDKICK: {name:'神風腳',detail:'以白虎企位為中心，三段近身打擊。只打地面，傷害隨體質上升。',range:100,cooldown:6,radius:104,hits:3,interval:.6,color:'#cbe9de',wind:'kick'},
@@ -496,7 +498,9 @@ function abilitiesFor(id, nativeTraits = nativeTraitEffects(profile,id)) {
       const ability = troopAbilities[order]
       const range = celestialMoves[order] ? 0 : growth.skillRanges[order]
       // Self skills need a proximity trigger for automatic casting even if the original range is zero.
-      const extra = order === awakenedJigukOrder ? (nativeTraits.AT_GS_JIGUK_DISTANCE_UP ?? 0) * 16 : 0
+      const gwangmokFinal = order === awakenedGwangmokOrder && nativeTraits.AT_GS_GWANGMOK_DAMAGED_DOWN_UP > 0
+      const extra = order === awakenedJigukOrder ? (nativeTraits.AT_GS_JIGUK_DISTANCE_UP ?? 0) * 16 : gwangmokFinal ? 16 : 0
+      if (gwangmokFinal) return {...ability,range:ability.range+extra,radius:ability.radius+16,order}
       return {...ability, range: (range > 0 ? range * 16 : ability.range) + extra, order}
     })
     .sort((a, b) => Number(Boolean(b.heal || b.supply || b.airOnly || /heal|shield|hurt/.test(b.pick))) -
@@ -2745,11 +2749,16 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   const talents = profile.talents[unit.unitId ?? unit.battleId] ?? {}
   unit.nativeTraits = unit.unitId && unit.unitId !== unit.battleId ? {} : nativeTraitEffects(profile, unit.battleId)
   const attributes = troopAttributes(form, unit.rosterLevel, unit.battleLevel, gear)
+  const gwangmokVital = (unit.nativeTraits.AT_GS_GWANGMOK_MAXHP_UP ?? 0) / 100
   const [strength, dexterity, vitality, intelligence] = ['strength', 'dexterity', 'vitality', 'intelligence']
     .map((name, i) => attributes[name] - form.attributes[i])
   unit.attributes = attributes
   const effectiveLevel = Math.min(unit.rosterLevel + unit.battleLevel - 1, growth.levelBonuses.length)
   unit.skillInputs = formDamageInputs(form, effectiveLevel, attributes, gear)
+  if (gwangmokVital) {
+    attributes.vitality = Math.round(attributes.vitality * (1+gwangmokVital))
+    unit.skillInputs.Vital = attributes.vitality
+  }
   const bowRank = form.attack === 'arrow' ? upgrades.bowcraft ?? 0 : 0
   const meleeRank = form.attack === 'melee' ? upgrades.vanguard ?? 0 : 0
   unit.sprite = form.sprite
@@ -2803,7 +2812,7 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   unit.magicGuard = unit.rosterLevel >= 100 && form.skills.includes('ORDER_MAGICRESIST_UP')
   // 遊戲化：傭兵體力按局外/局內等級估算，近戰較耐打
   const maxHp = Math.round((113 + vitality * 4 + (unit.battleLevel - 1) * 10 +
-    (form.attack === 'melee' ? 70 : 0) + gear.health) * (1 + .08 * (talents.stamina ?? 0)))
+    (form.attack === 'melee' ? 70 : 0) + gear.health) * (1 + .08 * (talents.stamina ?? 0)) * (1+gwangmokVital))
   unit.hpBoost = null
   if (!unit.maxHp) unit.hp = maxHp
   else if (unit.hp > 0) unit.hp = Math.max(1, Math.round(unit.hp * maxHp / unit.maxHp))
@@ -2983,7 +2992,7 @@ function loadHeroPortraits() {
 }
 
 function drawLocalKingPortrait(canvas, unit, queue = false) {
-  const key = unit === 'V06' ? 'localAwakenedKingPortraits' : 'localKingPortraits'
+  const key = unit === 'V06' || unit === 'V07' ? 'localAwakenedKingPortraits' : 'localKingPortraits'
   const atlas = art[key]
   const crop = atlas?.frames[unit]
   if (!crop) return false
@@ -3955,7 +3964,7 @@ function afterShadowWallDamage(target, dealt, instantDeath = false) {
   return 1
 }
 
-function damage(target, amount, critical = false, label = '', effect = 'hit', damageKind = 'physical', element = '', instantDeath = false) {
+function damage(target, amount, critical = false, label = '', effect = 'hit', damageKind = 'physical', element = '', instantDeath = false, fixed = 0) {
   if (target.hp <= 0 || target.sultanaClone === true) return
   if (target.invulnerableUntil > run.time) return
   if (target.mystery && Math.random() < .15) return
@@ -3964,6 +3973,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   amount *= 1 - (target.summonGuard ?? 0)
   amount *= 1 - shadowWallReduction(target)
   amount *= 1 - (target.nativeTraits?.AT_GS_YACHA_PROTECT_DAMAGED_DOWN_UP ?? 0) / 100
+  amount *= 1 - (target.nativeTraits?.AT_GS_GWANGMOK_DAMAGED_DOWN_UP ?? 0) / 100
   if (!critical && target.enemy && target.criticalMark?.until > run.time) {
     critical = Math.random() * 100 < target.criticalMark.chance
   }
@@ -3984,7 +3994,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   const damageCap = target.nativeTraits?.AT_YEOPO_MAX_DMG
   const dealt = Math.max(1, Math.round(Math.min(damageCap ? target.maxHp * damageCap / 100 : Infinity, amount * multiplier * weakness *
     (target.enemy ? monsterDamageMultiplier(target, damageKind) : run.guard * (target.gearGuard ?? 1) * (target.talentGuard ?? 1) * (1 - (gearResist ?? 0)) *
-      (guards.length ? .82 - auraResist / 100 : 1)))))
+      (guards.length ? .82 - auraResist / 100 : 1)) + fixed)))
   if (target.nativeTraits?.AT_GS_YACHA_ANGER_HIT_MAXSTACK) {
     const traits = target.nativeTraits
     target.angerHits = Math.min((target.angerHits ?? 0) + 1,
@@ -4266,7 +4276,7 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 
 // Equivalent hits on one target, including overlaps where projectiles spread out.
 // A hit budget changes the damage scale and leaves each hit and collision intact.
-Object.assign(growth.skillDamageKinds,{[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
+Object.assign(growth.skillDamageKinds,{[awakenedGwangmokOrder]:'physical',[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
 Object.assign(growth.damageFormulas,{
   ORDER_WRATH:{damage:['*',3,['+',['+',['*','AttackPower',10],['*','Level',5]],['*','Strength',10]]],implemented:true},
   ORDER_NOERYONG:{damage:['+',['+',['*','AttackPower',7],['*','Dexterity',13]],['*','Level',10]],implemented:true},
@@ -4276,12 +4286,13 @@ Object.assign(growth.damageFormulas,{
   ORDER_PHOENIXMETEOR:{damage:['*',3,['+',['*','AttackPower',6],['*','Strength',7]]],implemented:true},
   ORDER_WHIRLPOOL:{damage:['*',3,['+',['*','AttackPower',2.5],['*','Vital',4.5]]],implemented:true},
   // 回合技能數值：本作平衡，按力量同武器攻擊成長。
+  [awakenedGwangmokOrder]:{damage:['+',['+',['*','AttackPower',25],['*','Vital',47]],['*','Level',17]],implemented:true},
   [awakenedJigukOrder]:{damage:['+',['+',['*','AttackPower',20],['*','Strength',20]],['*','Level',17]],
     burn:['+',['+',['*','AttackPower',10],['*','Strength',9]],['*','Level',10]],implemented:true},
   ORDER_YEOMRYONG:{damage:['+',['*','AttackPower',12],['*','Strength',20]],implemented:true}
 })
 const skillOverlap = {
-  [awakenedJigukOrder]:2, ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3, ORDER_WINDKICK:3, ORDER_BREATH_OF_WIND_DRAGON:3,
+  [awakenedGwangmokOrder]:3, [awakenedJigukOrder]:2, ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3, ORDER_WINDKICK:3, ORDER_BREATH_OF_WIND_DRAGON:3,
   ORDER_MAGIC6C: 2,
   ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
   ORDER_NOVA: 12, ORDER_MECHANIC_NOVA: 60, ORDER_FURY_OF_VOLCANO: 6,
@@ -4461,7 +4472,7 @@ function castTroopSkill(unit, target, ability) {
 
 function performTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || (ability.order === awakenedJigukOrder && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
+  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder) && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
       (ability.pick && ability.pick !== 'spot')) {
     target = troopSkillTarget(unit, ability)
   }
@@ -4555,6 +4566,30 @@ function performTroopSkill(unit, target, ability) {
         if(burn?.casts.has(hitBefore)) return
         applyAwakenedJigukBurn(enemy,burnPower,stats,hitBefore)
       }})
+    return
+  }
+  if (ability.order === awakenedGwangmokOrder) {
+    if (target.airHeight) return
+    const traits = unit.nativeTraits ?? {}
+    const stack = traits.AT_GS_GWANGMOK_INCREASE_DAMAGE ?? 0
+    const phase = stack ? 1 + (unit.gwangmokWindPhase ?? 0) % 3 : 0
+    if (stack) unit.gwangmokWindPhase = phase
+    const combo = phase === 3 ? traits.AT_GS_GWANGMOK_COMBO_ADD_DAMAGE : 0
+    const bonus = (traits.AT_GS_GWANGMOK_WINDSPEAR_DAMAGE_UP ?? 0) + phase * stack + (combo ?? 0)
+    // 本作：成功施放按 1→2→3 循環；固定傷害按最大體力換算，不吃怪物打抗。
+    const fixed = unit.maxHp*(traits.AT_GS_GWANGMOK_CONTINUE_ADD_DAMAGE??0)/1000 +
+      (traits.AT_GS_GWANGMOK_INCREASE_FIXED_DAMAGE??0)/12
+    const impact = traits.AT_GS_GWANGMOK_WIND_PHYSICSRESIST ?? 0
+    const angle=Math.atan2(center.y-unit.y,center.x-unit.x)
+    run.skillBursts.push({...center,kind:'celestialWind',original:'gwangmokWind',angle,color:ability.color,
+      radius:ability.radius,start:run.time,duration:1.5})
+    run.troopEffects.push({pulses:[center,center,center],next:0,at:run.time+.25,interval:.5,radius:ability.radius,
+      damage:power*(1+bonus/100),fixedDamage:fixed,damageKind,label:ability.name,element:'風',airborne:false,
+      onHit:impact ? enemy => {
+        const current=enemy.resistanceShreds?.physical?.windDragon
+        if (!(current?.until > run.time) || current.points <= impact)
+          applyResistanceShred(enemy,'physical','windDragon',impact,10,'gwangmokAwakened')
+      } : null})
     return
   }
   const celestial = celestialMoves[ability.order]
@@ -5537,7 +5572,7 @@ function auraMultiplier(unit) {
   }
   // +15 係修得共同特性嘅明王自身加成，唔係第二個隊伍光環。
   // 地屬性只攞 +2，冇屬性唔攞；兩個來源取最高。召喚物以主人施法傷害計，避免雙重加成。
-  const own = (element && unit.nativeTraits?.[awakenedKingCommonTrait] > 0 ? 15 : 0) + (unit.battleId==='V06'?20:0)
+  const own = (element && unit.nativeTraits?.[awakenedKingCommonTrait] > 0 ? 15 : 0) + ((unit.battleId==='V06'||unit.battleId==='V07')?20:0)
   let common = 0
   if (element && awakenedKings.length && run.allies.includes(unit)) {
     for (const king of awakenedKings) {
@@ -6415,7 +6450,7 @@ function tickTroopEffects() {
       const airborneFactor = enemy.airHeight ? 1 + (effect.airborneBonus ?? 0) / 100 : 1
       const hpBefore=effect.drainTo ? enemy.hp : 0
       const practiceBefore=hpBefore && enemy.practiceDummy ? run.practice?.damage : null
-      damage(enemy, amount * core * airborneFactor * earthDomainDamage(effect.earthDomainSource,enemy), triple ? 3 : false, effect.label, 'hit', effect.damageKind, effect.element)
+      damage(enemy, amount * core * airborneFactor * earthDomainDamage(effect.earthDomainSource,enemy), triple ? 3 : false, effect.label, 'hit', effect.damageKind, effect.element, false, effect.fixedDamage ?? 0)
       if (hpBefore && effect.drainTo.hp > 0) {
         const source=effect.drainTo
         const dealt=practiceBefore == null ? hpBefore-Math.max(0,enemy.hp) : run.practice.damage-practiceBefore
@@ -7979,6 +8014,21 @@ function drawSkillBurst(burst) {
     return
   }
   if (burst.kind === 'celestialWind') {
+    if (burst.original === 'gwangmokWind' && !profile.reducedVfx) {
+      const degrees=burst.angle*180/Math.PI
+      // Original top-view overlays point down-left (07), left (09), or up (12).
+      const upper=degrees < -55 && degrees > -125 ? '12' : Math.abs(degrees) > 155 || Math.abs(degrees) < 25 ? '09' : '07'
+      const keys=['gwangmokAwakenedWindBottom','gwangmokAwakenedWind'+upper]
+      if (keys.every(key=>art[key])) {
+        for (const key of keys) { skillArtUsed.add(key); if (!art[key].bitmaps) requestSkillArt(key) }
+        if (keys.every(key=>art[key].bitmaps)) {
+          const i=Math.min(16,Math.floor((run.time-burst.start)/1.221*17))
+          frame(keys[0],i,x,y,.42)
+          frame(keys[1],i,x,y,.42,upper!=='12'&&Math.cos(burst.angle)>0)
+          return
+        }
+      }
+    }
     ctx.save()
     ctx.translate(x,y)
     const kick=burst.wind==='kick', r=burst.radius
@@ -8730,9 +8780,11 @@ async function ready() {
       const list = Object.keys(window.CloudArt.originals || {})
       const checks = ["localHero-hunter-idle","localHero-divineArcher-idle","localKingPortraits"]
       if (list.includes("kingBodyV06-idle")) checks.push("kingBodyV06-idle","localAwakenedKingPortraits","jigukAwakenedFire")
+      const hasGwangmok = list.includes("kingBodyV07-idle")
+      if (hasGwangmok) checks.push("kingBodyV07-idle","localAwakenedKingPortraits","gwangmokAwakenedWindBottom","gwangmokAwakenedWind07")
       await Promise.all(checks.map(requestSkillArt))
       const sample = document.createElement("canvas")
-      sample.width=240; sample.height=checks.length>3?280:140
+      sample.width=240; sample.height=hasGwangmok?420:checks.length>3?280:140
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -8742,7 +8794,8 @@ async function ready() {
         return true
       }
       const drawn=[display(checks[0],0,0,0,120),display(checks[1],0,75,0,120),display(checks[2],"T49",158,20,70)]
-      if(checks.length>3) drawn.push(display(checks[3],0,0,148,110),display(checks[4],"V06",88,155,70),display(checks[5],6,154,200,45))
+      if(list.includes("kingBodyV06-idle")) drawn.push(display(checks[3],0,0,148,110),display(checks[4],"V06",88,155,70),display(checks[5],6,154,200,45))
+      if(hasGwangmok) drawn.push(display("kingBodyV07-idle",0,0,282,110),display("localAwakenedKingPortraits","V07",90,282,64),display("gwangmokAwakenedWindBottom",8,108,370,24),display("gwangmokAwakenedWind07",7,144,346,60))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"
