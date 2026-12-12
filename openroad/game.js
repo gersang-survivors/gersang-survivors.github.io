@@ -43,6 +43,7 @@ function prepareSkillArt() {
   if (profile.squad.includes('T62')) for (const key of ['kingBodyT62',...chaosThornKeys]) wanted.add(key)
   if (profile.squad.includes('T86')) for (const key of ['kundariSpearRain','kundariShred','kingBodyT86-idle']) wanted.add(key)
   if (profile.squad.includes('V29')) for (const key of ['kingBodyV29-idle','kundariAwakenedFlash','kundariAwakenedSpark']) wanted.add(key)
+  if (profile.squad.includes('E43')) for (const key of ['kingBodyE43','iceGolemOriginalBasic']) wanted.add(key)
   if (profile.squad.includes('E44')) for (const key of ['kingBodyE44','nahanOriginalFirewall']) wanted.add(key)
   if (profile.squad.includes('E42')) for (const key of ['kingBodyE42','haetaeOriginalSplash']) wanted.add(key)
   if (profile.squad.includes('H47')) wanted.add('kingBodyH47')
@@ -101,6 +102,7 @@ const townProps = [
 ]
 const townGround = {town: true, rocks: []}
 const expeditionMonsters = {
+  E56: 'hellPython', // silhouette is only the no-original fallback
   M89: 'ghostShaman', // fallback silhouette; original M89 replaces this visually, never changes attack timing
   M25: 'raccoon', M07: 'questBandit', M18: 'chief', M08: 'hammerBandit', M26: 'swordPirate', M27: 'gunPirate',
   M57: 'seaPirate', M63: 'hookPirate', N42: 'pirateCaptain', N43: 'seaCaptain', M01: 'valleyTiger', M02: 'valleyTree',
@@ -130,6 +132,10 @@ const ridgeMapArt = 'ridgeMapOriginal'
 const creekMapArt = 'creekMapOriginal'
 growth.expeditionRegions[7] = '大觀嶺溪谷'
 const ridgeMonsterArt = 'ridgeGhostOriginal'
+const creekSnakeBody = 'creekSnakeBodyOriginal'
+const creekSnakePortrait = 'creekSnakeFaceOriginal'
+const expeditionOriginalBodies = {M89:ridgeMonsterArt,E56:creekSnakeBody}
+growth.expeditionMonsterNames.E56 = '紫紋蛇神'
 const expeditionFields = [
   {map: 366, zone: '北郊', cover: [912, 229], tier: 0, duration: 300,
     monsters: ['M25', 'M07'], spawn: [0, 100], rocks: [[-140, 48, 47], [195, -75, 46], [64, -254, 58]]},
@@ -153,6 +159,12 @@ const expeditionFields = [
     palette: ['valleyFloor', 'valleyRough'],
     rocks: [[-268,-155,62], [-157,-213,53], [105,-166,58], [219,-81,55], [333,-150,67]],
     mud: [[-136,49,235,132], [198,124,380,191]]},
+  // E56 really inhabits MapIndex 7. Separate optional scenario, not a new original portal or layout.
+  {map:7, zone:'蛇神深澗', variant:'creekSnake', tier:3, duration:420, monsters:['E56'],
+    captain:{code:'E56',at:[174,-207]}, spawn:[-226,191], originalCover:creekMapArt,
+    adaptation:'原作地名及紫紋蛇神・改編挑戰', palette:['valleyRough','valleyFloor'],
+    rocks:[[-270,-142,50],[-115,77,56],[121,107,42],[267,79,55],[300,-98,50]],
+    mud:[[-73,-40,88,56],[200,-142,380,-81]]},
   {map: 45, tier: 2, duration: 420, monsters: ['M57', 'M63'], spawn: [58, 243],
     palette: ['seaCaveFloor', 'seaCaveRough'],
     rocks: [[-87, 138, 55], [107, 99, 65], [-224, -128, 77], [209, -213, 60], [24, -277, 62]],
@@ -215,7 +227,7 @@ const expeditionFields = [
 ]
 // 推薦等級：按原作怪物經驗值，對照原版升級經驗表推算（遊戲設定）。同一地圖等差太大就拆開。
 const monsterLevels = {M25: 1, M07: 1, M26: 1, M27: 2, M18: 3, M08: 3, M02: 2, M01: 4, M57: 8, M63: 9, M20: 9, M13: 10,
-  N42: 6, N43: 10, M40: 47, D63: 118, D62: 124, D54: 150, M33: 11, M89: 14, M43: 17, M30: 18, M41: 29, E33: 78, E34: 100,
+  N42: 6, N43: 10, E56: grade(growth.experience, 20000), M40: 47, D63: 118, D62: 124, D54: 150, M33: 11, M89: 14, M43: 17, M30: 18, M41: 29, E33: 78, E34: 100,
   M134: 36, M29: 38, M85: 23, M66: 25, M79: 30, M69: 30, M68: 30, M87: 35, M78: 72, D191: 49, D192: 57, D193: 64, D194: 71, M136: 43, M135: 44, M128: 73, M130: 76, M127: 93,
   ...Object.fromEntries(['E86', 'E88', 'E87', 'E49', 'E92', 'E94', 'E82', 'E96', 'E97', 'E83', 'E89', 'E91', 'E81', 'E99', 'E100', 'E84'].map(code => [code, 120]))}
 function fieldLevel(field) {
@@ -270,7 +282,7 @@ const recruitStock = {
     // 原作用精靈怪物證書攞嘅小精靈（遊戲設定：銀兩招募）
     {id: 'H45', cost: 600}, {id: 'H46', cost: 600}, {id: 'H47', cost: 600},
     // 原作由怪物轉職；萬里商途先開放白石關後以銀兩招募。
-    {id: 'E42', step: 4, cost: 450}, {id:'E44',step:4,cost:450}]
+    {id: 'E42', step: 4, cost: 450}, {id:'E44',step:4,cost:450}, {id:'E43',step:4,cost:450}]
 }
 // 原作怪物代碼／普通攻擊；擊殺條件同封印書數量係《萬里商途》委託設定。
 const sealContracts = [
@@ -780,6 +792,20 @@ coastStory.push({
   reward:{silver:4800, hero:54000, credit:9000, troop:54000}
 })
 
+// MapIndex6 DaeGuan2: original valley-to-ridge connection; this story field remains adapted.
+const ridgeStoryField = expeditionFields.find(field => field.map === 6 && !field.zone)
+coastStory.push({
+  arc: '大觀嶺商道', map: ridgeStoryField.map, name: fieldName(ridgeStoryField), sourceMap:true,
+  title: '稜線重掛引路旗', contact: 0, wait: 23, goal: 24,
+  story: '溪谷條木橋未修好，韓逸叫商隊經山谷轉上稜線。先喺西坡同東坡掛返兩面引路旗，再清出路面，等商隊唔使摸黑翻山。呢一章係萬里商途原創劇情。',
+  terrain: '預覽同地名沿用原作大觀嶺稜線；戰鬥地形係改編。由西面入山，避開凸石，旗位分別喺西北同東北。',
+  ending: '兩面旗掛返好，商隊沿稜線安全過山。韓逸叫你留意下個商站嘅聯絡人，舊路同巡獵都照常開放。',
+  objective: '重掛引路旗', markers: [[-295,-88],[170,-152]], monsters: ridgeStoryField.monsters,
+  bossCode:'M33', bossName:'攔路・稜線白虎', bossAt:[12,-241], bossHealth:2120, bossDamage:24,
+  spawn:ridgeStoryField.spawn, palette:ridgeStoryField.palette, mud:ridgeStoryField.mud, rocks:ridgeStoryField.rocks,
+  reward:{silver:5200, hero:58000, credit:9500, troop:58000}
+})
+
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -861,6 +887,7 @@ const normalProjectiles = {
   shot: {sprite: 'gunBullet', speed: 820, air: true, impact: null},
   budaFire: {sprite: 'paralysisShot', frames: 4, impact: null},
   paralysis: {sprite: 'paralysisShot', frames: 4, air: true, halt: true, impact: null},
+  iceGolem: {sprite: 'paralysisShot', frames: 4, air: true, halt: true, impact: null},
   cannon: {sprite: 'quakeShell', speed: 420, impact: 'cannonHit', impactTime: 2.3, impactFrames: 16},
   farangi: {sprite: 'quakeShell', first: 10, speed: 405, impact: 'farangiHit', impactTime: 1.294},
   quake: {sprite: 'quakeShell', frames: 2, speed: 420, impact: null},
@@ -1242,7 +1269,7 @@ function campaignJournal() {
       (profile.claimed[3]&&i<profile.coast.step?'已完成':current ? (profile.coast.cleared?'可以覆命':profile.coast.accepted?'可出發':'可接任務') :
         profile.claimed[3]?'先完成上一關':'先攻下白石關'),click:coastStoryDesk,disabled:!current}
   })
-  journalPanel('原創主線 · 白石關至大觀嶺','第 1–4 關：搵守夜人、打通白石關。\n第 5–7 關：沿潮汐圖追查海賊，再護送鹽車入倉。\n第 8 關：重返鹽風河口，護住重開後第一班商船。\n第 9 關：重返折帆礁灣，追查假航燈嘅貨單。\n第 10 關：入大觀嶺山谷，尋找失聯商隊。\n第 11 關：沿大觀嶺溪谷查箱貨下落。\n劇情屬本作原創，戰鬥地形並非原作地圖復刻。',[
+  journalPanel('原創主線 · 白石關至大觀嶺','第 1–4 關：搵守夜人、打通白石關。\n第 5–7 關：沿潮汐圖追查海賊，再護送鹽車入倉。\n第 8 關：重返鹽風河口，護住重開後第一班商船。\n第 9 關：重返折帆礁灣，追查假航燈嘅貨單。\n第 10 關：入大觀嶺山谷，尋找失聯商隊。\n第 11 關：沿大觀嶺溪谷查箱貨下落。\n第 12 關：由山谷轉上大觀嶺稜線，重掛引路旗。\n劇情屬本作原創，戰鬥地形並非原作地圖復刻。',[
     ...(next?[{label:'繼續主線 · '+next.action, detail:next.mission.name+' · '+(next.action==='去覆命'?'搵'+next.contact:storyMissionGuide(next.mission).objective),click:next.click}]:[]),
     ...early,...later,
     ...(profile.coast.step>=coastHunts.length?[{label:'重返鹽風海路巡獵',detail:'普通狩獵 · 唔重領主線獎勵',click:()=>expeditionDesk(null,'coast')}]:[]),
@@ -1714,10 +1741,11 @@ function expeditionCover(field) {
   const paintMonsters = () => {
     surface.clearRect(0, 0, monsters.width, monsters.height)
     for (const [i, code] of allFieldMonsters(field).entries()) {
-      const original = code === 'M89' && art[ridgeMonsterArt]?.bitmaps
-      const sprite = original ? ridgeMonsterArt : expeditionMonsters[code]
+      const originalKey = expeditionOriginalBodies[code]
+      const original = originalKey && art[originalKey]?.bitmaps
+      const sprite = original ? originalKey : expeditionMonsters[code]
       const spec = art[sprite]
-      const index = original ? 84 : spec.actions.idle[0][packedDirection[0]]
+      const index = original ? (code === 'M89' ? 84 : spec.kingPoses.idle[0]) : spec.actions.idle[0][packedDirection[0]]
       const [, , , w, h, fx, fy] = spec.frames[index]
       const scale = 47 / Math.max(1, w, h)
       frame(sprite, index, 37 + i * 43 - (fx - spec.anchor[0] + w / 2) * scale,
@@ -1725,7 +1753,10 @@ function expeditionCover(field) {
     }
   }
   paintMonsters()
-  if (allFieldMonsters(field).includes('M89') && !art[ridgeMonsterArt]?.bitmaps) requestSkillArt(ridgeMonsterArt)?.then(paintMonsters)
+  for (const code of new Set(allFieldMonsters(field))) {
+    const key = expeditionOriginalBodies[code]
+    if (key && !art[key]?.bitmaps) requestSkillArt(key)?.then(paintMonsters)
+  }
   cover.append(monsters)
   return cover
 }
@@ -1758,7 +1789,7 @@ function fieldHasQuestTarget(field) {
 function linkedDaeguanHunts(field) {
   if (field.coast) return []
   const maps = field.map === 5 ? [6, 7] : field.map === 6 || field.map === 7 ? [5] : []
-  return availableHuntFields().filter(candidate => !candidate.coast && maps.includes(candidate.map))
+  return availableHuntFields().filter(candidate => !candidate.coast && !candidate.variant && maps.includes(candidate.map))
 }
 
 function fieldStart(field) {
@@ -1846,7 +1877,19 @@ function bestiaryMonster(code, query) {
       return {label: fieldName(field), field, detail: role + ' · ' + huntLevelLabel(low, high) +
         ' · ' + clockText(field.duration) + (field.adaptation ? ' · ' + field.adaptation : ''), click: () => fieldStart(field)}
     })
-  ], 'travelTab', townStops[1].portrait)
+  ], 'travelTab', code === 'E56' ? undefined : townStops[1].portrait)
+  if (code === 'E56') {
+    const node = document.createElement('canvas')
+    node.width=80; node.height=80
+    node.setAttribute('aria-label','紫紋蛇神原作大頭像')
+    const paint=()=> {
+      if(!art[creekSnakePortrait]?.bitmaps || get('panelTitle').textContent!==entry.name || node.isConnected) return
+      frame(creekSnakePortrait,code,0,0,1,false,node.getContext('2d'))
+      const extra=get('panelExtra'),row=document.createElement('li');row.append(node);extra.append(row);extra.hidden=false
+    }
+    if(art[creekSnakePortrait]?.bitmaps) paint()
+    else requestSkillArt(creekSnakePortrait)?.then(paint)
+  }
   get('actions').closest('.sheet').scrollTop = 0
 }
 
@@ -1965,6 +2008,7 @@ function itemIcon(id) {
     String(id) === damunRingId ? 'damunRingOriginal' :
     String(id) === jungjangRingId ? 'jungjangRingOriginal' :
     String(id) === gwangmokRingId ? 'gwangmokRingOriginal' :
+    String(id) === seaKingArmorId ? 'seaKingArmorOriginal' :
     Object.hasOwn(ridgeDropSale, id) ? 'ridgeDropsOriginal' : null
   const originalAtlas = art[originalKey ?? (art.creekDropsOriginal?.frames[id] ? 'creekDropsOriginal' : null)]
   const drawOriginalItem = () => {
@@ -1995,6 +2039,13 @@ function itemIcon(id) {
     ink.fillStyle = '#e0ca96'; ink.font = 'bold 29px sans-serif'
     ink.textAlign = 'center'; ink.textBaseline = 'middle'
     ink.fillText(growth.dropNames[id][0],32,33)
+  } else if (String(id) === seaKingArmorId) {
+    const ink = canvas.getContext('2d')
+    ink.fillStyle='#276c78'; ink.strokeStyle='#aee1dd'; ink.lineWidth=2.5
+    ink.beginPath(); ink.moveTo(12,23); ink.lineTo(22,12); ink.lineTo(28,20); ink.lineTo(36,20)
+    ink.lineTo(42,12); ink.lineTo(52,23); ink.lineTo(44,34); ink.lineTo(44,49); ink.lineTo(20,49)
+    ink.lineTo(20,34); ink.closePath(); ink.fill(); ink.stroke()
+    ink.beginPath(); ink.moveTo(23,34); ink.lineTo(41,34); ink.moveTo(23,40); ink.lineTo(41,40); ink.stroke()
   } else if (growth.equipment[id]?.slot === 'ring') {
     // Shared fallback until the original picture is included in the item atlas.
     const ink = canvas.getContext('2d')
@@ -2113,6 +2164,7 @@ function itemDetail(id) {
     '萬里商途獎勵：出戰 Lv.210 或以上嘅持國，並勝出第 3 階或以上嘅自由巡獵。每個存檔限領一次。')
   if (id === damunRingId) lines.push('多聞及覺醒多聞可用 · 不可出售', damunRingRewardText)
   if (id === jungjangRingId) lines.push('增長及覺醒增長可用 · 不可出售', jungjangRingRewardText)
+  if (id === seaKingArmorId) lines.push('萬里商途進貨：完成「追查假航燈嘅貨單」後，可向元泰以 2400 銀兩買入。')
   if (id === gwangmokRingId) lines.push('廣目及覺醒廣目可用 · 不可出售', gwangmokRingRewardText)
   if (Object.hasOwn(ridgeDropSale, id)) lines.push('巡獵收購品 · 每個賣 ' + itemPrice(id) + ' 銀兩')
   const uses = itemUses(id)
@@ -2120,6 +2172,15 @@ function itemDetail(id) {
   const sources = itemSources(id)
   if (sources.length) lines.push('', '掉落：' + sources.slice(0, 5).map(source => source.name).join('、'))
   const choices = []
+  if (id === seaKingArmorId) choices.push({label:'買入海王盔甲',item:id,
+    detail:profile.claimed[3] && profile.coast.step >= seaKingArmorGateStep ? seaKingArmorCost + ' 銀兩 · 放入背包' : '完成第 9 關「追查假航燈嘅貨單」後進貨',
+    disabled:!profile.claimed[3] || profile.coast.step < seaKingArmorGateStep || profile.silver < seaKingArmorCost,
+    click:() => {
+      if (!profile.claimed[3] || profile.coast.step < seaKingArmorGateStep || profile.silver < seaKingArmorCost) return
+      profile.silver -= seaKingArmorCost
+      profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
+      save(); itemDetail(id)
+    }})
   if (gear?.heroJob && owned > 0) {
     const current = heroGear.find(item => item.id === profile.equippedGear[gear.slot])
     const equipped = current?.id === id
@@ -2465,7 +2526,8 @@ function gearShop() {
       }})
   }
   choices.push({label: '返回村莊', click: enterTown})
-  choices.unshift({label: '查看背包', click: lootLedger})
+  choices.unshift({label: '查看背包', click: lootLedger},
+    {label:'防具 · 海王盔甲',item:seaKingArmorId,detail:'Lv.140 · 打擊同法術抗性各 +40',click:() => itemDetail(seaKingArmorId)})
   // 背包有未裝嘅裝備先顯示自動裝備
   const spare = [...gearStock, ...heroGear].some(item => spareGear(profile, item.id) > 0)
   if (spare) choices.unshift({label: '全隊自動裝備', detail: '只用背包已有嘅裝備，唔會自動買',
@@ -2561,7 +2623,7 @@ function recruitHall(group, nation) {
     .map(({id, step = 0, cost}) => {
     const hired = Object.hasOwn(profile.roster, id)
     const price = cost ? cost + ' 銀兩' : '免費加入'
-    const style = growth.units[id].attack === 'melee' ? '近戰' : '遠程'
+    const style = id === 'E43' ? '遠程法術普攻・可對空' : growth.units[id].attack === 'melee' ? '近戰' : '遠程'
     return {label: growth.units[id].name, unit: id,
       detail: hired ? '已加入名冊' : profile.journeyStep < step ? '完成「' + growth.quests[step - 1].title + '」解鎖' :
         style + ' · ' + price + (profile.silver < cost ? ' · 銀兩不足' : ''),
@@ -3271,6 +3333,7 @@ function loadHeroPortraits() {
 function drawLocalKingPortrait(canvas, unit, queue = false) {
   const key = art.localOriginalMenuFaces?.frames[unit] ? 'localOriginalMenuFaces'
     : art.localAwakenedKundariFace?.frames[unit] ? 'localAwakenedKundariFace'
+    : art.localIceGolemFace?.frames[unit] ? 'localIceGolemFace'
     : art.localNahanFace?.frames[unit] ? 'localNahanFace'
     : art.localHaetaeFace?.frames[unit] ? 'localHaetaeFace'
     : art.localKundariFamilyFaces?.frames[unit] ? 'localKundariFamilyFaces'
@@ -3335,10 +3398,10 @@ function drawUnitPortrait(portrait, unit, fill = 78) {
 // 原作音效對應（音效及配樂索引）
 const sound = (key, volume) => key && window.GameAudio?.sfx(key, volume)
 const bgm = (key, loop = true) => window.GameAudio?.music(key, loop)
-const fieldMusic = {366: 'battle', 5: 'gosu', 7: 'gosu', 1: 'gosu', 45: 'sea', 22: 'sea', 13: 'battle', 19: 'battle', 23: 'muryung', 121: 'muryung', 61: 'muryung', 47: 'muryung', 52: 'muryung', 93: 'muryung', 94: 'gosu', 95: 'sea', 96: 'sea', 97: 'gosu', 30: 'gosu', 31: 'gosu', 32: 'muryung', 42: 'muryung', 170: 'battle'}
+const fieldMusic = {366: 'battle', 5: 'gosu', 6: 'gosu', 7: 'gosu', 1: 'gosu', 45: 'sea', 22: 'sea', 13: 'battle', 19: 'battle', 23: 'muryung', 121: 'muryung', 61: 'muryung', 47: 'muryung', 52: 'muryung', 93: 'muryung', 94: 'gosu', 95: 'sea', 96: 'sea', 97: 'gosu', 30: 'gosu', 31: 'gosu', 32: 'muryung', 42: 'muryung', 170: 'battle'}
 const attackSounds = {melee: 'sword', arrow: 'arrow', thunder: 'arrow', jumong: 'arrow', dart: 'arrow', needle: 'arrow',
   shot: 'gun', farangi: 'gun', cannon: 'gun', cannonJ: 'gun', catapult: 'stone', stab: 'spear', turtle: 'gun',
-  budaFire: 'magic6c', paralysis: 'magic4c', quake: 'quake', fireDragon: 'magic6c', phoenix: 'magic6c', poisonIce: 'magic4c'}
+  budaFire: 'magic6c', paralysis: 'magic4c', iceGolem: 'magic4c', quake: 'quake', fireDragon: 'magic6c', phoenix: 'magic6c', poisonIce: 'magic4c'}
 function skillSound(order) {
   if (/HEAL/.test(order)) return 'heal'
   if (/CLON/.test(order)) return 'clone'
@@ -3375,10 +3438,10 @@ function updateFieldSquad() {
   strip.hidden = mode !== 'play' || run.allies.length === 0
   if (strip.hidden) return
   const stamp = run.allies.map(ally => ally.battleId + ':' + ally.battleLevel).join(',')
-  if (stamp !== run.squadHudStamp || (run.squadArtPending && run.time >= run.squadArtRetry)) {
+  const rebuild = stamp !== run.squadHudStamp
+  const refreshArt = rebuild || (run.squadArtPending && run.time >= run.squadArtRetry)
+  if (rebuild) {
     run.squadHudStamp = stamp
-    run.squadArtPending = false
-    run.squadArtRetry = run.time + 1
     strip.dataset.rows = run.allies.length > 6 ? '2' : '1'
     strip.style.setProperty('--cols', String(run.allies.length > 6 ? Math.ceil(run.allies.length / 2) : run.allies.length))
     strip.replaceChildren(...run.allies.map(ally => {
@@ -3389,12 +3452,6 @@ function updateFieldSquad() {
       button.dataset.ready = String(ready)
       button.setAttribute('aria-label', growth.units[ally.battleId].name + ' 戰 Lv.' + ally.battleLevel + (ready ? ' 可轉職' : ''))
       const face = document.createElement('canvas')
-      face.width = face.height = 80
-      if (!drawUnitFace(face, ally.battleId)) {
-        face.width = face.height = 96
-        drawUnitPortrait(face, ally.battleId, 'bust')
-        if (faceSheet?.units[ally.battleId]) run.squadArtPending = true
-      }
       const level = document.createElement('b')
       level.className = 'lv'
       level.textContent = ally.battleLevel
@@ -3410,6 +3467,21 @@ function updateFieldSquad() {
       button.addEventListener('click', () => openTroop(ally))
       return button
     }))
+  }
+
+  // Keep the touch/click target and keyboard focus while late portraits are retried.
+  if (refreshArt) {
+    run.squadArtPending = false
+    run.squadArtRetry = run.time + 1
+    run.allies.forEach((ally, i) => {
+      const face = strip.children[i].firstElementChild
+      face.width = face.height = 80
+      if (!drawUnitFace(face, ally.battleId)) {
+        face.width = face.height = 96
+        drawUnitPortrait(face, ally.battleId, 'bust')
+        if (faceSheet?.units[ally.battleId]) run.squadArtPending = true
+      }
+    })
   }
   strip.querySelectorAll('button').forEach((button, i) => {
     const ally = run.allies[i]
@@ -4437,8 +4509,9 @@ function startAttack(unit, target, skill = null) {
   const action = skill && actions?.cast ? 'cast' : alternate ? 'attack2' : 'attack'
   const data = actions?.[action]
   const attackRate = skill ? 1 : rateOf(unit)
-  const duration = data ? data[3] / 1000 / attackRate : .54 / run.haste
-  const contact = data ? duration * data[2] / data[1] : duration * .48
+  const iceGolemBasic = !skill && unit.battleId === 'E43'
+  const duration = iceGolemBasic ? .620 / attackRate : data ? data[3] / 1000 / attackRate : .54 / run.haste
+  const contact = iceGolemBasic ? duration * 3 / 8 : data ? duration * data[2] / data[1] : duration * .48
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
   unit.attack = {target, angle, duration, contact, elapsed: 0, hit: false, skill,
     projectile: ranged && (!ranged.attack2 || alternate) ? ranged : null}
@@ -7177,7 +7250,7 @@ function spawn(chapter, boss = false, formation = null) {
     loadMercenaryArt(sprite)
     const wave = formation?.wave
     const elite = formation?.elite ?? false
-    const hardy = /^E(8\d|9\d|100)$/.test(selected) ? 28 : selected === 'D54' ? 62 : selected === 'D63' ? 25 : selected === 'E34' ? 40 : selected === 'E33' ? 30 : sprite === 'boar' ? 9 : 0
+    const hardy = /^E(8\d|9\d|100)$/.test(selected) ? 28 : selected === 'E56' ? 42 : selected === 'D54' ? 62 : selected === 'D63' ? 25 : selected === 'E34' ? 40 : selected === 'E33' ? 30 : sprite === 'boar' ? 9 : 0
     const baseHp = run.coastMission ? 56 + profile.coast.step * 12 : boss ? 215 + stageIndex * 60 : 38 + stageIndex * 11 + hardy
     // 強怪（地圖入面等級高嘅）血同攻擊多少少
     const [lowLevel, highLevel] = freeField ? fieldLevel({monsters: fieldStrengthOrder(chapter)}) : [1, 1]
@@ -7395,6 +7468,12 @@ function launchRangedAttack(unit, swing) {
     closest(unit, run.enemies, unit.reach, enemy => canBasicAttack(unit, enemy))
   if (!target) return
   let basic = swing.projectile
+  if (unit.battleId==='E43' && art.iceGolemOriginalBasic && !profile.reducedVfx) {
+    const key='iceGolemOriginalBasic'
+    skillArtUsed.add(key)
+    if (art[key].bitmaps) basic={...basic,sprite:key,fullDirection:true,frames:1,scale:.8}
+    else requestSkillArt(key)
+  }
   if(unit.battleId==='V09'&&art.jungjangAwakenedBullet&&!profile.reducedVfx){
     const key='jungjangAwakenedBullet'
     skillArtUsed.add(key)
@@ -8085,9 +8164,10 @@ function drawOriginalKingBody(unit, x, y) {
   return true
 }
 
-function drawOriginalRidgeGhost(unit, x, y) {
-  const atlas = art[ridgeMonsterArt]
-  if (!atlas?.bitmaps) { requestSkillArt(ridgeMonsterArt); return false }
+function drawOriginalExpeditionBody(unit, x, y) {
+  const key = expeditionOriginalBodies[unit.monsterCode]
+  const atlas = art[key]
+  if (!atlas?.bitmaps) { requestSkillArt(key); return false }
   const swing = unit.attack
   const pose = swing ? 'attack' : unit.action === 'move' ? 'move' : 'idle'
   const [first, count, contact, length] = atlas.kingPoses[pose]
@@ -8098,7 +8178,7 @@ function drawOriginalRidgeGhost(unit, x, y) {
       : marker + (1 - marker) * (swing.elapsed - swing.contact) / Math.max(.001, swing.duration - swing.contact)
   }
   const index = first + packedDirection[unit.direction] * count + Math.floor(clamp(progress, 0, .999) * count + 1e-8)
-  frame(ridgeMonsterArt, index, x, y, atlas.kingScale * (unit.scale ?? 1), unit.direction > 4)
+  frame(key, index, x, y, atlas.kingScale * (unit.scale ?? 1), unit.direction > 4)
   return true
 }
 
@@ -8110,10 +8190,11 @@ function drawActor(unit) {
     const {first, count, length, remaining} = unit.death
     const animation = clamp((length + .3 - remaining) / length, 0, .999)
     ctx.globalAlpha = Math.min(1, remaining / .3)
-    const ridge = unit.monsterCode === 'M89' && art[ridgeMonsterArt]
-    if (ridge?.bitmaps) {
-      const [start, length] = ridge.kingPoses.down
-      frame(ridgeMonsterArt, start + Math.floor(animation * length), x, y, ridge.kingScale)
+    const originalKey = expeditionOriginalBodies[unit.monsterCode]
+    const original = art[originalKey]
+    if (original?.bitmaps) {
+      const [start, length] = original.kingPoses.down
+      frame(originalKey, start + Math.floor(animation * length), x, y, original.kingScale)
     } else frame(unit.sprite, first + Math.floor(animation * count), x, y + altitude * Math.min(1, animation * 2.3), unit.scale)
     ctx.globalAlpha = 1
     return
@@ -8194,8 +8275,8 @@ function drawActor(unit) {
   else if (celestialForms[unit.battleId]) {
     if (!drawOriginalKingBody(unit, x, y)) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
   }
-  else if (unit.monsterCode === 'M89' && drawOriginalRidgeGhost(unit, x, y)) {}
-  else if (!(['T62','T86','H47','V29','E42','E44'].includes(unit.battleId) && drawOriginalKingBody(unit,x,y)) &&
+  else if (expeditionOriginalBodies[unit.monsterCode] && drawOriginalExpeditionBody(unit, x, y)) {}
+  else if (!(['T62','T86','H47','V29','E42','E44','E43'].includes(unit.battleId) && drawOriginalKingBody(unit,x,y)) &&
     (!unit.sultanaClone || !drawSultanaOriginalClone(unit, x, y, group, flip))) {
     drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
   }
@@ -9074,14 +9155,15 @@ function drawScene() {
   }
   for (const shot of run?.shots ?? []) {
     if (shot.basic?.sprite) {
-      const {frames = 1, first = 0, directional, scale = 1} = shot.basic
+      const {frames = 1, first = 0, directional, fullDirection, scale = 1} = shot.basic
       let direction = 0
-      if (directional) {
+      if (directional || fullDirection) {
         const angle = shot.angle - Math.PI / 2
         direction = Math.round(Math.atan2(Math.sin(angle), Math.cos(angle)) / (Math.PI / 8))
       }
-      const index = first + Math.abs(direction) * frames + Math.floor((run.time - shot.born) * 20) % frames
-      frame(shot.sprite, index, shot.x - camera.x, shot.y - camera.y, scale, direction < 0)
+      const group = fullDirection ? (direction+16)%16 : Math.abs(direction)
+      const index = first + group * frames + Math.floor((run.time - shot.born) * 20) % frames
+      frame(shot.sprite, index, shot.x - camera.x, shot.y - camera.y, scale, !fullDirection && direction < 0)
       continue
     }
     if (shot.line) {
@@ -9405,7 +9487,7 @@ async function ready() {
       const availableSultana = sultana.filter(([key]) => list.includes(key))
       const menuKey = 'localOriginalMenuFaces'
       const menuFaces = list.includes(menuKey) ? Object.keys(art[menuKey].frames) : []
-      const kundariChecks=[['kingBodyE44',114],['localNahanFace','E44'],['nahanOriginalFirewall',15],['kingBodyE42',133],['localHaetaeFace','E42'],['haetaeOriginalSplash',13],['kingBodyV29-idle',0],['localAwakenedKundariFace','V29'],['kundariAwakenedFlash',10],['kundariAwakenedSpark',4],['kingBodyH47',69],['kingBodyT86-idle',0],['localKundariFamilyFaces','H47'],['localKundariFamilyFaces','T86'],['kundariSpearRain',10],['kundariShred',4]].filter(([key])=>list.includes(key))
+      const kundariChecks=[['creekSnakeBodyOriginal',89],['creekSnakeFaceOriginal','E56'],['kingBodyE43',54],['localIceGolemFace','E43'],['iceGolemOriginalBasic',4],['kingBodyE44',114],['localNahanFace','E44'],['nahanOriginalFirewall',15],['kingBodyE42',133],['localHaetaeFace','E42'],['haetaeOriginalSplash',13],['kingBodyV29-idle',0],['localAwakenedKundariFace','V29'],['kundariAwakenedFlash',10],['kundariAwakenedSpark',4],['kingBodyH47',69],['kingBodyT86-idle',0],['localKundariFamilyFaces','H47'],['localKundariFamilyFaces','T86'],['kundariSpearRain',10],['kundariShred',4]].filter(([key])=>list.includes(key))
       const chaos = ['kingBodyT62','localAwakenedBeastPortraits','chaosAwakenedThorn0','chaosAwakenedThorn1','chaosAwakenedThorn2'].filter(key=>list.includes(key))
       const ridgeProbe = [[ridgeMapArt,0,0,0,52],[creekMapArt,0,120,0,52],[ridgeMonsterArt,84,105,53,37]].filter(([key]) => list.includes(key))
       await Promise.all([...checks, ...new Set(kundariChecks.map(([key])=>key)), ...chaos, ...ridgeProbe.map(([key])=>key), ...availableSultana.map(([key]) => key), ...(menuFaces.length ? [menuKey] : [])].map(requestSkillArt))
@@ -9433,7 +9515,10 @@ async function ready() {
       const creekDropsTop=gwangmokRingTop+(hasGwangmokRing?55:0)
       const creekDropIds=Object.keys(art.creekDropsOriginal?.frames ?? {})
       if(creekDropIds.length) await requestSkillArt('creekDropsOriginal')
-      sample.width=240; sample.height=creekDropsTop+Math.ceil(creekDropIds.length/6)*42
+      const seaKingArmorTop=creekDropsTop+Math.ceil(creekDropIds.length/6)*42
+      const hasSeaKingArmor=list.includes('seaKingArmorOriginal')
+      if(hasSeaKingArmor) await requestSkillArt('seaKingArmorOriginal')
+      sample.width=240; sample.height=seaKingArmorTop+(hasSeaKingArmor?55:0)
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -9461,6 +9546,7 @@ async function ready() {
       if(hasJungjangRing) drawn.push(display('jungjangRingOriginal','12563',8,jungjangRingTop+4,40))
       if(hasGwangmokRing) drawn.push(display('gwangmokRingOriginal','12561',8,gwangmokRingTop+4,40))
       drawn.push(...creekDropIds.map((id,i)=>display('creekDropsOriginal',id,i%6*40,creekDropsTop+Math.floor(i/6)*42,33)))
+      if(hasSeaKingArmor) drawn.push(display('seaKingArmorOriginal',seaKingArmorId,8,seaKingArmorTop+4,40))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"

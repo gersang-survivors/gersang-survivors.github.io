@@ -1,11 +1,14 @@
 'use strict'
 
 const growth = window.PROGRESSION_DATA
+// E43 冰魔: ATTACKATB_ICETREE is magic with an ice halt; ATB_ATTACKAIR enables airborne targeting.
+growth.units.E43 = {name:'冰魔',sprite:'seaPirate',attributes:[100,80,150,10],attack:'iceGolem',
+  damageKind:'magic',weaponType:'0',weaponDamage:40,reach:144,damage:53,skills:[]}
 // E44 羅漢銅人, a source prerequisite for D55. Basic reach/damage use OpenRoad scales.
-growth.units.E44 = {name:'羅漢銅人',sprite:'merc-M57',attributes:[130,100,120,50],attack:'arrow',
+growth.units.E44 = {name:'羅漢銅人',sprite:'seaPirate',attributes:[130,100,120,50],attack:'arrow',
   damageKind:'magic',weaponType:'bracelet',weaponDamage:62,reach:104,damage:56,skills:['ORDER_MONSTER_NAHANDONGIN']}
 // E42 (獬豸) is one of source MonsterUpperGeneralList's three ingredients for future D55.
-growth.units.E42 = {name:'獬豸',sprite:'merc-M57',attributes:[90,110,100,50],attack:'arrow',
+growth.units.E42 = {name:'獬豸',sprite:'seaPirate',attributes:[90,110,100,50],attack:'arrow',
   damageKind:'magic',weaponType:'0',weaponDamage:43,reach:112,damage:52,skills:['ORDER_MONSTER_CHEONGDONGSAJA']}
 // 原作 M63 KIND_ON_HOOK，地面單體打擊；沿用鐵鉤海賊影格，面板數值係本作平衡。
 growth.units.M63 = {name:'鐵鉤海賊', sprite:'hookPirate', attack:'melee', damageKind:'physical', weaponType:'sword',
@@ -350,6 +353,12 @@ function awardGwangmokRing(profile,day) {
   profile.gearInventory[gwangmokRingId] = 1
   return true
 }
+// 原作 Armor 866。元泰進貨同銀兩價錢係萬里商途改編。
+const seaKingArmorId = '866'
+const seaKingArmorCost = 2400
+const seaKingArmorGateStep = 5 // Five completed coast missions = chapter 9 cleared.
+growth.equipment[seaKingArmorId] = {name:'海王盔甲',slot:'body',level:140,
+  stats:{intelligence:50,armor:100,physical:40,magic:40}}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -492,7 +501,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
