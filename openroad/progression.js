@@ -250,6 +250,8 @@ growth.nativeTraits.T62 = {
 }
 // 原作 H47 雷三尾狐；本作跟其他小精靈喺訓練所招募，唔使用原作兌換證書。
 // Original H44 certificate hire; OpenRoad uses the existing fixed-price elemental recruitment.
+// Existing H45 recruitment is unchanged; its decoded ATB9 normal-attack proc now has a project implementation.
+growth.units.H45.skills = [...growth.units.H45.skills,'ORDER_DARKNESSDOG']
 growth.units.H44 = {name:'蜜蜂(風)',sprite:'seaPirate',attributes:[100,50,200,50],attack:'windBeeNeedle',
   damageKind:'physical',weaponType:'needle',weaponDamage:80,reach:210,damage:68,scale:1,skills:['ORDER_FLOWER_NEEDLE_RAIN']}
 growth.units.H47 = {name:'三尾狐(雷)',sprite:'merc-M12',attributes:[50,50,100,200],attack:'arrow',
@@ -370,6 +372,18 @@ const hunterBow = {id: hunterBowId, slot: 'weapon', name: '青鹿角弓', weapon
   summary: '獵人專用 · 攻擊 +14 · 自動三連箭（4 秒冷卻）', stats: {damage: 14}}
 heroGear.push(hunterBow)
 growth.equipment[hunterBowId] = hunterBow
+// Original C02-exclusive Hwarang pieces. Drops are defined by the Map171 encounter.
+const hwarangGear = [
+  {id:'3643',name:'花郎盔甲',slot:'body',heroJob:'hunter',level:100,
+    stats:{strength:30,dexterity:100,vitality:30,armor:200,physical:40,magic:30}},
+  {id:'3651',name:'花郎頭戴',slot:'head',heroJob:'hunter',level:100,
+    stats:{dexterity:70,vitality:30,armor:50,physical:20,magic:20}}
+]
+const hwarangGearIds = new Set(hwarangGear.map(item => item.id))
+for (const item of hwarangGear) {
+  heroGear.push(item)
+  growth.equipment[item.id] = item
+}
 // 原作二轉 B10；CharSecondImpact.txt、Item/weapon.txt 指向獎勵武器 7436。
 const divineBowId = '7436'
 const divineBow = {id: divineBowId, slot: 'weapon', name: '神弓之弓', weaponType: 'arrow', heroJob: 'divineArcher', level: 250,

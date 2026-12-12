@@ -369,6 +369,15 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 .result-quest > i > i { display: block; height: 100%; background: linear-gradient(90deg, #c89b45, #ffd56a); }
 .result-quest small { color: var(--muted); font-size: 11px; }
 
+
+/* Keep battle-only confirmation separate from the town overlay. */
+.shell[data-mode="confirmAbandon"] header { display: none; }
+.shell[data-mode="confirmAbandon"] .actions button { min-height: 44px; }
+.shell[data-mode="confirmAbandon"] .actions button:last-child {
+  border-color: #df8974; color: #ffe1d8; background: #522824;
+}
+.shell[data-mode="confirmAbandon"] .actions button:last-child:focus-visible { outline-color: #ffbfae; }
+
 /* 最後首領長血條 */
 .boss-bar { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 104px);
   width: min(92%, 560px); pointer-events: none; text-align: center; }
