@@ -206,6 +206,9 @@ growth.nativeTraits.T62 = {
     effects:{AT_MADNESS:[2,4,6,8,10,12,15,18,21,25]}}
 }
 // 原作 H47 雷三尾狐；本作跟其他小精靈喺訓練所招募，唔使用原作兌換證書。
+// Original H44 certificate hire; OpenRoad uses the existing fixed-price elemental recruitment.
+growth.units.H44 = {name:'蜜蜂(風)',sprite:'seaPirate',attributes:[100,50,200,50],attack:'windBeeNeedle',
+  damageKind:'physical',weaponType:'needle',weaponDamage:80,reach:210,damage:68,scale:1,skills:['ORDER_FLOWER_NEEDLE_RAIN']}
 growth.units.H47 = {name:'三尾狐(雷)',sprite:'merc-M12',attributes:[50,50,100,200],attack:'arrow',
   damageKind:'magic',weaponType:'craw',weaponDamage:80,reach:186,damage:68,scale:1,skills:['ORDER_GUJIMODARKFIRE']}
 growth.units.T86 = {name:'軍茶利明王',sprite:'merc-T89',attributes:[200,1100,250,200],attack:'arrow',
@@ -389,6 +392,12 @@ const evilSpiritBootsCost = 2100
 const evilSpiritBootsGateStep = 8 // Coast step 8 means chapter 12 claimed.
 growth.equipment[evilSpiritBootsId] = {name:'惡靈靴',slot:'feet',level:150,
   stats:{strength:75,physical:10}}
+// 原作 Accessary 2273。商店解鎖及售價為萬里商途設定。
+const evilSpiritBeltId = '2273'
+const evilSpiritBeltCost = 2300
+const evilSpiritBeltGateStep = 10 // Coast step 10 means chapter 14 claimed.
+growth.equipment[evilSpiritBeltId] = {name:'惡靈腰帶',slot:'waist',level:140,
+  stats:{vitality:25,intelligence:25,armor:25,magic:30}}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -531,7 +540,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
