@@ -440,3 +440,9 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
   .field-squad .hp i,
   .boss-bar i { transition: none; }
 }
+.skill-list .bestiary-search-row { display: block; min-width: 0; }
+.bestiary-search-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: stretch; margin: 6px 0; }
+.bestiary-search-controls #bestiarySearch { min-width: 0; min-height: 44px; }
+.bestiary-search-controls #bestiarySearch::-webkit-search-cancel-button { display: none; }
+.bestiary-search-controls button { min-width: 48px; min-height: 44px; padding: 0 8px; border: 1px solid #8e8365; border-radius: 8px; color: var(--gold); background: #304838; }
+.bestiary-search-controls button:disabled { opacity: .55; }
