@@ -16,6 +16,8 @@ const celestialForms = {
   V06: {name:'覺醒持國天王',mark:'覺持',color:'#ff8d47',sprite:'merc-T89',reach:243,damage:207,stats:[650,170,560,270],element:'火',skill:'ORDER_GS_JIGUK_YEOMHWA'},
   T50: {name:'多聞天王',mark:'聞',color:'#7dd5ee',sprite:'merc-T87',reach:241,damage:169,stats:[300,100,450,650],element:'水',skills:['ORDER_AVALANCHE','ORDER_RECALL_HEUKGWI']},
   T51: {name:'增長天王',mark:'增',color:'#c1a8fa',sprite:'merc-T89',reach:274,damage:189,stats:[300,750,450,200],element:'雷',skills:['ORDER_NOERYONG','ORDER_LIGHTNING_ARROW']},
+  V09: {name:'覺醒增長天王',mark:'覺增',color:'#d6b6ff',sprite:'merc-T89',reach:293,damage:206,stats:[315,835,480,220],
+    element:'雷',skill:'ORDER_GS_JUNGJANG_LIGHTNING_STRIKE'},
   V08: {name:'覺醒多聞天王',mark:'覺聞',color:'#a3e3ff',sprite:'merc-T87',reach:245,damage:184,stats:[320,110,490,740],element:'水',
     skills:['ORDER_ICE_WATERFALL','ORDER_RECALL_FROST_TIGER']},
   V07: {name:'覺醒廣目天王',mark:'覺廣',color:'#acf6bd',sprite:'merc-T89',reach:221,damage:193,stats:[420,55,900,275],element:'風',skill:'ORDER_GS_GWANGMOK_WINDSPEAR'},
@@ -23,7 +25,7 @@ const celestialForms = {
 }
 for (const [id, form] of Object.entries(celestialForms)) {
   growth.units[id] = {name:form.name,sprite:form.sprite,reach:form.reach,damage:form.damage,
-    attributes:form.stats, weaponType:({T49:'JKsword',V06:'JKsword',T50:'DMsitar',V08:'DMsitar',T51:'JJbead',T52:'KMspear',V07:'KMspear'})[id] ?? '0',
+    attributes:form.stats, weaponType:({T49:'JKsword',V06:'JKsword',T50:'DMsitar',V08:'DMsitar',T51:'JJbead',V09:'JJbead',T52:'KMspear',V07:'KMspear'})[id] ?? '0',
     weaponDamage:form.damage, attack:'arrow',damageKind:'physical',skills:form.skills ?? [form.skill]}
 }
 // 廣目天王（未覺醒）原作十級特性；覺醒用獨立配點。
@@ -111,7 +113,19 @@ growth.nativeTraits.V08 = {
     effects:{AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE:[2,3,5,10,25],AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE_MAX:[20,30,50,100,250],
       AT_AWAKE_DAMUN_WHOLEHEARTEDLY_RANGE:[0,0,0,0,2]}}
 }
+growth.nativeTraits.V09 = {
+  AT_GS_JUNGJANG_ELECTRIC_SHOCK:{name:'觸電',detail:'天宮雷擊傷害 +%d%%。',maxRank:5,
+    effects:{AT_GS_JUNGJANG_ELECTRIC_SHOCK:[20,50,70,100,150]}},
+  AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RATE:{name:'連爆',detail:'天宮雷擊有 %d%% 機會附上 10 秒電印；再成功疊印就引爆。主目標受 %d%%、附近敵人受 %d%% 雷擊基礎傷害；滿級射程 +%d 格。',maxRank:5,
+    effects:{AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RATE:[2,3,5,15,50],AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_TARGET_DMG:[100,150,200,300,400],
+      AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_SPLASH_DMG:[50,75,100,150,200],AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RANGE:[0,0,0,0,2]}},
+  AT_GS_JUNGJANG_SHOCK_DAMAGE:{name:'衝擊波',detail:'每段天宮雷擊有 %d%% 機會造成三倍傷害，飛行敵人魔抗 −%d 點，維持 15 秒。',maxRank:5,
+    effects:{AT_GS_JUNGJANG_SHOCK_DAMAGE:[4,10,20,40,70],AT_GS_JUNGJANG_SHOCK_MAGICRESIST:[1,3,6,10,15]}},
+  AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG:{name:'遠距',detail:'天宮雷擊爆擊傷害 +%d%%；對空中敵人傷害為 %d 倍。',maxRank:5,
+    effects:{AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG:[2,3,5,20,50],AT_GS_JUNGJANG_REMOTE_AIR_DMG:[1,1,1,1,2]}}
+}
 const celestialMaterials = {
+  6886:'武神的增長天王',6328:'精氣之珠（雷）',10878:'記憶的書板（雷）',
   6887:'武神的多聞天王',6329:'精氣之珠（水）',10877:'記憶的書板（水）',
   7357:'武神的廣目天王',6327:'精氣之珠（風）',10876:'記憶的書板（風）',
   7358:'武神的持國天王',5798:'力量的根源',5860:'覺醒石',6330:'精氣之珠（火）',10875:'記憶的書板（火）',10745:'[遺物] 法輪碎片',
@@ -146,6 +160,9 @@ growth.recipes.push({result:'V07',units:['T52'],unitLevel:260,credit:130,section
     .map(([id,quantity])=>({id:String(id),quantity,name:celestialMaterials[id]}))})
 growth.recipes.push({result:'V08',units:['T50'],unitLevel:260,credit:130,section:'celestial',awakening:true,
   items:[[6887,1],[4067,1],[5798,10],[5860,5],[6329,30],[10877,20],[10745,8]]
+    .map(([id,quantity])=>({id:String(id),quantity,name:celestialMaterials[id]}))})
+growth.recipes.push({result:'V09',units:['T51'],unitLevel:260,credit:130,section:'celestial',awakening:true,
+  items:[[6886,1],[4065,1],[5798,10],[5860,5],[6328,30],[10878,20],[10745,8]]
     .map(([id,quantity])=>({id:String(id),quantity,name:celestialMaterials[id]}))})
 // 原作比例：所有角色同怪物都用原圖大小顯示，唔再個別放大縮細
 for (const unit of Object.values(growth.units)) unit.scale = 1
@@ -254,6 +271,7 @@ const activeNativeTraits = new Set([
   'AT_GS_JIGUK_DAMAGE','AT_GS_JIGUK_BOUNDARY_DAMAGE','AT_GS_JIGUK_BURN_DAMAGE','AT_GS_JIGUK_BURN_ITER_DAMAGE',
   'AT_GS_GWANGMOK_WINDSPEAR_DAMAGE_UP','AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_WIND_PHYSICSRESIST','AT_GS_GWANGMOK_INCREASE_DAMAGE',
   'AT_AWAKE_DAMUN_STRENGTHENING_STAT','AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE','AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE','AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE',
+  'AT_GS_JUNGJANG_ELECTRIC_SHOCK','AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RATE','AT_GS_JUNGJANG_SHOCK_DAMAGE','AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG',
   'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING',
   'AT_DASH', 'AT_ENCOURAGE', 'AT_AMBUSH_DAMAGE', 'AT_RAGE',
   'AT_BOMBSHELL_POWER_UP', 'AT_BOMBSHELL_MAGIC_RESIST_DOWN',
@@ -552,6 +570,7 @@ const twoPointNativeTraits = new Set([
   'AT_GS_JIGUK_BOUNDARY_DAMAGE','AT_GS_JIGUK_BURN_ITER_DAMAGE',
   'AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_INCREASE_DAMAGE',
   'AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE','AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE',
+  'AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RATE','AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG',
   'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP', 'AT_GS_YACHA_ANGER_RANGE_UP',
   'AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE', 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP'
 ])
@@ -606,7 +625,9 @@ function nativeTraitPrerequisiteMet(profile, id, key) {
   AT_GS_GWANGMOK_MAXHP_UP:'AT_GS_GWANGMOK_WINDSPEAR_DAMAGE_UP',
   AT_GS_GWANGMOK_INCREASE_DAMAGE:'AT_GS_GWANGMOK_WIND_PHYSICSRESIST',
   AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE:'AT_AWAKE_DAMUN_STRENGTHENING_STAT',
-  AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE:'AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE'
+  AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE:'AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE',
+  AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RATE:'AT_GS_JUNGJANG_ELECTRIC_SHOCK',
+  AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG:'AT_GS_JUNGJANG_SHOCK_DAMAGE'
   }[key]
   return !prerequisite || (profile.nativeRanks[id]?.[prerequisite] ?? 0) > 0
 }

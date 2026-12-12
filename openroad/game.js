@@ -475,8 +475,10 @@ const awakenedJigukOrder = 'ORDER_GS_JIGUK_YEOMHWA'
 const awakenedGwangmokOrder = 'ORDER_GS_GWANGMOK_WINDSPEAR'
 const awakenedDamunOrder = 'ORDER_ICE_WATERFALL'
 const frostTigerOrder = 'ORDER_RECALL_FROST_TIGER'
-const awakenedCelestialAffinity = new Set(['V06','V07','V08'])
+const awakenedCelestialAffinity = new Set(['V06','V07','V08','V09'])
+const awakenedJungjangOrder = 'ORDER_GS_JUNGJANG_LIGHTNING_STRIKE'
 const celestialMoves = {
+  [awakenedJungjangOrder]:{name:'天宮雷擊',detail:'兩段範圍雷擊，可打地面同飛行怪；傷害隨敏捷上升。',range:336,cooldown:4.3,radius:96,color:'#dabdff',anyTarget:true},
   [awakenedDamunOrder]:{name:'清冰激流',detail:'四段地面冰擊，傷害隨智力上升；有機會短暫凍住普通怪。',range:368,cooldown:4.8,radius:58,color:'#b6e7ff'},
   [frostTigerOrder]:{name:'召喚瑞虎',detail:'召喚瑞虎助戰；能力隨召喚者成長，普攻有 35% 機會變成寒霜衝擊。每位多聞最多一隻。',range:320,cooldown:15,color:'#c6f4ff'},
   [awakenedGwangmokOrder]:{name:'風極盡滅',detail:'三段風屬性打擊，只打地面。體質越高越強；普攻可打飛行怪。',range:262,cooldown:4.6,radius:112,color:'#a7ffd5'},
@@ -503,6 +505,7 @@ function abilitiesFor(id, nativeTraits = nativeTraitEffects(profile,id)) {
       const ability = troopAbilities[order]
       const range = celestialMoves[order] ? 0 : growth.skillRanges[order]
       // Self skills need a proximity trigger for automatic casting even if the original range is zero.
+      if (order === awakenedJungjangOrder) return {...ability,range:ability.range+(nativeTraits.AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RANGE??0)*16,order}
       if (order === awakenedDamunOrder) {
         const focus = nativeTraits.AT_AWAKE_DAMUN_WHOLEHEARTEDLY_RANGE > 0 ? 16 : 0
         return {...ability,range:ability.range+focus,radius:ability.radius+focus+(nativeTraits.AT_AWAKE_DAMUN_REST_AREA??0)*16,order}
@@ -3001,7 +3004,7 @@ function loadHeroPortraits() {
 }
 
 function drawLocalKingPortrait(canvas, unit, queue = false) {
-  const key = ['V06','V07','V08'].includes(unit) ? 'localAwakenedKingPortraits' : 'localKingPortraits'
+  const key = awakenedCelestialAffinity.has(unit) ? 'localAwakenedKingPortraits' : 'localKingPortraits'
   const atlas = art[key]
   const crop = atlas?.frames[unit]
   if (!crop) return false
@@ -4287,7 +4290,7 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 
 // Equivalent hits on one target, including overlaps where projectiles spread out.
 // A hit budget changes the damage scale and leaves each hit and collision intact.
-Object.assign(growth.skillDamageKinds,{[awakenedDamunOrder]:'magic',[awakenedGwangmokOrder]:'physical',[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
+Object.assign(growth.skillDamageKinds,{[awakenedJungjangOrder]:'magic',[awakenedDamunOrder]:'magic',[awakenedGwangmokOrder]:'physical',[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
 Object.assign(growth.damageFormulas,{
   ORDER_WRATH:{damage:['*',3,['+',['+',['*','AttackPower',10],['*','Level',5]],['*','Strength',10]]],implemented:true},
   ORDER_NOERYONG:{damage:['+',['+',['*','AttackPower',7],['*','Dexterity',13]],['*','Level',10]],implemented:true},
@@ -4297,6 +4300,7 @@ Object.assign(growth.damageFormulas,{
   ORDER_PHOENIXMETEOR:{damage:['*',3,['+',['*','AttackPower',6],['*','Strength',7]]],implemented:true},
   ORDER_WHIRLPOOL:{damage:['*',3,['+',['*','AttackPower',2.5],['*','Vital',4.5]]],implemented:true},
   // 回合技能數值：本作平衡，按力量同武器攻擊成長。
+  [awakenedJungjangOrder]:{damage:['+',['+',['*','AttackPower',15],['*','Dexterity',28]],['*','Level',15]],implemented:true},
   [awakenedDamunOrder]:{damage:['+',['+',['*','AttackPower',15],['*','Intelligence',28]],['*','Level',17]],implemented:true},
   [awakenedGwangmokOrder]:{damage:['+',['+',['*','AttackPower',25],['*','Vital',47]],['*','Level',17]],implemented:true},
   [awakenedJigukOrder]:{damage:['+',['+',['*','AttackPower',20],['*','Strength',20]],['*','Level',17]],
@@ -4304,7 +4308,7 @@ Object.assign(growth.damageFormulas,{
   ORDER_YEOMRYONG:{damage:['+',['*','AttackPower',12],['*','Strength',20]],implemented:true}
 })
 const skillOverlap = {
-  [awakenedDamunOrder]:4, [awakenedGwangmokOrder]:3, [awakenedJigukOrder]:2, ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3, ORDER_WINDKICK:3, ORDER_BREATH_OF_WIND_DRAGON:3,
+  [awakenedJungjangOrder]:2, [awakenedDamunOrder]:4, [awakenedGwangmokOrder]:3, [awakenedJigukOrder]:2, ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3, ORDER_WINDKICK:3, ORDER_BREATH_OF_WIND_DRAGON:3,
   ORDER_MAGIC6C: 2,
   ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
   ORDER_NOVA: 12, ORDER_MECHANIC_NOVA: 60, ORDER_FURY_OF_VOLCANO: 6,
@@ -4577,6 +4581,23 @@ function performTroopSkill(unit, target, ability) {
         const burn=enemy.awakenedJigukBurn
         if(burn?.casts.has(hitBefore)) return
         applyAwakenedJigukBurn(enemy,burnPower,stats,hitBefore)
+      }})
+    return
+  }
+  if (ability.order === awakenedJungjangOrder) {
+    const t=unit.nativeTraits??{}
+    const raw=power*(1+(t.AT_GS_JUNGJANG_ELECTRIC_SHOCK??0)/100)
+    run.skillBursts.push({...center,kind:'jungjangStrike',radius:ability.radius,color:ability.color,start:run.time,duration:1.438})
+    run.troopEffects.push({pulses:[center,center],next:0,at:run.time+.25,interval:.5,radius:ability.radius,damage:raw,damageKind,
+      airborne:'both',label:ability.name,element:'雷',stunPercent:10,stunDuration:.65,
+      criticalFor:()=>Math.random()*100<(t.AT_GS_JUNGJANG_SHOCK_DAMAGE??0) ? 3*(1+(t.AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG??0)/100) : false,
+      amountFor:enemy=>raw*(enemy.airHeight?(t.AT_GS_JUNGJANG_REMOTE_AIR_DMG??1):1),
+      afterHit:enemy=>{
+        const shred=t.AT_GS_JUNGJANG_SHOCK_MAGICRESIST??0
+        const active=enemy.resistanceShreds?.magic?.jungjangAwakened
+        if (enemy.airHeight&&shred&&(!(active?.until>run.time)||active.points<=shred))
+          applyResistanceShred(enemy,'magic','jungjangAwakened',shred,15)
+        if(Math.random()*100 < (t.AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RATE??0)) jungjangCharge(unit,enemy,power,t)
       }})
     return
   }
@@ -5706,6 +5727,23 @@ function callSummon(owner, sprite, at, props = {}) {
   return summon
 }
 
+function jungjangCharge(unit,target,power,t) {
+  const marks=target.jungjangMarks??=new WeakMap()
+  if ((marks.get(unit)??0)<=run.time) {
+    marks.set(unit,run.time+10)
+    run.skillBursts.push({x:target.x,y:target.y,attach:target,lift:target.airHeight??0,kind:'jungjangMark',start:run.time,duration:1.078})
+    return
+  }
+  marks.delete(unit)
+  run.skillBursts.push({x:target.x,y:target.y,kind:'jungjangBlast',radius:44,start:run.time,duration:1.078})
+  const primary=(t.AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_TARGET_DMG??0)/100
+  const splash=(t.AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_SPLASH_DMG??0)/100
+  damage(target,power*primary,false,'連爆','hit','magic','雷')
+  for(const nearby of run.enemies){
+    if(nearby===target||nearby.hp<=0||distance(nearby,target)>44)continue
+    damage(nearby,power*splash,false,'連爆','hit','magic','雷')
+  }
+}
 function activeFrostTiger(owner) {
   return run?.summons.find(s=>s.frostTiger && s.summoner===owner && s.hp>0 && s.until>run.time)
 }
@@ -6512,12 +6550,12 @@ function tickTroopEffects() {
         enemy.mana = Math.max(0, mana - effect.manaDrain)
       }
       const amount = effect.amountFor ? effect.amountFor(enemy) : effect.next > 0 ? effect.secondary ?? effect.damage : effect.damage
-      const triple = effect.tripleChance > 0 && Math.random() * 100 < effect.tripleChance
+      const critical = effect.criticalFor ? effect.criticalFor(enemy) : effect.tripleChance > 0 && Math.random() * 100 < effect.tripleChance ? 3 : false
       const core = effect.coreRadius && distance(enemy, center) <= effect.coreRadius ? 2 : 1
       const airborneFactor = enemy.airHeight ? 1 + (effect.airborneBonus ?? 0) / 100 : 1
       const hpBefore=effect.drainTo ? enemy.hp : 0
       const practiceBefore=hpBefore && enemy.practiceDummy ? run.practice?.damage : null
-      damage(enemy, amount * core * airborneFactor * earthDomainDamage(effect.earthDomainSource,enemy), triple ? 3 : false, effect.label, 'hit', effect.damageKind, effect.element, false, effect.fixedDamage ?? 0)
+      damage(enemy, amount * core * airborneFactor * earthDomainDamage(effect.earthDomainSource,enemy), critical, effect.label, 'hit', effect.damageKind, effect.element, false, effect.fixedDamage ?? 0)
       if (hpBefore && effect.drainTo.hp > 0) {
         const source=effect.drainTo
         const dealt=practiceBefore == null ? hpBefore-Math.max(0,enemy.hp) : run.practice.damage-practiceBefore
@@ -6991,7 +7029,13 @@ function launchRangedAttack(unit, swing) {
   const target = swing.target.hp > 0 ? swing.target : unit.enemy ? null :
     closest(unit, run.enemies, unit.reach, enemy => canBasicAttack(unit, enemy))
   if (!target) return
-  const basic = swing.projectile
+  let basic = swing.projectile
+  if(unit.battleId==='V09'&&art.jungjangAwakenedBullet&&!profile.reducedVfx){
+    const key='jungjangAwakenedBullet'
+    skillArtUsed.add(key)
+    if(art[key].bitmaps) basic={...basic,sprite:key,frames:15,directional:true,scale:.53}
+    else requestSkillArt(key)
+  }
   const origin = unit.attackType === 'arrow' && art[unit.sprite].arrowOrigins?.[unit.direction]
   const x = unit.x + (origin ? origin[0] * unit.scale : Math.cos(swing.angle) * 15)
   const y = unit.y + (origin ? origin[1] * unit.scale : -34 + Math.sin(swing.angle) * 12)
@@ -8084,6 +8128,19 @@ function drawSkillBurst(burst) {
     ctx.restore()
     return
   }
+  if (burst.kind==='jungjangStrike'||burst.kind==='jungjangMark'||burst.kind==='jungjangBlast') {
+    const strike=burst.kind==='jungjangStrike'
+    const keys=strike?['jungjangAwakenedStrikeBottom','jungjangAwakenedStrikeTop']:['jungjangAwakenedShock']
+    if(!profile.reducedVfx&&keys.every(key=>art[key])){
+      for(const key of keys){skillArtUsed.add(key);if(!art[key].bitmaps)requestSkillArt(key)}
+      if(keys.every(key=>art[key].bitmaps)){
+        for(const key of keys) frame(key,Math.floor(progress*(strike?20:15)),x,y,strike?.44:burst.kind==='jungjangBlast'?.85:.58)
+        return
+      }
+    }
+    drawSkillBurst({...burst,kind:strike?'celestialRing':'celestialSpark',radius:burst.radius??44,color:burst.color??'#dabdff'})
+    return
+  }
   if (['damunWaterfall','damunFrostShock','damunTigerDown'].includes(burst.kind)) {
     const waterfall=burst.kind==='damunWaterfall', down=burst.kind==='damunTigerDown'
     const degrees=waterfall ? (burst.angle*180/Math.PI+450)%360 : 0
@@ -8871,9 +8928,11 @@ async function ready() {
       if (hasGwangmok) checks.push("kingBodyV07-idle","localAwakenedKingPortraits","gwangmokAwakenedWindBottom","gwangmokAwakenedWind07")
       const hasDamun=list.includes("kingBodyV08-idle")
       if(hasDamun) checks.push("kingBodyV08-idle","localAwakenedKingPortraits","kingBodyFrostTiger-idle","damunIceUp5","damunShockTop")
+      const hasJungjang=list.includes("kingBodyV09-idle")
+      if(hasJungjang)checks.push("kingBodyV09-idle","localAwakenedKingPortraits","jungjangAwakenedStrikeTop","jungjangAwakenedShock","jungjangAwakenedBullet")
       await Promise.all(checks.map(requestSkillArt))
       const sample = document.createElement("canvas")
-      sample.width=240; sample.height=hasDamun?610:hasGwangmok?420:checks.length>3?280:140
+      sample.width=240; sample.height=hasJungjang?720:hasDamun?610:hasGwangmok?420:checks.length>3?280:140
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -8887,6 +8946,8 @@ async function ready() {
       if(hasGwangmok) drawn.push(display("kingBodyV07-idle",0,0,282,110),display("localAwakenedKingPortraits","V07",90,282,64),display("gwangmokAwakenedWindBottom",8,108,370,24),display("gwangmokAwakenedWind07",7,144,346,60))
       if(hasDamun) drawn.push(display("kingBodyV08-idle",0,0,420,110),display("localAwakenedKingPortraits","V08",82,443,64),
         display("kingBodyFrostTiger-idle",0,160,452,70),display("damunIceUp5",9,25,537,55),display("damunShockTop",10,142,542,55))
+      if(hasJungjang)drawn.push(display("kingBodyV09-idle",0,0,610,90),display("localAwakenedKingPortraits","V09",62,632,55),
+        display("jungjangAwakenedStrikeTop",8,118,628,75),display("jungjangAwakenedShock",7,184,658,42),display("jungjangAwakenedBullet",65,173,619,33))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"
