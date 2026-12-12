@@ -194,6 +194,27 @@ growth.nativeTraits.T86 = {
   AT_DARKKING_SPEAR_RAIN:{name:'雷鳴',detail:'明王的雷鳴傷害 +%d%%；空中怪物魔抗降低延長 %d 秒。',maxRank:10,
     effects:{AT_DARKKING_SPEAR_RAIN:[10,20,30,40,50,60,70,80,90,100],AT_DARKKING_MAGIC_RESIST_DOWN:[1,2,3,4,5,6,7,8,9,10]}}
 }
+// V29: original unit and bill of materials. OpenRoad retains level and formation on awakening.
+growth.units.V29 = {name:'覺醒軍茶利明王',sprite:'merc-T89',attributes:[200,1100,300,350],attack:'arrow',
+  damageKind:'magic',weaponType:'gdbow',weaponDamage:184,reach:240,damage:192,scale:1,
+  skills:['ORDER_GS_GUNDARI_HASTE','ORDER_GS_GUNDARI_THOUSAND_FLASH']}
+growth.recipes.push({result:'V29',units:['T86'],unitLevel:260,credit:130,section:'myeongwang',awakening:true,
+  items:[[12793,'明王的遺物(雷)',1],[7063,'黑暗氣息結晶體',200],[5860,'覺醒石',10],[10880,'力量的記憶',200]]
+    .map(([id,name,quantity])=>({id:String(id),name,quantity}))})
+growth.nativeTraits.V29 = {
+  AT_GS_GUNDARI_HASTE:{name:'神速',maxRank:5,detail:'額外轉移自身敏捷 %d%%，增長天王優先。',
+    effects:{AT_GS_GUNDARI_HASTE:[2,3,7,15,30]}},
+  AT_GS_GUNDARI_BURST_DAMAGE_UP:{name:'蜂擁',maxRank:5,detail:'落天閃光爆擊後，%d 秒內隊伍傷害 +%d%%。滿級每 %d 次施放定身 %d 秒。',
+    effects:{AT_GS_GUNDARI_BURST_TIME:[1,1,2,2,3],AT_GS_GUNDARI_BURST_DAMAGE_UP:[1,2,3,5,8],
+      AT_GS_GUNDARI_BURST_MOVE_STOP:[0,0,0,0,5],AT_GS_GUNDARI_BURST_MOVE_STOP_TIME:[0,0,0,0,2]}},
+  AT_GS_GUNDARI_FLASH_DAMAGE:{name:'雷鳴',maxRank:5,detail:'落天閃光傷害 +%d%%；飛行敵人魔抗降低多維持 %d 秒。',
+    effects:{AT_GS_GUNDARI_FLASH_DAMAGE:[50,70,100,150,200],AT_GS_GUNDARI_MAGIC_RESIST_TIME:[1,2,3,4,5]}},
+  AT_GS_GUNDARI_STIGMA_FLASH_DAMAGE:{name:'烙印',maxRank:5,detail:'施放距離每 %d 格，傷害 +%d%%、爆擊傷害 +%d%%。滿級施放射程翻倍。',
+    effects:{AT_GS_GUNDARI_STIGMA_RANGE:[5,5,5,5,5],AT_GS_GUNDARI_STIGMA_FLASH_DAMAGE:[1,3,5,7,10],
+      AT_GS_GUNDARI_STIGMA_CRITICAL_DAMAGE:[1,3,5,7,10],AT_GS_GUNDARI_THOUSAND_FLASH_REMOVE_RANGE:[0,0,0,0,5]}},
+  AT_AWAKENING_VIDYARAJA_COMMON_ABILITY:{name:'覺醒',maxRank:1,detail:'自己屬性 +15，出戰時所有有屬性嘅隊員 +5（地 +2）。',
+    effects:{AT_AWAKENING_VIDYARAJA_COMMON_ABILITY:[5]}}
+}
 const squadBase = 3
 const squadMax = 12
 // 出戰人數：基本 3 位；信用等級每 4 級 +1（最多 +4）；孫子兵法每本 +1（最多 3 本）；兵法二十四篇生效期間 +1
@@ -288,6 +309,17 @@ function awardJigukRing(profile,run,field,won) {
   profile.gearInventory[jigukRingId] = 1
   return true
 }
+// 原作 accessary 編號 12562；神獸覆命嘅領取方式係本作設計。
+const damunRingId = '12562'
+growth.equipment[damunRingId] = {name:'多聞天王的戒指（不可交易）',slot:'ring',level:210,
+  stats:{strength:50,vitality:100,intelligence:200},units:['T50','V08'],nonTrade:true}
+function awardDamunRing(profile,day) {
+  const ring = growth.equipment[damunRingId]
+  if (!day.accepted || !day.cleared || count(profile.gearInventory[damunRingId]) + count(profile.loot[damunRingId]) > 0 ||
+      !day.deployed.some(id => ring.units.includes(id) && Object.hasOwn(profile.roster,id) && unitLevel(profile,id) >= ring.level)) return false
+  profile.gearInventory[damunRingId] = 1
+  return true
+}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -312,6 +344,7 @@ const talentBranches = {A: '攻 · 武道', B: '守 · 金剛', C: '術 · 兵�
 const awakenedKingCommonTrait = 'AT_AWAKENING_VIDYARAJA_COMMON_ABILITY'
 const activeNativeTraits = new Set([
   awakenedKingCommonTrait,
+  'AT_GS_GUNDARI_HASTE','AT_GS_GUNDARI_BURST_DAMAGE_UP','AT_GS_GUNDARI_FLASH_DAMAGE','AT_GS_GUNDARI_STIGMA_FLASH_DAMAGE',
   'AT_GS_JIGUK_DAMAGE','AT_GS_JIGUK_BOUNDARY_DAMAGE','AT_GS_JIGUK_BURN_DAMAGE','AT_GS_JIGUK_BURN_ITER_DAMAGE',
   'AT_GS_GWANGMOK_WINDSPEAR_DAMAGE_UP','AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_WIND_PHYSICSRESIST','AT_GS_GWANGMOK_INCREASE_DAMAGE',
   'AT_AWAKE_DAMUN_STRENGTHENING_STAT','AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE','AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE','AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE',
@@ -422,14 +455,15 @@ function readEquipment(saved, roster) {
   for (const id of legacy.map(canonical)) if (growth.equipment[id]) gearInventory[id] = 1
   for (const [key, amount] of Object.entries(saved?.gearInventory ?? {})) {
     const id = canonical(key)
-    if (growth.equipment[id] && count(amount)) gearInventory[id] = Math.max(gearInventory[id] ?? 0, amount)
+    if (growth.equipment[id] && count(amount)) gearInventory[id] = id === damunRingId ? 1 : Math.max(gearInventory[id] ?? 0, amount)
   }
   const available = Object.fromEntries(gearStock.map(({id}) => [id, (gearInventory[id] ?? 0) + count(saved?.loot?.[id])]))
   const readLoadout = (loadout, unitId) => Object.fromEntries(Object.entries(loadout ?? {}).flatMap(([slot, key]) => {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) : !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
+        (unitId ? !gearFits(unitId, item) || (id === damunRingId && grade(growth.experience, roster[unitId]) < item.level) :
+          !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
   }))
@@ -611,6 +645,7 @@ function nativeTraitRule(id) {
 
 // 覺醒日明同台明嘅進階分支：原作每級兩點，基礎分支仍然一點。
 const twoPointNativeTraits = new Set([
+  'AT_GS_GUNDARI_BURST_DAMAGE_UP','AT_GS_GUNDARI_STIGMA_FLASH_DAMAGE',
   'AT_GS_JIGUK_BOUNDARY_DAMAGE','AT_GS_JIGUK_BURN_ITER_DAMAGE',
   'AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_INCREASE_DAMAGE',
   'AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE','AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE',
@@ -664,6 +699,8 @@ function trainNativeTrait(profile, id, key) {
 
 function nativeTraitPrerequisiteMet(profile, id, key) {
   const prerequisite = {
+    AT_GS_GUNDARI_BURST_DAMAGE_UP:'AT_GS_GUNDARI_HASTE',
+    AT_GS_GUNDARI_STIGMA_FLASH_DAMAGE:'AT_GS_GUNDARI_FLASH_DAMAGE',
     AT_GS_YACHA_ANGER_RANGE_UP: 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
     AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP: 'AT_GS_YACHA_MYSTERY',
     AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE: 'AT_GS_HANGSAM_DESTROY',
