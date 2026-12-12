@@ -427,3 +427,12 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 .element-雷 { background: #8a5cc8; }
 .element-地 { background: #8a6a32; }
 .element-風 { background: #2f9a6a; }
+
+/* Preserve static quest/promotion cues without decorative UI motion. */
+@media (prefers-reduced-motion: reduce) {
+  .town-spots button[data-mark]::before,
+  .field-squad button[data-ready="true"],
+  .field-squad em { animation: none; }
+  .field-squad .hp i,
+  .boss-bar i { transition: none; }
+}
