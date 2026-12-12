@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.webmanifest">
   <title>巨商・萬里商途</title>
-  <link rel="stylesheet" href="style.css?v=parallel34">
-  <script defer src="cloud-art.js?v=parallel34"></script>
+  <link rel="stylesheet" href="style.css?v=parallel35">
+  <script defer src="cloud-art.js?v=parallel35"></script>
   <script defer src="audio.js"></script>
   <script defer src="local-assets.js?v=hero-original1"></script>
   <script defer src="monster-art.js"></script>
@@ -18,8 +18,8 @@
   <script defer src="ui-icons.js"></script>
   <script defer src="progression-data.js?v=ring-gear"></script>
   <script defer src="field-extras.js"></script>
-  <script defer src="progression.js?v=parallel34"></script>
-  <script defer src="game.js?v=parallel34"></script>
+  <script defer src="progression.js?v=parallel35"></script>
+  <script defer src="game.js?v=parallel35"></script>
 </head>
 <body>
   <main class="shell">
@@ -36,7 +36,7 @@
         <div class="hero-status" aria-label="主角狀態">
           <canvas id="battlePortrait" width="80" height="80" role="img" aria-label="曹鐵西大頭像"></canvas>
           <div class="hero-meters">
-            <label id="level" for="experience">Lv. 1</label>
+            <div class="hero-meter-head"><label id="level" for="experience">Lv. 1</label><span id="healthReadout" aria-hidden="true">100 / 100</span></div>
             <progress id="health" aria-label="主角體力" max="100" value="100"></progress>
             <progress id="experience" aria-label="主角經驗值" max="1" value="0"></progress>
           </div>

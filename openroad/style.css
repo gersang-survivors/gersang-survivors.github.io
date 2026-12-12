@@ -65,6 +65,10 @@ header p { color: var(--muted); margin: 5px 0 0; font-size: 12px; }
 #clock { font-variant-numeric: tabular-nums; color: var(--gold); }
 progress { width: 100%; height: 8px; accent-color: #d8b068; }
 #health { accent-color: #a2bb92; }
+#health[data-low="true"] { accent-color: #ee8d80; }
+.hero-meter-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1px 5px; }
+#healthReadout { color: #e4f0da; font: 700 11px/1.05 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hero-meter-head[data-low="true"] #healthReadout { color: #ffb2a4; }
 #upgradeNow, #reportNow {
   border: 1px solid var(--gold); color: #1d160b; background: var(--gold); border-radius: 5px;
   padding: 5px 8px; font-size: 13px; font-weight: 700; white-space: nowrap;
