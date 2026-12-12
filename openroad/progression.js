@@ -549,7 +549,7 @@ growth.equipment[oldPunishmentAxeId] = {name:'舊笞刑斧',slot:'weapon',weapon
   stats:{damage:79.5},summary:'原作武器傷害 64–95 · 本作取平均 +79.5'}
 // Original 幽靈海底王 loot 2479: source bracelet weapon (not an accessory), no merchant stock.
 const oldBaekjeBraceletId = '2479'
-growth.equipment[oldBaekjeBraceletId] = {name:'舊百濟手鐲',slot:'weapon',weaponType:'bracelet',level:76,
+growth.equipment[oldBaekjeBraceletId] = {name:'舊百濟手鐲',slot:'weapon',weaponType:'bracelet',basicDamageKind:'physical',level:76,
   units:['U66','U76','U82','E33','E44','T22','T60'],
   stats:{damage:51},summary:'原作武器傷害 41–61 · 本作取平均 +51'}
 // Original Armor 1080; stats and drop remain in the existing catalog.
@@ -817,7 +817,7 @@ function gearBonuses(profile, unitId, battleId = unitId) {
   const stats = {damage: 0, health: 0, speed: 0, guard: 1}
   for (const id of Object.values(loadout ?? {})) {
     const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
-    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
+    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
     if (item.slot === 'weapon') {
       stats.weaponDamage = item.stats.damage ?? 0
       if (item.basicDamageKind) stats.weaponBasicDamageKind = item.basicDamageKind

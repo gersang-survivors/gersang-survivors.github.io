@@ -73,9 +73,10 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
   border: 1px solid var(--metal); color: var(--gold); background: var(--green); border-radius: 5px;
   padding: 5px 8px; font-size: 13px;
 }
+/* Stack shared battle guidance so dynamic text cannot cover HP or loot. */
 .battle-guidance {
   position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 64px); inset-inline: 0;
-  display: grid; justify-items: center; row-gap: 11px; pointer-events: none;
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; row-gap: 11px; pointer-events: none;
 }
 .hint {
   max-width: calc(100% - 20px); text-align: center; overflow-wrap: anywhere;
@@ -83,15 +84,14 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
   margin: 0; padding: 6px 10px; pointer-events: none;
 }
 .battle-toast {
-  position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 100px); left: 50%;
-  transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
+  width: max-content; max-width: calc(100% - 24px); overflow-wrap: anywhere;
   margin: 0; padding: 8px 12px; border: 1px solid #ae8c51; border-radius: 8px;
   background: #19261ef2; color: var(--gold); text-align: center; font-size: 14px; pointer-events: none;
 }
 .loot-toast {
-  position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 146px); left: 9px;
+  justify-self: start; margin-inline-start: max(env(safe-area-inset-left), 9px);
   display: grid; justify-items: start; gap: 4px; max-width: min(218px, 74%);
-  margin: 0; padding: 0; list-style: none; pointer-events: none;
+  margin-block: 0; margin-inline-end: 0; padding: 0; list-style: none; pointer-events: none;
 }
 .loot-toast li {
   display: flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px;
@@ -269,8 +269,7 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 
   /* Keep pickups off the left-side squad and out of the middle of combat. */
   .loot-toast {
-    left: auto; right: calc(env(safe-area-inset-right) + 8px);
-    top: calc(env(safe-area-inset-top) + 138px);
+    justify-self: end; margin-inline: 0 calc(env(safe-area-inset-right) + 8px);
     max-width: min(205px, 29%, max(78px, calc((100% - 232px) / 2))); justify-items: end;
   }
   .loot-toast li { min-width: 0; max-width: 100%; padding: 2px 6px 2px 3px; font-size: 11px; }
@@ -389,7 +388,6 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 
 /* 最後首領長血條 */
 .boss-bar { width: min(92%, 560px); pointer-events: none; text-align: center; }
-.hint[hidden] + .boss-bar { margin-top: 40px; }
 .boss-bar span { display: inline-block; padding: 1px 10px; font-weight: 800; font-size: 14px; color: #ffd9a0;
   text-shadow: 0 1px 0 #000, 0 0 6px #000; }
 .boss-bar b { display: block; height: 12px; border: 1px solid #c9a35a; border-radius: 6px; background: #1b0e0c; overflow: hidden; }
