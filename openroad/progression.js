@@ -178,6 +178,22 @@ growth.nativeTraits.T62 = {
   AT_MADNESS:{name:'狂氣（專武）',maxRank:10,detail:'裝備專武後，混沌的狂氣轉移敏捷 +%d%%；本作未開放覺醒混沌專武。',
     effects:{AT_MADNESS:[2,4,6,8,10,12,15,18,21,25]}}
 }
+// 原作 H47 雷三尾狐；本作跟其他小精靈喺訓練所招募，唔使用原作兌換證書。
+growth.units.H47 = {name:'三尾狐(雷)',sprite:'merc-M12',attributes:[50,50,100,200],attack:'arrow',
+  damageKind:'magic',weaponType:'craw',weaponDamage:80,reach:186,damage:68,scale:1,skills:['ORDER_GUJIMODARKFIRE']}
+growth.units.T86 = {name:'軍茶利明王',sprite:'merc-T89',attributes:[200,1100,250,200],attack:'arrow',
+  damageKind:'physical',weaponType:'gdbow',weaponDamage:170,reach:252,damage:185,scale:1,
+  skills:['ORDER_DARKKING_HASTE','ORDER_DARKKING_SPEAR_RAIN','ORDER_DARK_DEBUFF']}
+growth.recipes.push({result:'T86',units:['T62','H47'],section:'myeongwang',credit:0,
+  items:[[5325,'高級混沌的刺',1],[5855,'雷精石',50],[5858,'附有雷電氣息的角',80],[5915,'附有閃電氣息的蛇皮',50],
+    [5978,'附有雷電的如意珠',20],[4533,'兇獸之魂',60],[5798,'力量的根源',2],[5860,'覺醒石',3],[7063,'黑暗氣息結晶體',50]]
+    .map(([id,name,quantity])=>({id:String(id),name,quantity}))})
+growth.nativeTraits.T86 = {
+  AT_DARKKING_HASTE:{name:'迅速',detail:'明王的迅速轉移自身敏捷嘅比例額外 +%d%%。',maxRank:10,
+    effects:{AT_DARKKING_HASTE:[2,4,6,8,10,12,15,18,21,25]}},
+  AT_DARKKING_SPEAR_RAIN:{name:'雷鳴',detail:'明王的雷鳴傷害 +%d%%；空中怪物魔抗降低延長 %d 秒。',maxRank:10,
+    effects:{AT_DARKKING_SPEAR_RAIN:[10,20,30,40,50,60,70,80,90,100],AT_DARKKING_MAGIC_RESIST_DOWN:[1,2,3,4,5,6,7,8,9,10]}}
+}
 const squadBase = 3
 const squadMax = 12
 // 出戰人數：基本 3 位；信用等級每 4 級 +1（最多 +4）；孫子兵法每本 +1（最多 3 本）；兵法二十四篇生效期間 +1
@@ -256,6 +272,22 @@ function divineTraitBonuses(traits) {
   return {damage:at('diffusion'), time:at('diffusion','b'), impact:at('impact'), stun:at('impact','b'),
     explosion:at('explosion'), precision:at('precision')}
 }
+// 原作 accessary 編號 12564；裝備限制同巡獵獎勵係《萬里商途》玩法。
+const jigukRingId = '12564'
+const jigukRingTier = 3
+growth.equipment[jigukRingId] = {name:'持國天王的戒指（不可交易）',slot:'ring',level:210,
+  stats:{strength:250,vitality:100,intelligence:100},units:['T49','V06'],nonTrade:true}
+function jigukRingEligible(profile,id) {
+  const item = growth.equipment[jigukRingId]
+  return item.units.includes(id) && Object.hasOwn(profile.roster,id) && unitLevel(profile,id) >= item.level
+}
+function awardJigukRing(profile,run,field,won) {
+  if (!won || !field || field.tier < jigukRingTier || run.isolated ||
+      (profile.gearInventory[jigukRingId] ?? 0) + (profile.loot[jigukRingId] ?? 0) > 0 ||
+      !run.deployedIds.some(id => jigukRingEligible(profile,id))) return false
+  profile.gearInventory[jigukRingId] = 1
+  return true
+}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -284,7 +316,7 @@ const activeNativeTraits = new Set([
   'AT_GS_GWANGMOK_WINDSPEAR_DAMAGE_UP','AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_WIND_PHYSICSRESIST','AT_GS_GWANGMOK_INCREASE_DAMAGE',
   'AT_AWAKE_DAMUN_STRENGTHENING_STAT','AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE','AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE','AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE',
   'AT_GS_JUNGJANG_ELECTRIC_SHOCK','AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RATE','AT_GS_JUNGJANG_SHOCK_DAMAGE','AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG',
-  'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING', 'AT_HIGH_THORNPAIN_DAM',
+  'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING', 'AT_HIGH_THORNPAIN_DAM','AT_DARKKING_HASTE','AT_DARKKING_SPEAR_RAIN',
   'AT_DASH', 'AT_ENCOURAGE', 'AT_AMBUSH_DAMAGE', 'AT_RAGE',
   'AT_BOMBSHELL_POWER_UP', 'AT_BOMBSHELL_MAGIC_RESIST_DOWN',
   'AT_MULAN_POWER_UP', 'AT_MULAN_MAGIC_RESIST_DOWN', 'AT_AKBAR_SAND_DAMAGE', 'AT_AKBAR_SAND_BUFF',
