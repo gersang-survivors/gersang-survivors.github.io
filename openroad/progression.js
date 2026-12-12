@@ -630,6 +630,9 @@ const creekNativeWeapons = Object.freeze({
 for (const [id,[basicDamageKind,summary]] of Object.entries(creekNativeWeapons)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary})
 }
+// Decoded Item/weapon + AttackAtbInfo, basic channel only (no weapon skill).
+const nativeSupportWeaponBasics = Object.freeze({"4818":"magic","4819":"magic","4820":"physical","4821":"magic","4822":"magic","639":"magic","2541":"physical"})
+for (const [id,basicDamageKind] of Object.entries(nativeSupportWeaponBasics)) growth.equipment[id].basicDamageKind = basicDamageKind
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -773,7 +776,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId,oldStoneRodId,oldBaekjeBraceletId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId,oldBaekjeBraceletId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
@@ -829,7 +832,7 @@ function equipItem(profile, id, unitId) {
 function equipmentApplies(profile, item, id, unitId, battleId = unitId) {
   if (!item) return false
   if (!unitId) return heroGearFits(profile, item)
-  return gearFits(battleId, item) && !((Object.hasOwn(creekNativeWeapons,id) || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
+  return gearFits(battleId, item) && !((Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
 }
 
 function gearBonuses(profile, unitId, battleId = unitId) {
