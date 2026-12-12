@@ -602,6 +602,11 @@ const oldPrincessMirrorId = '2496'
 growth.equipment[oldPrincessMirrorId] = {name:'舊善化公主之鏡',slot:'weapon',weaponType:'mirror',basicDamageKind:'magic',level:40,
   units:['U109','U112','U98','U99','T47'],
   stats:{damage:11.5},summary:'原作武器傷害 9–14 · 本作取平均 +11.5'}
+// Native 957: C_Pole, physical basic attacks and no weapon skill.
+const flyingSnowRodId = '957'
+growth.equipment[flyingSnowRodId] = {name:'飛雪棒',slot:'weapon',weaponType:'stick',basicDamageKind:'physical',level:52,
+  units:['U59','U62','U71','E40','T21','F36','F37','T45','T59','T96'],
+  stats:{damage:39},summary:'原作武器傷害 31–47 · 本作取平均 +39'}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -803,7 +808,7 @@ function gearBonuses(profile, unitId, battleId = unitId) {
   const stats = {damage: 0, health: 0, speed: 0, guard: 1}
   for (const id of Object.values(loadout ?? {})) {
     const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
-    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
+    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === flyingSnowRodId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
     if (item.slot === 'weapon') {
       stats.weaponDamage = item.stats.damage ?? 0
       if (item.basicDamageKind) stats.weaponBasicDamageKind = item.basicDamageKind
