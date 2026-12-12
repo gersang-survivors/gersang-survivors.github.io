@@ -211,6 +211,20 @@ growth.units.H44 = {name:'蜜蜂(風)',sprite:'seaPirate',attributes:[100,50,200
   damageKind:'physical',weaponType:'needle',weaponDamage:80,reach:210,damage:68,scale:1,skills:['ORDER_FLOWER_NEEDLE_RAIN']}
 growth.units.H47 = {name:'三尾狐(雷)',sprite:'merc-M12',attributes:[50,50,100,200],attack:'arrow',
   damageKind:'magic',weaponType:'craw',weaponDamage:80,reach:186,damage:68,scale:1,skills:['ORDER_GUJIMODARKFIRE']}
+// T88 uses the exact FourDevaList bill of materials; training hall rewards remain OpenRoad's acquisition path.
+growth.units.T88 = {name:'大威德明王',sprite:'merc-T89',attributes:[250,100,1000,300],attack:'melee',
+  damageKind:'physical',weaponType:'HSsword',weaponDamage:180,reach:87,damage:184,scale:1,
+  skills:['ORDER_DARKKING_WINDSTORM','ORDER_DARKKING_PATIENCE','ORDER_DARK_DEBUFF']}
+growth.recipes.push({result:'T88',units:['T66','H44'],section:'myeongwang',credit:0,
+  items:[[5322,'高級檮杌的尖牙',1],[5902,'楓葉石',50],[5749,'梵字石板（防）',50],[5903,'染上楓紅的尾毛',50],
+    [6281,'狂風花',25],[4533,'兇獸之魂',60],[5798,'力量的根源',2],[5860,'覺醒石',3],[7063,'黑暗氣息結晶體',50]]
+    .map(([id,name,quantity])=>({id:String(id),name,quantity}))})
+growth.nativeTraits.T88 = {
+  AT_DARKKING_PATIENCE:{name:'毅力',detail:'明王的毅力轉移自身體力嘅比例額外 +%d%%。',maxRank:10,
+    effects:{AT_DARKKING_PATIENCE:[1,2,3,4,5,6,8,10,12,15]}},
+  AT_DARKKING_STORM_DAMAGE:{name:'颶風',detail:'颶風傷害 +%d%%；拉扯範圍擴大 %d 格。',maxRank:10,
+    effects:{AT_DARKKING_STORM_DAMAGE:[10,20,30,40,50,60,70,80,90,100],AT_DARKKING_STORM_DRAG:[1,1,1,2,2,3,3,4,4,5]}}
+}
 growth.units.T86 = {name:'軍茶利明王',sprite:'merc-T89',attributes:[200,1100,250,200],attack:'arrow',
   damageKind:'physical',weaponType:'gdbow',weaponDamage:170,reach:252,damage:185,scale:1,
   skills:['ORDER_DARKKING_HASTE','ORDER_DARKKING_SPEAR_RAIN','ORDER_DARK_DEBUFF']}
@@ -398,6 +412,12 @@ const evilSpiritBeltCost = 2300
 const evilSpiritBeltGateStep = 10 // Coast step 10 means chapter 14 claimed.
 growth.equipment[evilSpiritBeltId] = {name:'惡靈腰帶',slot:'waist',level:140,
   stats:{vitality:25,intelligence:25,armor:25,magic:30}}
+// 原作 Armor 657。商店解鎖及售價為萬里商途設定。
+const soulGlovesId = '657'
+const soulGlovesCost = 850
+const soulGlovesGateStep = 1 // Coast step 1 means chapter 5 claimed.
+growth.equipment[soulGlovesId] = {name:'魂之手套',slot:'hands',level:70,
+  stats:{intelligence:30,armor:15}}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -427,7 +447,7 @@ const activeNativeTraits = new Set([
   'AT_GS_GWANGMOK_WINDSPEAR_DAMAGE_UP','AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_WIND_PHYSICSRESIST','AT_GS_GWANGMOK_INCREASE_DAMAGE',
   'AT_AWAKE_DAMUN_STRENGTHENING_STAT','AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE','AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE','AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE',
   'AT_GS_JUNGJANG_ELECTRIC_SHOCK','AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RATE','AT_GS_JUNGJANG_SHOCK_DAMAGE','AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG',
-  'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING', 'AT_HIGH_THORNPAIN_DAM','AT_WIND_BREATH','AT_DARKKING_HASTE','AT_DARKKING_SPEAR_RAIN',
+  'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING', 'AT_HIGH_THORNPAIN_DAM','AT_WIND_BREATH','AT_DARKKING_PATIENCE','AT_DARKKING_STORM_DAMAGE','AT_DARKKING_HASTE','AT_DARKKING_SPEAR_RAIN',
   'AT_DASH', 'AT_ENCOURAGE', 'AT_AMBUSH_DAMAGE', 'AT_RAGE',
   'AT_BOMBSHELL_POWER_UP', 'AT_BOMBSHELL_MAGIC_RESIST_DOWN',
   'AT_MULAN_POWER_UP', 'AT_MULAN_MAGIC_RESIST_DOWN', 'AT_AKBAR_SAND_DAMAGE', 'AT_AKBAR_SAND_BUFF',
@@ -540,7 +560,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
