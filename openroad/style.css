@@ -58,7 +58,7 @@ header p { color: var(--muted); margin: 5px 0 0; font-size: 12px; }
   background: #141d17ee; border: 1px solid #907a51; border-radius: 9px; white-space: nowrap;
 }
 .battle-controls #clock { min-width: 3.2em; text-align: center; font-size: 13px; }
-.battle-controls button { min-height: 38px; pointer-events: auto; }
+.battle-controls button { min-width: 44px; min-height: 44px; pointer-events: auto; }
 .battle-controls #pause { min-width: 44px; }
 
 #clock { white-space: nowrap; }
