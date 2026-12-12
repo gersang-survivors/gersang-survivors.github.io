@@ -2,6 +2,12 @@
 
 const growth = window.PROGRESSION_DATA
 // Original MonsterUpperGeneralList D55, with the same credit and roster migration as the other beasts.
+// Original Taiwanese beast: do not substitute the field D52 monster, or consume the T121 dragon.
+growth.units.D56 = {name:'饕餮',sprite:'merc-T89',attributes:[500,150,300,100],attack:'dochulBasic',
+  damageKind:'physical',weaponType:'horn',weaponDamage:140,reach:230,damage:129,skills:['ORDER_GHOSTLANGE']}
+growth.recipes.push({result:'D56',units:['E39','E40','E41'],section:'monster',credit:95,
+  items:[{id:'3506',name:'封印書',quantity:3},{id:'4533',name:'兇獸之魂',quantity:10}],
+  source:{file:'Online/CharInfo/MonsterUpperGeneralList.txt.txt',line:16}})
 // Taiwan T121 native hall recipe; existing OpenRoad supply order makes the four materials obtainable.
 growth.units.T121 = {name:'幻獸火龍',sprite:'merc-T89',attributes:[150,50,450,600],attack:'arrow',
   damageKind:'physical',weaponType:'0',weaponDamage:130,reach:235,damage:154,skills:['ORDER_FIREDRAGON_CALL','ORDER_MANAHEAL_DRAGON']}
@@ -340,6 +346,12 @@ const heroGear = [
   {id: 'grassShoes', slot: 'feet', name: '草鞋', summary: '移動速度 +14', cost: 20, stats: {speed: 14}},
   {id: 'hempShoes', slot: 'feet', name: '麻鞋', summary: '移動速度 +24', cost: 46, stats: {speed: 24}}
 ].map(item => ({...item, id: String(growth.shopItems[item.id])}))
+// Original Weapon 777, C_Doll = C_Main. Only the original weapon damage is modeled.
+const oldCatDollId = '777'
+const oldCatDoll = {id:oldCatDollId,name:'舊貓娃娃',slot:'weapon',weaponType:'doll',heroJob:'starter',level:22,
+  stats:{damage:16.5},summary:'原作武器傷害 13–20 · 本作取平均 +16.5'}
+heroGear.push(oldCatDoll)
+growth.equipment[oldCatDollId] = oldCatDoll
 // 原作 Item/weapon.txt，3689 屬於獵人 C02，武器技能 TRIPLEARROW。
 const hunterBowId = '3689'
 const hunterBow = {id: hunterBowId, slot: 'weapon', name: '青鹿角弓', weaponType: 'arrow', heroJob: 'hunter', level: 100,
@@ -651,7 +663,7 @@ function spareGear(profile, id) {
 }
 
 function heroGearFits(profile, item) {
-  return !item.heroJob || ((profile.heroJob === item.heroJob || profile.heroJob === 'divineArcher' && item === hunterBow) &&
+  return !item.heroJob || (((profile.heroJob ?? 'starter') === item.heroJob || profile.heroJob === 'divineArcher' && item === hunterBow) &&
     grade(growth.experience, profile.heroExperience ?? 0) >= item.level)
 }
 
