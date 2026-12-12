@@ -2,6 +2,13 @@
 
 const growth = window.PROGRESSION_DATA
 // Original MonsterUpperGeneralList D55, with the same credit and roster migration as the other beasts.
+// Taiwan T121 native hall recipe; existing OpenRoad supply order makes the four materials obtainable.
+growth.units.T121 = {name:'幻獸火龍',sprite:'merc-T89',attributes:[150,50,450,600],attack:'arrow',
+  damageKind:'physical',weaponType:'0',weaponDamage:130,reach:235,damage:154,skills:['ORDER_FIREDRAGON_CALL','ORDER_MANAHEAL_DRAGON']}
+growth.recipes.push({result:'T121',units:['E39','E40','E41'],section:'monster',credit:111,
+  items:[[3506,'封印書',3],[1082,'靈魂結晶',30],[6403,'火之精靈石',20],[7341,'永劫的鬍鬚',15],[6330,'精氣之珠（火）',20]]
+    .map(([id,name,quantity])=>({id:String(id),name,quantity})),
+  source:{file:'Online/CharInfo/UpgradeToVillain.txt.txt',line:17}})
 // Taiwan E40 source fusion: M59/M62/M72 and 1 Seal Book.
 growth.units.E40 = {name:'怪物牛魔王',sprite:'merc-M72',attributes:[170,130,150,50],attack:'melee',
   damageKind:'physical',weaponType:'stick',weaponDamage:65,reach:89,damage:63,skills:['ORDER_MONSTER_TAU']}
@@ -474,6 +481,8 @@ growth.equipment[oldBaekjeBraceletId] = {name:'舊百濟手鐲',slot:'weapon',we
   stats:{damage:51},summary:'原作武器傷害 41–61 · 本作取平均 +51'}
 // Original Armor 1080; stats and drop remain in the existing catalog.
 const phoenixHelmId = '1080'
+// Original accessary 655, E56 loot. Existing copies and mapped loadouts remain intact.
+const diamondRingId = '655'
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -674,7 +683,7 @@ function gearBonuses(profile, unitId, battleId = unitId) {
   const stats = {damage: 0, health: 0, speed: 0, guard: 1}
   for (const id of Object.values(loadout ?? {})) {
     const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
-    if (!item || (unitId ? !gearFits(battleId, item) || (id === phoenixHelmId && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
+    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
     if (item.slot === 'weapon') stats.weaponDamage = item.stats.damage ?? 0
     else stats.attackBonus = (stats.attackBonus ?? 0) + (item.stats.damage ?? 0)
     for (const [stat, value] of Object.entries(item.stats)) {
