@@ -372,9 +372,17 @@ heroGear.push({...cowhideArmor,id:cowhideArmorId})
 // Original Accessary 4562; shared loot/inventory, no new hero merchant purchase.
 const darkCrystalRingId = '4562'
 const darkCrystalRing = growth.equipment[darkCrystalRingId]
-const sharedHeroGearIds = new Set([cowhideArmorId,darkCrystalRingId])
-heroGear.push({id:darkCrystalRingId,name:darkCrystalRing.name,slot:darkCrystalRing.slot,
-  level:darkCrystalRing.level,stats:darkCrystalRing.stats})
+// Original Accessary 655, Purple Striped Serpent loot. Preserve the existing merc copy pool.
+const diamondRingId = '655'
+const sharedHeroGearIds = new Set([cowhideArmorId,darkCrystalRingId,diamondRingId])
+for (const id of [darkCrystalRingId,diamondRingId]) {
+  const {name,slot,level,stats} = growth.equipment[id]
+  heroGear.push({id,name,slot,level,stats})
+}
+function heroRingEffects(item) {
+  const {strength=0,dexterity=0,vitality=0,intelligence=0} = item?.stats ?? {}
+  return {damage:strength * .2, haste:dexterity * .004, health:vitality, cooldownReduction:intelligence * .002}
+}
 // Original Weapon 777, C_Doll = C_Main. Only the original weapon damage is modeled.
 const oldCatDollId = '777'
 const oldCatDoll = {id:oldCatDollId,name:'舊貓娃娃',slot:'weapon',weaponType:'doll',heroJob:'starter',level:22,
@@ -534,8 +542,6 @@ growth.equipment[oldBaekjeBraceletId] = {name:'舊百濟手鐲',slot:'weapon',we
   stats:{damage:51},summary:'原作武器傷害 41–61 · 本作取平均 +51'}
 // Original Armor 1080; stats and drop remain in the existing catalog.
 const phoenixHelmId = '1080'
-// Original accessary 655, E56 loot. Existing copies and mapped loadouts remain intact.
-const diamondRingId = '655'
 // Original Armor 2269; Yuanta stock and price are OpenRoad progression, not native acquisition.
 const evilSpiritMaskId = '2269'
 const evilSpiritMaskCost = 2550

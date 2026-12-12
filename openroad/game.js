@@ -181,6 +181,13 @@ const expeditionOriginalFaces={E56:creekSnakePortrait,D65:daidunHideoutFaces,D52
 growth.expeditionRegions[122]='鬼曲城藏身處'
 growth.expeditionMonsterNames.D61='小窮奇'
 growth.expeditionMonsterNames.G194='狂雷的天草四郎'
+// MapIndex122 source Character List and MonsterBook; rates per 100,000 kills.
+const ghostHideoutGoods=Object.freeze({"4543":"小小(小窮奇)","4533":"兇獸之魂","4557":"窮奇的羽毛缺角","4561":"被活捉的小窮奇","4107":"上級精髓","6261":"小型憤怒精髓(不可交易)","5298":"黃帝的手套","6114":"附有閃電的珠子","5855":"雷晶石","195":"黃龍鱗片","638":"天神佛珠","8245":"[天權] 咒術秘訣"})
+for(const [id,name] of Object.entries(ghostHideoutGoods)) growth.dropNames[id] ??= name
+growth.monsterDrops.D61=[4543,4533,4557,4561,4107,6261]
+growth.dropRates.D61={4543:20,4533:150,4557:300,4561:1500,4107:50,6261:50}
+growth.monsterDrops.G194=[5298,6114,5855,195,638,8245,6261]
+growth.dropRates.G194={5298:3,6114:1600,5855:600,195:500,638:500,8245:100,6261:100}
 growth.expeditionRegions[60]='隆山 3層'
 growth.expeditionMonsterNames.D18='火羅漢'
 growth.expeditionMonsterNames.D19='水羅漢'
@@ -1174,6 +1181,20 @@ coastStory.push({
   spawn:volcanoStoryField.spawn,palette:volcanoStoryField.palette,rocks:volcanoStoryField.rocks,
   reward:{silver:9200,hero:84000,credit:13400,troop:84000,item:'3920'}
 })
+// MapIndex 93 Kaemajangwon; decoded E99/E100/E84. The hidden grain store and watchfield are fiction.
+const kaemaStoryField = expeditionFields.find(field => field.map === 93 && !field.zone)
+coastStory.push({
+  arc:'北路囤糧', map:kaemaStoryField.map, name:fieldName(kaemaStoryField), sourceMap:true,
+  title:'避開介馬莊園監哨', contact:2, wait:0, goal:0,
+  story:'炎雀峰封條嘅背面印住介馬莊園，北路失蹤嘅糧車就收埋喺度。由陰影通過監哨區，去糧庫揭開封貨單。警戒升到頂會有斧兵增援；用掩護等警戒降返，再入糧庫。搵到囤糧證據之後，擊退黑魂魔，北路就可以重新發糧。',
+  terrain:'沿用介馬莊園 Map 93 地名、小地圖同怪物；糧庫、巡哨同戰場係萬里商途原創劇情改編。紅圈內冇掩護會升警戒，藍圈陰影降得最快。警戒低過四成先可以開糧庫；拉響警報都可以重新匿埋，唔使刷擊殺。',
+  ending:'元泰拎到完整證據，商隊將庫入面嘅糧送返各驛站。北路重開，兩名信使親手送出第一封復航信。',
+  objective:'用陰影避過監哨，查明糧庫', markers:[], monsters:kaemaStoryField.monsters,
+  watchfield:{watch:[0,-43,186],cover:[[0,38,44],[0,-80,48]],store:[0,-132],backup:[95,162]},
+  bossCode:'E84',bossName:'囤糧・黑魂魔',bossAt:[200,-150],bossHealth:4950,bossDamage:39,
+  spawn:kaemaStoryField.spawn,palette:kaemaStoryField.palette,rocks:kaemaStoryField.rocks,
+  reward:{silver:9600,hero:86000,credit:13700,troop:86000,item:'3938'}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -1561,7 +1582,7 @@ function storyMissionGuide(mission) {
   const mobs = (mission.monsters ?? mission.mobs.map(sprite=>storyMobCodes[sprite]))
     .map(code=>growth.units[code]?.name ?? growth.expeditionMonsterNames[code]).filter(Boolean)
   const tasks = []
-  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl) tasks.push(mission.objective)
+  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield) tasks.push(mission.objective)
   if (mission.markers.length) {
     const verb = mission.objective ?? (mission.river ? '點亮烽火' : '調查哨塔')
     tasks.push(verb + ' ×' + mission.markers.length)
@@ -1653,7 +1674,7 @@ function campaignJournal() {
       (profile.claimed[3]&&i<profile.coast.step?'已完成':current ? (profile.coast.cleared?'可以覆命':profile.coast.accepted?'可出發':'可接任務') :
         profile.claimed[3]?'先完成上一關':'先攻下白石關'),click:coastStoryDesk,disabled:!current}
   })
-  journalPanel('原創主線 · 章節簿','第 1–4 關：搵守夜人、打通白石關。\n第 5–7 關：沿潮汐圖追查海賊，再護送鹽車入倉。\n第 8 關：重返鹽風河口，護住重開後第一班商船。\n第 9 關：重返折帆礁灣，追查假航燈嘅貨單。\n第 10 關：入大觀嶺山谷，尋找失聯商隊。\n第 11 關：沿大觀嶺溪谷查箱貨下落。\n第 12 關：由山谷轉上大觀嶺稜線，重掛引路旗。\n第 13 關：返新手軍營交路信，唔使戰鬥。\n第 14 關：去漢拏山核對兩處界石，唔使刷擊殺數。\n第 15 關：護送糧車上月奇峰，唔使刷擊殺數。\n第 16 關：清除大屯山兩隻守關毒蠍。\n第 17 關：上大屯山二樓，撲熄兩處火場。\n第 18 關：按次序查大屯山藏身處三段暗號。\n第 19 關：喺鬼曲城追截天狗取回貨袋。\n第 20 關：上鬼曲城二層，守住交證點等證詞封存。\n第 21 關：去桂林庭園按提示辨開三道門印。\n第 22 關：入幽冥界點亮破印燈，引巫女入圈追返失貨。\n第 23 關：北海冰窟保住暖火，救返兩名北路信使。\n第 24 關：喺青龍潭避開惡龍斷流，取回被改過嘅運貨單。\n第 25 關：白虎林調開守衛，取走北路交收簿。\n第 26 關：炎雀峰踩相連踏板，截停三路火閘。\n劇情屬本作原創，戰鬥地形並非原作地圖復刻。',[
+  journalPanel('原創主線 · 章節簿','第 1–4 關：搵守夜人、打通白石關。\n第 5–7 關：沿潮汐圖追查海賊，再護送鹽車入倉。\n第 8 關：重返鹽風河口，護住重開後第一班商船。\n第 9 關：重返折帆礁灣，追查假航燈嘅貨單。\n第 10 關：入大觀嶺山谷，尋找失聯商隊。\n第 11 關：沿大觀嶺溪谷查箱貨下落。\n第 12 關：由山谷轉上大觀嶺稜線，重掛引路旗。\n第 13 關：返新手軍營交路信，唔使戰鬥。\n第 14 關：去漢拏山核對兩處界石，唔使刷擊殺數。\n第 15 關：護送糧車上月奇峰，唔使刷擊殺數。\n第 16 關：清除大屯山兩隻守關毒蠍。\n第 17 關：上大屯山二樓，撲熄兩處火場。\n第 18 關：按次序查大屯山藏身處三段暗號。\n第 19 關：喺鬼曲城追截天狗取回貨袋。\n第 20 關：上鬼曲城二層，守住交證點等證詞封存。\n第 21 關：去桂林庭園按提示辨開三道門印。\n第 22 關：入幽冥界點亮破印燈，引巫女入圈追返失貨。\n第 23 關：北海冰窟保住暖火，救返兩名北路信使。\n第 24 關：喺青龍潭避開惡龍斷流，取回被改過嘅運貨單。\n第 25 關：白虎林調開守衛，取走北路交收簿。\n第 26 關：炎雀峰踩相連踏板，截停三路火閘。\n第 27 關：借陰影避過介馬莊園監哨，查明糧庫。\n劇情屬本作原創，戰鬥地形並非原作地圖復刻。',[
     ...(next?[{label:'繼續主線 · '+next.action, detail:next.mission.name+' · '+(next.action==='去覆命'?'搵'+next.contact:storyMissionGuide(next.mission).objective),click:next.click}]:[]),
     ...early,...later,
     ...(profile.coast.step>=coastHunts.length?[{label:'重返鹽風海路巡獵',detail:'普通狩獵 · 唔重領主線獎勵',click:()=>expeditionDesk(null,'coast')}]:[]),
@@ -2423,7 +2444,8 @@ function itemIcon(id) {
     art.daeguanVillageDropsOriginal?.frames[id] ? 'daeguanVillageDropsOriginal' :
     art.ghostCastleThirdDropsOriginal?.frames[id] ? 'ghostCastleThirdDropsOriginal' :
     art.guilinInnerDropsOriginal?.frames[id] ? 'guilinInnerDropsOriginal' :
-    art.ryungsanThirdDropsOriginal?.frames[id] ? 'ryungsanThirdDropsOriginal' : null)
+    art.ryungsanThirdDropsOriginal?.frames[id] ? 'ryungsanThirdDropsOriginal' :
+    art.ghostHideoutDropsOriginal?.frames[id] ? 'ghostHideoutDropsOriginal' : null)
   const originalAtlas = art[originalItemKey]
   const drawOriginalItem = () => {
     const crop = originalAtlas?.frames[id], source = originalAtlas?.bitmaps?.[crop?.[0]]
@@ -2446,7 +2468,7 @@ function itemIcon(id) {
     ink.strokeStyle = '#e8dba6'; ink.lineWidth = 2
     ink.beginPath(); ink.moveTo(18,10); ink.lineTo(25,32); ink.lineTo(18,54)
     ink.moveTo(10,32); ink.lineTo(52,32); ink.lineTo(45,26); ink.moveTo(52,32); ink.lineTo(45,38); ink.stroke()
-  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id)) {
+  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id) || Object.hasOwn(ghostHideoutGoods,id)) {
     // Generic manuscript-style marker when the owner's original pack isn't present.
     const ink = canvas.getContext('2d')
     ink.fillStyle = '#3d534f'; ink.fillRect(11,11,42,42)
@@ -2625,6 +2647,22 @@ function ownedEquipmentCount(id) {
   return (profile.gearInventory[id] ?? 0) + (profile.loot[id] ?? 0)
 }
 
+function heroEquipmentComparison(item, current) {
+  if (item.slot !== 'ring') return equipmentComparison(item,current)
+  const before = heroRingEffects(current), after = heroRingEffects(item)
+  const values = [
+    ['基礎攻擊',after.damage-before.damage,''],
+    ['攻速',(after.haste-before.haste)*100,' 百分點'],
+    ['體力',after.health-before.health,''],
+    ['冷卻縮短',(after.cooldownReduction-before.cooldownReduction)*100,' 百分點']
+  ]
+  const changes = values.flatMap(([label,delta,unit]) => {
+    const number=Math.round(delta*100)/100
+    return number ? [label + (number > 0 ? ' +' : ' −') + Math.abs(number) + unit] : []
+  })
+  return '比較主角實效：' + (changes.length ? changes.join(' · ') : '冇變化')
+}
+
 function equipmentComparison(item, current) {
   if (item === current) return ''
   const labels = {...attributeNames, guard: '減傷', speed: '移動速度'}
@@ -2665,6 +2703,7 @@ function itemDetail(id, back = lootLedger) {
   if (id === seaKingArmorId) lines.push('萬里商途進貨：完成「追查假航燈嘅貨單」後，可向元泰以 2400 銀兩買入。')
   if (id === gwangmokRingId) lines.push('廣目及覺醒廣目可用 · 不可出售', gwangmokRingRewardText)
   if (id === oldStoneRodId) lines.push('棒系傭兵可裝備 · 女鬼掉落，商店冇得買。')
+  if (id === diamondRingId) lines.push('主角同傭兵共用背包。主角體力 +5、攻速 +2.4%、基礎攻擊 +0.4（結算取整）；獵人／神弓陷阱同連射冷卻縮短 2.8%。呢啲係本作換算，轉職試煉唔計。')
   if (id === diamondRingId) lines.push('原作巡獵掉落：大觀嶺溪谷嘅紫紋蛇神 · 商店冇得買。未足 Lv.90 時，已戴嘅指環會保留，但唔加屬性。')
   if (id === darkCrystalRingId) lines.push('原作饕餮掉落 · 大屯山藏身處。Lv.150 主角同傭兵可用，共用背包件數。',
     '本作主角換算：普攻 +6；獵人／神弓嘅陷阱同連射冷卻縮短 6%。轉職試煉唔計。')
@@ -2679,6 +2718,8 @@ function itemDetail(id, back = lootLedger) {
     if (hwarangGear.every(item => profile.equippedGear[item.slot] === item.id && heroGearFits(profile,item)))
       lines.push('兩件同穿效果（數值相加，唔係套裝獎勵）：普攻 +6、攻速 +68%、體力 +60、防禦減傷約 38%、物抗 +60／法抗 +50。')
   }
+  if (!gear && (id === '5298' || id === '638')) lines.push('原作裝備 · 本版可收藏，裝備效果未實裝。')
+  if (id === '5855') lines.push('原作掉落名稱：雷晶石；同合成畫面嘅「雷精石」係同一件。')
   if (id === oldCatDollId) lines.push('鐵鉤海賊掉落 · 商店冇得買。原作娃娃武器技能未實裝；本版只加主角基本攻擊。')
   if (id === evilSpiritMaskId) lines.push('萬里商途進貨：完成第 16 關後可向元泰以 2550 銀兩買入。未足 Lv.160 時，舊存檔已戴嘅面具會保留，但唔加屬性。')
   if (id === phoenixHelmId) lines.push('原作 Lv.160 傭兵頭盔 · 體質 +60、智力 +20、防禦 +130、物理抗性 +30 · 大屯山藏身處嘅饕餮掉落。未足 Lv.160 時，已穿嘅頭盔會保留，但唔加屬性。')
@@ -2751,7 +2792,7 @@ function itemDetail(id, back = lootLedger) {
     const current = heroGear.find(item => item.id === profile.equippedGear[gear.slot])
     const equipped = current?.id === id
     choices.push({label: equipped ? '卸下' + gear.name : '裝備畀主角', disabled: !equipped && (!heroGearFits(profile, gear) || spare <= 0),
-      detail: equipped ? '' : [current ? '換走 ' + current.name : '空位', equipmentComparison(gear, current)].join(' · '),
+      detail: equipped ? '' : [current ? '換走 ' + current.name : '空位', heroEquipmentComparison(gear, current)].join(' · '),
       click: () => { if (equipItem(profile, id)) { save(); itemDetail(id, back) } }})
   }
   if (gear && !gear.heroJob && (spare > 0 || sharedHeroGearIds.has(id) && owned > 0)) {
@@ -3021,7 +3062,7 @@ function equipmentChoices(unitId, refresh, slot) {
     const currentId = loadout?.[item.slot]
     const current = unitId ? growth.equipment[currentId] : heroGear.find(entry => entry.id === currentId)
     return {label: item.name + ' · ' + action, item: item.id,
-      detail: [requirement, summary, availability, equipped ? '' : equipmentComparison(item, current)].filter(Boolean).join(' · '),
+      detail: [requirement, summary, availability, equipped ? '' : unitId ? equipmentComparison(item,current) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
       disabled: !equipped && (locked || spare <= 0 && (!item.cost || profile.silver < item.cost)), click: () => {
         if (equipItem(profile, item.id, unitId)) { save(); refresh() }
       }}
@@ -4217,12 +4258,12 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
       for (const [stat,value] of Object.entries(item.stats)) hwarang[stat] = (hwarang[stat] ?? 0) + value
     }
   }
-  const heroMaxHp = 100 + gear.health + (hwarang.vitality ?? 0)
   const cowhideDefense = !hunterTrial && !secondTrial && profile.equippedGear.body === cowhideArmorId &&
     heroGearFits(profile, {id:cowhideArmorId,level:cowhideArmor.level}) ? cowhideArmor.stats.armor : 0
-  const crystal = !hunterTrial && !secondTrial && profile.equippedGear.ring === darkCrystalRingId &&
-    heroGearFits(profile,{id:darkCrystalRingId,level:darkCrystalRing.level}) ? darkCrystalRing.stats : {}
-  const heroSkillCooldown = 1 - (crystal.intelligence ?? 0) * .002
+  const ringItem = heroGear.find(item => item.slot === 'ring' && item.id === profile.equippedGear.ring)
+  const ring = heroRingEffects(!hunterTrial && !secondTrial && ringItem && heroGearFits(profile,ringItem) ? ringItem : null)
+  const heroSkillCooldown = 1 - ring.cooldownReduction
+  const heroMaxHp = 100 + gear.health + (hwarang.vitality ?? 0) + ring.health
   const might = !isolated && profile.mall.might > 0
   const deployed = profile.squad.slice(0, squadLimitFor(profile, !isolated))
   const offsets = deployed.map((_, i) => {
@@ -4238,11 +4279,12 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     hunt: isolated ? null : activeHunt(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
     sideHunt: !isolated && profile.sideState === 'accepted',
     trainingOrder: freeField ? profile.trainingOrder : null,
-    level: 1, xp: 0, nextLevel: 8, haste: 1 + (hwarang.dexterity ?? 0) * .004, gather: 92,
+    level: 1, xp: 0, nextLevel: 8, haste: 1 + (hwarang.dexterity ?? 0) * .004 + ring.haste, gather: 92,
     speed: 181 + gear.speed, split: 0, splash: 76, critChance: 0, guard: 1, pierce: 0,
     upgrades: {}, lastOffers: [], deployedIds: [...deployed],
     buffs: isolated ? {} : Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
     marks: chapter.markers.map(([x, y]) => ({x, y, active: false})),
+    watchfield: chapter.watchfield ? {alert:0,alarmed:false,reinforcements:0,hidden:false,taken:false} : null,
     vents: chapter.ventControl ? {mask:chapter.ventControl.initial,lastValve:-1,nextHeat:0} : null,
     diversion: chapter.ledgerDiversion ? {taken:false,until:0,insideBell:false} : null,
     surge: chapter.surgeEncounter ? {index:0,nextAt:null,active:null,opening:0} : null,
@@ -4258,7 +4300,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
         equipmentPhysicalResist: clamp((hwarang.physical ?? 0) / 100,0,.65),
         equipmentMagicResist: clamp((hwarang.magic ?? 0) / 100,0,.65), hunter, divineArcher, divineBowEquipped, heroSkillCooldown, element: divineArcher ? '火' : '',
         archerTraits: divineTraitBonuses(secondTrial ? {} : profile.heroTraits), hunterTrapReadyAt: 2, hunterBowEquipped, hunterVolleyReadyAt: 2.5,
-        damage: Math.round((46 + profile.mastery * 4 + gear.damage + ((hwarang.strength ?? 0) + (crystal.strength ?? 0)) * .2) * (might ? 1.25 : 1)),
+        damage: Math.round((46 + profile.mastery * 4 + gear.damage + (hwarang.strength ?? 0) * .2 + ring.damage) * (might ? 1.25 : 1)),
         reach: divineArcher ? 205 : hunter ? 185 : 122}),
     allies: deployed.map((id, slot) => {
       const spec = growth.units[id]
@@ -4615,7 +4657,7 @@ function pause() {
     {label: profile.reducedVfx ? '切換完整特效' : '切換精簡特效',
       detail: profile.reducedVfx ? '目前：精簡 · 無閃屏同震鏡' : '目前：完整 · 精簡模式會保留危險警示',
       click: () => { profile.reducedVfx = !profile.reducedVfx; save(); mode = 'play'; pause() }},
-    ...(run.pendingUpgrades ? [{label: '揀強化（待選 ' + run.pendingUpgrades + ' 張）', click: () => { mode = 'play'; openUpgrade() }}] : []),
+    ...(run.pendingUpgrades ? [{label: '揀強化（待選 ' + run.pendingUpgrades + ' 張）', click: () => openUpgrade(true)}] : []),
     ...ready.map(ally => ({label: '可轉職 · ' + growth.units[ally.battleId].name, detail: '戰 Lv. ' + ally.battleLevel + ' · 撳入去逐個確認',
       click: () => openTroop(ally, true)})),
     {label: profile.deferUpgrades ? '升級時彈出揀卡' : '升級自動暫存', detail: profile.deferUpgrades ? '而家：升級唔截停，有空先揀' : '而家：每次升級即刻揀',
@@ -4734,10 +4776,14 @@ function levelUp() {
   openUpgrade()
 }
 
-function openUpgrade() {
+function openUpgrade(backToPause = false) {
+  const close = () => {
+    if (backToPause) { mode = 'play'; pause() }
+    else resume()
+  }
   if (!run.pendingUpgrades) return
   const cards = drawUpgrades(run)
-  if (!cards.length) { run.pendingUpgrades = 0; return }
+  if (!cards.length) { run.pendingUpgrades = 0; if (backToPause) close(); return }
   mode = 'upgrade'
   run.lastOffers = cards.map(card => card.id)
   const waiting = run.pendingUpgrades
@@ -4767,16 +4813,21 @@ function openUpgrade() {
         run.skillBursts.push({x: ally.x, y: ally.y, radius: 45, kind: 'upgrade', start: run.time, duration: .5})
       }
       run.pendingUpgrades = Math.max(0, run.pendingUpgrades - 1)
-      resume()
-      // 仲有待選就即刻再揀，一次過揀晒
-      if (run.pendingUpgrades > 0) openUpgrade()
+      // Finish the pending stack without leaving its parent screen.
+      if (backToPause) {
+        if (run.pendingUpgrades > 0) openUpgrade(true)
+        else close()
+      } else {
+        resume()
+        if (run.pendingUpgrades > 0) openUpgrade()
+      }
     }}
   })
-  choices.push({label: '暫存，遲啲揀', detail: '戰鬥繼續；待選 ' + waiting + ' 張，撳上面「強化」再揀',
-    click: () => { run.deferThisRun = true; resume() }})
+  choices.push({label: '暫存，遲啲揀', detail: (backToPause ? '返回暫停選單' : '戰鬥繼續') + '；待選 ' + waiting + ' 張，稍後可以再揀',
+    click: () => { run.deferThisRun = true; close() }})
   choices.push({label: profile.deferUpgrades ? '升級時彈出揀卡' : '以後升級都自動暫存',
     detail: profile.deferUpgrades ? '改返每次升級即刻揀' : '升級唔再截停戰鬥，有空先揀',
-    click: () => { profile.deferUpgrades = !profile.deferUpgrades; save(); openUpgrade() }})
+    click: () => { profile.deferUpgrades = !profile.deferUpgrades; save(); openUpgrade(backToPause) }})
   panel('升到 Lv. ' + run.level + (waiting > 1 ? ' · 待選 ' + waiting + ' 張' : ''), '揀一張今局強化。', choices)
 }
 
@@ -5184,7 +5235,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (target.finalBoss) {
       recordDivineVictory(target)
       // 有原作掉率嘅改編首領只用上面一個判定；其他首領保留本作額外抽獎。
-      const rates = (['D52','M132','M47','M81','D178','D18'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
+      const rates = (['D52','M132','M47','M81','D178','D18','G194'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
       let got = 0
       for (let roll = 0; roll < 6 || (!got && roll < 40); roll++) {
         const bonus = chooseMonsterDrop(rates)
@@ -8363,6 +8414,38 @@ function tickEscort(player, dt) {
   }
 }
 
+function watchfieldHint() {
+  const watch=run.watchfield
+  if (watch.taken) return '糧庫證據已取 · 擊退黑魂魔'
+  return (watch.hidden ? '陰影掩護' : watch.alarmed ? '警報響起 · 入陰影避開' : '靠掩護去糧庫') + ' · 警戒 '+Math.ceil(watch.alert)+'%'
+}
+
+function tickWatchfield(chapter,dt) {
+  const watch=run.watchfield, task=chapter.watchfield
+  if (!watch || watch.taken) return
+  const near=([x,y],r)=>Math.hypot(run.player.x-x,run.player.y-y)<r
+  watch.hidden=task.cover.some(cover=>near(cover,cover[2]))
+  const exposed=near(task.watch,task.watch[2]) && !watch.hidden
+  watch.alert=clamp(watch.alert + dt*(watch.hidden ? -58 : exposed ? 29 : -18),0,100)
+  if (watch.alert===100 && !watch.alarmed) {
+    watch.alarmed=true
+    if (watch.reinforcements<2) {
+      const guard=makeActor(expeditionMonsters.E100,...task.backup,{
+        enemy:true,monsterCode:'E100',hp:580,maxHp:580,damage:19,reach:50,speed:94
+      })
+      run.enemies.push(guard)
+      watch.reinforcements++
+      showBattleToast('監哨警報 · 斧兵增援','退入藍圈陰影降警戒')
+    } else {
+      showBattleToast('監哨警報','退入藍圈陰影降警戒')
+    }
+  }
+  if (watch.alarmed && watch.alert < 40) watch.alarmed=false
+  if (watch.alert < 40 && near(task.store,38)) {
+    watch.taken=true
+    showBattleToast('打開糧庫','已取得證據 · 擊退黑魂魔')
+  }
+}
 function ventControlHint(chapter) {
   const vents = chapter.ventControl.vents
   return run.vents.mask === 0 ? '火閘已關 · 打敗狂魔紅雀'
@@ -8543,7 +8626,7 @@ function tickTestimony(chapter, dt) {
 }
 function objectiveMet(chapter) {
   return (!run.escort || (run.escort.hp > 0 && run.escort.arrived)) && run.kills >= chapter.goal && run.marks.every(mark => mark.active) &&
-    run.sentriesDefeated >= (chapter.sentries?.length ?? 0) && (!chapter.cargo || run.cargo?.phase === 'returned') && (!chapter.testimony || run.testimony?.status === 'finished') && (!chapter.gates || run.gatePuzzle?.index === chapter.gates.length) && (!chapter.coldRescue || run.coldRescue?.saved.length === chapter.coldRescue.people.length) && (!chapter.ledgerDiversion || run.diversion?.taken) && (!chapter.ventControl || run.vents?.mask === 0)
+    run.sentriesDefeated >= (chapter.sentries?.length ?? 0) && (!chapter.cargo || run.cargo?.phase === 'returned') && (!chapter.testimony || run.testimony?.status === 'finished') && (!chapter.gates || run.gatePuzzle?.index === chapter.gates.length) && (!chapter.coldRescue || run.coldRescue?.saved.length === chapter.coldRescue.people.length) && (!chapter.ledgerDiversion || run.diversion?.taken) && (!chapter.ventControl || run.vents?.mask === 0) && (!chapter.watchfield || run.watchfield?.taken)
 }
 
 function finishRush(boss) {
@@ -8805,6 +8888,7 @@ function updateHud() {
   const marks = run.marks.filter(m => m.active).length
   const cart = run.escort
   const objective = cart ? cart.situation + ' · 車身 ' + Math.ceil(100 * cart.hp / cart.maxHp) + '%' + (chapter.goal ? ' · 擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal : '')
+    : run.watchfield ? watchfieldHint()
     : run.vents ? ventControlHint(chapter)
     : run.diversion ? diversionHint(chapter)
     : run.surge ? surgeHint()
@@ -9107,6 +9191,7 @@ function update(dt) {
     return true
   })
   run.lootVisuals = run.lootVisuals.filter(item => run.time < item.until)
+  tickWatchfield(chapter, dt)
   tickVentControl(chapter)
   tickDiversion(chapter)
   tickSurgeEncounter()
@@ -10522,6 +10607,31 @@ function drawScene() {
     }
   }
   if (run.escort) drawEscort(run.escort)
+  if (run.watchfield && !run.watchfield.taken) {
+    const task=chapter.watchfield, visible=run.watchfield.alert<40
+    const showWatchMark=([worldX,worldY,r],color,label,dashed=false)=>{
+      const x=worldX-camera.x,y=worldY-camera.y
+      ctx.save()
+      ctx.strokeStyle=ctx.fillStyle=color
+      ctx.lineWidth=dashed ? 2 : 3
+      if (dashed) ctx.setLineDash([10,6])
+      ctx.beginPath()
+      ctx.arc(x,y,r,0,Math.PI*2)
+      ctx.stroke()
+      if (!dashed) {
+        ctx.globalAlpha=.15
+        ctx.fill()
+      }
+      ctx.globalAlpha=1
+      ctx.textAlign='center'
+      ctx.font='bold 15px sans-serif'
+      ctx.fillText(label,x,y-(dashed?r-18:10))
+      ctx.restore()
+    }
+    showWatchMark(task.watch,'#ed9b92','監哨範圍',true)
+    for (const cover of task.cover) showWatchMark(cover,'#8dcafa','陰影')
+    showWatchMark([...task.store,38],visible?'#cbe3aa':'#edb38f',visible?'糧庫':'警戒高 · 未能開庫')
+  }
   if (run.vents) {
     const drawVentMark = (worldX,worldY,r,color,label,hot=false) => {
       const x=worldX-camera.x,y=worldY-camera.y
@@ -11153,7 +11263,10 @@ async function ready() {
       const ryungsanDropsTop=evilSpiritMaskTop+(hasEvilSpiritMask?55:0)
       const ryungsanDropIds=Object.keys(art.ryungsanThirdDropsOriginal?.frames ?? {})
       if(ryungsanDropIds.length) await requestSkillArt('ryungsanThirdDropsOriginal')
-      sample.width=240; sample.height=ryungsanDropsTop+Math.ceil(ryungsanDropIds.length/6)*42
+      const ghostHideoutDropsTop=ryungsanDropsTop+Math.ceil(ryungsanDropIds.length/6)*42
+      const ghostHideoutDropIds=Object.keys(art.ghostHideoutDropsOriginal?.frames ?? {})
+      if(ghostHideoutDropIds.length) await requestSkillArt('ghostHideoutDropsOriginal')
+      sample.width=240; sample.height=ghostHideoutDropsTop+Math.ceil(ghostHideoutDropIds.length/6)*42
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -11195,6 +11308,7 @@ async function ready() {
       drawn.push(...guilinDropIds.map((id,i)=>display('guilinInnerDropsOriginal',id,i%6*40,guilinDropsTop+Math.floor(i/6)*42,33)))
       if(hasEvilSpiritMask) drawn.push(display('evilSpiritMaskOriginal',evilSpiritMaskId,8,evilSpiritMaskTop+4,40))
       drawn.push(...ryungsanDropIds.map((id,i)=>display('ryungsanThirdDropsOriginal',id,i%6*40,ryungsanDropsTop+Math.floor(i/6)*42,33)))
+      drawn.push(...ghostHideoutDropIds.map((id,i)=>display('ghostHideoutDropsOriginal',id,i%6*40,ghostHideoutDropsTop+Math.floor(i/6)*42,33)))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"
