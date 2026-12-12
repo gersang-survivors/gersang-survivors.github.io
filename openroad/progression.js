@@ -2,6 +2,12 @@
 
 const growth = window.PROGRESSION_DATA
 // Original MonsterUpperGeneralList D55, with the same credit and roster migration as the other beasts.
+// Taiwan E40 source fusion: M59/M62/M72 and 1 Seal Book.
+growth.units.E40 = {name:'怪物牛魔王',sprite:'merc-M72',attributes:[170,130,150,50],attack:'melee',
+  damageKind:'physical',weaponType:'stick',weaponDamage:65,reach:89,damage:63,skills:['ORDER_MONSTER_TAU']}
+growth.recipes.push({result:'E40',units:['M59','M62','M72'],section:'monster',credit:0,
+  items:[{id:'3506',name:'封印書',quantity:1}],
+  source:{file:'Online/CharInfo/MonsterGeneralList.txt.txt',line:22}})
 // Taiwan E39 source fusion: M59/M56/M55 and 1 Seal Book.
 growth.units.E39 = {name:'原住民長老',sprite:'merc-M56',attributes:[80,100,120,100],attack:'elderCactus',
   damageKind:'physical',weaponType:'needle',weaponDamage:50,reach:206,damage:57,skills:['ORDER_HEAL']}
@@ -466,6 +472,8 @@ const oldBaekjeBraceletId = '2479'
 growth.equipment[oldBaekjeBraceletId] = {name:'舊百濟手鐲',slot:'weapon',weaponType:'bracelet',level:76,
   units:['U66','U76','U82','E33','E44','T22','T60'],
   stats:{damage:51},summary:'原作武器傷害 41–61 · 本作取平均 +51'}
+// Original Armor 1080; stats and drop remain in the existing catalog.
+const phoenixHelmId = '1080'
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -666,7 +674,7 @@ function gearBonuses(profile, unitId, battleId = unitId) {
   const stats = {damage: 0, health: 0, speed: 0, guard: 1}
   for (const id of Object.values(loadout ?? {})) {
     const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
-    if (!item || (unitId ? !gearFits(battleId, item) : !heroGearFits(profile, item))) continue
+    if (!item || (unitId ? !gearFits(battleId, item) || (id === phoenixHelmId && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
     if (item.slot === 'weapon') stats.weaponDamage = item.stats.damage ?? 0
     else stats.attackBonus = (stats.attackBonus ?? 0) + (item.stats.damage ?? 0)
     for (const [stat, value] of Object.entries(item.stats)) {
