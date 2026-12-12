@@ -616,6 +616,11 @@ Object.assign(growth.equipment[oldHempBracerId],{
   basicDamageKind:'physical',units:['U66','U76','U82','E33','E44','T22','T60'],
   summary:'原作武器傷害 22–32 · 本作取平均 +27'
 })
+// Native item 759: C_SpinStone. The OpenRoad protagonist has no spin-stone loadout.
+const goldenHuntingSlingId = '759'
+growth.equipment[goldenHuntingSlingId] = {name:'黃金投石索',slot:'weapon',weaponType:'spinstone',basicDamageKind:'physical',level:52,
+  units:['U58','U63','U74','T7','T55'],
+  stats:{damage:39},summary:'原作武器傷害 31–47 · 本作取平均 +39'}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -815,7 +820,7 @@ function equipItem(profile, id, unitId) {
 function equipmentApplies(profile, item, id, unitId, battleId = unitId) {
   if (!item) return false
   if (!unitId) return heroGearFits(profile, item)
-  return gearFits(battleId, item) && !((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId) && unitLevel(profile, unitId) < item.level)
+  return gearFits(battleId, item) && !((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId) && unitLevel(profile, unitId) < item.level)
 }
 
 function gearBonuses(profile, unitId, battleId = unitId) {
