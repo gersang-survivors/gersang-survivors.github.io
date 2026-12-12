@@ -73,9 +73,12 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
   border: 1px solid var(--metal); color: var(--gold); background: var(--green); border-radius: 5px;
   padding: 5px 8px; font-size: 13px;
 }
+.battle-guidance {
+  position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 64px); inset-inline: 0;
+  display: grid; justify-items: center; row-gap: 11px; pointer-events: none;
+}
 .hint {
-  position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 64px); left: 50%;
-  transform: translateX(-50%); white-space: nowrap; max-width: calc(100% - 20px);
+  max-width: calc(100% - 20px); text-align: center; overflow-wrap: anywhere;
   font-size: 13px; color: var(--white); background: #17211ae3; border-radius: 5px;
   margin: 0; padding: 6px 10px; pointer-events: none;
 }
@@ -379,8 +382,8 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 .shell[data-mode="confirmAbandon"] .actions button:last-child:focus-visible { outline-color: #ffbfae; }
 
 /* 最後首領長血條 */
-.boss-bar { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 104px);
-  width: min(92%, 560px); pointer-events: none; text-align: center; }
+.boss-bar { width: min(92%, 560px); pointer-events: none; text-align: center; }
+.hint[hidden] + .boss-bar { margin-top: 40px; }
 .boss-bar span { display: inline-block; padding: 1px 10px; font-weight: 800; font-size: 14px; color: #ffd9a0;
   text-shadow: 0 1px 0 #000, 0 0 6px #000; }
 .boss-bar b { display: block; height: 12px; border: 1px solid #c9a35a; border-radius: 6px; background: #1b0e0c; overflow: hidden; }

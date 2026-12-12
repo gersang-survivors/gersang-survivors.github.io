@@ -23,6 +23,8 @@ growth.units.E38.attack = 'snowSpiritBasic'
 growth.units.E37.skills = ['ORDER_MONSTER_SSANGKALJAPI']
 // D57's existing fusion and stats remain. Its original ATTACKATB_GUNGGI uses a physical projectile and can hit air.
 growth.units.D57.attack = 'gunggiBasic'
+// T65's existing D57 awakening remains unchanged. Native ATTACKATB_GUNGGI_ATT is physical ranged anti-air.
+growth.units.T65.attack = 'iceGunggiBasic'
 // Taiwan E40 source fusion: M59/M62/M72 and 1 Seal Book.
 growth.units.E40 = {name:'怪物牛魔王',sprite:'merc-M72',attributes:[170,130,150,50],attack:'melee',
   damageKind:'physical',weaponType:'stick',weaponDamage:65,reach:89,damage:63,skills:['ORDER_MONSTER_TAU']}
@@ -576,6 +578,14 @@ const evilSpiritArmorCost = 3100
 const evilSpiritArmorGateStep = 14
 growth.equipment[evilSpiritArmorId] = {name:'惡靈盔甲',slot:'body',level:160,
   stats:{strength:85,armor:200,physical:50}}
+// Native weapon 2500. Native processing links 2499 to 2500; OpenRoad uses a fixed, non-breaking recipe.
+const oldIltahongMirrorId = '2499'
+const iltahongMirrorId = '2500'
+const iltahongMirrorCost = 450
+const iltahongMirrorGate = 10 // Chapter 14.
+growth.equipment[iltahongMirrorId] = {name:'一朵紅之鏡臺',slot:'weapon',weaponType:'mirror',basicDamageKind:'magic',level:70,
+  units:['U109','U112','U98','U99','T47'],
+  stats:{damage:32.5},summary:'原作武器傷害 26–39 · 本作取平均 +32.5'}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -777,8 +787,11 @@ function gearBonuses(profile, unitId, battleId = unitId) {
   const stats = {damage: 0, health: 0, speed: 0, guard: 1}
   for (const id of Object.values(loadout ?? {})) {
     const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
-    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
-    if (item.slot === 'weapon') stats.weaponDamage = item.stats.damage ?? 0
+    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
+    if (item.slot === 'weapon') {
+      stats.weaponDamage = item.stats.damage ?? 0
+      if (item.basicDamageKind) stats.weaponBasicDamageKind = item.basicDamageKind
+    }
     else stats.attackBonus = (stats.attackBonus ?? 0) + (item.stats.damage ?? 0)
     for (const [stat, value] of Object.entries(item.stats)) {
       if (stat === 'guard') stats.guard *= value
