@@ -105,7 +105,7 @@
   }
 
   async function readArtRecord(name, allowMissing = false) {
-    const response = await fetch(SUPABASE + '/storage/v1/object/authenticated/' + BUCKET + '/' + PREFIX + name,
+    const response = await fetch(SUPABASE + '/storage/v1/object/authenticated/' + BUCKET + '/' + PREFIX + name + (name === originalsName ? '?fresh=' + Date.now() : ''),
       {cache:'no-store', headers:{apikey:KEY, Authorization:'Bearer ' + await token()}})
     if (response.ok) return response.json()
     if (allowMissing && (response.status === 404 || response.status === 400)) {
