@@ -582,6 +582,9 @@ growth.equipment[evilSpiritArmorId] = {name:'惡靈盔甲',slot:'body',level:160
   stats:{strength:85,armor:200,physical:50}}
 // Native weapon 2500. Native processing links 2499 to 2500; OpenRoad uses a fixed, non-breaking recipe.
 const oldIltahongMirrorId = '2499'
+growth.equipment[oldIltahongMirrorId] = {name:'舊一朵紅之鏡臺',slot:'weapon',weaponType:'mirror',basicDamageKind:'magic',level:67,
+  units:['U109','U112','U98','U99','T47'],
+  stats:{damage:30.5},summary:'原作武器傷害 25–36 · 本作取平均 +30.5'}
 const iltahongMirrorId = '2500'
 const iltahongMirrorCost = 450
 const iltahongMirrorGate = 10 // Chapter 14.
@@ -808,7 +811,7 @@ function gearBonuses(profile, unitId, battleId = unitId) {
   const stats = {damage: 0, health: 0, speed: 0, guard: 1}
   for (const id of Object.values(loadout ?? {})) {
     const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
-    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === flyingSnowRodId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
+    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === flyingSnowRodId || id === oldIltahongMirrorId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
     if (item.slot === 'weapon') {
       stats.weaponDamage = item.stats.damage ?? 0
       if (item.basicDamageKind) stats.weaponBasicDamageKind = item.basicDamageKind
