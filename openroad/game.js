@@ -8930,9 +8930,12 @@ async function ready() {
       if(hasDamun) checks.push("kingBodyV08-idle","localAwakenedKingPortraits","kingBodyFrostTiger-idle","damunIceUp5","damunShockTop")
       const hasJungjang=list.includes("kingBodyV09-idle")
       if(hasJungjang)checks.push("kingBodyV09-idle","localAwakenedKingPortraits","jungjangAwakenedStrikeTop","jungjangAwakenedShock","jungjangAwakenedBullet")
-      await Promise.all(checks.map(requestSkillArt))
+      const sultana = [["sultanaOriginalIdle",0,3,8,53],["sultanaOriginalAttack",5,74,0,61],["sultanaOriginalFloor",12,151,26,47]]
+      const availableSultana = sultana.filter(([key]) => list.includes(key))
+      await Promise.all([...checks, ...availableSultana.map(([key]) => key)].map(requestSkillArt))
       const sample = document.createElement("canvas")
-      sample.width=240; sample.height=hasJungjang?720:hasDamun?610:hasGwangmok?420:checks.length>3?280:140
+      const baseHeight=hasJungjang?720:hasDamun?610:hasGwangmok?420:checks.length>3?280:140
+      sample.width=240; sample.height=baseHeight+(availableSultana.length?86:0)
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -8948,10 +8951,11 @@ async function ready() {
         display("kingBodyFrostTiger-idle",0,160,452,70),display("damunIceUp5",9,25,537,55),display("damunShockTop",10,142,542,55))
       if(hasJungjang)drawn.push(display("kingBodyV09-idle",0,0,610,90),display("localAwakenedKingPortraits","V09",62,632,55),
         display("jungjangAwakenedStrikeTop",8,118,628,75),display("jungjangAwakenedShock",7,184,658,42),display("jungjangAwakenedBullet",65,173,619,33))
+      drawn.push(...availableSultana.map(([key,i,x,y,h]) => display(key,i,x,baseHeight+y,h)))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"
-      panel.style.cssText="position:fixed;inset:1em;background:#18252c;color:#eee;z-index:10000;padding:1em"
+      panel.style.cssText="position:fixed;inset:1em;background:#18252c;color:#eee;z-index:10000;padding:1em;overflow:auto"
       panel.append(label,sample); document.body.append(panel); return
     }
     const loaded = new Map()
