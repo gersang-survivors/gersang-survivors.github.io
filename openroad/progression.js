@@ -214,6 +214,18 @@ growth.recipes.push({result:'V09',units:['T51'],unitLevel:260,credit:130,section
 for (const unit of Object.values(growth.units)) unit.scale = 1
 // 原作 FourDevaList：混沌覺醒。沿用本作凶獸覺醒門檻，等級同編隊保留。
 // Verified Wind beast awakening; use the existing OpenRoad beast awakening progression/level retention.
+// T64 uses the existing beast awakening and does not consume the separate Fire Dragon unit.
+growth.units.T64 = {...growth.units.D56,name:'覺醒饕餮',attributes:[800,100,500,100],attack:'arrow',damage:168,weaponDamage:180,
+  skills:['ORDER_RECALL_HWASIN']}
+growth.promotions.D56 = {target:'T64',kind:'awakening',credit:0,level:0,
+  items:[[5789,'火焰石',50],[5751,'梵字石板（抗）',25],[6055,'燃燒的灰燼',50],[206,'火龍珠',100],[4533,'兇獸之魂',50],
+    [5798,'力量的根源',2],[5860,'覺醒石',3]].map(([id,name,quantity])=>({id:String(id),name,quantity}))}
+growth.nativeTraits.T64 = {
+  AT_BERSERKER_IMPACT:{name:'強化',maxRank:10,detail:'火焰饕餮嘅力量同最大體力 +%d%%；本作力量加成換算成普攻同火旋風傷害。',
+    effects:{AT_BERSERKER_IMPACT:[10,20,30,40,50,60,70,80,90,100]}},
+  AT_DESTRUCTION:{name:'破壞（專武）',maxRank:10,detail:'原作專武轉移力量 +%d%%；本作未開放呢件專武。',
+    effects:{AT_DESTRUCTION:[1,2,3,4,5,6,8,10,12,15]}}
+}
 growth.units.T66 = {...growth.units.D55,name:'覺醒檮杌',attributes:[200,100,800,250],damage:164,weaponDamage:150,
   skills:['ORDER_WIND_DRAGON_BREATH']}
 growth.promotions.D55 = {target:'T66',kind:'awakening',credit:0,level:0,
@@ -495,6 +507,12 @@ growth.equipment[oldBaekjeBraceletId] = {name:'舊百濟手鐲',slot:'weapon',we
 const phoenixHelmId = '1080'
 // Original accessary 655, E56 loot. Existing copies and mapped loadouts remain intact.
 const diamondRingId = '655'
+// Original Armor 2269; Yuanta stock and price are OpenRoad progression, not native acquisition.
+const evilSpiritMaskId = '2269'
+const evilSpiritMaskCost = 2550
+const evilSpiritMaskGateStep = 12 // Chapter 16 (4 early chapters + 12 later chapters).
+growth.equipment[evilSpiritMaskId] = {name:'惡靈面具',slot:'head',level:160,
+  stats:{strength:50,armor:100,physical:20,magic:20}}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -695,7 +713,7 @@ function gearBonuses(profile, unitId, battleId = unitId) {
   const stats = {damage: 0, health: 0, speed: 0, guard: 1}
   for (const id of Object.values(loadout ?? {})) {
     const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
-    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
+    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
     if (item.slot === 'weapon') stats.weaponDamage = item.stats.damage ?? 0
     else stats.attackBonus = (stats.attackBonus ?? 0) + (item.stats.damage ?? 0)
     for (const [stat, value] of Object.entries(item.stats)) {
@@ -861,7 +879,7 @@ function resetNativeTraits(profile, id) {
 }
 
 function nativeTraitImplemented(id,key) {
-  return activeNativeTraits.has(key) && !(id === 'T62' && key === 'AT_MADNESS')
+  return activeNativeTraits.has(key) && !(id === 'T62' && key === 'AT_MADNESS') && !(id === 'T64' && key === 'AT_DESTRUCTION')
 }
 
 function trainNativeTrait(profile, id, key) {
