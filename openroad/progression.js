@@ -251,6 +251,8 @@ growth.nativeTraits.T62 = {
 // 原作 H47 雷三尾狐；本作跟其他小精靈喺訓練所招募，唔使用原作兌換證書。
 // Original H44 certificate hire; OpenRoad uses the existing fixed-price elemental recruitment.
 // Existing H45 recruitment is unchanged; its decoded ATB9 normal-attack proc now has a project implementation.
+// H46 certificate recruit stays in the existing OpenRoad monster hall.
+growth.units.H46.skills = [...growth.units.H46.skills,'ORDER_MAGIC_ICE_ARROW']
 growth.units.H45.skills = [...growth.units.H45.skills,'ORDER_DARKNESSDOG']
 growth.units.H44 = {name:'蜜蜂(風)',sprite:'seaPirate',attributes:[100,50,200,50],attack:'windBeeNeedle',
   damageKind:'physical',weaponType:'needle',weaponDamage:80,reach:210,damage:68,scale:1,skills:['ORDER_FLOWER_NEEDLE_RAIN']}
@@ -367,6 +369,12 @@ const heroGear = [
 const cowhideArmorId = '82'
 const cowhideArmor = growth.equipment[cowhideArmorId]
 heroGear.push({...cowhideArmor,id:cowhideArmorId})
+// Original Accessary 4562; shared loot/inventory, no new hero merchant purchase.
+const darkCrystalRingId = '4562'
+const darkCrystalRing = growth.equipment[darkCrystalRingId]
+const sharedHeroGearIds = new Set([cowhideArmorId,darkCrystalRingId])
+heroGear.push({id:darkCrystalRingId,name:darkCrystalRing.name,slot:darkCrystalRing.slot,
+  level:darkCrystalRing.level,stats:darkCrystalRing.stats})
 // Original Weapon 777, C_Doll = C_Main. Only the original weapon damage is modeled.
 const oldCatDollId = '777'
 const oldCatDoll = {id:oldCatDollId,name:'舊貓娃娃',slot:'weapon',weaponType:'doll',heroJob:'starter',level:22,
@@ -702,7 +710,7 @@ function spareGear(profile, id) {
 }
 
 function heroGearFits(profile, item) {
-  if (item.id === cowhideArmorId) return grade(growth.experience, profile.heroExperience ?? 0) >= item.level
+  if (sharedHeroGearIds.has(item.id)) return grade(growth.experience, profile.heroExperience ?? 0) >= item.level
   return !item.heroJob || (((profile.heroJob ?? 'starter') === item.heroJob || profile.heroJob === 'divineArcher' && item === hunterBow) &&
     grade(growth.experience, profile.heroExperience ?? 0) >= item.level)
 }
