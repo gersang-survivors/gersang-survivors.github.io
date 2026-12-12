@@ -182,6 +182,18 @@ growth.recipes.push({result:'V09',units:['T51'],unitLevel:260,credit:130,section
 // 原作比例：所有角色同怪物都用原圖大小顯示，唔再個別放大縮細
 for (const unit of Object.values(growth.units)) unit.scale = 1
 // 原作 FourDevaList：混沌覺醒。沿用本作凶獸覺醒門檻，等級同編隊保留。
+// Verified Wind beast awakening; use the existing OpenRoad beast awakening progression/level retention.
+growth.units.T66 = {...growth.units.D55,name:'覺醒檮杌',attributes:[200,100,800,250],damage:164,weaponDamage:150,
+  skills:['ORDER_WIND_DRAGON_BREATH']}
+growth.promotions.D55 = {target:'T66',kind:'awakening',credit:0,level:0,
+  items:[[5902,'楓葉石',50],[5749,'梵字石板（防）',25],[5903,'染上楓紅的尾毛',50],[6281,'狂風花',25],
+    [4533,'兇獸之魂',50],[5798,'力量的根源',2],[5860,'覺醒石',3]].map(([id,name,quantity])=>({id:String(id),name,quantity}))}
+growth.nativeTraits.T66 = {
+  AT_WIND_BREATH:{name:'充息',maxRank:10,detail:'風龍之息傷害 +%d%%。',
+    effects:{AT_WIND_BREATH:[10,20,30,40,50,60,75,90,120,150]}},
+  AT_TENACITY:{name:'韌勁（專武）',maxRank:10,detail:'原作專武技能轉移體力 +%d%%；本作未開放覺醒檮杌專武。',
+    effects:{AT_TENACITY:[1,2,3,4,5,6,8,10,12,15]}}
+}
 growth.units.T62 = {...growth.units.D58,name:'覺醒混沌',attributes:[150,800,250,200],damage:164,weaponDamage:150,
   skills:['ORDER_HIGH_THORNPAIN']}
 growth.promotions.D58 = {target:'T62',kind:'awakening',credit:0,level:0,
@@ -371,6 +383,12 @@ const seaKingHelmCost = 1800
 const seaKingHelmGateStep = 6 // Coast step 6 means chapter 10 claimed.
 growth.equipment[seaKingHelmId] = {name:'海王頭盔',slot:'head',level:140,
   stats:{intelligence:30,armor:60,physical:10,magic:10}}
+// 原作 Accessary 2274。商店解鎖及售價為萬里商途設定。
+const evilSpiritBootsId = '2274'
+const evilSpiritBootsCost = 2100
+const evilSpiritBootsGateStep = 8 // Coast step 8 means chapter 12 claimed.
+growth.equipment[evilSpiritBootsId] = {name:'惡靈靴',slot:'feet',level:150,
+  stats:{strength:75,physical:10}}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -400,7 +418,7 @@ const activeNativeTraits = new Set([
   'AT_GS_GWANGMOK_WINDSPEAR_DAMAGE_UP','AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_WIND_PHYSICSRESIST','AT_GS_GWANGMOK_INCREASE_DAMAGE',
   'AT_AWAKE_DAMUN_STRENGTHENING_STAT','AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE','AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE','AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE',
   'AT_GS_JUNGJANG_ELECTRIC_SHOCK','AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RATE','AT_GS_JUNGJANG_SHOCK_DAMAGE','AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG',
-  'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING', 'AT_HIGH_THORNPAIN_DAM','AT_DARKKING_HASTE','AT_DARKKING_SPEAR_RAIN',
+  'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING', 'AT_HIGH_THORNPAIN_DAM','AT_WIND_BREATH','AT_DARKKING_HASTE','AT_DARKKING_SPEAR_RAIN',
   'AT_DASH', 'AT_ENCOURAGE', 'AT_AMBUSH_DAMAGE', 'AT_RAGE',
   'AT_BOMBSHELL_POWER_UP', 'AT_BOMBSHELL_MAGIC_RESIST_DOWN',
   'AT_MULAN_POWER_UP', 'AT_MULAN_MAGIC_RESIST_DOWN', 'AT_AKBAR_SAND_DAMAGE', 'AT_AKBAR_SAND_BUFF',
@@ -513,7 +531,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
