@@ -621,6 +621,15 @@ const goldenHuntingSlingId = '759'
 growth.equipment[goldenHuntingSlingId] = {name:'黃金投石索',slot:'weapon',weaponType:'spinstone',basicDamageKind:'physical',level:52,
   units:['U58','U63','U74','T7','T55'],
   stats:{damage:39},summary:'原作武器傷害 31–47 · 本作取平均 +39'}
+// Restore the decoded damage channels for these existing creek drops and shop weapons.
+const creekNativeWeapons = Object.freeze({
+  '556': ['magic', '原作武器傷害 5–7 · 本作取平均 +6'],
+  '393': ['physical', '原作武器傷害 5–6 · 本作取平均 +5.5'],
+  '2539': ['physical', '原作武器傷害 3–5 · 本作取平均 +4']
+})
+for (const [id,[basicDamageKind,summary]] of Object.entries(creekNativeWeapons)) {
+  Object.assign(growth.equipment[id],{basicDamageKind,summary})
+}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -820,7 +829,7 @@ function equipItem(profile, id, unitId) {
 function equipmentApplies(profile, item, id, unitId, battleId = unitId) {
   if (!item) return false
   if (!unitId) return heroGearFits(profile, item)
-  return gearFits(battleId, item) && !((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId) && unitLevel(profile, unitId) < item.level)
+  return gearFits(battleId, item) && !((Object.hasOwn(creekNativeWeapons,id) || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId) && unitLevel(profile, unitId) < item.level)
 }
 
 function gearBonuses(profile, unitId, battleId = unitId) {
