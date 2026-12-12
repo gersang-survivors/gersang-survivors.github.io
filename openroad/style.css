@@ -257,8 +257,8 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
     left: max(8px, env(safe-area-inset-left)); bottom: auto; top: calc(env(safe-area-inset-top) + 62px); transform: none;
     width: auto; display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, 44px); gap: 4px;
   }
-  .field-squad button { width: 38px; height: 44px; border-radius: 7px; }
-  .field-squad canvas { width: 34px; height: 34px; border-radius: 5px 5px 2px 2px; }
+  .field-squad button { width: 44px; height: 44px; border-radius: 7px; }
+  .field-squad canvas { left: 3px; width: 34px; height: 34px; border-radius: 5px 5px 2px 2px; }
   .field-squad .hp { height: 4px; bottom: 3px; left: 3px; right: 3px; }
   .field-squad em { width: 16px; height: 16px; font-size: 10px; right: -5px; top: -5px; }
 

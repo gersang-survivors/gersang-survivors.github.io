@@ -25,6 +25,8 @@ growth.units.E37.skills = ['ORDER_MONSTER_SSANGKALJAPI']
 growth.units.D57.attack = 'gunggiBasic'
 // T65's existing D57 awakening remains unchanged. Native ATTACKATB_GUNGGI_ATT is physical ranged anti-air.
 growth.units.T65.attack = 'iceGunggiBasic'
+// T87 existing fusion/attributes remain. Its source ATTACKATB_SPECIALATTACK_MANA is a magic melee attack.
+growth.units.T87.damageKind = 'magic'
 // Taiwan E40 source fusion: M59/M62/M72 and 1 Seal Book.
 growth.units.E40 = {name:'怪物牛魔王',sprite:'merc-M72',attributes:[170,130,150,50],attack:'melee',
   damageKind:'physical',weaponType:'stick',weaponDamage:65,reach:89,damage:63,skills:['ORDER_MONSTER_TAU']}
@@ -586,6 +588,10 @@ const iltahongMirrorGate = 10 // Chapter 14.
 growth.equipment[iltahongMirrorId] = {name:'一朵紅之鏡臺',slot:'weapon',weaponType:'mirror',basicDamageKind:'magic',level:70,
   units:['U109','U112','U98','U99','T47'],
   stats:{damage:32.5},summary:'原作武器傷害 26–39 · 本作取平均 +32.5'}
+// Original Armor 5304: native Nightmare loot, no merchant or synthetic reward.
+const amaterasuGlovesId = '5304'
+growth.equipment[amaterasuGlovesId] = {name:'天照的手套',slot:'hands',level:225,
+  stats:{strength:50,vitality:100,intelligence:100,armor:100,magic:10}}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -787,7 +793,7 @@ function gearBonuses(profile, unitId, battleId = unitId) {
   const stats = {damage: 0, health: 0, speed: 0, guard: 1}
   for (const id of Object.values(loadout ?? {})) {
     const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
-    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
+    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
     if (item.slot === 'weapon') {
       stats.weaponDamage = item.stats.damage ?? 0
       if (item.basicDamageKind) stats.weaponBasicDamageKind = item.basicDamageKind

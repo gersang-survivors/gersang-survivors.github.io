@@ -69,6 +69,7 @@ function prepareSkillArt() {
   if (profile.squad.includes('E44')) for (const key of ['kingBodyE44','nahanOriginalFirewall']) wanted.add(key)
   if (profile.squad.includes('T64')) for (const key of ['kingBodyT64','kingBodyG193','dochulAvatarVortex']) wanted.add(key)
   if (profile.squad.includes('T89')) for (const key of [...hangsammBodies,'kingBodyI12',...hangsammSkillArt]) wanted.add(key)
+  if (profile.squad.includes('T87')) for (const key of [...baseYachaBodies,'baseYachaShield','baseYachaBlizzard']) wanted.add(key)
   if (profile.squad.includes('T65')) for (const key of ['kingBodyT65','iceGunggiBasicOriginal',...iceGunggiRainArt]) wanted.add(key)
   if (profile.squad.includes('D57')) for (const key of ['kingBodyD57','gunggiBasicOriginal','gunggiNativeFeathers']) wanted.add(key)
   if (profile.squad.includes('D56')) for (const key of ['kingBodyD56','dochulBasicOriginal','dochulGhostSpear']) wanted.add(key)
@@ -189,6 +190,13 @@ const expeditionOriginalFaces={E56:creekSnakePortrait,D65:daidunHideoutFaces,D52
 growth.expeditionRegions[305]='噩夢之痕2樓'
 growth.expeditionMonsterNames.J129='炎鬼'
 growth.expeditionMonsterNames.J134='汙染的守護龍'
+// MapIndex305 source Character List and MonsterBook; rates per 100,000 kills.
+const nightmareSecondGoods=Object.freeze({"6213":"小型火之屬性石","6216":"小型雷之屬性石","7270":"噩夢的印章","6848":"火之印章","6849":"雷之印章","7250":"發黑的釘子","7267":"被汙染的龍鱗","6405":"雷之精靈石","6456":"火之結晶體","424":"巨月斧","5304":"天照的手套","6261":"小型憤怒精髓(不可交易)"})
+for(const [id,name] of Object.entries(nightmareSecondGoods)) growth.dropNames[id] ??= name
+growth.monsterDrops.J129=[6213,7270,6848,424,7250,6456,6261]
+growth.dropRates.J129={6213:110,7270:30,6848:40,424:900,7250:1500,6456:100,6261:100}
+growth.monsterDrops.J134=[6216,7270,6849,7267,6405,5304]
+growth.dropRates.J134={6216:190,7270:80,6849:80,7267:2100,6405:100,5304:1}
 growth.expeditionRegions[304]='噩夢之痕1樓'
 growth.expeditionMonsterNames.J138='黒死蝶'
 growth.expeditionMonsterNames.J139='噩夢武士'
@@ -776,6 +784,8 @@ function abilitiesFor(id, nativeTraits = nativeTraitEffects(profile,id)) {
     .map(order => {
       const ability = troopAbilities[order]
       // Original skill identifier; healing quantities and priority are scaled for OpenRoad.
+      if (id==='T87' && order==='ORDER_DARKKING_PROTECT') return {...ability,order,name:'明王的庇護',
+        detail:'自保與寒氣同行 8 秒（本作）；寒氣傷害隨攻擊力同智力，命中地面普通怪有 5% 機會冰結。庇護特性加強寒氣同減傷。'}
       if (id==='T65' && order==='ORDER_FREEZE_RAIN') return {...ability,order,
         detail:'1.2 秒內三段，打地面同飛行敵人；傷害隨攻擊力、智力同等級上升。6% 機會凍住普通怪（本作 2 秒）；貫穿只加對空傷害。'}
       if (id==='D57' && order==='ORDER_FEATHERSRAIN_SKILL') return {...ability,order,
@@ -1321,6 +1331,20 @@ coastStory.push({
   spawn:nightmareStoryField.spawn,palette:nightmareStoryField.palette,rocks:[[-230,71,56],[-253,-34,46],[43,52,47],[243,-78,57],[230,119,51]],
   reward:{silver:11600,hero:96000,credit:15200,troop:96000,item:'7264'}
 })
+// MapIndex305 NM2F, MapPortal 505/506 from first floor and decoded J129/J134. Radar survey and arena are adapted fiction.
+const nightmareEchoStoryField=expeditionFields.find(field=>field.map===305&&!field.zone)
+coastStory.push({
+  arc:'山河見聞',map:305,name:fieldName(nightmareEchoStoryField),sourceMap:true,originalCover:nightmareEchoStoryField.originalCover,
+  title:'對準噩夢之痕雙回聲',contact:2,wait:0,goal:0,
+  story:'一樓路碑提到，二樓有一處真出口嘅封記，周圍都係假回聲。分別行入南面同東面嘅鳴鐘圈；聲波會向外傳。只有同時收到兩邊回聲嘅封記會轉綠。趁回聲未散去抄低封記，再擊退污染嘅守護龍。',
+  terrain:'原作噩夢之痕二樓 Map 305 同一樓由 505／506 傳送連接；沿用小地圖、炎鬼同污染的守護龍。雙回聲、封記、劇情及戰鬥地形係萬里商途原創改編。只見到單邊灰色回聲唔算；回聲散咗可以返鐘圈重試。',
+  ending:'手冊補上兩邊回聲都確認到嘅出口記號。下次商隊唔使靠估行出裂口。',
+  objective:'敲兩邊鐘，趁真封記轉綠去抄低',markers:[],monsters:nightmareEchoStoryField.monsters,
+  echoSurvey:{bells:[[-35,150],[168,-54]],signals:[[-125,-115,1],[34,-58,3],[136,-152,2]],speed:260,reach:425,echoTime:4.6},
+  bossCode:'J134',bossName:'阻路・污染的守護龍',bossAt:[-167,-217],bossHealth:6100,bossDamage:44,
+  spawn:nightmareEchoStoryField.spawn,palette:nightmareEchoStoryField.palette,rocks:nightmareEchoStoryField.rocks,
+  reward:{silver:12000,hero:98000,credit:15500,troop:98000,item:'7270'}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -1407,6 +1431,7 @@ const hangsammSkillArt=['t89FireRing','t89Bead1','t89Bead2','t89Bead3','t89BeadM
 const yamantakaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT88-'+p)
 const dollWindArt=['dollWindBreath1','dollWindBreath2','dollWindBreath3','dollWindBreath4']
 const dollBreathArt=['dollDeathbreathFire','dollDeathbreathPoison','dollDeathbreathIce']
+const baseYachaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT87-'+p)
 const iceGunggiRainArt=Array.from({length:6},(_,i)=>'iceGunggiRain'+(i+1))
 const normalProjectiles = {
   iceGunggiBasic:{sprite:'needle',directional:true,speed:525,air:true,impact:null},
@@ -1712,7 +1737,7 @@ function storyMissionGuide(mission) {
   const mobs = (mission.monsters ?? mission.mobs.map(sprite=>storyMobCodes[sprite]))
     .map(code=>growth.units[code]?.name ?? growth.expeditionMonsterNames[code]).filter(Boolean)
   const tasks = []
-  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle) tasks.push(mission.objective)
+  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey) tasks.push(mission.objective)
   if (mission.markers.length) {
     const verb = mission.objective ?? (mission.river ? '點亮烽火' : '調查哨塔')
     tasks.push(verb + ' ×' + mission.markers.length)
@@ -1804,7 +1829,7 @@ function campaignJournal() {
       (profile.claimed[3]&&i<profile.coast.step?'已完成':current ? (profile.coast.cleared?'可以覆命':profile.coast.accepted?'可出發':'可接任務') :
         profile.claimed[3]?'先完成上一關':'先攻下白石關'),click:coastStoryDesk,disabled:!current}
   })
-  journalPanel('原創主線 · 章節簿','第 1–4 關：搵守夜人、打通白石關。\n第 5–7 關：沿潮汐圖追查海賊，再護送鹽車入倉。\n第 8 關：重返鹽風河口，護住重開後第一班商船。\n第 9 關：重返折帆礁灣，追查假航燈嘅貨單。\n第 10 關：入大觀嶺山谷，尋找失聯商隊。\n第 11 關：沿大觀嶺溪谷查箱貨下落。\n第 12 關：由山谷轉上大觀嶺稜線，重掛引路旗。\n第 13 關：返新手軍營交路信，唔使戰鬥。\n第 14 關：去漢拏山核對兩處界石，唔使刷擊殺數。\n第 15 關：護送糧車上月奇峰，唔使刷擊殺數。\n第 16 關：清除大屯山兩隻守關毒蠍。\n第 17 關：上大屯山二樓，撲熄兩處火場。\n第 18 關：按次序查大屯山藏身處三段暗號。\n第 19 關：喺鬼曲城追截天狗取回貨袋。\n第 20 關：上鬼曲城二層，守住交證點等證詞封存。\n第 21 關：去桂林庭園按提示辨開三道門印。\n第 22 關：入幽冥界點亮破印燈，引巫女入圈追返失貨。\n第 23 關：北海冰窟保住暖火，救返兩名北路信使。\n第 24 關：喺青龍潭避開惡龍斷流，取回被改過嘅運貨單。\n第 25 關：白虎林調開守衛，取走北路交收簿。\n第 26 關：炎雀峰踩相連踏板，截停三路火閘。\n第 27 關：借陰影避過介馬莊園監哨，查明糧庫。\n第 28 關：推配重，打開桂林內城轉運站。\n第 29 關：喺隆山替修路隊護住木橋。\n第 30 關：喺火田民俗村拉繩劃出安全補給路。\n第 31 關：喺須彌山記低兩種示範攻擊。\n第 32 關：切換噩夢之痕明暗門，抄齊路碑。\n劇情屬本作原創，戰鬥地形並非原作地圖復刻。',[
+  journalPanel('原創主線 · 章節簿','第 1–4 關：搵守夜人、打通白石關。\n第 5–7 關：沿潮汐圖追查海賊，再護送鹽車入倉。\n第 8 關：重返鹽風河口，護住重開後第一班商船。\n第 9 關：重返折帆礁灣，追查假航燈嘅貨單。\n第 10 關：入大觀嶺山谷，尋找失聯商隊。\n第 11 關：沿大觀嶺溪谷查箱貨下落。\n第 12 關：由山谷轉上大觀嶺稜線，重掛引路旗。\n第 13 關：返新手軍營交路信，唔使戰鬥。\n第 14 關：去漢拏山核對兩處界石，唔使刷擊殺數。\n第 15 關：護送糧車上月奇峰，唔使刷擊殺數。\n第 16 關：清除大屯山兩隻守關毒蠍。\n第 17 關：上大屯山二樓，撲熄兩處火場。\n第 18 關：按次序查大屯山藏身處三段暗號。\n第 19 關：喺鬼曲城追截天狗取回貨袋。\n第 20 關：上鬼曲城二層，守住交證點等證詞封存。\n第 21 關：去桂林庭園按提示辨開三道門印。\n第 22 關：入幽冥界點亮破印燈，引巫女入圈追返失貨。\n第 23 關：北海冰窟保住暖火，救返兩名北路信使。\n第 24 關：喺青龍潭避開惡龍斷流，取回被改過嘅運貨單。\n第 25 關：白虎林調開守衛，取走北路交收簿。\n第 26 關：炎雀峰踩相連踏板，截停三路火閘。\n第 27 關：借陰影避過介馬莊園監哨，查明糧庫。\n第 28 關：推配重，打開桂林內城轉運站。\n第 29 關：喺隆山替修路隊護住木橋。\n第 30 關：喺火田民俗村拉繩劃出安全補給路。\n第 31 關：喺須彌山記低兩種示範攻擊。\n第 32 關：切換噩夢之痕明暗門，抄齊路碑。\n第 33 關：喺噩夢之痕二樓用雙回聲確認真封記。\n劇情屬本作原創，戰鬥地形並非原作地圖復刻。',[
     ...(next?[{label:'繼續主線 · '+next.action, detail:next.mission.name+' · '+(next.action==='去覆命'?'搵'+next.contact:storyMissionGuide(next.mission).objective),click:next.click}]:[]),
     ...early,...later,
     ...(profile.coast.step>=coastHunts.length?[{label:'重返鹽風海路巡獵',detail:'普通狩獵 · 唔重領主線獎勵',click:()=>expeditionDesk(null,'coast')}]:[]),
@@ -2582,7 +2607,8 @@ function itemIcon(id) {
     art.ryungsanThirdDropsOriginal?.frames[id] ? 'ryungsanThirdDropsOriginal' :
     art.ghostHideoutDropsOriginal?.frames[id] ? 'ghostHideoutDropsOriginal' :
     art.sumiMountainDropsOriginal?.frames[id] ? 'sumiMountainDropsOriginal' :
-    art.nightmareFirstDropsOriginal?.frames[id] ? 'nightmareFirstDropsOriginal' : null)
+    art.nightmareFirstDropsOriginal?.frames[id] ? 'nightmareFirstDropsOriginal' :
+    art.nightmareSecondDropsOriginal?.frames[id] ? 'nightmareSecondDropsOriginal' : null)
   const originalAtlas = art[originalItemKey]
   const drawOriginalItem = () => {
     // The two native mirrors point to the exact same sprite frame.
@@ -2607,7 +2633,7 @@ function itemIcon(id) {
     ink.strokeStyle = '#e8dba6'; ink.lineWidth = 2
     ink.beginPath(); ink.moveTo(18,10); ink.lineTo(25,32); ink.lineTo(18,54)
     ink.moveTo(10,32); ink.lineTo(52,32); ink.lineTo(45,26); ink.moveTo(52,32); ink.lineTo(45,38); ink.stroke()
-  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id) || Object.hasOwn(ghostHideoutGoods,id) || Object.hasOwn(sumiMountainGoods,id) || Object.hasOwn(nightmareFirstGoods,id)) {
+  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id) || Object.hasOwn(ghostHideoutGoods,id) || Object.hasOwn(sumiMountainGoods,id) || Object.hasOwn(nightmareFirstGoods,id) || Object.hasOwn(nightmareSecondGoods,id)) {
     // Generic manuscript-style marker when the owner's original pack isn't present.
     const ink = canvas.getContext('2d')
     ink.fillStyle = '#3d534f'; ink.fillRect(11,11,42,42)
@@ -2787,7 +2813,7 @@ function itemSources(id) {
 
 // 遊戲設定：指定巡獵貨品有獨立收購價；其餘用一般賣價。
 function itemPrice(id) {
-  if (id === greatPowerBowId || id === heavenlyBeadsId || id === emperorGlovesId || hwarangGearIds.has(id) || id === oldCatDollId || id === oldPunishmentAxeId || id === oldBaekjeBraceletId) return 5 // Retain existing loot buyback.
+  if (id === amaterasuGlovesId || id === greatPowerBowId || id === heavenlyBeadsId || id === emperorGlovesId || hwarangGearIds.has(id) || id === oldCatDollId || id === oldPunishmentAxeId || id === oldBaekjeBraceletId) return 5 // Retain existing loot buyback.
   if (Object.hasOwn(ridgeDropSale, id)) return ridgeDropSale[id]
   const gear = growth.equipment[id]
   return gear ? Math.max(10, (gear.level ?? 1) * 10) : 5
@@ -2890,6 +2916,8 @@ function itemDetail(id, back = lootLedger) {
   if (id === iltahongMirrorId || id === oldIltahongMirrorId) lines.push(
     '本作元泰整修（第 14 關後）：一件未裝備嘅舊鏡臺 + 450 銀兩，固定換一件新鏡臺，唔會整爛。原作係隨機加工。')
   if (id === iltahongMirrorId) lines.push('Lv.70 指定鏡系傭兵可用。普通攻擊屬法術，武器冇附加技能。')
+  if (id === amaterasuGlovesId) lines.push('原作巡獵掉落 · 商店冇得買。偏重體力、智力同法抗，冇額外套裝獎勵。',
+    '未足 Lv.225 時，舊存檔已戴嘅手套會保留，但唔加屬性。')
   if (id === emperorGlovesId) lines.push('原作巡獵掉落：鬼曲城藏身處嘅狂雷的天草四郎 · 商店冇得買。',
     '未足 Lv.225 時，舊存檔已戴嘅手套會保留，但唔加屬性。')
   if (id === heavenlyBeadsId) lines.push('原作佛珠系指定傭兵可用，普攻屬法術傷害；武器冇附加技能。',
@@ -2897,6 +2925,7 @@ function itemDetail(id, back = lootLedger) {
   if (id === '5855') lines.push('原作掉落名稱：雷晶石；同合成畫面嘅「雷精石」係同一件。')
   if (id === greatPowerBowId) lines.push('原作弓系指定傭兵可用，普通箭屬打擊傷害；武器冇附加技能。',
     '須彌山嘅大神金剛掉落，商店冇得買。主角版未實裝。未足 Lv.70 會保留已裝備嘅弓，但唔加屬性。')
+  if (!gear && (id === '424' || id === '5304')) lines.push('原作裝備 · 本版可收藏，裝備效果未實裝。')
   if (id === oldCatDollId) lines.push('鐵鉤海賊掉落 · 商店冇得買。原作娃娃武器技能未實裝；本版只加主角基本攻擊。')
   if (id === evilSpiritArmorId) lines.push('本作元泰進貨：完成第 18 關後，3100 銀兩。偏重打擊防禦，冇加法抗。',
     '同類抗性仍受本作 65% 上限，冇額外套裝獎勵；未足 Lv.160 嘅已裝備盔甲會保留，但唔加屬性。')
@@ -4204,7 +4233,7 @@ function loadHeroPortraits() {
 }
 
 function drawLocalKingPortrait(canvas, unit, queue = false) {
-  const exactKey=unit==='H45'?'localFireLizardFace':unit==='T89'?'localHangsammFace':unit==='H46'?'localWaterHunterFace':null
+  const exactKey=unit==='H45'?'localFireLizardFace':unit==='T89'?'localHangsammFace':unit==='H46'?'localWaterHunterFace':unit==='T87'?'localBaseYachaFace':null
   const exact=exactKey ? art[exactKey] : null
   if (exact?.frames[unit] && queue && !exact.bitmaps) requestSkillArt(exactKey)?.then(()=>{
     if (canvas.isConnected && exact.bitmaps) drawLocalKingPortrait(canvas,unit,false)
@@ -4493,6 +4522,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     upgrades: {}, lastOffers: [], deployedIds: [...deployed],
     buffs: isolated ? {} : Object.fromEntries(mallCatalog.filter(entry => entry.runs && profile.mall[entry.key] > 0).map(entry => [entry.key, true])),
     marks: chapter.markers.map(([x, y]) => ({x, y, active: false})),
+    echoSurvey: chapter.echoSurvey ? {taken:false,inside:-1,waves:[null,null],echoes:chapter.echoSurvey.signals.map(()=>[0,0])} : null,
     realmPuzzle: chapter.realmPuzzle ? {side:0,ink:[false,false],mirror:-1} : null,
     studyDrill: chapter.studyDrill ? {seen:{near:false,far:false},cast:null,nextAt:0,examiner:makeActor(expeditionMonsters.G42,...chapter.studyDrill.site,{monsterCode:"G42",hp:1,maxHp:1,scale:1.22})} : null,
     surveyRope: chapter.surveyRope ? {phase:"idle",remaining:chapter.surveyRope.length,line:[],last:null} : null,
@@ -5215,7 +5245,7 @@ function closest(from, entities, radius, accepts) {
 }
 
 function canBasicAttack(unit, target) {
-  return !target.airHeight || unit.dochulAvatar || unit.nativePrimalFire || unit.frostTiger || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
+  return !target.airHeight || unit.battleId==='T87' || unit.dochulAvatar || unit.nativePrimalFire || unit.frostTiger || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
 }
 
 function aimHeight(target) {
@@ -5459,7 +5489,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (target.finalBoss) {
       recordDivineVictory(target)
       // 有原作掉率嘅改編首領只用上面一個判定；其他首領保留本作額外抽獎。
-      const rates = (['D52','M132','M47','M81','D178','D18','G194','G77','J139'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
+      const rates = (['D52','M132','M47','M81','D178','D18','G194','G77','J139','J134'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
       let got = 0
       for (let roll = 0; roll < 6 || (!got && roll < 40); roll++) {
         const bonus = chooseMonsterDrop(rates)
@@ -5507,6 +5537,7 @@ function startAttack(unit, target, skill = null) {
   const awakenedDochul=unit.battleId==='T64'
   const nativeDochul=unit.battleId==='D56'
   const nativeFireDragon=unit.battleId==='T121'
+  const nativeBaseYacha = unit.battleId === 'T87'
   const nativeIceGunggi = unit.battleId === 'T65'
   const nativeGunggi = unit.battleId === 'D57'
   const nativeTwinBlade = unit.battleId === 'E37'
@@ -5518,8 +5549,8 @@ function startAttack(unit, target, skill = null) {
   const dollNativeBasic = !skill && (unit.battleId === 'D55' || unit.battleId === 'T66')
   const awakeYamantaka=unit.battleId==='V27'
   const yamantaka = unit.battleId==='T88'
-  const duration = nativeIceGunggi ? (skill ? .66 : 1.2/attackRate) : nativeGunggi ? (skill ? .54 : 1.2/attackRate) : nativeTwinBlade ? (skill ? .62 : .62/attackRate) : nativeSnowSpirit ? (skill ? .87 : .87/attackRate) : nativeDokjo ? (skill ? 1.12 : 1.12/attackRate) : nativeWaterHunter ? (skill?.order==='ORDER_ICE_SPEAR'?.995:1.2/attackRate) : nativeHangsam ? (skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?.54:.8/attackRate) : unit.nativePrimalFire ? .682/attackRate : nativeFireLizard ? (skill?.order==='ORDER_FIRERAIN_OF_GOD'?.62:1.14 / attackRate) : awakenedDochul ? 1.02/attackRate : unit.dochulAvatar ? .96/attackRate : nativeDochul ? (skill?.order==='ORDER_GHOSTLANGE'?.77:1.02/attackRate) : nativeFireDragon ? (skill?(skill.order==='ORDER_MANAHEAL_DRAGON'?.807:.84):1.08/attackRate) : tauNative ? .745 / attackRate : gapmaNative ? .62 / attackRate : awakeYamantaka ? (skill ? 1.3/(1+(unit.nativeTraits?.AT_GS_DAEWHUI_CASTING_SPD??0)/100) : .8 / attackRate) : yamantaka ? (skill ? .6 : .85 / attackRate) : windBeeBasic ? 1.2 / attackRate : iceGolemBasic ? .620 / attackRate : dollNativeBasic ? 1.680 / attackRate : data ? data[3] / 1000 / attackRate : .54 / run.haste
-  const contact = nativeIceGunggi ? duration*(skill?1:2)/8 : nativeGunggi ? duration*(skill?1:2)/8 : nativeTwinBlade ? duration*(skill?1:2)/8 : nativeSnowSpirit ? duration*(skill?2:4)/12 : nativeDokjo ? 0 : nativeWaterHunter ? duration*(skill?1/14:6/14) : nativeHangsam ? duration*(skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?3/10:4/10) : unit.nativePrimalFire ? duration*5/9 : nativeFireLizard ? duration*(skill?1/8:4/8) : awakenedDochul ? duration*(skill?2/12:9/12) : unit.dochulAvatar ? duration*.5 : nativeDochul ? duration*((skill?2:7)/12) : nativeFireDragon ? duration*((skill?.order==='ORDER_MANAHEAL_DRAGON'?6:7)/11) : tauNative ? duration*3/10 : gapmaNative ? duration*3/8 : awakeYamantaka ? duration*(skill?10/15:4/11) : yamantaka ? duration * (skill ? 1/9 : 8/10) : windBeeBasic ? duration * 3 / 8 : iceGolemBasic ? duration * 3 / 8 : dollNativeBasic ? duration * 2 / 12 : data ? duration * data[2] / data[1] : duration * .48
+  const duration = nativeBaseYacha ? (skill ? 1.4 : .72/attackRate) : nativeIceGunggi ? (skill ? .66 : 1.2/attackRate) : nativeGunggi ? (skill ? .54 : 1.2/attackRate) : nativeTwinBlade ? (skill ? .62 : .62/attackRate) : nativeSnowSpirit ? (skill ? .87 : .87/attackRate) : nativeDokjo ? (skill ? 1.12 : 1.12/attackRate) : nativeWaterHunter ? (skill?.order==='ORDER_ICE_SPEAR'?.995:1.2/attackRate) : nativeHangsam ? (skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?.54:.8/attackRate) : unit.nativePrimalFire ? .682/attackRate : nativeFireLizard ? (skill?.order==='ORDER_FIRERAIN_OF_GOD'?.62:1.14 / attackRate) : awakenedDochul ? 1.02/attackRate : unit.dochulAvatar ? .96/attackRate : nativeDochul ? (skill?.order==='ORDER_GHOSTLANGE'?.77:1.02/attackRate) : nativeFireDragon ? (skill?(skill.order==='ORDER_MANAHEAL_DRAGON'?.807:.84):1.08/attackRate) : tauNative ? .745 / attackRate : gapmaNative ? .62 / attackRate : awakeYamantaka ? (skill ? 1.3/(1+(unit.nativeTraits?.AT_GS_DAEWHUI_CASTING_SPD??0)/100) : .8 / attackRate) : yamantaka ? (skill ? .6 : .85 / attackRate) : windBeeBasic ? 1.2 / attackRate : iceGolemBasic ? .620 / attackRate : dollNativeBasic ? 1.680 / attackRate : data ? data[3] / 1000 / attackRate : .54 / run.haste
+  const contact = nativeBaseYacha ? duration*(skill?6/12:6/8) : nativeIceGunggi ? duration*(skill?1:2)/8 : nativeGunggi ? duration*(skill?1:2)/8 : nativeTwinBlade ? duration*(skill?1:2)/8 : nativeSnowSpirit ? duration*(skill?2:4)/12 : nativeDokjo ? 0 : nativeWaterHunter ? duration*(skill?1/14:6/14) : nativeHangsam ? duration*(skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?3/10:4/10) : unit.nativePrimalFire ? duration*5/9 : nativeFireLizard ? duration*(skill?1/8:4/8) : awakenedDochul ? duration*(skill?2/12:9/12) : unit.dochulAvatar ? duration*.5 : nativeDochul ? duration*((skill?2:7)/12) : nativeFireDragon ? duration*((skill?.order==='ORDER_MANAHEAL_DRAGON'?6:7)/11) : tauNative ? duration*3/10 : gapmaNative ? duration*3/8 : awakeYamantaka ? duration*(skill?10/15:4/11) : yamantaka ? duration * (skill ? 1/9 : 8/10) : windBeeBasic ? duration * 3 / 8 : iceGolemBasic ? duration * 3 / 8 : dollNativeBasic ? duration * 2 / 12 : data ? duration * data[2] / data[1] : duration * .48
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
   unit.attack = {target, angle, duration, contact, elapsed: 0, hit: false, skill,
     projectile: ranged && (!ranged.attack2 || alternate) ? ranged : null}
@@ -5671,6 +5702,7 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 // A hit budget changes the damage scale and leaves each hit and collision intact.
 Object.assign(growth.skillDamageKinds,{ORDER_MONSTER_SEOLRYEONG:'magic',ORDER_MONSTER_DOKJO:'magic',ORDER_MAGIC_ICE_ARROW:'magic',ORDER_DARKNESSDOG:'physical',ORDER_GHOSTLANGE:'physical',ORDER_FIREDRAGON_CALL:'magic',ORDER_MONSTER_TAU:'physical',ORDER_GOD_SPEAR:'physical',ORDER_GS_DAEWHUI_ABSORBWIND:'physical',ORDER_DARKKING_WINDSTORM:'physical',ORDER_WIND_DRAGON_BREATH:'physical',ORDER_DEATHBREATH:'magic',ORDER_MONSTER_NAHANDONGIN:'magic',ORDER_MONSTER_CHEONGDONGSAJA:'magic',ORDER_GS_GUNDARI_THOUSAND_FLASH:'magic',ORDER_DARKKING_SPEAR_RAIN:'magic',ORDER_HIGH_THORNPAIN:'magic',[awakenedJungjangOrder]:'magic',[awakenedDamunOrder]:'magic',[awakenedGwangmokOrder]:'physical',[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
 Object.assign(growth.damageFormulas,{
+  ORDER_DARKKING_PROTECT:{damage:['+',['*','AttackPower',20],['*','Intelligence',20]],implemented:true},
   ORDER_FREEZE_RAIN:{damage:['+',['+',['*','AttackPower',10],['*','Intelligence',18]],['*','Level',15]],implemented:true},
   ORDER_FEATHERSRAIN_SKILL:{damage:['*',['+',['+',['*','AttackPower',5],['*','Intelligence',5]],['*','Level',5]],2.8],implemented:true},
   ORDER_MONSTER_SEOLRYEONG:{damage:['+',['*','AttackPower',40],['*','Level',35]],implemented:true},
@@ -5725,7 +5757,7 @@ const skillOverlap = {
   ORDER_AROUSAL_OHENGI_EAGLE_ANGER: 3, ORDER_SNAKE_TRAP: 10, ORDER_GUJIMODARKFIRE: 5, ORDER_BULLS_RUSH: 2,
   ORDER_HANUMAN_TORNADO: 12, ORDER_AWAKENING_TORNADO: 12,
   // 第七批
-  ORDER_GHOSTLANGE: 12, ORDER_FEATHERSRAIN_SKILL: 20, ORDER_FREEZE_RAIN: 3, ORDER_ICE_SPEAR: 6, ORDER_MONSTER_DOKJO: 6,
+  ORDER_DARKKING_PROTECT: 8, ORDER_GHOSTLANGE: 12, ORDER_FEATHERSRAIN_SKILL: 20, ORDER_FREEZE_RAIN: 3, ORDER_ICE_SPEAR: 6, ORDER_MONSTER_DOKJO: 6,
   // 第五批
   ORDER_MADNESS_BLADE: 3, ORDER_SHOGUN_ANGRY: 2, ORDER_SHOGUN_ANGRY_LV1: 2, ORDER_SHOGUN_ANGRY_LV2: 2, ORDER_SHOGUN_ANGRY_LV3: 2,
   ORDER_AROUSAL_SEONMU_METEOR: 6, ORDER_YEOPO_FLAME_FURY: 3, ORDER_YEOPO_FLAME_FURY_ZONE: 3,
@@ -7924,10 +7956,13 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
       // 保佑：遊戲設定：8 秒內自己受傷減半，身邊暴雪每秒傷害範圍 3 嘅怪，5% 冰結
       const absorption = (unit.nativeTraits?.AT_DARKKING_PROTECT ?? 0) / 100
       unit.damageTaken = {rate: .5 * (1 - absorption), until: run.time + 8}
-      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'darkkingProtect', loop: 1, start: run.time, duration: 8})
-      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'kumkangBlizzard', loop: 2, start: run.time, duration: 8})
+      const nativeBase=unit.battleId==='T87'
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'darkkingProtect', loop: 1, start: run.time, duration: 8,
+        nativeBaseYacha:nativeBase?'baseYachaShield':null})
+      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'kumkangBlizzard', loop: 2, start: run.time, duration: 8,
+        nativeBaseYacha:nativeBase?'baseYachaBlizzard':null})
       pulse({pulses: Array(8).fill(unit), attach: unit, at: run.time + .5, interval: 1, radius: 110,
-        damage: normal * 1.2 * (1 + (unit.nativeTraits?.AT_DARKKING_PROTECT_DAMAGE ?? 0) / 100),
+        damage: (nativeBase?power:normal*1.2) * (1 + (unit.nativeTraits?.AT_DARKKING_PROTECT_DAMAGE ?? 0) / 100),
         damageKind: 'magic', kind: 'darkProtect', onHit: freezeChance(.05, 1.5)})
       return true
     }
@@ -8675,6 +8710,41 @@ function tickEscort(player, dt) {
   }
 }
 
+function echoSurveyHint() {
+  const r=run.echoSurvey
+  if (r.taken) return '已抄封記 · 擊退守護龍'
+  const real=r.echoes.find(stamps=>stamps.every(stamp=>stamp>run.time))
+  return real ? '真封記亮咗 · 剩 '+Math.ceil(Math.min(...real)-run.time)+' 秒'
+    : '南鐘、東鐘都要敲 · 搵雙回聲'
+}
+
+function tickEchoSurvey(chapter) {
+  const r=run.echoSurvey,task=chapter.echoSurvey
+  if (!r || r.taken) return
+  const near=([x,y],radius)=>Math.hypot(run.player.x-x,run.player.y-y)<radius
+  const bell=task.bells.findIndex(point=>near(point,34))
+  if (bell>=0 && bell!==r.inside && !r.waves[bell]) {
+    r.waves[bell]={started:run.time,visited:new Set()}
+    showBattleToast(bell?'東鐘聲波傳開':'南鐘聲波傳開','等兩邊聲波都撞到先確認')
+  }
+  r.inside=bell
+  for (let i=0;i<r.waves.length;i++) {
+    const wave=r.waves[i]
+    if (!wave) continue
+    const [bx,by]=task.bells[i],radius=Math.min(task.reach,(run.time-wave.started)*task.speed)
+    task.signals.forEach(([x,y,mask],j)=>{
+      if ((mask & (1<<i)) && !wave.visited.has(j) && Math.hypot(x-bx,y-by)<=radius) {
+        wave.visited.add(j)
+        r.echoes[j][i]=run.time+task.echoTime
+      }
+    })
+    if (radius>=task.reach) r.waves[i]=null
+  }
+  if (task.signals.some((site,i)=>near(site,39)&&r.echoes[i].every(stamp=>stamp>run.time))) {
+    r.taken=true
+    showBattleToast('已抄真封記','擊退污染嘅守護龍')
+  }
+}
 function realmPuzzleHint() {
   const r=run.realmPuzzle
   if (r.ink.every(Boolean)) return '兩碑已記 · 擊退噩夢武士'
@@ -9069,7 +9139,7 @@ function tickTestimony(chapter, dt) {
 }
 function objectiveMet(chapter) {
   return (!run.escort || (run.escort.hp > 0 && run.escort.arrived)) && run.kills >= chapter.goal && run.marks.every(mark => mark.active) &&
-    run.sentriesDefeated >= (chapter.sentries?.length ?? 0) && (!chapter.cargo || run.cargo?.phase === 'returned') && (!chapter.testimony || run.testimony?.status === 'finished') && (!chapter.gates || run.gatePuzzle?.index === chapter.gates.length) && (!chapter.coldRescue || run.coldRescue?.saved.length === chapter.coldRescue.people.length) && (!chapter.ledgerDiversion || run.diversion?.taken) && (!chapter.ventControl || run.vents?.mask === 0) && (!chapter.watchfield || run.watchfield?.taken) && (!chapter.counterweight || run.counterweight?.seated) && (!chapter.bridgeRepair || run.bridgeRepair?.done) && (!chapter.surveyRope || run.surveyRope?.phase==='done') && (!chapter.studyDrill || (run.studyDrill?.seen.near && run.studyDrill?.seen.far)) && (!chapter.realmPuzzle || run.realmPuzzle?.ink.every(Boolean))
+    run.sentriesDefeated >= (chapter.sentries?.length ?? 0) && (!chapter.cargo || run.cargo?.phase === 'returned') && (!chapter.testimony || run.testimony?.status === 'finished') && (!chapter.gates || run.gatePuzzle?.index === chapter.gates.length) && (!chapter.coldRescue || run.coldRescue?.saved.length === chapter.coldRescue.people.length) && (!chapter.ledgerDiversion || run.diversion?.taken) && (!chapter.ventControl || run.vents?.mask === 0) && (!chapter.watchfield || run.watchfield?.taken) && (!chapter.counterweight || run.counterweight?.seated) && (!chapter.bridgeRepair || run.bridgeRepair?.done) && (!chapter.surveyRope || run.surveyRope?.phase==='done') && (!chapter.studyDrill || (run.studyDrill?.seen.near && run.studyDrill?.seen.far)) && (!chapter.realmPuzzle || run.realmPuzzle?.ink.every(Boolean)) && (!chapter.echoSurvey || run.echoSurvey?.taken)
 }
 
 function finishRush(boss) {
@@ -9349,6 +9419,7 @@ function updateHud() {
   const marks = run.marks.filter(m => m.active).length
   const cart = run.escort
   const objective = cart ? cart.situation + ' · 車身 ' + Math.ceil(100 * cart.hp / cart.maxHp) + '%' + (chapter.goal ? ' · 擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal : '')
+    : run.echoSurvey ? echoSurveyHint()
     : run.realmPuzzle ? realmPuzzleHint()
     : run.studyDrill ? studyDrillHint()
     : run.surveyRope ? surveyRopeHint(chapter)
@@ -9658,6 +9729,7 @@ function update(dt) {
     return true
   })
   run.lootVisuals = run.lootVisuals.filter(item => run.time < item.until)
+  tickEchoSurvey(chapter)
   tickRealmPuzzle(chapter)
   tickStudyDrill(chapter,dt)
   tickSurveyRope(chapter)
@@ -10116,7 +10188,7 @@ function drawActor(unit) {
     if (!drawOriginalKingBody(unit, x, y)) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
   }
   else if (expeditionOriginalBodies[unit.monsterCode] && drawOriginalExpeditionBody(unit, x, y)) {}
-  else if (!(['T62','T86','H47','V29','E36','E37','E38','E39','E40','E41','E42','E44','E43','D55','D56','D57','T64','T65','T66','H44','H45','H46','T88','V27','T89'].includes(unit.battleId) && drawOriginalKingBody(unit,x,y)) &&
+  else if (!(['T62','T86','H47','V29','E36','E37','E38','E39','E40','E41','E42','E44','E43','D55','D56','D57','T64','T65','T66','H44','H45','H46','T87','T88','V27','T89'].includes(unit.battleId) && drawOriginalKingBody(unit,x,y)) &&
     (!unit.sultanaClone || !drawSultanaOriginalClone(unit, x, y, group, flip))) {
     drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
   }
@@ -10461,6 +10533,16 @@ function drawSkillBurst(burst) {
       ctx.beginPath();ctx.ellipse(x,y,40+86*progress,18+28*progress,0,0,Math.PI*2);ctx.stroke();ctx.restore()
     }
     return
+  }
+  if (burst.nativeBaseYacha && !profile.reducedVfx) {
+    const k=burst.nativeBaseYacha,shield=k==='baseYachaShield'
+    if (art[k]?.bitmaps) {
+      const dur=shield?4:4.313,count=shield?30:60
+      const i=Math.min(count-1,Math.floor(((run.time-burst.start)%dur)/dur*count))
+      frame(k,i,x,y,1)
+      return
+    }
+    if (art[k]) requestSkillArt(k)
   }
   if (burst.nativeIceFeather && !profile.reducedVfx) {
     const k=burst.nativeIceFeather
@@ -11120,6 +11202,37 @@ function drawScene() {
     }
   }
   if (run.escort) drawEscort(run.escort)
+  if (run.echoSurvey && !run.echoSurvey.taken) {
+    const r=run.echoSurvey,task=chapter.echoSurvey
+    ctx.save()
+    const mark=([x,y],radius,color,label)=>{
+      x-=camera.x;y-=camera.y
+      ctx.strokeStyle=ctx.fillStyle=color
+      ctx.lineWidth=2
+      ctx.beginPath()
+      ctx.arc(x,y,radius,0,Math.PI*2)
+      ctx.stroke()
+      if (label) {
+        ctx.textAlign='center'
+        ctx.font='bold 14px sans-serif'
+        ctx.fillText(label,x,y-9)
+      }
+    }
+    task.bells.forEach((point,i)=>{
+      const wave=r.waves[i],color=i?'#c6abff':'#8cd5fd'
+      mark(point,34,color,i?'東鐘':'南鐘')
+      if (wave) {
+        ctx.globalAlpha=.45
+        mark(point,Math.min(task.reach,(run.time-wave.started)*task.speed),color,'')
+        ctx.globalAlpha=1
+      }
+    })
+    task.signals.forEach((point,i)=>{
+      const count=r.echoes[i].filter(stamp=>stamp>run.time).length
+      if (count) mark(point,39,count===2?'#a8efb0':'#a6a8ba',count===2?'真封記 · 可以抄':'單邊回聲')
+    })
+    ctx.restore()
+  }
   if (run.realmPuzzle) {
     const task=chapter.realmPuzzle,r=run.realmPuzzle
     const gy=task.wallY-camera.y,gx=task.gate[r.side]-camera.x,w=task.gateWidth
@@ -11844,7 +11957,7 @@ async function ready() {
       const availableSultana = sultana.filter(([key]) => list.includes(key))
       const menuKey = 'localOriginalMenuFaces'
       const menuFaces = list.includes(menuKey) ? Object.keys(art[menuKey].frames) : []
-      const kundariChecks=[['kingBodyT65',47],['localIceGunggiFace','T65'],['iceGunggiBasicOriginal',4],...iceGunggiRainArt.map(k=>[k,10]),['nightmareSecondMapOriginal',0],['nightmareSecondBodyJ129Original',73],['nightmareSecondBodyJ134Original',0],['nightmareSecondFacesOriginal','J129'],['nightmareSecondFacesOriginal','J134'],['kingBodyD57',51],['localGunggiFace','D57'],['gunggiBasicOriginal',4],['gunggiNativeFeathers',4],['nightmareFirstMapOriginal',0],['nightmareFirstBodyJ138Original',66],['nightmareFirstBodyJ139Original',0],['nightmareFirstFacesOriginal','J138'],['nightmareFirstFacesOriginal','J139'],['kingBodyE37',90],['localTwinBladeFace','E37'],['kingBodyE38',134],['localSnowSpiritFace','E38'],['snowSpiritOriginalIce',4],['sumiMountainMapOriginal',0],['sumiMountainBodyG42Original',80],['sumiMountainBodyG77Original',50],['sumiMountainFacesOriginal','G42'],['sumiMountainFacesOriginal','G77'],['kingBodyE36',52],['localDokjoFace','E36'],['dokjoOriginalPoison',4],['ghostHideoutMapOriginal',0],['ghostHideoutBodyD61Original',51],['ghostHideoutBodyG194Original',0],['ghostHideoutFacesOriginal','D61'],['ghostHideoutFacesOriginal','G194'],['kingBodyH46',87],['localWaterHunterFace','H46'],['waterHunterIceArrow',6],['waterHunterIceTail',2],...hangsammBodies.map(k=>[k,2]),['kingBodyI12',57],['localHangsammFace','T89'],...hangsammSkillArt.map(k=>[k,3]),['ryungsanThirdMapOriginal',0],['ryungsanThirdBodyD18Original',112],['ryungsanThirdBodyD19Original',143],['ryungsanThirdFacesOriginal','D18'],['ryungsanThirdFacesOriginal','D19'],['kingBodyH45',48],['localFireLizardFace','H45'],['kingBodyT64',100],['kingBodyG193',100],['localAwakenedDochulFace','T64'],['dochulAvatarVortex',12],['guilinInnerMapOriginal',0],['guilinInnerBodyD176Original',80],['guilinInnerBodyD178Original',65],['guilinInnerFacesOriginal','D176'],['guilinInnerFacesOriginal','D178'],['kingBodyD56',100],['localDochulFace','D56'],['dochulBasicOriginal',4],['dochulGhostSpear',4],...fireDragonNativeBodies.map(k=>[k,2]),['localFireDragonFace','T121'],['fireDragonNativeRecall',20],['ghostCastleThirdMapOriginal',0],['ghostCastleThirdBodyM81Original',160],['ghostCastleThirdFaceOriginal','M81'],['kingBodyE40',61],['localTauFace','E40'],['tauNativeShock',4],['kingBodyE39',98],['localTribalElderFace','E39'],['tribalElderCactus',4],['kingBodyE41',50],['localGapmaFace','E41'],['gapmaGodSpear',9],['daeguanVillageMapOriginal',0],['daeguanVillageBodyM47Original',88],['daeguanVillageFaceOriginal','M47'],...awakenedYamantakaBodies.map(k=>[k,2]),['localAwakenedYamantakaFace','V27'],['yamantakaAwakeWind',5],['yamantakaAwakeExplode',7],...yamantakaBodies.map(k=>[k,2]),['localYamantakaFace','T88'],['yamantakaTornado',6],['underworldSecondMapOriginal',0],['underworldBodyM131Original',100],['underworldBodyM132Original',0],['underworldSecondFacesOriginal','M131'],['underworldSecondFacesOriginal','M132'],['kingBodyH44',80],['localWindBeeFace','H44'],['daidunHideoutOriginal',0],['daidunBodyD52Original',100],['daidunBodyD65Original',63],['daidunHideoutFacesOriginal','D52'],['daidunHideoutFacesOriginal','D65'],['kingBodyT66',100],['localAwakenedDollFace','T66'],['dollWindBreath1',6],['dollWindBreath2',6],['dollWindBreath3',6],['dollWindBreath4',2],['kingBodyD55',100],['localDollFace','D55'],['dollDeathbreathFire',6],['dollDeathbreathPoison',6],['dollDeathbreathIce',6],['creekSnakeBodyOriginal',89],['creekSnakeFaceOriginal','E56'],['kingBodyE43',54],['localIceGolemFace','E43'],['iceGolemOriginalBasic',4],['kingBodyE44',114],['localNahanFace','E44'],['nahanOriginalFirewall',15],['kingBodyE42',133],['localHaetaeFace','E42'],['haetaeOriginalSplash',13],['kingBodyV29-idle',0],['localAwakenedKundariFace','V29'],['kundariAwakenedFlash',10],['kundariAwakenedSpark',4],['kingBodyH47',69],['kingBodyT86-idle',0],['localKundariFamilyFaces','H47'],['localKundariFamilyFaces','T86'],['kundariSpearRain',10],['kundariShred',4]].filter(([key])=>list.includes(key))
+      const kundariChecks=[['localBaseYachaFace','T87'],...baseYachaBodies.map(k=>[k,2]),['baseYachaShield',15],['baseYachaBlizzard',20],['kingBodyT65',47],['localIceGunggiFace','T65'],['iceGunggiBasicOriginal',4],...iceGunggiRainArt.map(k=>[k,10]),['nightmareSecondMapOriginal',0],['nightmareSecondBodyJ129Original',73],['nightmareSecondBodyJ134Original',0],['nightmareSecondFacesOriginal','J129'],['nightmareSecondFacesOriginal','J134'],['kingBodyD57',51],['localGunggiFace','D57'],['gunggiBasicOriginal',4],['gunggiNativeFeathers',4],['nightmareFirstMapOriginal',0],['nightmareFirstBodyJ138Original',66],['nightmareFirstBodyJ139Original',0],['nightmareFirstFacesOriginal','J138'],['nightmareFirstFacesOriginal','J139'],['kingBodyE37',90],['localTwinBladeFace','E37'],['kingBodyE38',134],['localSnowSpiritFace','E38'],['snowSpiritOriginalIce',4],['sumiMountainMapOriginal',0],['sumiMountainBodyG42Original',80],['sumiMountainBodyG77Original',50],['sumiMountainFacesOriginal','G42'],['sumiMountainFacesOriginal','G77'],['kingBodyE36',52],['localDokjoFace','E36'],['dokjoOriginalPoison',4],['ghostHideoutMapOriginal',0],['ghostHideoutBodyD61Original',51],['ghostHideoutBodyG194Original',0],['ghostHideoutFacesOriginal','D61'],['ghostHideoutFacesOriginal','G194'],['kingBodyH46',87],['localWaterHunterFace','H46'],['waterHunterIceArrow',6],['waterHunterIceTail',2],...hangsammBodies.map(k=>[k,2]),['kingBodyI12',57],['localHangsammFace','T89'],...hangsammSkillArt.map(k=>[k,3]),['ryungsanThirdMapOriginal',0],['ryungsanThirdBodyD18Original',112],['ryungsanThirdBodyD19Original',143],['ryungsanThirdFacesOriginal','D18'],['ryungsanThirdFacesOriginal','D19'],['kingBodyH45',48],['localFireLizardFace','H45'],['kingBodyT64',100],['kingBodyG193',100],['localAwakenedDochulFace','T64'],['dochulAvatarVortex',12],['guilinInnerMapOriginal',0],['guilinInnerBodyD176Original',80],['guilinInnerBodyD178Original',65],['guilinInnerFacesOriginal','D176'],['guilinInnerFacesOriginal','D178'],['kingBodyD56',100],['localDochulFace','D56'],['dochulBasicOriginal',4],['dochulGhostSpear',4],...fireDragonNativeBodies.map(k=>[k,2]),['localFireDragonFace','T121'],['fireDragonNativeRecall',20],['ghostCastleThirdMapOriginal',0],['ghostCastleThirdBodyM81Original',160],['ghostCastleThirdFaceOriginal','M81'],['kingBodyE40',61],['localTauFace','E40'],['tauNativeShock',4],['kingBodyE39',98],['localTribalElderFace','E39'],['tribalElderCactus',4],['kingBodyE41',50],['localGapmaFace','E41'],['gapmaGodSpear',9],['daeguanVillageMapOriginal',0],['daeguanVillageBodyM47Original',88],['daeguanVillageFaceOriginal','M47'],...awakenedYamantakaBodies.map(k=>[k,2]),['localAwakenedYamantakaFace','V27'],['yamantakaAwakeWind',5],['yamantakaAwakeExplode',7],...yamantakaBodies.map(k=>[k,2]),['localYamantakaFace','T88'],['yamantakaTornado',6],['underworldSecondMapOriginal',0],['underworldBodyM131Original',100],['underworldBodyM132Original',0],['underworldSecondFacesOriginal','M131'],['underworldSecondFacesOriginal','M132'],['kingBodyH44',80],['localWindBeeFace','H44'],['daidunHideoutOriginal',0],['daidunBodyD52Original',100],['daidunBodyD65Original',63],['daidunHideoutFacesOriginal','D52'],['daidunHideoutFacesOriginal','D65'],['kingBodyT66',100],['localAwakenedDollFace','T66'],['dollWindBreath1',6],['dollWindBreath2',6],['dollWindBreath3',6],['dollWindBreath4',2],['kingBodyD55',100],['localDollFace','D55'],['dollDeathbreathFire',6],['dollDeathbreathPoison',6],['dollDeathbreathIce',6],['creekSnakeBodyOriginal',89],['creekSnakeFaceOriginal','E56'],['kingBodyE43',54],['localIceGolemFace','E43'],['iceGolemOriginalBasic',4],['kingBodyE44',114],['localNahanFace','E44'],['nahanOriginalFirewall',15],['kingBodyE42',133],['localHaetaeFace','E42'],['haetaeOriginalSplash',13],['kingBodyV29-idle',0],['localAwakenedKundariFace','V29'],['kundariAwakenedFlash',10],['kundariAwakenedSpark',4],['kingBodyH47',69],['kingBodyT86-idle',0],['localKundariFamilyFaces','H47'],['localKundariFamilyFaces','T86'],['kundariSpearRain',10],['kundariShred',4]].filter(([key])=>list.includes(key))
       const chaos = ['kingBodyT62','localAwakenedBeastPortraits','chaosAwakenedThorn0','chaosAwakenedThorn1','chaosAwakenedThorn2'].filter(key=>list.includes(key))
       const ridgeProbe = [[ridgeMapArt,0,0,0,52],[creekMapArt,0,120,0,52],[ridgeMonsterArt,84,105,53,37]].filter(([key]) => list.includes(key))
       await Promise.all([...checks, ...new Set(kundariChecks.map(([key])=>key)), ...chaos, ...ridgeProbe.map(([key])=>key), ...availableSultana.map(([key]) => key), ...(menuFaces.length ? [menuKey] : [])].map(requestSkillArt))
@@ -11926,7 +12039,10 @@ async function ready() {
       const evilSpiritArmorTop=nightmareFirstDropsTop+Math.ceil(nightmareFirstDropIds.length/6)*42
       const hasEvilSpiritArmor=list.includes('evilSpiritArmorOriginal')
       if(hasEvilSpiritArmor) await requestSkillArt('evilSpiritArmorOriginal')
-      sample.width=240; sample.height=evilSpiritArmorTop+(hasEvilSpiritArmor?55:0)
+      const nightmareSecondDropsTop=evilSpiritArmorTop+(hasEvilSpiritArmor?55:0)
+      const nightmareSecondDropIds=Object.keys(art.nightmareSecondDropsOriginal?.frames ?? {})
+      if(nightmareSecondDropIds.length) await requestSkillArt('nightmareSecondDropsOriginal')
+      sample.width=240; sample.height=nightmareSecondDropsTop+Math.ceil(nightmareSecondDropIds.length/6)*42
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -11972,6 +12088,7 @@ async function ready() {
       drawn.push(...sumiDropIds.map((id,i)=>display('sumiMountainDropsOriginal',id,i%6*40,sumiDropsTop+Math.floor(i/6)*42,33)))
       drawn.push(...nightmareFirstDropIds.map((id,i)=>display('nightmareFirstDropsOriginal',id,i%6*40,nightmareFirstDropsTop+Math.floor(i/6)*42,33)))
       if(hasEvilSpiritArmor) drawn.push(display('evilSpiritArmorOriginal',evilSpiritArmorId,8,evilSpiritArmorTop+4,40))
+      drawn.push(...nightmareSecondDropIds.map((id,i)=>display('nightmareSecondDropsOriginal',id,i%6*40,nightmareSecondDropsTop+Math.floor(i/6)*42,33)))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"
