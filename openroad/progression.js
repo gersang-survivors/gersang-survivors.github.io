@@ -2,6 +2,12 @@
 
 const growth = window.PROGRESSION_DATA
 // Original MonsterUpperGeneralList D55, with the same credit and roster migration as the other beasts.
+// Taiwan E39 source fusion: M59/M56/M55 and 1 Seal Book.
+growth.units.E39 = {name:'原住民長老',sprite:'merc-M56',attributes:[80,100,120,100],attack:'elderCactus',
+  damageKind:'physical',weaponType:'needle',weaponDamage:50,reach:206,damage:57,skills:['ORDER_HEAL']}
+growth.recipes.push({result:'E39',units:['M59','M56','M55'],section:'monster',credit:0,
+  items:[{id:'3506',name:'封印書',quantity:1}],
+  source:{file:'Online/CharInfo/MonsterGeneralList.txt.txt',line:21}})
 // Taiwan E41 source fusion: M64/M51/M55 and 1 Seal Book.
 growth.units.E41 = {name:'甲馬',sprite:'seaPirate',attributes:[180,150,160,10],attack:'stab',
   damageKind:'physical',weaponType:'spear',weaponDamage:77.5,reach:92,damage:60,skills:['ORDER_MONSTER_GAPMA','ORDER_GOD_SPEAR']}
@@ -455,6 +461,11 @@ const oldPunishmentAxeId = '427'
 growth.equipment[oldPunishmentAxeId] = {name:'舊笞刑斧',slot:'weapon',weaponType:'axe',level:76,
   units:['U55','U64','U70','E115','T36'],
   stats:{damage:79.5},summary:'原作武器傷害 64–95 · 本作取平均 +79.5'}
+// Original 幽靈海底王 loot 2479: source bracelet weapon (not an accessory), no merchant stock.
+const oldBaekjeBraceletId = '2479'
+growth.equipment[oldBaekjeBraceletId] = {name:'舊百濟手鐲',slot:'weapon',weaponType:'bracelet',level:76,
+  units:['U66','U76','U82','E33','E44','T22','T60'],
+  stats:{damage:51},summary:'原作武器傷害 41–61 · 本作取平均 +51'}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -598,7 +609,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId,oldStoneRodId,oldPunishmentAxeId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId,oldStoneRodId,oldPunishmentAxeId,oldBaekjeBraceletId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
