@@ -215,9 +215,6 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
   color: var(--muted); background: #1c2b22e3; border-radius: 7px; font-size: 13px; pointer-events: none;
 }
 @media (max-width: 420px) {
-  .player #portrait { width: 36px; height: 36px; }
-  .player { font-size: 11px; }
-  header { padding-inline: 10px; }
   .sheet { padding: 13px; }
 }
 .sound-toggle {
@@ -303,8 +300,38 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 .field-squad button[data-ready="true"] { animation: readyGlow 1s ease-in-out infinite; }
 @keyframes readyGlow { 50% { box-shadow: 0 0 0 3px #ffd56a, 0 0 14px #ffd56a; } }
 .field-squad em { animation: npcBob 1s ease-in-out infinite; }
-/* 窄屏：頁首標題唔好擠斷兩行 */
-@media (max-width: 420px) { header h1 { font-size: clamp(18px, 6vw, 26px); white-space: nowrap; } }
+/* 窄屏：標題同聲音一行，地點同角色資料一行；保留瀏海安全邊距。 */
+@media (max-width: 520px) {
+  .shell header {
+    padding: calc(env(safe-area-inset-top) + 8px) max(env(safe-area-inset-right), 10px) 13px max(env(safe-area-inset-left), 10px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content) 44px;
+    align-items: center;
+    gap: 3px 8px;
+  }
+  .shell[data-mode="play"] header,
+  .shell[data-mode="upgrade"] header,
+  .shell[data-mode="paused"] header,
+  .shell[data-mode="troop"] header { display: none; }
+  .town-brand { display: contents; }
+  header h1 {
+    grid-area: 1 / 1 / 2 / 3;
+    font-size: clamp(18px, 6vw, 26px);
+    line-height: 1.15;
+    letter-spacing: .025em;
+    white-space: nowrap;
+  }
+  header #routeName {
+    grid-area: 2 / 1 / 3 / 2;
+    min-width: 0;
+    margin: 0;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  header .sound-toggle { grid-area: 1 / 3 / 2 / 4; width: 44px; height: 44px; margin: 0; }
+  header .player { grid-area: 2 / 2 / 3 / 4; justify-self: end; font-size: 11px; gap: 6px; }
+  .player #portrait { width: 34px; height: 34px; flex: none; }
+}
 
 /* 背包格仔 */
 .bag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; margin-bottom: 8px; }

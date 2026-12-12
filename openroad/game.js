@@ -18,6 +18,7 @@ for (const key of skillArtKeys) {
   art[key].frameCount = Object.keys(art[key].frames).length
 }
 const skillArtUsageKey = 'openroad-skill-art-usage'
+const chaosThornKeys = ['chaosAwakenedThorn0','chaosAwakenedThorn1','chaosAwakenedThorn2']
 let skillArtUsed = new Set()
 
 function requestSkillArt(key) {
@@ -39,6 +40,7 @@ function prepareSkillArt() {
   let recent = []
   try { recent = JSON.parse(localStorage.getItem(skillArtUsageKey)) ?? [] } catch {}
   const wanted = new Set(recent.flat())
+  if (profile.squad.includes('T62')) for (const key of ['kingBodyT62',...chaosThornKeys]) wanted.add(key)
   for (const key of skillArtKeys) {
     if (!wanted.has(key) && art[key].bitmaps && !art[key].pending && !art[key].resident) art[key].bitmaps = null
   }
@@ -94,6 +96,7 @@ const townProps = [
 ]
 const townGround = {town: true, rocks: []}
 const expeditionMonsters = {
+  M89: 'ghostShaman', // fallback silhouette; original M89 replaces this visually, never changes attack timing
   M25: 'raccoon', M07: 'questBandit', M18: 'chief', M08: 'hammerBandit', M26: 'swordPirate', M27: 'gunPirate',
   M57: 'seaPirate', M63: 'hookPirate', N42: 'pirateCaptain', N43: 'seaCaptain', M01: 'valleyTiger', M02: 'valleyTree',
   D62: 'youngChaos', M40: 'swordSpirit', D63: 'corruptSwordSpirit', D54: 'wildChaos', M20: 'caveBat', M13: 'starfish',
@@ -109,6 +112,14 @@ const expeditionMonsters = {
 const riverTerrain = {rocks: [[-305, -24, 58], [193, -58, 63], [-237, -233, 51], [245, 236, 63]], river: true}
 const valleyTerrain = {rocks: [[-107, 78, 49], [130, 58, 52], [-142, -67, 65], [159, -141, 60], [-76, -227, 48]],
   mud: [[-88, -100, 85, -23]]}
+// MapIndex 6, MapPortal 10/11 from 大觀嶺山谷, and MonsterBook M33/M89.
+growth.expeditionRegions[6] = '大觀嶺稜線'
+growth.expeditionMonsterNames.M89 = '女鬼'
+// This expedition initially supports the already-art-backed drop of the original pool.
+growth.monsterDrops.M89 = [4109]
+growth.dropRates.M89 = {4109: 50}
+const ridgeMapArt = 'ridgeMapOriginal'
+const ridgeMonsterArt = 'ridgeGhostOriginal'
 const expeditionFields = [
   {map: 366, zone: '北郊', cover: [912, 229], tier: 0, duration: 300,
     monsters: ['M25', 'M07'], spawn: [0, 100], rocks: [[-140, 48, 47], [195, -75, 46], [64, -254, 58]]},
@@ -121,6 +132,11 @@ const expeditionFields = [
     monsters: ['M57', 'M63'], captain: {code: 'N43', at: [241, -18]}, spawn: [264, -156], ...riverTerrain},
   {map: 5, tier: 2, duration: 390, monsters: ['M02', 'M01', 'M08'], spawn: [-155, 118],
     palette: ['valleyFloor', 'valleyRough'], ...valleyTerrain},
+  {map: 6, tier: 1, duration: 360, monsters: ['M33', 'M89'], spawn: [-355, 86],
+    originalCover: ridgeMapArt, adaptation: '原作地名・改編戰場',
+    palette: ['valleyRough','valleyFloor'],
+    rocks: [[-181,-182,58],[-113,98,43],[-9,-124,56],[93,141,52],[238,28,69],[333,-145,59]],
+    mud: [[145,151,444,225]]},
   {map: 45, tier: 2, duration: 420, monsters: ['M57', 'M63'], spawn: [58, 243],
     palette: ['seaCaveFloor', 'seaCaveRough'],
     rocks: [[-87, 138, 55], [107, 99, 65], [-224, -128, 77], [209, -213, 60], [24, -277, 62]],
@@ -183,7 +199,7 @@ const expeditionFields = [
 ]
 // 推薦等級：按原作怪物經驗值，對照原版升級經驗表推算（遊戲設定）。同一地圖等差太大就拆開。
 const monsterLevels = {M25: 1, M07: 1, M26: 1, M27: 2, M18: 3, M08: 3, M02: 2, M01: 4, M57: 8, M63: 9, M20: 9, M13: 10,
-  N42: 6, N43: 10, M40: 47, D63: 118, D62: 124, D54: 150, M33: 11, M43: 17, M30: 18, M41: 29, E33: 78, E34: 100,
+  N42: 6, N43: 10, M40: 47, D63: 118, D62: 124, D54: 150, M33: 11, M89: 14, M43: 17, M30: 18, M41: 29, E33: 78, E34: 100,
   M134: 36, M29: 38, M85: 23, M66: 25, M79: 30, M69: 30, M68: 30, M87: 35, M78: 72, D191: 49, D192: 57, D193: 64, D194: 71, M136: 43, M135: 44, M128: 73, M130: 76, M127: 93,
   ...Object.fromEntries(['E86', 'E88', 'E87', 'E49', 'E92', 'E94', 'E82', 'E96', 'E97', 'E83', 'E89', 'E91', 'E81', 'E99', 'E100', 'E84'].map(code => [code, 120]))}
 function fieldLevel(field) {
@@ -280,6 +296,7 @@ const troopAbilities = {
   ORDER_TORNADO_SPEAR: {name: '迴旋矛', detail: '喺目標位置旋轉長矛，每 0.2 秒打擊範圍內嘅怪', range: 272, cooldown: 6.2},
   ORDER_JUMONG_LIGHTSHOT: {name: '雷電彈', detail: '射出雷箭，命中後連續電擊附近敵人，有機會擊暈', range: 480, cooldown: 5.6},
   ORDER_CLON: {name: '分身術', detail: '召出一個會自動攻擊附近怪物嘅分身', range: 145, cooldown: 14},
+  ORDER_HIGH_THORNPAIN: {name:'電擊之刺',detail:'地面雷刺持續 2 秒，每 0.6 秒命中，普通怪有 15% 機會短暈。傷害隨敏捷提升。',range:352,cooldown:8},
   ORDER_THORNPAIN: {name: '痛苦的刺', detail: '喺目標腳下留下 7.1 秒刺陣，每秒判定傷害', range: 265, cooldown: 11},
   ORDER_MANA_SUPPLY: {name: '補給術', detail: '遊戲設定：原作補法力改為減技能冷卻，替技能冷卻最長嘅隊友即時減少冷卻', range: 150, cooldown: 6, supply: true},
   ORDER_HEAL: {name: '治療', detail: '主角受傷時，自動喺施法距離內回復體力', range: 150, cooldown: 7.2, heal: true},
@@ -404,7 +421,7 @@ function unitElement(id) {
   const skills = growth.units[id]?.skills ?? []
   const domain = skills.find(order => domainSkills[order])
   // 原作屬性（巨商全能百科整理嘅傭兵屬性；只有部分高階傭兵有）
-  const element = celestialForms[id]?.element ?? window.UI_ICONS?.elements?.[id] ?? (domain ? domainSkills[domain] : '')
+  const element = (id === 'T62' ? '雷' : celestialForms[id]?.element) ?? window.UI_ICONS?.elements?.[id] ?? (domain ? domainSkills[domain] : '')
   return elementCache[id] = element
 }
 
@@ -1045,14 +1062,36 @@ function finishJourney(quest) {
     townStops.find(stop => stop.label === quest.npc)?.portrait)
 }
 
+// Main-story guidance reads the same chapter objects and save flags as the battle and quest desks.
+const storyMobCodes = {raccoon:'M25',bandit:'M06',boar:'M41'}
+function storyMissionGuide(mission) {
+  const mobs = (mission.monsters ?? mission.mobs.map(sprite=>storyMobCodes[sprite]))
+    .map(code=>growth.units[code]?.name ?? growth.expeditionMonsterNames[code]).filter(Boolean)
+  const tasks = []
+  if (mission.escort) tasks.push('護送鹽車入倉')
+  if (mission.markers.length) {
+    const verb = mission.objective ?? (mission.river ? '點亮烽火' : '調查哨塔')
+    tasks.push(verb + ' ×' + mission.markers.length)
+  }
+  if (mission.goal) tasks.push('擊倒敵人 ×' + mission.goal)
+  if (mission.sentries?.length) tasks.push('擊倒守關精英 ×' + mission.sentries.length)
+  const boss = mission.bossName ?? (mission.sentries ? '白石關督守' : '山賊首領')
+  tasks.push('擊敗' + boss)
+  return {mobs:mobs.join('、'), objective:tasks.join(' → ')}
+}
+
 function campaignPosition() {
   const next = chapters.findIndex((chapter,i)=>!profile.claimed[i])
   if (!profile.claimed[3] && next >= 0) {
     const unlocked = Math.min(next, profile.unlocked)
-    return {label:chapters[unlocked].title, place:chapters[unlocked].name, click:()=>briefing(unlocked)}
+    return {mission:chapters[unlocked], step:unlocked+1, action:'睇出發指引', click:()=>briefing(unlocked)}
   }
   const nextSea = coastStory[profile.coast.step]
-  return nextSea ? {label:nextSea.title, place:nextSea.name, click:coastStoryDesk} : null
+  return nextSea ? {
+    mission:nextSea, step:chapters.length+profile.coast.step+1,
+    action:profile.coast.cleared?'去覆命':profile.coast.accepted?'睇出發指引':'睇接任務指引',
+    contact:townStops[nextSea.contact]?.label, click:coastStoryDesk
+  } : null
 }
 
 function journalActiveRows() {
@@ -1097,7 +1136,8 @@ function questJournal() {
   const active = journalActiveRows()
   const ready = active.filter(row=>row.ready).length
   const rows = [
-    {label:'原創主線', detail:next?'下一站：'+next.place+' · '+next.label:'兩段主線已通關', click:campaignJournal},
+    ...(next?[{label:'繼續主線 · '+next.action, detail:next.mission.name+' · '+next.mission.title, click:next.click}]:[]),
+    {label:'原創主線 · 關卡列表', detail:next?'第 '+next.step+'／'+(chapters.length+coastStory.length)+' 關 · 可睇完整路線':'兩段主線已通關', click:campaignJournal},
     {label:'進行中／可覆命', detail:active.length+' 項跟進'+(ready?' · '+ready+' 項可覆命／確認':''),click:()=>journalPanel('進行中／可覆命',
       '已接任務喺度一齊睇，可覆命嘅排最前。', [...journalActiveRows(),{label:'返回任務簿',click:questJournal}])},
     {label:'新手軍營 · 原作教學', detail:profile.journeyStep+'/'+growth.quests.length+' 項完成 · 同主線分開',click:tutorialJournal},
@@ -1121,7 +1161,7 @@ function campaignJournal() {
         profile.claimed[3]?'先完成上一關':'先攻下白石關'),click:coastStoryDesk,disabled:!current}
   })
   journalPanel('原創主線 · 白石關至鹽風海路','第 1–4 關：搵守夜人、打通白石關。\n第 5–7 關：沿潮汐圖追查海賊，再護送鹽車入倉。\n以下係原創劇情戰場，唔係原作地圖嘅復刻。',[
-    ...(next?[{label:'繼續主線',detail:next.place+' · '+next.label,click:next.click}]:[]),
+    ...(next?[{label:'繼續主線 · '+next.action, detail:next.mission.name+' · '+(next.action==='去覆命'?'搵'+next.contact:storyMissionGuide(next.mission).objective),click:next.click}]:[]),
     ...early,...later,
     ...(profile.coast.step>=coastHunts.length?[{label:'重返鹽風海路巡獵',detail:'普通狩獵 · 唔重領主線獎勵',click:()=>expeditionDesk(null,'coast')}]:[]),
     {label:'返回任務簿',click:questJournal}
@@ -1246,8 +1286,10 @@ function coastStoryDesk() {
     save()
     coastStoryDesk()
   }})
-  panel(mission.title, '鹽風海路 ' + (state.step + 1) + '/' + coastStory.length + ' · ' + mission.name +
-    '\n\n' + (state.cleared ? mission.ending : mission.story + '\n\n' + mission.terrain) +
+  const guide = storyMissionGuide(mission)
+  panel(mission.title, '原創主線 · 鹽風海路 ' + (state.step + 1) + '/' + coastStory.length + ' · ' + mission.name +
+    '\n\n' + (state.cleared ? '下一步：向' + contact.label + '覆命。\n\n' + mission.ending :
+      '戰鬥目標：' + guide.objective + '\n常見敵人：' + guide.mobs + '\n\n' + mission.story + '\n\n' + mission.terrain) +
     '\n\n一次性獎勵：銀兩 ' + reward.silver + ' · 主角／每位出戰傭兵經驗 ' + reward.hero +
     ' · 信用經驗 ' + reward.credit + (reward.item ? ' · ' + growth.dropNames[reward.item] + ' ×1' : ''), choices, 'storyTab', contact.portrait)
 }
@@ -1537,7 +1579,20 @@ function fieldName(field) {
 function expeditionCover(field) {
   const cover = document.createElement('div')
   cover.className = 'destination-cover'
-  if (!field.coast) {
+  if (field.originalCover) {
+    // Private asset; signed-out or unavailable files use this neutral terrain card.
+    cover.style.background = 'linear-gradient(158deg,#33473b 29%,#536850 37%,#273d36 59%)'
+    const attach = () => {
+      const image = art[field.originalCover]?.bitmaps?.[0]
+      if (!image) return
+      const map = document.createElement('img')
+      map.alt = ''
+      map.src = image.src
+      cover.prepend(map)
+    }
+    if (art[field.originalCover]?.bitmaps) attach()
+    else requestSkillArt(field.originalCover)?.then(attach)
+  } else if (!field.coast) {
     const map = document.createElement('img')
     const [hosted, original] = expeditionMapArt[field.map]
     map.alt = ''
@@ -1558,15 +1613,21 @@ function expeditionCover(field) {
   monsters.height = 65
   monsters.setAttribute('aria-hidden', 'true')
   const surface = monsters.getContext('2d')
-  for (const [i, code] of allFieldMonsters(field).entries()) {
-    const sprite = expeditionMonsters[code]
-    const spec = art[sprite]
-    const index = spec.actions.idle[0][packedDirection[0]]
-    const [, , , w, h, fx, fy] = spec.frames[index]
-    const scale = 47 / Math.max(1, w, h)
-    frame(sprite, index, 37 + i * 43 - (fx - spec.anchor[0] + w / 2) * scale,
-      63 - (fy - spec.anchor[1] + h) * scale, scale, false, surface)
+  const paintMonsters = () => {
+    surface.clearRect(0, 0, monsters.width, monsters.height)
+    for (const [i, code] of allFieldMonsters(field).entries()) {
+      const original = code === 'M89' && art[ridgeMonsterArt]?.bitmaps
+      const sprite = original ? ridgeMonsterArt : expeditionMonsters[code]
+      const spec = art[sprite]
+      const index = original ? 84 : spec.actions.idle[0][packedDirection[0]]
+      const [, , , w, h, fx, fy] = spec.frames[index]
+      const scale = 47 / Math.max(1, w, h)
+      frame(sprite, index, 37 + i * 43 - (fx - spec.anchor[0] + w / 2) * scale,
+        63 - (fy - spec.anchor[1] + h) * scale, scale, false, surface)
+    }
   }
+  paintMonsters()
+  if (field.originalCover && !art[ridgeMonsterArt]?.bitmaps) requestSkillArt(ridgeMonsterArt)?.then(paintMonsters)
   cover.append(monsters)
   return cover
 }
@@ -1678,7 +1739,7 @@ function bestiaryMonster(code, query) {
       const bossCode = field.captain?.code ?? [...field.monsters].sort((a, b) => (monsterLevels[a] ?? 1) - (monsterLevels[b] ?? 1)).at(-1)
       const role = bossCode === code ? (field.monsters.includes(code) ? '普通敵群／最終首領' : '最終首領') : '普通敵群'
       return {label: fieldName(field), field, detail: role + ' · 推薦 Lv. ' + (low === high ? low : low + '–' + high) +
-        ' · ' + clockText(field.duration), click: () => fieldStart(field)}
+        ' · ' + clockText(field.duration) + (field.adaptation ? ' · ' + field.adaptation : ''), click: () => fieldStart(field)}
     })
   ], 'travelTab', townStops[1].portrait)
   get('actions').closest('.sheet').scrollTop = 0
@@ -1729,6 +1790,7 @@ function expeditionDesk(filterQuest, section) {
     const levelText = '推薦 Lv. ' + (low === high ? low : low + '–' + high) + (teamLevel + 5 < low ? ' · 等級不足' : '')
     return {label: fieldName(field), field, detail: levelText + ' · ' + codes.map(code => growth.expeditionMonsterNames[code]).join('、') +
       ' · ' + clockText(field.duration) + ' · 最後首領' + (relevant || sideRelevant || boardRelevant ? ' · 有任務目標' : '') +
+      (field.adaptation ? ' · ' + field.adaptation : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.includes('M20') ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -1827,7 +1889,7 @@ function lootLedger(filter = bagFilter) {
   bagFilter = filter
   const names = {...growth.dropNames, ...fusionItems}
   for (const item of gearStock) names[item.id] ??= item.name
-  const getCount = id => growth.equipment[id]?.heroJob ? profile.gearInventory[id] ?? 0 : fusionItemCount(profile, id)
+  const getCount = id => growth.equipment[id] ? ownedEquipmentCount(id) : fusionItemCount(profile, id)
   const owned = Object.entries(names).filter(([id]) => getCount(id) > 0)
   const kind = id => growth.equipment[id] ? 'gear' : itemUses(id).length ? 'material' : 'other'
   const shown = owned.filter(([id]) => filter === 'all' || kind(id) === filter)
@@ -1878,11 +1940,32 @@ function itemPrice(id) {
   return gear ? Math.max(10, (gear.level ?? 1) * 10) : 5
 }
 
+function ownedEquipmentCount(id) {
+  // Equip/unequip counts bought and dropped copies together. Crafting stocks are separate.
+  return (profile.gearInventory[id] ?? 0) + (profile.loot[id] ?? 0)
+}
+
+function equipmentComparison(item, current) {
+  if (item === current) return ''
+  const labels = {...attributeNames, guard: '減傷', speed: '移動速度'}
+  const before = current?.stats ?? {}
+  const after = item?.stats ?? {}
+  const changes = Object.keys(labels).flatMap(stat => {
+    const old = before[stat] ?? (stat === 'guard' ? 1 : 0)
+    const next = after[stat] ?? (stat === 'guard' ? 1 : 0)
+    const raw = stat === 'guard' ? (old - next) * 100 : next - old
+    const delta = Math.round(raw * 100) / 100
+    return delta ? [labels[stat] + (delta > 0 ? ' +' : ' −') + Math.abs(delta) +
+      (stat === 'guard' ? ' 百分點' : '')] : []
+  })
+  return '比較詞條：' + (changes.length ? changes.join(' · ') : '冇變化')
+}
+
 function itemDetail(id) {
   const names = {...growth.dropNames, ...fusionItems}
   const gear = growth.equipment[id]
   const name = names[id] ?? gear?.name ?? id
-  const owned = gear?.heroJob ? profile.gearInventory[id] ?? 0 : fusionItemCount(profile, id)
+  const owned = gear ? ownedEquipmentCount(id) : fusionItemCount(profile, id)
   const spare = gear ? spareGear(profile, id) : owned
   const lines = ['持有 ' + owned + ' 個' + (gear && spare < owned ? '（' + (owned - spare) + ' 個裝備緊）' : '')]
   if (gear) {
@@ -1897,15 +1980,19 @@ function itemDetail(id) {
   if (sources.length) lines.push('', '掉落：' + sources.slice(0, 5).map(source => source.name).join('、'))
   const choices = []
   if (gear?.heroJob && owned > 0) {
-    const equipped = profile.equippedGear[gear.slot] === id
-    choices.push({label: equipped ? '卸下' + gear.name : '裝備畀主角', disabled: !heroGearFits(profile, gear),
+    const current = heroGear.find(item => item.id === profile.equippedGear[gear.slot])
+    const equipped = current?.id === id
+    choices.push({label: equipped ? '卸下' + gear.name : '裝備畀主角', disabled: !equipped && (!heroGearFits(profile, gear) || spare <= 0),
+      detail: equipped ? '' : [current ? '換走 ' + current.name : '空位', equipmentComparison(gear, current)].join(' · '),
       click: () => { if (equipItem(profile, id)) { save(); itemDetail(id) } }})
   } else if (gear && spare > 0) {
     const fits = [...profile.squad, ...Object.keys(profile.roster).filter(unit => !profile.squad.includes(unit))]
       .filter(unit => gearFits(unit, gear) && unitLevel(profile, unit) >= gear.level).slice(0, 8)
     for (const unit of fits) {
-      const current = profile.troopGear[unit]?.[gear.slot]
-      choices.push({label: '裝備畀 ' + growth.units[unit].name, unit, detail: current ? '換走 ' + growth.equipment[current].name : '空位',
+      const previous = profile.troopGear[unit]?.[gear.slot]
+      const current = growth.equipment[previous]
+      choices.push({label: previous === id ? '從 ' + growth.units[unit].name + ' 卸下' : '裝備畀 ' + growth.units[unit].name,
+        unit, detail: previous === id ? '已裝備' : [current ? '換走 ' + current.name : '空位', equipmentComparison(gear, current)].join(' · '),
         click: () => { if (equipItem(profile, id, unit)) { save(); itemDetail(id) } }})
     }
     if (!fits.length) choices.push({label: '冇傭兵用得', detail: '要合武器類型同等級', disabled: true, click: () => {}})
@@ -1917,13 +2004,23 @@ function itemDetail(id) {
   if (spare > 0 && !gear?.heroJob) {
     const price = itemPrice(id)
     const sell = amount => {
+      // Recheck at click time: a sold copy must never be one already equipped.
+      if (!Number.isInteger(amount) || amount <= 0 ||
+          amount > (gear ? spareGear(profile, id) : fusionItemCount(profile, id))) return
       const fromLoot = Math.min(amount, profile.loot[id] ?? 0)
-      profile.loot[id] = (profile.loot[id] ?? 0) - fromLoot
-      if (amount > fromLoot) profile.items[id] = Math.max(0, (profile.items[id] ?? 0) - (amount - fromLoot))
-      if (!profile.loot[id]) delete profile.loot[id]
+      if (fromLoot) {
+        profile.loot[id] -= fromLoot
+        if (!profile.loot[id]) delete profile.loot[id]
+      }
+      if (amount > fromLoot) {
+        const stock = gear ? profile.gearInventory : profile.items
+        stock[id] -= amount - fromLoot
+        if (!stock[id]) delete stock[id]
+      }
       profile.silver += price * amount
       save()
-      fusionItemCount(profile, id) > 0 ? itemDetail(id) : lootLedger()
+      const left = gear ? ownedEquipmentCount(id) : fusionItemCount(profile, id)
+      left > 0 ? itemDetail(id) : lootLedger()
     }
     choices.push({label: '賣 1 個', detail: '+' + price + ' 銀兩' + (uses.length ? ' · 留意：合成要用' : ''), click: () => sell(1)})
     if (spare > 1) choices.push({label: '賣晒（' + spare + ' 個）', detail: '+' + price * spare + ' 銀兩', click: () => sell(spare)})
@@ -2121,11 +2218,13 @@ function equipmentChoices(unitId, refresh, slot) {
     const locked = unitId ? unitLevel(profile, unitId) < item.level : !heroGearFits(profile, item)
     const summary = item.summary ?? Object.entries(item.stats).filter(([stat]) => attributeNames[stat])
       .map(([stat, value]) => attributeNames[stat] + (value > 0 ? ' +' : ' ') + value).join(' · ')
-    const action = equipped ? '卸下' : spare ? '裝備' : '買入並裝備'
-    const availability = equipped ? '' : spare ? '可用 ' + spare + ' 件' : item.cost + ' 銀兩'
+    const action = equipped ? '卸下' : spare > 0 ? '裝備' : '買入並裝備'
+    const availability = equipped ? '已裝備' : spare > 0 ? '可用 ' + spare + ' 件' : item.cost + ' 銀兩'
+    const currentId = loadout?.[item.slot]
+    const current = unitId ? growth.equipment[currentId] : heroGear.find(entry => entry.id === currentId)
     return {label: item.name + ' · ' + action, item: item.id,
-      detail: [requirement, summary, availability].filter(Boolean).join(' · '),
-      disabled: !equipped && (locked || !spare && profile.silver < item.cost), click: () => {
+      detail: [requirement, summary, availability, equipped ? '' : equipmentComparison(item, current)].filter(Boolean).join(' · '),
+      disabled: !equipped && (locked || spare <= 0 && (!item.cost || profile.silver < item.cost)), click: () => {
         if (equipItem(profile, item.id, unitId)) { save(); refresh() }
       }}
   })
@@ -2523,7 +2622,7 @@ function nativeTraitDesk(id, notice = '') {
   const resistanceTraits = ['AT_BOMBSHELL_MAGIC_RESIST_DOWN', 'AT_MULAN_MAGIC_RESIST_DOWN', 'AT_MAJO_MAGIC_RESIST_DOWN']
   const options = Object.entries(growth.nativeTraits[id]).map(([key, trait]) => {
     const rank = profile.nativeRanks[id]?.[key] ?? 0
-    const live = activeNativeTraits.has(key)
+    const live = nativeTraitImplemented(id,key)
     const prerequisiteMet = nativeTraitPrerequisiteMet(profile, id, key)
     const next = Object.values(trait.effects).map(values => values[Math.min(rank, values.length - 1)])
     let stat = 0
@@ -2605,7 +2704,9 @@ function troopEquipment(id, slot) {
   mode = 'roster'
   if (slot) {
     const choices = equipmentChoices(id, () => troopEquipment(id, slot), slot)
-    panel(growth.units[id].name + ' · ' + gearSlots[slot], '銀兩 ' + profile.silver + (choices.length ? '' : '\n暫時未有合用裝備'),
+    const current = growth.equipment[equippedLoadout(profile,id)?.[slot]]
+    panel(growth.units[id].name + ' · ' + gearSlots[slot], '銀兩 ' + profile.silver +
+      '\n目前：' + (current?.name ?? '空位') + (choices.length ? '' : '\n暫時未有合用裝備'),
       [...choices, {label: '返回裝備欄', click: () => troopEquipment(id)}], 'squadTab')
     return
   }
@@ -2732,7 +2833,7 @@ function confirmCelestialFusion(recipe, back) {
 }
 
 get('squadTab').addEventListener('click', barracks)
-get('bagTab').addEventListener('click', lootLedger)
+get('bagTab').addEventListener('click', () => lootLedger())
 get('storyTab')?.addEventListener('click', questJournal)
 
 function briefing(index) {
@@ -2745,7 +2846,10 @@ function briefing(index) {
   get('routeName').textContent = chapter.name + ' · ' + chapter.title
   get('hud').hidden = true
   get('hint').hidden = true
-  panel(chapter.title, chapter.story + '\n\n' + chapter.terrain, [
+  const guide = storyMissionGuide(chapter)
+  const progress = profile.claimed[index] ? ' · 已完成／可重玩' : ''
+  panel(chapter.title, '原創主線 · 第 ' + (index+1) + '／' + (chapters.length+coastStory.length) + ' 關 · ' + chapter.name + progress +
+    '\n\n戰鬥目標：' + guide.objective + '\n常見敵人：' + guide.mobs + '\n\n' + chapter.story + '\n\n' + chapter.terrain, [
     {label: '進入' + chapter.name, click: start},
     {label: '返回主線列表', click: chapterMenu}
   ])
@@ -3005,6 +3109,7 @@ function loadHeroPortraits() {
 
 function drawLocalKingPortrait(canvas, unit, queue = false) {
   const key = art.localOriginalMenuFaces?.frames[unit] ? 'localOriginalMenuFaces'
+    : art.localAwakenedBeastPortraits?.frames[unit] ? 'localAwakenedBeastPortraits'
     : awakenedCelestialAffinity.has(unit) ? 'localAwakenedKingPortraits' : 'localKingPortraits'
   const atlas = art[key]
   const crop = atlas?.frames[unit]
@@ -4077,7 +4182,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     const animation = actions.death ?? [[actions.idle[0][packedDirection[target.direction]]], 1, 0, 420]
     const [frames, count, , milliseconds] = animation
     const length = milliseconds / 1000
-    run.fallen.push({sprite: target.sprite, x: target.x, y: target.y, airHeight: target.airHeight,
+    run.fallen.push({sprite: target.sprite, monsterCode: target.monsterCode, x: target.x, y: target.y, airHeight: target.airHeight,
       scale: target.scale ?? 1,
       death: {first: frames[0], count, length, remaining: length + .3}})
     const item = run.isolated ? null : chooseMonsterDrop(growth.dropRates[target.monsterCode])
@@ -4292,7 +4397,7 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 
 // Equivalent hits on one target, including overlaps where projectiles spread out.
 // A hit budget changes the damage scale and leaves each hit and collision intact.
-Object.assign(growth.skillDamageKinds,{[awakenedJungjangOrder]:'magic',[awakenedDamunOrder]:'magic',[awakenedGwangmokOrder]:'physical',[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
+Object.assign(growth.skillDamageKinds,{ORDER_HIGH_THORNPAIN:'magic',[awakenedJungjangOrder]:'magic',[awakenedDamunOrder]:'magic',[awakenedGwangmokOrder]:'physical',[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
 Object.assign(growth.damageFormulas,{
   ORDER_WRATH:{damage:['*',3,['+',['+',['*','AttackPower',10],['*','Level',5]],['*','Strength',10]]],implemented:true},
   ORDER_NOERYONG:{damage:['+',['+',['*','AttackPower',7],['*','Dexterity',13]],['*','Level',10]],implemented:true},
@@ -4302,6 +4407,7 @@ Object.assign(growth.damageFormulas,{
   ORDER_PHOENIXMETEOR:{damage:['*',3,['+',['*','AttackPower',6],['*','Strength',7]]],implemented:true},
   ORDER_WHIRLPOOL:{damage:['*',3,['+',['*','AttackPower',2.5],['*','Vital',4.5]]],implemented:true},
   // 回合技能數值：本作平衡，按力量同武器攻擊成長。
+  ORDER_HIGH_THORNPAIN:{damage:['+',['+',['*','AttackPower',8],['*','Dexterity',15]],['*','Level',15]],implemented:true},
   [awakenedJungjangOrder]:{damage:['+',['+',['*','AttackPower',15],['*','Dexterity',28]],['*','Level',15]],implemented:true},
   [awakenedDamunOrder]:{damage:['+',['+',['*','AttackPower',15],['*','Intelligence',28]],['*','Level',17]],implemented:true},
   [awakenedGwangmokOrder]:{damage:['+',['+',['*','AttackPower',25],['*','Vital',47]],['*','Level',17]],implemented:true},
@@ -4310,6 +4416,7 @@ Object.assign(growth.damageFormulas,{
   ORDER_YEOMRYONG:{damage:['+',['*','AttackPower',12],['*','Strength',20]],implemented:true}
 })
 const skillOverlap = {
+  ORDER_HIGH_THORNPAIN:4,
   [awakenedJungjangOrder]:2, [awakenedDamunOrder]:4, [awakenedGwangmokOrder]:3, [awakenedJigukOrder]:2, ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3, ORDER_WINDKICK:3, ORDER_BREATH_OF_WIND_DRAGON:3,
   ORDER_MAGIC6C: 2,
   ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
@@ -4490,7 +4597,7 @@ function castTroopSkill(unit, target, ability) {
 
 function performTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder || ability.order === awakenedDamunOrder || ability.order === frostTigerOrder) && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
+  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder || ability.order === awakenedDamunOrder || ability.order === frostTigerOrder || ability.order === 'ORDER_HIGH_THORNPAIN') && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
       (ability.pick && ability.pick !== 'spot')) {
     target = troopSkillTarget(unit, ability)
   }
@@ -4760,6 +4867,16 @@ function performTroopSkill(unit, target, ability) {
     })
     run.summons.push(clone)
     run.skillBursts.push({x: clone.x, y: clone.y, kind: 'cloneAppear', start: run.time, duration: .58})
+    return
+  }
+  if (ability.order === 'ORDER_HIGH_THORNPAIN') {
+    const duration = 2, interval = .6, radius = 5 * 16
+    const traits = unit.nativeTraits
+    run.skillBursts.push({...center, kind:'chaosAwakenedThorn',direction:packedDirection[unit.direction],
+      radius, start:run.time,duration})
+    run.troopEffects.push({pulses:repeatedPulses(center,duration,interval),next:0,at:run.time,interval,radius,
+      damage:power * (1 + (traits?.AT_HIGH_THORNPAIN_DAM ?? 0) / 100),damageKind,element:'雷',
+      kind:'chaosAwakenedThorn',label:ability.name,stunPercent:15,tripleChance:traits?.AT_HIGH_THORNPAIN_THREE ?? 0})
     return
   }
   if (ability.order === 'ORDER_THORNPAIN') {
@@ -6633,7 +6750,7 @@ function flySkillLine(shot, step) {
 }
 
 // 地面火：維持 3 秒，每 0.5 秒燒附近地面敵人（遊戲設定：每下 = 技能傷害 12%）
-const groundBursts = new Set(['groundFire', 'baguaGround', 'snakeTrap', 'gujimoFire',
+const groundBursts = new Set(['groundFire','chaosAwakenedThorn', 'baguaGround', 'snakeTrap', 'gujimoFire',
   'sandStorm', 'yeopoZone', 'yeopoFloor', 'ironwallBottom', 'shogunSpread', 'snakeStoneDebuff', 'madnessDebuff', 'divineTrapFire', 'sultanaOriginalFloor'])
 
 function leaveGroundFire(point, amount, label, damageKind, element) {
@@ -7719,6 +7836,23 @@ function drawOriginalKingBody(unit, x, y) {
   return true
 }
 
+function drawOriginalRidgeGhost(unit, x, y) {
+  const atlas = art[ridgeMonsterArt]
+  if (!atlas?.bitmaps) { requestSkillArt(ridgeMonsterArt); return false }
+  const swing = unit.attack
+  const pose = swing ? 'attack' : unit.action === 'move' ? 'move' : 'idle'
+  const [first, count, contact, length] = atlas.kingPoses[pose]
+  let progress = Math.max(0, unit.clock / length) % 1
+  if (swing) {
+    const marker = contact / count
+    progress = swing.elapsed < swing.contact ? marker * swing.elapsed / Math.max(.001, swing.contact)
+      : marker + (1 - marker) * (swing.elapsed - swing.contact) / Math.max(.001, swing.duration - swing.contact)
+  }
+  const index = first + packedDirection[unit.direction] * count + Math.floor(clamp(progress, 0, .999) * count + 1e-8)
+  frame(ridgeMonsterArt, index, x, y, atlas.kingScale * (unit.scale ?? 1), unit.direction > 4)
+  return true
+}
+
 function drawActor(unit) {
   const x = unit.x - camera.x, groundY = unit.y - camera.y
   const altitude = unit.airHeight ?? 0
@@ -7727,7 +7861,11 @@ function drawActor(unit) {
     const {first, count, length, remaining} = unit.death
     const animation = clamp((length + .3 - remaining) / length, 0, .999)
     ctx.globalAlpha = Math.min(1, remaining / .3)
-    frame(unit.sprite, first + Math.floor(animation * count), x, y + altitude * Math.min(1, animation * 2.3), unit.scale)
+    const ridge = unit.monsterCode === 'M89' && art[ridgeMonsterArt]
+    if (ridge?.bitmaps) {
+      const [start, length] = ridge.kingPoses.down
+      frame(ridgeMonsterArt, start + Math.floor(animation * length), x, y, ridge.kingScale)
+    } else frame(unit.sprite, first + Math.floor(animation * count), x, y + altitude * Math.min(1, animation * 2.3), unit.scale)
     ctx.globalAlpha = 1
     return
   }
@@ -7807,7 +7945,9 @@ function drawActor(unit) {
   else if (celestialForms[unit.battleId]) {
     if (!drawOriginalKingBody(unit, x, y)) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
   }
-  else if (!unit.sultanaClone || !drawSultanaOriginalClone(unit, x, y, group, flip)) {
+  else if (unit.monsterCode === 'M89' && drawOriginalRidgeGhost(unit, x, y)) {}
+  else if (!(unit.battleId === 'T62' && drawOriginalKingBody(unit,x,y)) &&
+    (!unit.sultanaClone || !drawSultanaOriginalClone(unit, x, y, group, flip))) {
     drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
   }
   const visualBurn=unit.awakenedJigukBurn?.until>run?.time ? unit.awakenedJigukBurn : unit.jigukBurn
@@ -8085,6 +8225,16 @@ function drawSkillBurst(burst) {
     y = (burst.attach ? burst.attach.y + (burst.oy ?? 0) : burst.y) - camera.y
   // 畫面外嘅特效直接略過（會移動嘅特效睇埋終點）
   if (burstOutsideView(x, y, burst.to)) return
+  if (burst.kind === 'chaosAwakenedThorn') {
+    if (chaosThornKeys.every(key => art[key]?.bitmaps)) {
+      const step = Math.min(21, Math.floor(progress * 22))
+      for (const key of chaosThornKeys) frame(key, (burst.direction ?? 0)*22+step, x, y, .52)
+    } else {
+      for (const key of chaosThornKeys) requestSkillArt(key)
+      drawSkillBurst({...burst,kind:'thorn'})
+    }
+    return
+  }
   if (burst.kind === 'sultanaOriginalFloor') {
     const key = burst.kind, atlas = art[key]
     if (atlas?.bitmaps) {
@@ -8936,11 +9086,15 @@ async function ready() {
       const availableSultana = sultana.filter(([key]) => list.includes(key))
       const menuKey = 'localOriginalMenuFaces'
       const menuFaces = list.includes(menuKey) ? Object.keys(art[menuKey].frames) : []
-      await Promise.all([...checks, ...availableSultana.map(([key]) => key), ...(menuFaces.length ? [menuKey] : [])].map(requestSkillArt))
+      const chaos = ['kingBodyT62','localAwakenedBeastPortraits','chaosAwakenedThorn0','chaosAwakenedThorn1','chaosAwakenedThorn2'].filter(key=>list.includes(key))
+      const ridgeProbe = [[ridgeMapArt,0,0,0,85],[ridgeMonsterArt,84,183,20,60]].filter(([key]) => list.includes(key))
+      await Promise.all([...checks, ...chaos, ...ridgeProbe.map(([key])=>key), ...availableSultana.map(([key]) => key), ...(menuFaces.length ? [menuKey] : [])].map(requestSkillArt))
       const sample = document.createElement("canvas")
       const baseHeight=hasJungjang?720:hasDamun?610:hasGwangmok?420:checks.length>3?280:140
       const menuTop = baseHeight + (availableSultana.length ? 86 : 0)
-      sample.width=240; sample.height=menuTop+Math.ceil(menuFaces.length/6)*40
+      const chaosTop=menuTop+Math.ceil(menuFaces.length/6)*40
+      const ridgeTop=chaosTop+(chaos.length?94:0)
+      sample.width=240; sample.height=ridgeTop+(ridgeProbe.length?92:0)
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -8958,6 +9112,9 @@ async function ready() {
         display("jungjangAwakenedStrikeTop",8,118,628,75),display("jungjangAwakenedShock",7,184,658,42),display("jungjangAwakenedBullet",65,173,619,33))
       drawn.push(...availableSultana.map(([key,i,x,y,h]) => display(key,i,x,baseHeight+y,h)))
       drawn.push(...menuFaces.map((unit,i) => display(menuKey,unit,i%6*40,menuTop+Math.floor(i/6)*40,38)))
+      const chaosFrames={kingBodyT62:52,localAwakenedBeastPortraits:'T62',chaosAwakenedThorn0:10,chaosAwakenedThorn1:10,chaosAwakenedThorn2:10}
+      drawn.push(...chaos.map((key,i)=>display(key,chaosFrames[key],i*47,chaosTop+10,36)))
+      drawn.push(...ridgeProbe.map(([key,i,x,y,h]) => display(key,i,x,ridgeTop+y,h)))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"

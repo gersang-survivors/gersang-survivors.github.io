@@ -166,6 +166,18 @@ growth.recipes.push({result:'V09',units:['T51'],unitLevel:260,credit:130,section
     .map(([id,quantity])=>({id:String(id),quantity,name:celestialMaterials[id]}))})
 // 原作比例：所有角色同怪物都用原圖大小顯示，唔再個別放大縮細
 for (const unit of Object.values(growth.units)) unit.scale = 1
+// 原作 FourDevaList：混沌覺醒。沿用本作凶獸覺醒門檻，等級同編隊保留。
+growth.units.T62 = {...growth.units.D58,name:'覺醒混沌',attributes:[150,800,250,200],damage:164,weaponDamage:150,
+  skills:['ORDER_HIGH_THORNPAIN']}
+growth.promotions.D58 = {target:'T62',kind:'awakening',credit:0,level:0,
+  items:[[5855,'雷精石',50],[5858,'附有雷電氣息的角',50],[5915,'附有閃電氣息的蛇皮',50],[5978,'附有雷電的如意珠',20],
+    [4533,'兇獸之魂',50],[5798,'力量的根源',2],[5860,'覺醒石',3]].map(([id,name,quantity])=>({id:String(id),name,quantity}))}
+growth.nativeTraits.T62 = {
+  AT_HIGH_THORNPAIN_DAM:{name:'炮擊',maxRank:10,detail:'電擊之刺傷害 +%d%%；每一下有 %d%% 機會造成三倍傷害。',
+    effects:{AT_HIGH_THORNPAIN_DAM:[10,20,30,40,50,60,70,80,90,100],AT_HIGH_THORNPAIN_THREE:[2,5,8,11,15,20,25,30,35,40]}},
+  AT_MADNESS:{name:'狂氣（專武）',maxRank:10,detail:'裝備專武後，混沌的狂氣轉移敏捷 +%d%%；本作未開放覺醒混沌專武。',
+    effects:{AT_MADNESS:[2,4,6,8,10,12,15,18,21,25]}}
+}
 const squadBase = 3
 const squadMax = 12
 // 出戰人數：基本 3 位；信用等級每 4 級 +1（最多 +4）；孫子兵法每本 +1（最多 3 本）；兵法二十四篇生效期間 +1
@@ -272,7 +284,7 @@ const activeNativeTraits = new Set([
   'AT_GS_GWANGMOK_WINDSPEAR_DAMAGE_UP','AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_WIND_PHYSICSRESIST','AT_GS_GWANGMOK_INCREASE_DAMAGE',
   'AT_AWAKE_DAMUN_STRENGTHENING_STAT','AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE','AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE','AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE',
   'AT_GS_JUNGJANG_ELECTRIC_SHOCK','AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RATE','AT_GS_JUNGJANG_SHOCK_DAMAGE','AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG',
-  'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING',
+  'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING', 'AT_HIGH_THORNPAIN_DAM',
   'AT_DASH', 'AT_ENCOURAGE', 'AT_AMBUSH_DAMAGE', 'AT_RAGE',
   'AT_BOMBSHELL_POWER_UP', 'AT_BOMBSHELL_MAGIC_RESIST_DOWN',
   'AT_MULAN_POWER_UP', 'AT_MULAN_MAGIC_RESIST_DOWN', 'AT_AKBAR_SAND_DAMAGE', 'AT_AKBAR_SAND_BUFF',
@@ -361,7 +373,7 @@ function readGrowth(saved) {
   const talents = Object.fromEntries(Object.keys(roster).filter(id => saved?.talents?.[id]).map(id => [id,
     cleanTalentChain(Object.fromEntries(Object.keys(troopTalents).map(key => [key, Math.min(troopTalents[key].max, count(saved.talents[id][key]))])))]))
   const nativeRanks = Object.fromEntries(Object.keys(roster).filter(id => saved?.nativeRanks?.[id]).map(id => [id,
-    Object.fromEntries(Object.entries(growth.nativeTraits[id] ?? {}).filter(([key]) => activeNativeTraits.has(key))
+    Object.fromEntries(Object.entries(growth.nativeTraits[id] ?? {}).filter(([key]) => nativeTraitImplemented(id,key))
       .map(([key, trait]) => [key, Math.min(trait.maxRank, count(saved.nativeRanks[id][key]))]))]))
   return {roster, squad, formations: readFormations(roster, saved?.formations), talents, nativeRanks, creditPoints: count(saved?.creditPoints, growth.credit[0]),
     trainingOrder: Object.hasOwn(trainingRules, saved?.trainingOrder) ? saved.trainingOrder : null,
@@ -604,9 +616,13 @@ function resetNativeTraits(profile, id) {
   return refunded
 }
 
+function nativeTraitImplemented(id,key) {
+  return activeNativeTraits.has(key) && !(id === 'T62' && key === 'AT_MADNESS')
+}
+
 function trainNativeTrait(profile, id, key) {
   const trait = growth.nativeTraits[id]?.[key]
-  if (!Object.hasOwn(profile.roster, id) || !trait || !activeNativeTraits.has(key) || nativeTraitPoints(profile, id) < nativeTraitCost(key)) return false
+  if (!Object.hasOwn(profile.roster, id) || !trait || !nativeTraitImplemented(id,key) || nativeTraitPoints(profile, id) < nativeTraitCost(key)) return false
   if (!nativeTraitPrerequisiteMet(profile, id, key)) return false
   const ranks = profile.nativeRanks[id] ??= {}
   if ((ranks[key] ?? 0) >= trait.maxRank) return false
@@ -636,7 +652,7 @@ function nativeTraitEffects(profile, id) {
   const effects = {}
   for (const [key, rank] of Object.entries(profile.nativeRanks[id] ?? {})) {
     const trait = growth.nativeTraits[id]?.[key]
-    if (!trait || !rank || !activeNativeTraits.has(key) || !nativeTraitPrerequisiteMet(profile, id, key)) continue
+    if (!trait || !rank || !nativeTraitImplemented(id,key) || !nativeTraitPrerequisiteMet(profile, id, key)) continue
     for (const [effect, values] of Object.entries(trait.effects)) effects[effect] = values[rank - 1] ?? 0
   }
   return effects
