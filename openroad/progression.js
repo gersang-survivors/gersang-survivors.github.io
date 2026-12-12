@@ -15,6 +15,8 @@ growth.recipes.push({result:'T121',units:['E39','E40','E41'],section:'monster',c
   items:[[3506,'封印書',3],[1082,'靈魂結晶',30],[6403,'火之精靈石',20],[7341,'永劫的鬍鬚',15],[6330,'精氣之珠（火）',20]]
     .map(([id,name,quantity])=>({id:String(id),name,quantity})),
   source:{file:'Online/CharInfo/UpgradeToVillain.txt.txt',line:17}})
+// E36 already has its source recipe and stats in progression-data.js. Its native basic is physical and can hit flying targets.
+growth.units.E36.attack = 'arrow'
 // Taiwan E40 source fusion: M59/M62/M72 and 1 Seal Book.
 growth.units.E40 = {name:'怪物牛魔王',sprite:'merc-M72',attributes:[170,130,150,50],attack:'melee',
   damageKind:'physical',weaponType:'stick',weaponDamage:65,reach:89,damage:63,skills:['ORDER_MONSTER_TAU']}
@@ -548,6 +550,10 @@ const evilSpiritMaskCost = 2550
 const evilSpiritMaskGateStep = 12 // Chapter 16 (4 early chapters + 12 later chapters).
 growth.equipment[evilSpiritMaskId] = {name:'惡靈面具',slot:'head',level:160,
   stats:{strength:50,armor:100,physical:20,magic:20}}
+// Original Armor 5298, collectible upgraded to a genuine mercenary hand slot. No merchant stock.
+const emperorGlovesId = '5298'
+growth.equipment[emperorGlovesId] = {name:'黃帝的手套',slot:'hands',level:225,
+  stats:{strength:200,vitality:50,intelligence:25,armor:100,physical:10}}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -749,7 +755,7 @@ function gearBonuses(profile, unitId, battleId = unitId) {
   const stats = {damage: 0, health: 0, speed: 0, guard: 1}
   for (const id of Object.values(loadout ?? {})) {
     const item = unitId ? growth.equipment[id] : heroGear.find(entry => entry.id === id)
-    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
+    if (!item || (unitId ? !gearFits(battleId, item) || ((id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId) && unitLevel(profile, unitId) < item.level) : !heroGearFits(profile, item))) continue
     if (item.slot === 'weapon') stats.weaponDamage = item.stats.damage ?? 0
     else stats.attackBonus = (stats.attackBonus ?? 0) + (item.stats.damage ?? 0)
     for (const [stat, value] of Object.entries(item.stats)) {
