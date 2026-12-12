@@ -1,6 +1,12 @@
 'use strict'
 
 const growth = window.PROGRESSION_DATA
+// Original MonsterUpperGeneralList D55, with the same credit and roster migration as the other beasts.
+growth.units.D55 = {name:'檮杌',sprite:'seaPirate',attributes:[200,150,400,100],attack:'dollBasic',
+  damageKind:'magic',weaponType:'fang',weaponDamage:100,reach:176,damage:124,scale:1.12,skills:['ORDER_DEATHBREATH']}
+growth.recipes.push({result:'D55',units:['E42','E43','E44'],section:'monster',credit:95,
+  items:[{id:'3506',name:'封印書',quantity:3},{id:'4533',name:'兇獸之魂',quantity:10}],
+  source:{file:'Online/CharInfo/MonsterUpperGeneralList.txt.txt',line:14}})
 // E43 冰魔: ATTACKATB_ICETREE is magic with an ice halt; ATB_ATTACKAIR enables airborne targeting.
 growth.units.E43 = {name:'冰魔',sprite:'seaPirate',attributes:[100,80,150,10],attack:'iceGolem',
   damageKind:'magic',weaponType:'0',weaponDamage:40,reach:144,damage:53,skills:[]}
@@ -359,6 +365,12 @@ const seaKingArmorCost = 2400
 const seaKingArmorGateStep = 5 // Five completed coast missions = chapter 9 cleared.
 growth.equipment[seaKingArmorId] = {name:'海王盔甲',slot:'body',level:140,
   stats:{intelligence:50,armor:100,physical:40,magic:40}}
+// 原作 Armor 872。商店解鎖及售價為萬里商途設定。
+const seaKingHelmId = '872'
+const seaKingHelmCost = 1800
+const seaKingHelmGateStep = 6 // Coast step 6 means chapter 10 claimed.
+growth.equipment[seaKingHelmId] = {name:'海王頭盔',slot:'head',level:140,
+  stats:{intelligence:30,armor:60,physical:10,magic:10}}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -501,7 +513,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
