@@ -2939,6 +2939,10 @@ function requestHeroFace(job) {
 }
 
 function loadHeroPortraits() {
+  const careers = new Set([heroLookJob(), heroLookJob(run?.player)])
+  for (const job of careers) {
+    for (const action of ['idle', 'move', 'attack']) requestSkillArt('localHero-' + job + '-' + action)
+  }
   for (const [id,job] of [['portrait',heroLookJob()],['battlePortrait',heroLookJob(run?.player)]]) {
     const icon=get(id), surface=icon.getContext('2d'), look=heroLooks[job]
     requestHeroFace(job)
@@ -7310,9 +7314,25 @@ function heroFrame(unit) {
   return {pose, index, group, flip}
 }
 
+function drawLocalPromotedHero(unit, job, x, y, scale, surface, group, flip) {
+  const action = unit.action === 'move' ? 'move' : unit.attack ? 'attack' : 'idle'
+  const key = 'localHero-' + job + '-' + action
+  const atlas = art[key]
+  if (!atlas) return false
+  if (!atlas.bitmaps) { requestSkillArt(key); return false }
+  const phase = action === 'attack'
+    ? clamp(unit.attack.elapsed / Math.max(.001, unit.attack.duration), 0, .999)
+    : (Math.max(0, unit.clock) / atlas.heroCycle) % 1
+  const idx = group * atlas.heroFrames + atlas.heroPlayback[Math.floor(phase * atlas.heroPlayback.length)]
+  frame(key, idx, x, y, scale, flip, surface)
+  return true
+}
+
 function drawHero(unit, x, y, scale = 1, surface = ctx) {
-  const {pose, index, group, flip} = heroFrame(unit)
   const job=heroLookJob(unit),look=heroLooks[job]
+  const {group, flip} = viewFor(unit.direction)
+  if (job !== 'starter' && drawLocalPromotedHero(unit, job, x, y, scale, surface, group, flip)) return
+  const {pose, index} = heroFrame(unit)
   if (job!=='starter') drawPromotedHeroKit(unit,x,y,scale,flip,look,job,surface,false)
   for (const part of pose.order[group]) frame(pose.parts[part], index, x, y, scale, flip, surface)
   if (job!=='starter') drawPromotedHeroKit(unit,x,y,scale,flip,look,job,surface,true)
