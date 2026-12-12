@@ -16,12 +16,14 @@ const celestialForms = {
   V06: {name:'覺醒持國天王',mark:'覺持',color:'#ff8d47',sprite:'merc-T89',reach:243,damage:207,stats:[650,170,560,270],element:'火',skill:'ORDER_GS_JIGUK_YEOMHWA'},
   T50: {name:'多聞天王',mark:'聞',color:'#7dd5ee',sprite:'merc-T87',reach:241,damage:169,stats:[300,100,450,650],element:'水',skills:['ORDER_AVALANCHE','ORDER_RECALL_HEUKGWI']},
   T51: {name:'增長天王',mark:'增',color:'#c1a8fa',sprite:'merc-T89',reach:274,damage:189,stats:[300,750,450,200],element:'雷',skills:['ORDER_NOERYONG','ORDER_LIGHTNING_ARROW']},
+  V08: {name:'覺醒多聞天王',mark:'覺聞',color:'#a3e3ff',sprite:'merc-T87',reach:245,damage:184,stats:[320,110,490,740],element:'水',
+    skills:['ORDER_ICE_WATERFALL','ORDER_RECALL_FROST_TIGER']},
   V07: {name:'覺醒廣目天王',mark:'覺廣',color:'#acf6bd',sprite:'merc-T89',reach:221,damage:193,stats:[420,55,900,275],element:'風',skill:'ORDER_GS_GWANGMOK_WINDSPEAR'},
   T52: {name:'廣目天王',mark:'廣',color:'#a7edc2',sprite:'merc-T89',reach:205,damage:180,stats:[400,50,800,250],element:'風',skills:['ORDER_BREATH_OF_WIND_DRAGON']}
 }
 for (const [id, form] of Object.entries(celestialForms)) {
   growth.units[id] = {name:form.name,sprite:form.sprite,reach:form.reach,damage:form.damage,
-    attributes:form.stats, weaponType:({T49:'JKsword',V06:'JKsword',T50:'DMsitar',T51:'JJbead',T52:'KMspear',V07:'KMspear'})[id] ?? '0',
+    attributes:form.stats, weaponType:({T49:'JKsword',V06:'JKsword',T50:'DMsitar',V08:'DMsitar',T51:'JJbead',T52:'KMspear',V07:'KMspear'})[id] ?? '0',
     weaponDamage:form.damage, attack:'arrow',damageKind:'physical',skills:form.skills ?? [form.skill]}
 }
 // 廣目天王（未覺醒）原作十級特性；覺醒用獨立配點。
@@ -97,7 +99,20 @@ growth.nativeTraits.V07 = {
     effects:{AT_GS_GWANGMOK_INCREASE_DAMAGE:[2,5,10,20,40],AT_GS_GWANGMOK_COMBO_ADD_DAMAGE:[10,25,50,150,200],
       AT_GS_GWANGMOK_DAMAGED_DOWN_UP:[0,0,0,0,50]}}
 }
+growth.nativeTraits.V08 = {
+  AT_AWAKE_DAMUN_STRENGTHENING_STAT:{name:'強化',detail:'瑞虎四圍 +%d%%；清冰激流減敵人魔抗 %d 點，維持 10 秒。',maxRank:5,
+    effects:{AT_AWAKE_DAMUN_STRENGTHENING_STAT:[20,40,70,100,150],AT_AWAKE_DAMUN_STRENGTHENING_MAGICRESIST:[1,3,6,10,15]}},
+  AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE:{name:'安息',detail:'瑞虎在場時清冰激流 +%d%%；寒霜衝擊令敵人 %d 秒內受傷 +%d%%。滿級衝擊機率 %d%%、清冰激流範圍 +%d 格。',maxRank:5,
+    effects:{AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE:[2,3,5,30,80],AT_AWAKE_DAMUN_REST_SHOCK_TIME:[5,5,5,5,5],
+      AT_AWAKE_DAMUN_REST_SHOCK_WATERFALL_DAMAGE:[1,2,3,7,10],AT_AWAKE_DAMUN_REST_SHOCK_PERCENT:[0,0,0,0,100],AT_AWAKE_DAMUN_REST_AREA:[0,0,0,0,2]}},
+  AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE:{name:'集中',detail:'清冰激流傷害 +%d%%。',maxRank:5,
+    effects:{AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE:[20,50,70,100,150]}},
+  AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE:{name:'專心',detail:'清冰激流命中目標越少越強；多目標基本 +%d%%，單一目標最高 +%d%%；滿級射程獎勵原作值 %d，本作換算為射程、半徑各加一格。',maxRank:5,
+    effects:{AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE:[2,3,5,10,25],AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE_MAX:[20,30,50,100,250],
+      AT_AWAKE_DAMUN_WHOLEHEARTEDLY_RANGE:[0,0,0,0,2]}}
+}
 const celestialMaterials = {
+  6887:'武神的多聞天王',6329:'精氣之珠（水）',10877:'記憶的書板（水）',
   7357:'武神的廣目天王',6327:'精氣之珠（風）',10876:'記憶的書板（風）',
   7358:'武神的持國天王',5798:'力量的根源',5860:'覺醒石',6330:'精氣之珠（火）',10875:'記憶的書板（火）',10745:'[遺物] 法輪碎片',
   3817:'瘟神之石像（200級）',3828:'猿公之石像（200級）',3839:'雷獸之石像（200級）',
@@ -128,6 +143,9 @@ growth.recipes.push({result:'V06',units:['T49'],unitLevel:260,credit:130,section
     .map(([id,quantity])=>({id:String(id),quantity,name:celestialMaterials[id]}))})
 growth.recipes.push({result:'V07',units:['T52'],unitLevel:260,credit:130,section:'celestial',awakening:true,
   items:[[7357,1],[4064,1],[5798,10],[5860,5],[6327,30],[10876,20],[10745,8]]
+    .map(([id,quantity])=>({id:String(id),quantity,name:celestialMaterials[id]}))})
+growth.recipes.push({result:'V08',units:['T50'],unitLevel:260,credit:130,section:'celestial',awakening:true,
+  items:[[6887,1],[4067,1],[5798,10],[5860,5],[6329,30],[10877,20],[10745,8]]
     .map(([id,quantity])=>({id:String(id),quantity,name:celestialMaterials[id]}))})
 // 原作比例：所有角色同怪物都用原圖大小顯示，唔再個別放大縮細
 for (const unit of Object.values(growth.units)) unit.scale = 1
@@ -235,6 +253,7 @@ const activeNativeTraits = new Set([
   awakenedKingCommonTrait,
   'AT_GS_JIGUK_DAMAGE','AT_GS_JIGUK_BOUNDARY_DAMAGE','AT_GS_JIGUK_BURN_DAMAGE','AT_GS_JIGUK_BURN_ITER_DAMAGE',
   'AT_GS_GWANGMOK_WINDSPEAR_DAMAGE_UP','AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_WIND_PHYSICSRESIST','AT_GS_GWANGMOK_INCREASE_DAMAGE',
+  'AT_AWAKE_DAMUN_STRENGTHENING_STAT','AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE','AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE','AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE',
   'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING',
   'AT_DASH', 'AT_ENCOURAGE', 'AT_AMBUSH_DAMAGE', 'AT_RAGE',
   'AT_BOMBSHELL_POWER_UP', 'AT_BOMBSHELL_MAGIC_RESIST_DOWN',
@@ -532,6 +551,7 @@ function nativeTraitRule(id) {
 const twoPointNativeTraits = new Set([
   'AT_GS_JIGUK_BOUNDARY_DAMAGE','AT_GS_JIGUK_BURN_ITER_DAMAGE',
   'AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_INCREASE_DAMAGE',
+  'AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE','AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE',
   'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP', 'AT_GS_YACHA_ANGER_RANGE_UP',
   'AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE', 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP'
 ])
@@ -584,7 +604,9 @@ function nativeTraitPrerequisiteMet(profile, id, key) {
     AT_GS_JIGUK_BOUNDARY_DAMAGE: 'AT_GS_JIGUK_DAMAGE',
     AT_GS_JIGUK_BURN_ITER_DAMAGE: 'AT_GS_JIGUK_BURN_DAMAGE',
   AT_GS_GWANGMOK_MAXHP_UP:'AT_GS_GWANGMOK_WINDSPEAR_DAMAGE_UP',
-  AT_GS_GWANGMOK_INCREASE_DAMAGE:'AT_GS_GWANGMOK_WIND_PHYSICSRESIST'
+  AT_GS_GWANGMOK_INCREASE_DAMAGE:'AT_GS_GWANGMOK_WIND_PHYSICSRESIST',
+  AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE:'AT_AWAKE_DAMUN_STRENGTHENING_STAT',
+  AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE:'AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE'
   }[key]
   return !prerequisite || (profile.nativeRanks[id]?.[prerequisite] ?? 0) > 0
 }

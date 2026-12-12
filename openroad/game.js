@@ -473,7 +473,12 @@ const tankUnits = new Set(['U86', 'U115', 'U87', 'T1', 'V1', 'U55', 'U64', 'U70'
 // CharInfo、Battlemenu、SkillInfo；220–350 px 同冷卻為萬里商途節奏；黑鬼受擊爆冰門檻亦係本作平衡。
 const awakenedJigukOrder = 'ORDER_GS_JIGUK_YEOMHWA'
 const awakenedGwangmokOrder = 'ORDER_GS_GWANGMOK_WINDSPEAR'
+const awakenedDamunOrder = 'ORDER_ICE_WATERFALL'
+const frostTigerOrder = 'ORDER_RECALL_FROST_TIGER'
+const awakenedCelestialAffinity = new Set(['V06','V07','V08'])
 const celestialMoves = {
+  [awakenedDamunOrder]:{name:'清冰激流',detail:'四段地面冰擊，傷害隨智力上升；有機會短暫凍住普通怪。',range:368,cooldown:4.8,radius:58,color:'#b6e7ff'},
+  [frostTigerOrder]:{name:'召喚瑞虎',detail:'召喚瑞虎助戰；能力隨召喚者成長，普攻有 35% 機會變成寒霜衝擊。每位多聞最多一隻。',range:320,cooldown:15,color:'#c6f4ff'},
   [awakenedGwangmokOrder]:{name:'風極盡滅',detail:'三段風屬性打擊，只打地面。體質越高越強；普攻可打飛行怪。',range:262,cooldown:4.6,radius:112,color:'#a7ffd5'},
   [awakenedJigukOrder]:{name:'焰火無極陣',detail:'兩段地面火屬性法術；每次施法使灼傷加一層並更新 5 秒，最多十層。施法後 5 秒力量 +20%；普攻可打飛行怪。',range:352,cooldown:3.4,radius:96,color:'#ff7848'},
   // The field radius / recovery are Open Road tuning. The source skills use Vital and hit ground units.
@@ -498,6 +503,10 @@ function abilitiesFor(id, nativeTraits = nativeTraitEffects(profile,id)) {
       const ability = troopAbilities[order]
       const range = celestialMoves[order] ? 0 : growth.skillRanges[order]
       // Self skills need a proximity trigger for automatic casting even if the original range is zero.
+      if (order === awakenedDamunOrder) {
+        const focus = nativeTraits.AT_AWAKE_DAMUN_WHOLEHEARTEDLY_RANGE > 0 ? 16 : 0
+        return {...ability,range:ability.range+focus,radius:ability.radius+focus+(nativeTraits.AT_AWAKE_DAMUN_REST_AREA??0)*16,order}
+      }
       const gwangmokFinal = order === awakenedGwangmokOrder && nativeTraits.AT_GS_GWANGMOK_DAMAGED_DOWN_UP > 0
       const extra = order === awakenedJigukOrder ? (nativeTraits.AT_GS_JIGUK_DISTANCE_UP ?? 0) * 16 : gwangmokFinal ? 16 : 0
       if (gwangmokFinal) return {...ability,range:ability.range+extra,radius:ability.radius+16,order}
@@ -2992,7 +3001,7 @@ function loadHeroPortraits() {
 }
 
 function drawLocalKingPortrait(canvas, unit, queue = false) {
-  const key = unit === 'V06' || unit === 'V07' ? 'localAwakenedKingPortraits' : 'localKingPortraits'
+  const key = ['V06','V07','V08'].includes(unit) ? 'localAwakenedKingPortraits' : 'localKingPortraits'
   const atlas = art[key]
   const crop = atlas?.frames[unit]
   if (!crop) return false
@@ -3859,7 +3868,7 @@ function closest(from, entities, radius, accepts) {
 }
 
 function canBasicAttack(unit, target) {
-  return !target.airHeight || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
+  return !target.airHeight || unit.frostTiger || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
 }
 
 function aimHeight(target) {
@@ -3989,8 +3998,9 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   const auraResist = Math.max(0, ...guards.map(ally => ally.nativeTraits?.[trait] ?? 0))
   const gearResist = damageKind === 'magic' ? target.equipmentMagicResist : target.equipmentPhysicalResist
   const ember = target.emberExposure?.until > run.time ? target.emberExposure : null
+  const frost = target.frostExposure?.until > run.time ? target.frostExposure.rate : 0
   const multiplier = (typeof critical === 'number' ? critical : critical ? 1.6 : 1) *
-    (1 + (target.vulnerableUntil > run.time ? target.vulnerable : 0) + (ember ? ember.stacks * ember.rate : 0) + earthVulnerability(target, element) + sandExposure(target, element))
+    (1 + (target.vulnerableUntil > run.time ? target.vulnerable : 0) + (ember ? ember.stacks * ember.rate : 0) + frost + earthVulnerability(target, element) + sandExposure(target, element))
   const damageCap = target.nativeTraits?.AT_YEOPO_MAX_DMG
   const dealt = Math.max(1, Math.round(Math.min(damageCap ? target.maxHp * damageCap / 100 : Infinity, amount * multiplier * weakness *
     (target.enemy ? monsterDamageMultiplier(target, damageKind) : run.guard * (target.gearGuard ?? 1) * (target.talentGuard ?? 1) * (1 - (gearResist ?? 0)) *
@@ -4151,6 +4161,7 @@ function troopSkillTarget(unit, ability) {
     return closest(unit, run.enemies, ability.range, enemy => !enemy.airHeight &&
       distance(unit.guardian, enemy) > 160 && !blocked(activeChapter(), enemy.x, enemy.y, 8))
   }
+  if (ability.order === frostTigerOrder && activeFrostTiger(unit)) return null
   if (ability.order === 'ORDER_RECALL_HEUKGWI' && run.summons.some(ghost=>ghost.iceGhost && ghost.summoner===unit && ghost.hp>0 && ghost.until>run.time)) return null
   if (ability.pick && ability.pick !== 'spot') return pickSkillTarget(unit, ability)
   if (ability.extinguish) {
@@ -4276,7 +4287,7 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 
 // Equivalent hits on one target, including overlaps where projectiles spread out.
 // A hit budget changes the damage scale and leaves each hit and collision intact.
-Object.assign(growth.skillDamageKinds,{[awakenedGwangmokOrder]:'physical',[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
+Object.assign(growth.skillDamageKinds,{[awakenedDamunOrder]:'magic',[awakenedGwangmokOrder]:'physical',[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
 Object.assign(growth.damageFormulas,{
   ORDER_WRATH:{damage:['*',3,['+',['+',['*','AttackPower',10],['*','Level',5]],['*','Strength',10]]],implemented:true},
   ORDER_NOERYONG:{damage:['+',['+',['*','AttackPower',7],['*','Dexterity',13]],['*','Level',10]],implemented:true},
@@ -4286,13 +4297,14 @@ Object.assign(growth.damageFormulas,{
   ORDER_PHOENIXMETEOR:{damage:['*',3,['+',['*','AttackPower',6],['*','Strength',7]]],implemented:true},
   ORDER_WHIRLPOOL:{damage:['*',3,['+',['*','AttackPower',2.5],['*','Vital',4.5]]],implemented:true},
   // 回合技能數值：本作平衡，按力量同武器攻擊成長。
+  [awakenedDamunOrder]:{damage:['+',['+',['*','AttackPower',15],['*','Intelligence',28]],['*','Level',17]],implemented:true},
   [awakenedGwangmokOrder]:{damage:['+',['+',['*','AttackPower',25],['*','Vital',47]],['*','Level',17]],implemented:true},
   [awakenedJigukOrder]:{damage:['+',['+',['*','AttackPower',20],['*','Strength',20]],['*','Level',17]],
     burn:['+',['+',['*','AttackPower',10],['*','Strength',9]],['*','Level',10]],implemented:true},
   ORDER_YEOMRYONG:{damage:['+',['*','AttackPower',12],['*','Strength',20]],implemented:true}
 })
 const skillOverlap = {
-  [awakenedGwangmokOrder]:3, [awakenedJigukOrder]:2, ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3, ORDER_WINDKICK:3, ORDER_BREATH_OF_WIND_DRAGON:3,
+  [awakenedDamunOrder]:4, [awakenedGwangmokOrder]:3, [awakenedJigukOrder]:2, ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3, ORDER_WINDKICK:3, ORDER_BREATH_OF_WIND_DRAGON:3,
   ORDER_MAGIC6C: 2,
   ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
   ORDER_NOVA: 12, ORDER_MECHANIC_NOVA: 60, ORDER_FURY_OF_VOLCANO: 6,
@@ -4472,11 +4484,11 @@ function castTroopSkill(unit, target, ability) {
 
 function performTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder) && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
+  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder || ability.order === awakenedDamunOrder || ability.order === frostTigerOrder) && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
       (ability.pick && ability.pick !== 'spot')) {
     target = troopSkillTarget(unit, ability)
   }
-  if (!target) return
+  if (!target || (ability.order === frostTigerOrder && activeFrostTiger(unit))) return
   const recalling = ability.order === 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL' && activeFireGuardian(unit)
   if (recalling && (!unit.nativeTraits?.AT_GS_HANGSAM_HWAMUSIN_RE_RECALL || run.time < unit.guardian.recallAt)) return
   if (!recalling) {
@@ -4566,6 +4578,31 @@ function performTroopSkill(unit, target, ability) {
         if(burn?.casts.has(hitBefore)) return
         applyAwakenedJigukBurn(enemy,burnPower,stats,hitBefore)
       }})
+    return
+  }
+  if (ability.order === frostTigerOrder) {
+    summonFrostTiger(unit,center)
+    return
+  }
+  if (ability.order === awakenedDamunOrder) {
+    const t=unit.nativeTraits ?? {}
+    const angle=Math.atan2(center.y-unit.y,center.x-unit.x)
+    const effect={pulses:[center,center,center,center],next:0,at:run.time+.26,interval:.5,radius:ability.radius,damage:power,
+      damageKind,label:ability.name,element:'水',airborne:false,freezePercent:5,freezeDuration:.7,
+      onPulse:()=>{
+        const count=Math.max(1,run.enemies.filter(e=>e.hp>0&&!e.airHeight&&distance(e,center)<=ability.radius).length)
+        const low=t.AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE??0, high=t.AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE_MAX??0
+        const focus=low+(high-low)/count
+        const rest=activeFrostTiger(unit) ? t.AT_AWAKE_DAMUN_REST_ADD_WATERFALL_DAMAGE??0 : 0
+        effect.damage=power*(1+((t.AT_AWAKE_DAMUN_CONCENTRATE_DAMAGE??0)+focus+rest)/100)
+      },
+      afterHit:enemy=>{
+        const points=t.AT_AWAKE_DAMUN_STRENGTHENING_MAGICRESIST??0
+        const previous=enemy.resistanceShreds?.magic?.damunIce
+        if (points && (!(previous?.until>run.time)||points>=previous.points)) applyResistanceShred(enemy,'magic','damunIce',points,10)
+      }}
+    run.skillBursts.push({...center,kind:'damunWaterfall',angle,radius:ability.radius,color:ability.color,start:run.time,duration:2})
+    run.troopEffects.push(effect)
     return
   }
   if (ability.order === awakenedGwangmokOrder) {
@@ -5572,7 +5609,7 @@ function auraMultiplier(unit) {
   }
   // +15 係修得共同特性嘅明王自身加成，唔係第二個隊伍光環。
   // 地屬性只攞 +2，冇屬性唔攞；兩個來源取最高。召喚物以主人施法傷害計，避免雙重加成。
-  const own = (element && unit.nativeTraits?.[awakenedKingCommonTrait] > 0 ? 15 : 0) + ((unit.battleId==='V06'||unit.battleId==='V07')?20:0)
+  const own = (element && unit.nativeTraits?.[awakenedKingCommonTrait] > 0 ? 15 : 0) + (awakenedCelestialAffinity.has(unit.battleId)?20:0)
   let common = 0
   if (element && awakenedKings.length && run.allies.includes(unit)) {
     for (const king of awakenedKings) {
@@ -5669,6 +5706,36 @@ function callSummon(owner, sprite, at, props = {}) {
   return summon
 }
 
+function activeFrostTiger(owner) {
+  return run?.summons.find(s=>s.frostTiger && s.summoner===owner && s.hp>0 && s.until>run.time)
+}
+function summonFrostTiger(owner,center) {
+  const t=owner.nativeTraits ?? {}, stats=battleAttributes(owner), factor=1+(t.AT_AWAKE_DAMUN_STRENGTHENING_STAT??0)/100
+  const str=stats.Strength*3*factor, dex=stats.Dexterity*3*factor, vit=stats.Vital*25*factor, intel=stats.Intelligence*2*factor
+  // Source summon multipliers, then scale the panel for this battlefield's smaller HP and damage pools.
+  const power=stats.AttackPower*factor + str*.12
+  return callSummon(owner,'whiteTiger',center,{originalBody:'FrostTiger',frostTiger:true,element:'水',reach:62,mobility:1.32,
+    hp:Math.round(200+vit*.035),damage:Math.max(1,(power*10+intel*10+stats.Level*10)/165),damageKind:'magic',
+    attackRate:1+dex/8500,until:run.time+15,
+    shockDamage:Math.max(1,(power*15+intel*30+stats.Level*50)/220),
+    shockChance:(t.AT_AWAKE_DAMUN_REST_SHOCK_PERCENT??0)||35,shockExposure:t.AT_AWAKE_DAMUN_REST_SHOCK_WATERFALL_DAMAGE??0,
+    shockTime:t.AT_AWAKE_DAMUN_REST_SHOCK_TIME??0})
+}
+function frostTigerHit(unit,target) {
+  if (Math.random()*100 >= unit.shockChance) {
+    damage(target,attackPower(unit,true),false,'瑞虎','hit','magic','水')
+    return
+  }
+  const center={x:target.x,y:target.y}
+  run.skillBursts.push({...center,kind:'damunFrostShock',radius:80,color:'#bde7ff',start:run.time,duration:2.156})
+  run.troopEffects.push({pulses:[center],next:0,at:run.time+.18,interval:0,radius:80,damage:unit.shockDamage,
+    damageKind:'magic',label:'寒霜衝擊',element:'水',airborne:'both',freezePercent:30,freezeDuration:.85,
+    afterHit:enemy=>{
+      const current=enemy.frostExposure
+      if(unit.shockExposure&&(!(current?.until>run.time)||current.rate<=unit.shockExposure/100))
+        enemy.frostExposure={rate:unit.shockExposure/100,until:run.time+unit.shockTime}
+    }})
+}
 function chargeIceGhost(ghost,lost) {
   const ice=ghost.iceGhost
   ice.charged+=lost
@@ -6666,14 +6733,15 @@ function tickAttack(unit, dt) {
       launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
       const before = swing.target.hp
-      damage(swing.target, attackPower(unit, true)*earthDomainDamage(earthDomainSource(unit),swing.target), false, '', 'hit', unit.damageKind, attackElement(unit))
+      if(unit.frostTiger) frostTigerHit(unit,swing.target)
+      else damage(swing.target, attackPower(unit, true)*earthDomainDamage(earthDomainSource(unit),swing.target), false, '', 'hit', unit.damageKind, attackElement(unit))
       // 冰娃娃：反彈近身傷害
       if (unit.enemy && swing.target.reflect && before > swing.target.hp) {
         damage(unit, (before - swing.target.hp) * swing.target.reflect, false, '反射', 'hit', 'magic')
       }
       unit.onShotHit?.(swing.target)
       const extra = run.upgrades.cleave ?? 0
-      if (extra && !unit.enemy && unit.attackType === 'melee') {
+      if (extra && !unit.enemy && !unit.frostTiger && unit.attackType === 'melee') {
         const nearby = run.enemies.filter(enemy => enemy !== swing.target && enemy.hp > 0 && !enemy.airHeight &&
           distance(enemy, swing.target) <= 51)
           .sort((a, b) => distance(a, swing.target) - distance(b, swing.target)).slice(0, extra)
@@ -7096,7 +7164,9 @@ function update(dt) {
     if (run.time < clone.until && !slain && (clone.sultanaClone !== true || clone.summoner.hp > 0)) return true
     if (slain && clone.splits) born.push(...splitPanda(clone))
     if (clone.charmedBy?.skillReadyAt) clone.charmedBy.skillReadyAt.ORDER_TEMPTATION_MEESIL = run.time + 20 * (clone.charmedBy.skillRecovery ?? 1)
-    run.skillBursts.push({x: clone.x, y: clone.y, kind: 'cloneVanish', start: run.time, duration: .48})
+    run.skillBursts.push(slain&&clone.frostTiger
+      ? {x:clone.x,y:clone.y,kind:'damunTigerDown',start:run.time,duration:1.995}
+      : {x:clone.x,y:clone.y,kind:'cloneVanish',start:run.time,duration:.48})
     return false
   })
   run.summons.push(...born)
@@ -7583,7 +7653,7 @@ function drawSultanaOriginalClone(unit, x, y, group, flip) {
 function drawOriginalKingBody(unit, x, y) {
   const swing = unit.attack
   const pose = unit.downedAt != null ? 'down' : swing?.skill ? 'cast' : swing ? 'attack' : unit.action === 'move' ? 'move' : 'idle'
-  const base = 'kingBody' + unit.battleId
+  const base = 'kingBody' + (unit.originalBody ?? unit.battleId)
   const key = art[base + '-' + pose] ? base + '-' + pose : base
   const atlas = art[key], clip = atlas?.kingPoses[pose]
   if (!clip) return false
@@ -7686,7 +7756,8 @@ function drawActor(unit) {
     ctx.ellipse(x, y + 1, 23, 8, 0, 0, 2 * Math.PI)
     ctx.stroke()
   }
-  if (unit.iceGhost) drawCelestialPiece('iceGhost',x,y-22,.8)
+  if (unit.frostTiger) { if(!drawOriginalKingBody(unit,x,y)) frame(unit.sprite,index,x,y,.8,flip) }
+  else if (unit.iceGhost) drawCelestialPiece('iceGhost',x,y-22,.8)
   else if (celestialForms[unit.battleId]) {
     if (!drawOriginalKingBody(unit, x, y)) drawCelestialPiece(unit.battleId,x,y-25+Math.sin(unit.clock*6)*2)
   }
@@ -8011,6 +8082,22 @@ function drawSkillBurst(burst) {
     ctx.lineTo(x,y-10)
     ctx.stroke()
     ctx.restore()
+    return
+  }
+  if (['damunWaterfall','damunFrostShock','damunTigerDown'].includes(burst.kind)) {
+    const waterfall=burst.kind==='damunWaterfall', down=burst.kind==='damunTigerDown'
+    const degrees=waterfall ? (burst.angle*180/Math.PI+450)%360 : 0
+    const angle=degrees<=15||degrees>=345 ? 12 : degrees<105 ? 1 : degrees<180 ? 5 : degrees<260 ? 7 : 11
+    const keys=down ? ['kingBodyFrostTiger-down'] : waterfall ? ['damunIceBottom'+angle,'damunIceUp'+angle] : ['damunShockBottom','damunShockTop']
+    if (!profile.reducedVfx&&keys.every(k=>art[k])) {
+      for (const k of keys) {skillArtUsed.add(k);if(!art[k].bitmaps)requestSkillArt(k)}
+      if (keys.every(k=>art[k].bitmaps)) {
+        const i=down ? Math.floor(progress*15) : waterfall ? Math.min(19,Math.floor((run.time-burst.start)/1.438*20)) : Math.floor(progress*30)
+        for(const key of keys) frame(key,i,x,y,down?.49:waterfall?.37:.46)
+        return
+      }
+    }
+    drawSkillBurst({...burst,kind:down?'cloneVanish':'celestialRing',radius:burst.radius??42,color:burst.color??'#bde7ff'})
     return
   }
   if (burst.kind === 'celestialWind') {
@@ -8782,9 +8869,11 @@ async function ready() {
       if (list.includes("kingBodyV06-idle")) checks.push("kingBodyV06-idle","localAwakenedKingPortraits","jigukAwakenedFire")
       const hasGwangmok = list.includes("kingBodyV07-idle")
       if (hasGwangmok) checks.push("kingBodyV07-idle","localAwakenedKingPortraits","gwangmokAwakenedWindBottom","gwangmokAwakenedWind07")
+      const hasDamun=list.includes("kingBodyV08-idle")
+      if(hasDamun) checks.push("kingBodyV08-idle","localAwakenedKingPortraits","kingBodyFrostTiger-idle","damunIceUp5","damunShockTop")
       await Promise.all(checks.map(requestSkillArt))
       const sample = document.createElement("canvas")
-      sample.width=240; sample.height=hasGwangmok?420:checks.length>3?280:140
+      sample.width=240; sample.height=hasDamun?610:hasGwangmok?420:checks.length>3?280:140
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -8796,6 +8885,8 @@ async function ready() {
       const drawn=[display(checks[0],0,0,0,120),display(checks[1],0,75,0,120),display(checks[2],"T49",158,20,70)]
       if(list.includes("kingBodyV06-idle")) drawn.push(display(checks[3],0,0,148,110),display(checks[4],"V06",88,155,70),display(checks[5],6,154,200,45))
       if(hasGwangmok) drawn.push(display("kingBodyV07-idle",0,0,282,110),display("localAwakenedKingPortraits","V07",90,282,64),display("gwangmokAwakenedWindBottom",8,108,370,24),display("gwangmokAwakenedWind07",7,144,346,60))
+      if(hasDamun) drawn.push(display("kingBodyV08-idle",0,0,420,110),display("localAwakenedKingPortraits","V08",82,443,64),
+        display("kingBodyFrostTiger-idle",0,160,452,70),display("damunIceUp5",9,25,537,55),display("damunShockTop",10,142,542,55))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"
