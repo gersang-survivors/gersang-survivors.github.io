@@ -164,6 +164,11 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
   display: flex; align-items: center; gap: 8px; text-align: left;
   background: #304838; cursor: pointer; font-size: 14px; line-height: 1.25;
 }
+/* Touch keeps ordinary menu buttons hittable without changing desktop density or bag tiles. */
+@media (pointer: coarse) {
+  .actions button { min-height: 44px; }
+  .sheet { overscroll-behavior-y: contain; }
+}
 .actions button:disabled { opacity: .65; background: #232e24; cursor: default; }
 .actions button:not(:disabled):active, #pause:active { background: #455940; }
 .actions button small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
