@@ -257,6 +257,9 @@ growth.units.H44 = {name:'蜜蜂(風)',sprite:'seaPirate',attributes:[100,50,200
 growth.units.H47 = {name:'三尾狐(雷)',sprite:'merc-M12',attributes:[50,50,100,200],attack:'arrow',
   damageKind:'magic',weaponType:'craw',weaponDamage:80,reach:186,damage:68,scale:1,skills:['ORDER_GUJIMODARKFIRE']}
 // T88 uses the exact FourDevaList bill of materials; training hall rewards remain OpenRoad's acquisition path.
+// T89 source basic may target air; retain existing native trait tables and fusion recipe.
+growth.units.T89 = {...growth.units.T89,attack:'arrow',
+  skills:['ORDER_DARKKING_GOD_OF_FIRE_RECALL','ORDER_DARKKING_DESTROY','ORDER_DARK_DEBUFF']}
 growth.units.T88 = {name:'大威德明王',sprite:'merc-T89',attributes:[250,100,1000,300],attack:'melee',
   damageKind:'physical',weaponType:'HSsword',weaponDamage:180,reach:87,damage:184,scale:1,
   skills:['ORDER_DARKKING_WINDSTORM','ORDER_DARKKING_PATIENCE','ORDER_DARK_DEBUFF']}
@@ -360,6 +363,10 @@ const heroGear = [
   {id: 'grassShoes', slot: 'feet', name: '草鞋', summary: '移動速度 +14', cost: 20, stats: {speed: 14}},
   {id: 'hempShoes', slot: 'feet', name: '麻鞋', summary: '移動速度 +24', cost: 46, stats: {speed: 24}}
 ].map(item => ({...item, id: String(growth.shopItems[item.id])}))
+// Original Armor 82 is not class restricted. Use the same item and inventory for both roles.
+const cowhideArmorId = '82'
+const cowhideArmor = growth.equipment[cowhideArmorId]
+heroGear.push({...cowhideArmor,id:cowhideArmorId})
 // Original Weapon 777, C_Doll = C_Main. Only the original weapon damage is modeled.
 const oldCatDollId = '777'
 const oldCatDoll = {id:oldCatDollId,name:'舊貓娃娃',slot:'weapon',weaponType:'doll',heroJob:'starter',level:22,
@@ -695,6 +702,7 @@ function spareGear(profile, id) {
 }
 
 function heroGearFits(profile, item) {
+  if (item.id === cowhideArmorId) return grade(growth.experience, profile.heroExperience ?? 0) >= item.level
   return !item.heroJob || (((profile.heroJob ?? 'starter') === item.heroJob || profile.heroJob === 'divineArcher' && item === hunterBow) &&
     grade(growth.experience, profile.heroExperience ?? 0) >= item.level)
 }
