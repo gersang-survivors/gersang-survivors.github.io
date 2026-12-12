@@ -8653,7 +8653,36 @@ get('promotionArtFile').addEventListener('change', async event => {
 
 async function ready() {
   try {
-    if (window.CloudArt?.enabled) { await window.CloudArt.ready(); await syncCloudSave() }
+    if (window.CloudArt?.enabled) {
+      await window.CloudArt.ready()
+      for (const [key, atlas] of Object.entries(window.CloudArt.originals || {})) {
+        if (Object.hasOwn(art,key)) continue
+        art[key] = {...atlas, optional:true, skillLazy:true, frameCount:Object.keys(atlas.frames).length}
+        skillArtKeys.push(key)
+      }
+      if (new URLSearchParams(location.search).get("view") !== "originals") await syncCloudSave()
+    }
+    if (window.CloudArt?.enabled && new URLSearchParams(location.search).get("view") === "originals") {
+      window.CloudArt.hide()
+      const list = Object.keys(window.CloudArt.originals || {})
+      const checks = ["localHero-hunter-idle","localHero-divineArcher-idle","localKingPortraits"]
+      await Promise.all(checks.map(requestSkillArt))
+      const sample = document.createElement("canvas")
+      sample.width=240; sample.height=140
+      const surface=sample.getContext("2d")
+      const display = (key, i, left, top, h) => {
+        const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
+        if (!image || !spec) return false
+        const [,x,y,w,height]=spec
+        surface.drawImage(image,x,y,w,height,left,top,w*h/height,h)
+        return true
+      }
+      const verified=[display(checks[0],0,0,0,120),display(checks[1],0,75,0,120),display(checks[2],"T49",158,20,70)].filter(Boolean).length
+      const panel=document.createElement("section"),label=document.createElement("p")
+      label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / 3 項。冇讀寫遊戲存檔。"
+      panel.style.cssText="position:fixed;inset:1em;background:#18252c;color:#eee;z-index:10000;padding:1em"
+      panel.append(label,sample); document.body.append(panel); return
+    }
     const loaded = new Map()
     await Promise.all(Object.values(art).filter(atlas => !atlas.lazy && !atlas.skillLazy).map(atlas => loadAtlas(atlas, loaded)))
     if (faceSheet && window.CloudArt?.enabled) artUrl(faceSheet.src).then(url => { faceSheet.image.src = url }).catch(() => {})

@@ -10,7 +10,8 @@
   try { session = JSON.parse(localStorage.getItem(SESSION) || 'null') } catch {}
   const urls = new Map()
   const portraitKey = 'hero-portrait-c0.webp', portraitAddon = 'hero-portrait-c0-private-v1.webp'
-  let packIndex = {}
+  let packIndex = {}, originals = null
+  const originalsName = "originals-addon-v1.json"
 
   const keep = value => {
     session = value
@@ -69,7 +70,7 @@
     if (!enabled) return Promise.resolve(path)
     const key = normalise(path)
     if (!urls.has(key)) {
-      const read = () => (packIndex[key] ? Promise.resolve(packIndex[key]) : objectName(key)).then(fetchObject)
+      const read = () => (originals?.portraits[key] ? Promise.resolve(originals.portraits[key]) : /^originals\/[a-f0-9]{64}\.png$/.test(key) ? Promise.resolve(key) : packIndex[key] ? Promise.resolve(packIndex[key]) : objectName(key)).then(fetchObject)
       urls.set(key, (key === portraitKey ? readPortraitAddon().catch(read) : read()).then(blob => URL.createObjectURL(blob)))
       urls.get(key).catch(() => urls.delete(key))
     }
@@ -112,6 +113,95 @@
       if (response.status === 404 || /not found|no such key/i.test(error?.message ?? error?.error ?? '')) return null
     }
     throw new Error('讀唔到現有素材資料（' + response.status + '），未覆寫。')
+  }
+
+  const artworkHash = /^[a-f0-9]{64}\.png$/
+  const safeAtlasKey = /^(?:localHero-(?:hunter|divineArcher)-(?:idle|move|attack)|local(?:Awakened)?KingPortraits|kingBody(?:T|V)\d{1,3}(?:-(?:idle|move|attack|cast|down))?|divineTrap(?:Fire|Net)|jigukOriginalBurn|jigukAwakenedFire|sultanaOriginal(?:Idle|Attack|Floor))$/
+  function validateOriginals(record) {
+    if (record?.format !== 'openroad-originals-1') return null
+    const result = {portraits:Object.create(null), atlases:Object.create(null)}
+    const entries = Object.entries(record.atlases ?? {})
+    if (!entries.length || entries.length > 160) return null
+    for (const [key, atlas] of entries) {
+      if (!safeAtlasKey.test(key) || !atlas || !Array.isArray(atlas.pages) || !atlas.pages.length ||
+          atlas.pages.length > 12 || !atlas.pages.every(p => typeof p === 'string' && artworkHash.test(p)) ||
+          !atlas.frames || Object.keys(atlas.frames).length > 500 ||
+          !Object.values(atlas.frames).every(f => Array.isArray(f) && f.length >= 5 && f.every(Number.isFinite) && Number.isInteger(f[0]) && f[0]>=0 && f[0]<atlas.pages.length) ||
+          !Array.isArray(atlas.anchor) || atlas.anchor.length !== 2 || !atlas.anchor.every(Number.isFinite)) return null
+      const {frames, anchor, resident, heroScale, kingScale, actions, kingPoses, heroFrames, heroPlayback, heroCycle} = atlas
+      result.atlases[key] = {frames, anchor, resident:Boolean(resident), heroScale, kingScale, actions, kingPoses, heroFrames, heroPlayback, heroCycle,
+        pages:atlas.pages.map(p=>'originals/'+p)}
+    }
+    for (const [key, hash] of Object.entries(record.portraits ?? {})) {
+      if (!['hero-portrait-hunter.png','hero-portrait-divine.png'].includes(key) || !artworkHash.test(hash)) return null
+      result.portraits[key]='originals/'+hash
+    }
+    return result
+  }
+
+  async function uploadOriginals(file, progress) {
+    const head = new Uint8Array(await file.slice(0,10).arrayBuffer())
+    if (head.length !== 10 || new TextDecoder().decode(head.slice(0,6)) !== 'ORPA1\n') throw Error('揀返新增原圖包（.orpa）。')
+    const n = new DataView(head.buffer).getUint32(6,true), base=10+n
+    if (n<2 || n>1000000 || base>=file.size || file.size>100000000) throw Error('素材包索引無效。')
+    const {manifest,files}=JSON.parse(await file.slice(10,base).text())
+    const valid=validateOriginals(manifest)
+    if (!valid || !files) throw Error('素材包格式無效。')
+    const requested=new Set([...Object.values(valid.portraits),...Object.values(valid.atlases).flatMap(a=>a.pages)])
+    if (requested.size!==Object.keys(files).length) throw Error('素材檔案同清單唔相符。')
+    const old=await readArtRecord(originalsName,true)
+    if (old && !validateOriginals(old)) throw Error('現有素材清單唔可讀，未覆寫。')
+    if ((await readArtRecord('manifest.json',true))?.version!==requiredPackVersion) throw Error('私人底包版本唔啱，未改動。')
+    await claim()
+    let done=0
+    const digest=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('')
+    const service='/storage/v1/object/'
+    const suffix=BUCKET+'/'+PREFIX
+    const headers=async()=>({apikey:KEY,Authorization:'Bearer '+await token()})
+    const checked=async name=>fetch(SUPABASE+service+'authenticated/'+suffix+name+'?read='+Date.now(),{cache:'no-store',headers:await headers()})
+    const forbiddenPublic=async name=>{
+      const r=await fetch(SUPABASE+service+'public/'+suffix+name+'?verify='+Date.now(),{cache:'no-store',headers:{apikey:KEY}})
+      if (r.ok || ![400,401,403,404].includes(r.status)) throw Error('未能核實只限私人讀取。')
+    }
+    const parts=[]
+    for (const name of requested) {
+      const fileName=name.slice('originals/'.length)
+      const pair=files[fileName]
+      if (!Array.isArray(pair)||pair.length!==2||!pair.every(Number.isSafeInteger)) throw Error('素材位置無效。')
+      const [o,size]=pair
+      if (o<0||size<1||base+o+size>file.size) throw Error('素材檔案未齊。')
+      const blob=file.slice(base+o,base+o+size,'image/png')
+      const hash=fileName.slice(0,-4)
+      if (await digest(blob)!==hash) throw Error('素材校驗失敗，未上傳。')
+      parts.push({name,hash,blob})
+    }
+    await forbiddenPublic('manifest.json')
+    for (const {name,hash,blob} of parts) {
+      let response=await checked(name)
+      if (!response.ok) {
+        if (![400,404].includes(response.status)) throw Error('讀唔到現有素材，未覆寫。')
+        const posted=await fetch(SUPABASE+service+suffix+name,{method:'POST',
+          headers:{...await headers(),'Content-Type':'image/png','x-upsert':'false'},body:blob})
+        if (!posted.ok && posted.status!==409) throw Error('未能上傳原圖（'+posted.status+'）。')
+        response=await checked(name)
+      }
+      if (!response.ok || await digest(await response.blob())!==hash) throw Error('雲端原圖校驗失敗。')
+      await forbiddenPublic(name)
+      progress(++done,requested.size+1)
+    }
+    const next={format:manifest.format,atlases:{...(old?.atlases??{}),...manifest.atlases},
+      portraits:{...(old?.portraits??{}),...manifest.portraits}}
+    if (!validateOriginals(next)) throw Error('合併清單無效，未覆寫。')
+    const fresh=await readArtRecord(originalsName,true)
+    if (JSON.stringify(fresh)!==JSON.stringify(old)) throw Error('另一個更新已改咗素材清單，未覆寫。')
+    const serialized=JSON.stringify(next)
+    const posted=await fetch(SUPABASE+service+suffix+originalsName,{method:'POST',
+      headers:{...await headers(),'Content-Type':'application/json','x-upsert':'true','cache-control':'no-cache'},body:serialized})
+    if (!posted.ok) throw Error('未能更新私人原圖清單（'+posted.status+'）。')
+    const proof=await checked(originalsName)
+    if (!proof.ok || await proof.text()!==serialized) throw Error('私人清單讀回未核對。')
+    await forbiddenPublic(originalsName)
+    progress(++done,requested.size+1)
   }
 
   async function cloudReady() {
@@ -172,6 +262,12 @@
         <div class="cloud-row"><button type="button" data-act="retry">再檢查雲端</button><button type="button" data-act="logout">登出</button></div>`)
       const note_ = gate.querySelector('.cloud-note'), bar = gate.querySelector('progress')
       const portrait = explicitPortraitUpload()
+      const addon = new URLSearchParams(location.search).get('upload') === 'originals'
+      if (addon) {
+        gate.querySelector('p').textContent = '只新增原圖到私人素材庫，唔會改現有底包或存檔。'
+        gate.querySelector('input').accept = '.orpa'
+        gate.querySelector('[data-act="retry"]').hidden = true
+      }
       if (portrait) {
         const help=gate.querySelector('p')
         help.textContent='只更新曹鐵西大頭像：揀已準備嘅私人原圖包。唔會替換其他素材或讀寫遊戲存檔。'
@@ -195,13 +291,13 @@
         bar.dataset.busy = '1'
         try {
           bar.hidden = false
-          const upload = portrait ? uploadPortrait : uploadPack
+          const upload = addon ? uploadOriginals : portrait ? uploadPortrait : uploadPack
           await upload(file, (done, total) => {
             bar.value = total ? done / total : 1
             note_.textContent = '上傳緊 ' + done + ' / ' + total + ' 個檔…'
           })
-          if (portrait) {
-            note_.textContent='曹鐵西大頭像已上傳並核對成功。其他素材同存檔冇改動。'
+          if (addon || portrait) {
+            note_.textContent=addon ? '私人原圖已上傳並核對；原有素材同存檔冇改動。' : '曹鐵西大頭像已上傳並核對成功。其他素材同存檔冇改動。'
             bar.value=1
             const a=document.createElement('a')
             a.href='./'
@@ -302,6 +398,7 @@
       try {
         await token()
         if (new URLSearchParams(location.search).has('upload') || !await cloudReady()) await uploadForm()
+        originals = await readArtRecord(originalsName,true).then(validateOriginals).catch(()=>null)
         show('<p>載入原圖中…</p>')
         return
       } catch (error) { note = error.message; keep(null) }
@@ -325,5 +422,6 @@
   }
 
   window.CloudArt = {enabled, ready, url, hide, pullSave, pushSave, signOut: () => { keep(null); location.reload() },
+    get originals() {return originals?.atlases ?? null},
     get email() { return session?.email ?? null }}
 })()
