@@ -3004,7 +3004,8 @@ function loadHeroPortraits() {
 }
 
 function drawLocalKingPortrait(canvas, unit, queue = false) {
-  const key = awakenedCelestialAffinity.has(unit) ? 'localAwakenedKingPortraits' : 'localKingPortraits'
+  const key = art.localOriginalMenuFaces?.frames[unit] ? 'localOriginalMenuFaces'
+    : awakenedCelestialAffinity.has(unit) ? 'localAwakenedKingPortraits' : 'localKingPortraits'
   const atlas = art[key]
   const crop = atlas?.frames[unit]
   if (!crop) return false
@@ -3016,6 +3017,7 @@ function drawLocalKingPortrait(canvas, unit, queue = false) {
     surface.clearRect(0, 0, canvas.width, canvas.height)
     surface.imageSmoothingEnabled = false
     surface.drawImage(image, sx, sy, w, h, 0, 0, canvas.width, canvas.height)
+    canvas.dataset.originalPortrait = unit
     return true
   }
   if (paint()) return true
@@ -8932,10 +8934,13 @@ async function ready() {
       if(hasJungjang)checks.push("kingBodyV09-idle","localAwakenedKingPortraits","jungjangAwakenedStrikeTop","jungjangAwakenedShock","jungjangAwakenedBullet")
       const sultana = [["sultanaOriginalIdle",0,3,8,53],["sultanaOriginalAttack",5,74,0,61],["sultanaOriginalFloor",12,151,26,47]]
       const availableSultana = sultana.filter(([key]) => list.includes(key))
-      await Promise.all([...checks, ...availableSultana.map(([key]) => key)].map(requestSkillArt))
+      const menuKey = 'localOriginalMenuFaces'
+      const menuFaces = list.includes(menuKey) ? Object.keys(art[menuKey].frames) : []
+      await Promise.all([...checks, ...availableSultana.map(([key]) => key), ...(menuFaces.length ? [menuKey] : [])].map(requestSkillArt))
       const sample = document.createElement("canvas")
       const baseHeight=hasJungjang?720:hasDamun?610:hasGwangmok?420:checks.length>3?280:140
-      sample.width=240; sample.height=baseHeight+(availableSultana.length?86:0)
+      const menuTop = baseHeight + (availableSultana.length ? 86 : 0)
+      sample.width=240; sample.height=menuTop+Math.ceil(menuFaces.length/6)*40
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -8952,6 +8957,7 @@ async function ready() {
       if(hasJungjang)drawn.push(display("kingBodyV09-idle",0,0,610,90),display("localAwakenedKingPortraits","V09",62,632,55),
         display("jungjangAwakenedStrikeTop",8,118,628,75),display("jungjangAwakenedShock",7,184,658,42),display("jungjangAwakenedBullet",65,173,619,33))
       drawn.push(...availableSultana.map(([key,i,x,y,h]) => display(key,i,x,baseHeight+y,h)))
+      drawn.push(...menuFaces.map((unit,i) => display(menuKey,unit,i%6*40,menuTop+Math.floor(i/6)*40,38)))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"
