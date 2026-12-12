@@ -116,12 +116,18 @@
   }
 
   const artworkHash = /^[a-f0-9]{64}\.png$/
-  const safeAtlasKey = /^(?:localHero-(?:hunter|divineArcher)-(?:idle|move|attack)|local(?:Awakened)?KingPortraits|localOriginalMenuFaces|jigukRingOriginal|damunRingOriginal|gwangmokRingOriginal|seaKingArmorOriginal|seaKingHelmOriginal|evilSpiritBootsOriginal|evilSpiritBeltOriginal|jungjangRingOriginal|ridge(?:Ghost|Map|Drops)Original|creekMapOriginal|creekDropsOriginal|creekSnakeBodyOriginal|creekSnakeFaceOriginal|creekSnakeDropsOriginal|daidunBodyD52Original|daidunBodyD65Original|daidunHideoutOriginal|daidunHideoutFacesOriginal|daidunHideoutDropsOriginal|localKundariFamilyFaces|localIceGolemFace|kingBodyE43|iceGolemOriginalBasic|localWindBeeFace|kingBodyH44|localAwakenedDollFace|dollWindBreath[1-4]|localDollFace|kingBodyD55|dollDeathbreath(?:Fire|Poison|Ice)|localNahanFace|kingBodyE44|nahanOriginalFirewall|localHaetaeFace|kingBodyE42|haetaeOriginalSplash|localAwakenedKundariFace|kundariAwakened(?:Flash|Spark)|kundari(?:SpearRain|Shred)|kingBodyH47|localAwakenedBeastPortraits|chaosAwakenedThorn[0-2]|kingBody(?:(?:T|V)\d{1,3}|FrostTiger)(?:-(?:idle|move|attack|cast|down))?|divineTrap(?:Fire|Net)|jigukOriginalBurn|jigukAwakenedFire|gwangmokAwakenedWind(?:Bottom|07|09|12)|damunIce(?:Bottom|Up)(?:1|5|7|11|12)|damunShock(?:Bottom|Top)|jungjangAwakened(?:StrikeTop|StrikeBottom|Shock|Bullet)|sultanaOriginal(?:Idle|Attack|Floor)|soulGlovesOriginal|underworldSecondMapOriginal|underworldSecondFacesOriginal|underworldBodyM131Original|underworldBodyM132Original|localYamantakaFace|yamantakaTornado)$/
-  function validateOriginals(record) {
+  const safeAtlasKey = /^(?:localHero-(?:hunter|divineArcher)-(?:idle|move|attack)|local(?:Awakened)?KingPortraits|localOriginalMenuFaces|jigukRingOriginal|damunRingOriginal|gwangmokRingOriginal|seaKingArmorOriginal|seaKingHelmOriginal|evilSpiritBootsOriginal|evilSpiritBeltOriginal|jungjangRingOriginal|ridge(?:Ghost|Map|Drops)Original|creekMapOriginal|creekDropsOriginal|creekSnakeBodyOriginal|creekSnakeFaceOriginal|creekSnakeDropsOriginal|daidunBodyD52Original|daidunBodyD65Original|daidunHideoutOriginal|daidunHideoutFacesOriginal|daidunHideoutDropsOriginal|localKundariFamilyFaces|localIceGolemFace|kingBodyE43|iceGolemOriginalBasic|localWindBeeFace|kingBodyH44|localAwakenedDollFace|dollWindBreath[1-4]|localDollFace|kingBodyD55|dollDeathbreath(?:Fire|Poison|Ice)|localNahanFace|kingBodyE44|nahanOriginalFirewall|localHaetaeFace|kingBodyE42|haetaeOriginalSplash|localAwakenedKundariFace|kundariAwakened(?:Flash|Spark)|kundari(?:SpearRain|Shred)|kingBodyH47|localAwakenedBeastPortraits|chaosAwakenedThorn[0-2]|kingBody(?:(?:T|V)\d{1,3}|FrostTiger)(?:-(?:idle|move|attack|cast|down))?|divineTrap(?:Fire|Net)|jigukOriginalBurn|jigukAwakenedFire|gwangmokAwakenedWind(?:Bottom|07|09|12)|damunIce(?:Bottom|Up)(?:1|5|7|11|12)|damunShock(?:Bottom|Top)|jungjangAwakened(?:StrikeTop|StrikeBottom|Shock|Bullet)|sultanaOriginal(?:Idle|Attack|Floor)|soulGlovesOriginal|underworldSecondMapOriginal|underworldSecondFacesOriginal|underworldBodyM131Original|underworldBodyM132Original|localYamantakaFace|yamantakaTornado|underworldSecondDropsOriginal|localAwakenedYamantakaFace|yamantakaAwake(?:Wind|Explode))$/
+  // Incoming ORPA limits do not grow with the accumulated private registry.
+  const incomingAtlasLimit = 160
+  const storedAtlasLimit = 320
+  const storedPageRefLimit = 3072
+  const storedFrameLimit = 120000
+  function validateOriginals(record, atlasLimit = storedAtlasLimit) {
     if (record?.format !== 'openroad-originals-1') return null
     const result = {portraits:Object.create(null), atlases:Object.create(null)}
     const entries = Object.entries(record.atlases ?? {})
-    if (!entries.length || entries.length > 160) return null
+    if (!entries.length || entries.length > atlasLimit) return null
+    let pageRefs = 0, frameCount = 0
     for (const [key, atlas] of entries) {
       if (!safeAtlasKey.test(key) || !atlas || !Array.isArray(atlas.pages) || !atlas.pages.length ||
           atlas.pages.length > 12 || !atlas.pages.every(p => typeof p === 'string' && artworkHash.test(p)) ||
@@ -129,6 +135,9 @@
           !Object.values(atlas.frames).every(f => Array.isArray(f) && f.length >= 5 && f.every(Number.isFinite) && Number.isInteger(f[0]) && f[0]>=0 && f[0]<atlas.pages.length) ||
           !Array.isArray(atlas.anchor) || atlas.anchor.length !== 2 || !atlas.anchor.every(Number.isFinite)) return null
       const {frames, anchor, resident, heroScale, kingScale, actions, kingPoses, heroFrames, heroPlayback, heroCycle} = atlas
+      pageRefs += atlas.pages.length
+      frameCount += Object.keys(frames).length
+      if (pageRefs > storedPageRefLimit || frameCount > storedFrameLimit) return null
       result.atlases[key] = {frames, anchor, resident:Boolean(resident), heroScale, kingScale, actions, kingPoses, heroFrames, heroPlayback, heroCycle,
         pages:atlas.pages.map(p=>'originals/'+p)}
     }
@@ -145,12 +154,15 @@
     const n = new DataView(head.buffer).getUint32(6,true), base=10+n
     if (n<2 || n>1000000 || base>=file.size || file.size>100000000) throw Error('素材包索引無效。')
     const {manifest,files}=JSON.parse(await file.slice(10,base).text())
-    const valid=validateOriginals(manifest)
+    const valid=validateOriginals(manifest, incomingAtlasLimit)
     if (!valid || !files) throw Error('素材包格式無效。')
     const requested=new Set([...Object.values(valid.portraits),...Object.values(valid.atlases).flatMap(a=>a.pages)])
     if (requested.size!==Object.keys(files).length) throw Error('素材檔案同清單唔相符。')
     const old=await readArtRecord(originalsName,true)
     if (old && !validateOriginals(old)) throw Error('現有素材清單唔可讀，未覆寫。')
+    const next={format:manifest.format,atlases:{...(old?.atlases??{}),...manifest.atlases},
+      portraits:{...(old?.portraits??{}),...manifest.portraits}}
+    if (!validateOriginals(next)) throw Error('合併清單無效，未覆寫。')
     if ((await readArtRecord('manifest.json',true))?.version!==requiredPackVersion) throw Error('私人底包版本唔啱，未改動。')
     await claim()
     let done=0
@@ -189,9 +201,6 @@
       await forbiddenPublic(name)
       progress(++done,requested.size+1)
     }
-    const next={format:manifest.format,atlases:{...(old?.atlases??{}),...manifest.atlases},
-      portraits:{...(old?.portraits??{}),...manifest.portraits}}
-    if (!validateOriginals(next)) throw Error('合併清單無效，未覆寫。')
     const fresh=await readArtRecord(originalsName,true)
     if (JSON.stringify(fresh)!==JSON.stringify(old)) throw Error('另一個更新已改咗素材清單，未覆寫。')
     const serialized=JSON.stringify(next)

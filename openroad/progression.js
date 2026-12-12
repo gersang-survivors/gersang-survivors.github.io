@@ -259,6 +259,27 @@ growth.nativeTraits.V29 = {
   AT_AWAKENING_VIDYARAJA_COMMON_ABILITY:{name:'覺醒',maxRank:1,detail:'自己屬性 +15，出戰時所有有屬性嘅隊員 +5（地 +2）。',
     effects:{AT_AWAKENING_VIDYARAJA_COMMON_ABILITY:[5]}}
 }
+// V27 original recipe and source-rank tables; OpenRoad retains the predecessor's XP.
+growth.units.V27 = {name:'覺醒大威德明王',sprite:'merc-T89',attributes:[350,100,1100,400],attack:'melee',
+  damageKind:'physical',weaponType:'HSsword',weaponDamage:250,reach:87,damage:195,scale:1,
+  skills:['ORDER_GS_DAEWHUI_ABSORBWIND','ORDER_GS_DAEWHUI_PATIENCE','ORDER_DARK_DEBUFF']}
+growth.recipes.push({result:'V27',units:['T88'],unitLevel:260,credit:130,section:'myeongwang',awakening:true,
+  items:[[12570,'黎明的遺物(風)',1],[7063,'黑暗氣息結晶體',200],[5860,'覺醒石',10],[10880,'力量的記憶',200]]
+    .map(([id,name,quantity])=>({id:String(id),name,quantity}))})
+growth.nativeTraits.V27 = {
+  AT_GS_DAEWHUI_PATIENCE:{name:'堅毅',maxRank:5,detail:'轉移自身體力 %d%%；優先風屬性嘅廣目天王。',
+    effects:{AT_GS_DAEWHUI_PATIENCE:[2,3,7,10,30]}},
+  AT_GS_DAEWHUI_PHYSICS_RESIST:{name:'永續',maxRank:5,detail:'命中後降低 %d%% 攻速、%d%% 移速、額外扣 %d 點打擊抗性；滿級射程 +%d 格。',
+    effects:{AT_GS_DAEWHUI_DECREASE_ATT_SPD:[2,3,5,7,10],AT_GS_DAEWHUI_DECREASE_MOVE_SPD:[2,3,5,10,20],
+      AT_GS_DAEWHUI_PHYSICS_RESIST:[1,2,3,4,5],AT_GS_DAEWHUI_SKILL_DISTANCE_UP:[0,0,0,0,2]}},
+  AT_GS_DAEWHUI_ABSORB_WIND_DAMAGE:{name:'暴風',maxRank:5,detail:'旋風滅塵傷害 +%d%%，範圍 +%d 格。',
+    effects:{AT_GS_DAEWHUI_ABSORB_WIND_DAMAGE:[50,70,100,150,200],AT_GS_DAEWHUI_ABSORB_WIND_RANGE:[0,1,1,2,2]}},
+  AT_GS_DAEWHUI_CASTING_SPD:{name:'忿天',maxRank:5,detail:'由聚怪改成連射同爆炸；施法加快 %d%%，爆炸傷害 +%d%%，滿級削弱 %d 點屬性。',
+    effects:{AT_GS_DAEWHUI_CASTING_SPD:[2,3,10,30,50],AT_GS_DAEWHUI_BOMB_DAMAGE:[10,30,50,70,150],
+      AT_GS_DAEWHUI_DECREASE_ELEMENT:[0,0,0,0,5]}},
+  AT_AWAKENING_VIDYARAJA_COMMON_ABILITY:{name:'覺醒',maxRank:1,detail:'自己屬性 +15，出戰時所有有屬性嘅隊員 +5（地 +2）。',
+    effects:{AT_AWAKENING_VIDYARAJA_COMMON_ABILITY:[5]}}
+}
 const squadBase = 3
 const squadMax = 12
 // 出戰人數：基本 3 位；信用等級每 4 級 +1（最多 +4）；孫子兵法每本 +1（最多 3 本）；兵法二十四篇生效期間 +1
@@ -418,6 +439,11 @@ const soulGlovesCost = 850
 const soulGlovesGateStep = 1 // Coast step 1 means chapter 5 claimed.
 growth.equipment[soulGlovesId] = {name:'魂之手套',slot:'hands',level:70,
   stats:{intelligence:30,armor:15}}
+// Original 女鬼 drop 2541: no merchant stock and no new inventory pool.
+const oldStoneRodId = '2541'
+growth.equipment[oldStoneRodId] = {name:'舊石咒棒',slot:'weapon',weaponType:'stick',level:22,
+  units:['U59','U62','U71','E40','T21','F36','F37','T45','T59','T96'],
+  stats:{damage:16.5},summary:'原作武器傷害 13–20 · 本作取平均 +16.5'}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -442,6 +468,7 @@ const talentBranches = {A: '攻 · 武道', B: '守 · 金剛', C: '術 · 兵�
 const awakenedKingCommonTrait = 'AT_AWAKENING_VIDYARAJA_COMMON_ABILITY'
 const activeNativeTraits = new Set([
   awakenedKingCommonTrait,
+  'AT_GS_DAEWHUI_PATIENCE','AT_GS_DAEWHUI_PHYSICS_RESIST','AT_GS_DAEWHUI_ABSORB_WIND_DAMAGE','AT_GS_DAEWHUI_CASTING_SPD',
   'AT_GS_GUNDARI_HASTE','AT_GS_GUNDARI_BURST_DAMAGE_UP','AT_GS_GUNDARI_FLASH_DAMAGE','AT_GS_GUNDARI_STIGMA_FLASH_DAMAGE',
   'AT_GS_JIGUK_DAMAGE','AT_GS_JIGUK_BOUNDARY_DAMAGE','AT_GS_JIGUK_BURN_DAMAGE','AT_GS_JIGUK_BURN_ITER_DAMAGE',
   'AT_GS_GWANGMOK_WINDSPEAR_DAMAGE_UP','AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_WIND_PHYSICSRESIST','AT_GS_GWANGMOK_INCREASE_DAMAGE',
@@ -560,7 +587,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId,oldStoneRodId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
@@ -743,6 +770,7 @@ function nativeTraitRule(id) {
 
 // 覺醒日明同台明嘅進階分支：原作每級兩點，基礎分支仍然一點。
 const twoPointNativeTraits = new Set([
+  'AT_GS_DAEWHUI_PHYSICS_RESIST','AT_GS_DAEWHUI_CASTING_SPD',
   'AT_GS_GUNDARI_BURST_DAMAGE_UP','AT_GS_GUNDARI_STIGMA_FLASH_DAMAGE',
   'AT_GS_JIGUK_BOUNDARY_DAMAGE','AT_GS_JIGUK_BURN_ITER_DAMAGE',
   'AT_GS_GWANGMOK_MAXHP_UP','AT_GS_GWANGMOK_INCREASE_DAMAGE',
@@ -797,6 +825,8 @@ function trainNativeTrait(profile, id, key) {
 
 function nativeTraitPrerequisiteMet(profile, id, key) {
   const prerequisite = {
+    AT_GS_DAEWHUI_PHYSICS_RESIST:'AT_GS_DAEWHUI_PATIENCE',
+    AT_GS_DAEWHUI_CASTING_SPD:'AT_GS_DAEWHUI_ABSORB_WIND_DAMAGE',
     AT_GS_GUNDARI_BURST_DAMAGE_UP:'AT_GS_GUNDARI_HASTE',
     AT_GS_GUNDARI_STIGMA_FLASH_DAMAGE:'AT_GS_GUNDARI_FLASH_DAMAGE',
     AT_GS_YACHA_ANGER_RANGE_UP: 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
