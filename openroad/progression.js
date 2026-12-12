@@ -13,13 +13,14 @@ const celestialForms = {
   E77: {name:'神獸玄武',mark:'玄',color:'#68bad3',sprite:'merc-D57',reach:118,damage:143,stats:[300,100,350,50],element:'水',skills:['ORDER_ICEABSORPTION']},
   E85: {name:'神獸麒麟',mark:'麟',color:'#d6b659',sprite:'merc-D56',reach:209,damage:155,stats:[400,200,400,200],element:'地',skill:'ORDER_WHIRLPOOL'},
   T49: {name:'持國天王',mark:'持',color:'#f3853e',sprite:'merc-T89',reach:243,damage:195,stats:[600,150,500,250],element:'火',skill:'ORDER_YEOMRYONG'},
+  V06: {name:'覺醒持國天王',mark:'覺持',color:'#ff8d47',sprite:'merc-T89',reach:243,damage:207,stats:[650,170,560,270],element:'火',skill:'ORDER_GS_JIGUK_YEOMHWA'},
   T50: {name:'多聞天王',mark:'聞',color:'#7dd5ee',sprite:'merc-T87',reach:241,damage:169,stats:[300,100,450,650],element:'水',skills:['ORDER_AVALANCHE','ORDER_RECALL_HEUKGWI']},
   T51: {name:'增長天王',mark:'增',color:'#c1a8fa',sprite:'merc-T89',reach:274,damage:189,stats:[300,750,450,200],element:'雷',skills:['ORDER_NOERYONG','ORDER_LIGHTNING_ARROW']},
   T52: {name:'廣目天王',mark:'廣',color:'#a7edc2',sprite:'merc-T89',reach:205,damage:180,stats:[400,50,800,250],element:'風',skills:['ORDER_BREATH_OF_WIND_DRAGON']}
 }
 for (const [id, form] of Object.entries(celestialForms)) {
   growth.units[id] = {name:form.name,sprite:form.sprite,reach:form.reach,damage:form.damage,
-    attributes:form.stats, weaponType:({T49:'JKsword',T50:'DMsitar',T51:'JJbead',T52:'KMspear'})[id] ?? '0',
+    attributes:form.stats, weaponType:({T49:'JKsword',V06:'JKsword',T50:'DMsitar',T51:'JJbead',T52:'KMspear'})[id] ?? '0',
     weaponDamage:form.damage, attack:'arrow',damageKind:'physical',skills:form.skills ?? [form.skill]}
 }
 // 廣目天王（未覺醒）原作十級特性；覺醒用獨立配點。
@@ -70,7 +71,20 @@ growth.nativeTraits.V5 = {
   AT_HONG_BLESS_WIND_PROPERTY_UP:{name:'風主',detail:'解鎖主人的領域（風）：範圍內風屬性友軍技能傷害 +%d%%，以原有 15 格為基礎再擴闊 %d 格。唔加普攻。',maxRank:10,
     effects:{AT_HONG_BLESS_WIND_PROPERTY_UP:[1,1,2,2,3,3,4,5,6,7],AT_HONG_BLESS_WIND_RANGE_UP:[1,2,3,4,5,6,7,8,9,10]}}
 }
+// 覺醒持國：基礎特性每級 1 點；進階每級 2 點並要相應基礎特性。
+growth.nativeTraits.V06 = {
+  AT_GS_JIGUK_DAMAGE:{name:'火劫',detail:'焰火無極陣直接傷害 +%d%%。',maxRank:5,
+    effects:{AT_GS_JIGUK_DAMAGE:[20,40,70,100,150]}},
+  AT_GS_JIGUK_BOUNDARY_DAMAGE:{name:'經眼',detail:'每已有一層灼傷，直擊再加 %d%%（上限 %d%%）；命中有 %d%% 機會暈眩；射程 +%d 格。',maxRank:5,
+    effects:{AT_GS_JIGUK_BOUNDARY_DAMAGE:[5,10,15,20,40],AT_GS_JIGUK_BOUNDARY_DAMAGE_MAX:[50,100,150,200,400],
+      AT_GS_JIGUK_BOUNDARY_STUN:[2,4,6,8,10],AT_GS_JIGUK_DISTANCE_UP:[0,0,0,0,2]}},
+  AT_GS_JIGUK_BURN_DAMAGE:{name:'灼傷',detail:'灼傷傷害 +%d%%，受灼傷敵人魔抗 −%d 點。',maxRank:5,
+    effects:{AT_GS_JIGUK_BURN_DAMAGE:[20,50,100,150,200],AT_GS_JIGUK_BURN_MAGICRESIST:[1,3,6,10,15]}},
+  AT_GS_JIGUK_BURN_ITER_DAMAGE:{name:'層火',detail:'每層灼傷加成額外 +%d%%，持續時間 +%d 秒；滿級每次施法可加兩層，總上限仍係十層。',maxRank:5,
+    effects:{AT_GS_JIGUK_BURN_ITER_DAMAGE:[2,5,20,50,100],AT_GS_JIGUK_BURN_ITER_DURATION:[2,3,5,7,10],AT_GS_JIGUK_BURN_ITER_UP:[0,0,0,0,2]}}
+}
 const celestialMaterials = {
+  7358:'武神的持國天王',5798:'力量的根源',5860:'覺醒石',6330:'精氣之珠（火）',10875:'記憶的書板（火）',10745:'[遺物] 法輪碎片',
   3817:'瘟神之石像（200級）',3828:'猿公之石像（200級）',3839:'雷獸之石像（200級）',
   3861:'白虎之石像（200級）',3872:'朱雀之石像（200級）',3883:'玄武之石像（200級）',3894:'青龍之石像（200級）',
   3896:'神獸之根源（朱雀）',3899:'神獸之根源（麒麟）',3506:'封印書',
@@ -93,6 +107,10 @@ for (const [result,units,unitLevel,materials] of [
   growth.recipes.push({result,units,unitLevel,section:'celestial',credit:0,
     items:materials.map(([id,quantity])=>({id:String(id),quantity,name:celestialMaterials[id]}))})
 }
+// 覺醒配方按原作 FourDevaList；軍需來源同保留等級係本作規則。
+growth.recipes.push({result:'V06',units:['T49'],unitLevel:260,credit:130,section:'celestial',awakening:true,
+  items:[[7358,1],[4066,1],[5798,10],[5860,5],[6330,30],[10875,20],[10745,8]]
+    .map(([id,quantity])=>({id:String(id),quantity,name:celestialMaterials[id]}))})
 // 原作比例：所有角色同怪物都用原圖大小顯示，唔再個別放大縮細
 for (const unit of Object.values(growth.units)) unit.scale = 1
 const squadBase = 3
@@ -197,6 +215,7 @@ const talentBranches = {A: '攻 · 武道', B: '守 · 金剛', C: '術 · 兵�
 const awakenedKingCommonTrait = 'AT_AWAKENING_VIDYARAJA_COMMON_ABILITY'
 const activeNativeTraits = new Set([
   awakenedKingCommonTrait,
+  'AT_GS_JIGUK_DAMAGE','AT_GS_JIGUK_BOUNDARY_DAMAGE','AT_GS_JIGUK_BURN_DAMAGE','AT_GS_JIGUK_BURN_ITER_DAMAGE',
   'AT_JM_POWER', 'AT_JM_RESIST', 'AT_CS_POWER', 'AT_BOMBING',
   'AT_DASH', 'AT_ENCOURAGE', 'AT_AMBUSH_DAMAGE', 'AT_RAGE',
   'AT_BOMBSHELL_POWER_UP', 'AT_BOMBSHELL_MAGIC_RESIST_DOWN',
@@ -492,6 +511,7 @@ function nativeTraitRule(id) {
 
 // 覺醒日明同台明嘅進階分支：原作每級兩點，基礎分支仍然一點。
 const twoPointNativeTraits = new Set([
+  'AT_GS_JIGUK_BOUNDARY_DAMAGE','AT_GS_JIGUK_BURN_ITER_DAMAGE',
   'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP', 'AT_GS_YACHA_ANGER_RANGE_UP',
   'AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE', 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP'
 ])
@@ -540,7 +560,9 @@ function nativeTraitPrerequisiteMet(profile, id, key) {
     AT_GS_YACHA_ANGER_RANGE_UP: 'AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP',
     AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP: 'AT_GS_YACHA_MYSTERY',
     AT_GS_HANGSAM_FLAME_WAVE_ADD_DAMAGE: 'AT_GS_HANGSAM_DESTROY',
-    AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP: 'AT_GS_HANGSAM_HWAMUSIN_VIT'
+    AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP: 'AT_GS_HANGSAM_HWAMUSIN_VIT',
+    AT_GS_JIGUK_BOUNDARY_DAMAGE: 'AT_GS_JIGUK_DAMAGE',
+    AT_GS_JIGUK_BURN_ITER_DAMAGE: 'AT_GS_JIGUK_BURN_DAMAGE'
   }[key]
   return !prerequisite || (profile.nativeRanks[id]?.[prerequisite] ?? 0) > 0
 }
@@ -605,6 +627,11 @@ function promote(profile, id) {
   if (promotionBlock(profile, id)) return false
   const {target, items} = growth.promotions[id]
   spendTrainingItems(profile, items)
+  carryPromotionProgress(profile,id,target)
+  return true
+}
+
+function carryPromotionProgress(profile,id,target) {
   profile.roster[target] = profile.roster[id]
   delete profile.roster[id]
   if (profile.troopGear?.[id]) {
@@ -651,6 +678,11 @@ function spendTrainingItems(profile, items) {
 function combine(profile, recipe) {
   if (fusionBlock(profile, recipe)) return false
   const {result, units, items} = recipe
+  if (recipe.awakening) {
+    spendTrainingItems(profile,items)
+    carryPromotionProgress(profile,units[0],result)
+    return true
+  }
   for (const id of units) {
     delete profile.roster[id]
     if (profile.troopGear) delete profile.troopGear[id]

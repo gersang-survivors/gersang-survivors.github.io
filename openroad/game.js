@@ -471,7 +471,9 @@ Object.assign(passiveSkills, {
 const tankUnits = new Set(['U86', 'U115', 'U87', 'T1', 'V1', 'U55', 'U64', 'U70', 'T36', 'T92', 'T45', 'T96', 'T57', 'T26', 'T78', 'E33', 'M30'])
 
 // CharInfo、Battlemenu、SkillInfo；220–350 px 同冷卻為萬里商途節奏；黑鬼受擊爆冰門檻亦係本作平衡。
+const awakenedJigukOrder = 'ORDER_GS_JIGUK_YEOMHWA'
 const celestialMoves = {
+  [awakenedJigukOrder]:{name:'焰火無極陣',detail:'兩段地面火屬性法術；每次施法使灼傷加一層並更新 5 秒，最多十層。施法後 5 秒力量 +20%；普攻可打飛行怪。',range:352,cooldown:3.4,radius:96,color:'#ff7848'},
   // The field radius / recovery are Open Road tuning. The source skills use Vital and hit ground units.
   ORDER_WINDKICK: {name:'神風腳',detail:'以白虎企位為中心，三段近身打擊。只打地面，傷害隨體質上升。',range:100,cooldown:6,radius:104,hits:3,interval:.6,color:'#cbe9de',wind:'kick'},
   ORDER_BREATH_OF_WIND_DRAGON: {name:'風龍扇',detail:'向敵陣放出三段大範圍風擊。只打地面，傷害隨體質上升。',range:246,cooldown:6.5,radius:155,hits:3,interval:.6,color:'#b1f4cd',wind:'breath'},
@@ -486,7 +488,7 @@ const celestialMoves = {
 }
 Object.assign(troopAbilities,celestialMoves)
 passiveSkills.ORDER_LIGHTNING_ARROW = '閃電箭 · 普攻改用雷屬性法術箭；普通怪有 15% 機會感電減速 3 秒。'
-function abilitiesFor(id) {
+function abilitiesFor(id, nativeTraits = nativeTraitEffects(profile,id)) {
   const orders = [...growth.units[id].skills, ...(tankUnits.has(id) ? ['ORDER_TAUNT_TANK'] : []),
     ...(growth.units[id].skills.some(order => /PROVOCATION/.test(order) && !troopAbilities[order]) ? ['ORDER_PROVOCATION'] : [])]
   return [...new Set(orders)].filter(order => troopAbilities[order])
@@ -494,7 +496,8 @@ function abilitiesFor(id) {
       const ability = troopAbilities[order]
       const range = celestialMoves[order] ? 0 : growth.skillRanges[order]
       // Self skills need a proximity trigger for automatic casting even if the original range is zero.
-      return {...ability, range: range > 0 ? range * 16 : ability.range, order}
+      const extra = order === awakenedJigukOrder ? (nativeTraits.AT_GS_JIGUK_DISTANCE_UP ?? 0) * 16 : 0
+      return {...ability, range: (range > 0 ? range * 16 : ability.range) + extra, order}
     })
     .sort((a, b) => Number(Boolean(b.heal || b.supply || b.airOnly || /heal|shield|hurt/.test(b.pick))) -
       Number(Boolean(a.heal || a.supply || a.airOnly || /heal|shield|hurt/.test(a.pick))))
@@ -2608,7 +2611,7 @@ function recipeDesk(section) {
   mode = 'fusion'
   const choices = growth.recipes.filter(recipe => recipe.section === section).map(recipe => ({
     label: growth.units[recipe.result].name, unit: recipe.result,
-    detail: fusionBlock(profile, recipe) || '材料已齊，可以合成',
+    detail: fusionBlock(profile, recipe) || (recipe.awakening ? '材料已齊，可以覺醒' : '材料已齊，可以合成'),
     click: () => fusionDetails(recipe, () => recipeDesk(section))
   }))
   if (section === 'monster') {
@@ -2669,13 +2672,14 @@ function fusionDetails(recipe, back = () => recipeDesk(recipe.section)) {
   mode = 'fusion'
   const {result, units, items} = recipe
   const materials = [...materialText(items)]
-  if (recipe.section === 'celestial') materials.unshift(units.length
+  if (recipe.awakening) materials.unshift('須彌山 · 帝釋天的使者。覺醒保留本作等級與合用裝備，原形特性唔轉去新特性頁。欠料可接本作軍需訓練。')
+  else if (recipe.section === 'celestial') materials.unshift(units.length
     ? '確認合成會用掉 Lv. ' + recipe.unitLevel + ' ' + units.map(id=>growth.units[id].name).join('、') + '。新兵員由 Lv. 1 開始，出戰名單會更新。'
     : '石像同根源可以從軍需訓練取得；封印書可以向浩俊換領。')
   if (recipe.credit) materials.push('信用　' + creditLevel(profile) + '/' + recipe.credit)
   const blocker = fusionBlock(profile, recipe)
   const choices = [
-    {label: (recipe.section === 'monster' ? '合成' : '轉職為') + growth.units[result].name,
+    {label: (recipe.awakening ? '確認 ' : recipe.section === 'monster' ? '合成' : '轉職為') + growth.units[result].name,
       detail: blocker || '消耗指定成員同道具', unit: result,
       disabled: Boolean(blocker), click: () => {
         if (recipe.section === 'celestial') return confirmCelestialFusion(recipe, back)
@@ -2689,7 +2693,7 @@ function fusionDetails(recipe, back = () => recipeDesk(recipe.section)) {
         (recipe.unitLevel ? ' · 需要 Lv. ' + recipe.unitLevel : ''),
       click: () => hasUnit ? unitDetail(id) : unitGuide(id, () => fusionDetails(recipe, back))})
   }
-  if (recipe.section === 'celestial' && fusionItemCount(profile,'3506') < items.find(item => item.id === '3506').quantity)
+  if (recipe.section === 'celestial' && items.some(item => item.id === '3506' && fusionItemCount(profile,'3506') < item.quantity))
     choices.push({label:'向浩俊換領封印書',click:exchangeDesk})
   const order = supplyOption(recipe.result, () => fusionDetails(recipe, back))
   if (order) choices.push(order)
@@ -2700,14 +2704,14 @@ function fusionDetails(recipe, back = () => recipeDesk(recipe.section)) {
     choices.push({label: '睇傳送地圖', detail: '武寧王陵一層 · 小混沌掉落兇獸之魂', click: expeditionDesk})
   }
   choices.push({label: '返回', click: back})
-  panel(growth.units[result].name + ' · 合成', materials.join('\n'), choices, 'fusionTab')
+  panel(growth.units[result].name + (recipe.awakening ? ' · 覺醒' : ' · 合成'), materials.join('\n'), choices, 'fusionTab')
 }
 
 function confirmCelestialFusion(recipe, back) {
   const names = recipe.units.map(id => growth.units[id].name).join('、')
-  panel('確認合成' + growth.units[recipe.result].name,
-    (names ? '會永久消耗：' + names + '，以及以下道具。\n' : '確認之後會消耗以下道具。\n') + materialText(recipe.items).join('\n'),
-    [{label:'確定合成',click:()=>{if(combine(profile,recipe)){save();unitDetail(recipe.result)}else fusionDetails(recipe,back)}},
+  panel((recipe.awakening ? '確認 ' : '確認合成') + growth.units[recipe.result].name,
+    (recipe.awakening ? '持國天王會轉成覺醒形態：保留經驗同合用裝備，原形特性會重置。\n' : names ? '會永久消耗：' + names + '，以及以下道具。\n' : '確認之後會消耗以下道具。\n') + materialText(recipe.items).join('\n'),
+    [{label:recipe.awakening ? '確定覺醒' : '確定合成',click:()=>{if(combine(profile,recipe)){save();unitDetail(recipe.result)}else fusionDetails(recipe,back)}},
       {label:'唔合成，返回',click:()=>fusionDetails(recipe,back)}],'fusionTab')
 }
 
@@ -2778,7 +2782,7 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   // 天賦鐵甲同升級卡鐵壁陣：傭兵自己承受傷害減少
   unit.talentGuard = (1 - .05 * (talents.armor ?? 0)) * .88 ** (upgrades.shield ?? 0)
   unit.experienceRate = (1 + .25 * (talents.insight ?? 0)) * (1 + .5 * (upgrades.tactics ?? 0))
-  unit.abilities = abilitiesFor(unit.battleId)
+  unit.abilities = abilitiesFor(unit.battleId,unit.nativeTraits)
   const fireGod = unit.abilities.find(ability => ability.order === 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL')
   if (fireGod) fireGod.range += (unit.nativeTraits.AT_GS_HANGSAM_RECALL_RANGE ?? 0) * 16
   unit.ability = unit.abilities[0] ?? null
@@ -2979,7 +2983,8 @@ function loadHeroPortraits() {
 }
 
 function drawLocalKingPortrait(canvas, unit, queue = false) {
-  const atlas = art.localKingPortraits
+  const key = unit === 'V06' ? 'localAwakenedKingPortraits' : 'localKingPortraits'
+  const atlas = art[key]
   const crop = atlas?.frames[unit]
   if (!crop) return false
   const [page, sx, sy, w, h] = crop
@@ -2993,7 +2998,7 @@ function drawLocalKingPortrait(canvas, unit, queue = false) {
     return true
   }
   if (paint()) return true
-  if (queue) requestSkillArt('localKingPortraits')?.then(() => { if (canvas.isConnected) paint() })
+  if (queue) requestSkillArt(key)?.then(() => { if (canvas.isConnected) paint() })
   return false
 }
 
@@ -4193,10 +4198,15 @@ function transferNativeAttribute(unit, target, stat, rankEffect) {
   if (!(previous?.until > run.time) || points >= previous.points) transfers[stat] = {points, until: run.time + 12}
 }
 
+function jigukStrengthBonus(unit) {
+  return unit.jigukStrengthUntil > run?.time ? (unit.skillInputs?.Strength ?? 0)*.2 : 0
+}
+
 function battleAttributes(unit) {
   const base = unit.skillInputs ?? {}
-  if (!unit.borrowedAttributes && !unit.passiveAttributes) return base
-  const strength = borrowedAttribute(unit, 'Strength')
+  const jigukBonus=jigukStrengthBonus(unit)
+  if (!unit.borrowedAttributes && !unit.passiveAttributes && !jigukBonus) return base
+  const strength = borrowedAttribute(unit, 'Strength')+jigukBonus
   return {...base, Strength: (base.Strength ?? 0) + strength,
     Dexterity: (base.Dexterity ?? 0) + borrowedAttribute(unit, 'Dexterity'),
     Intelligence: (base.Intelligence ?? 0) + borrowedAttribute(unit, 'Intelligence'),
@@ -4218,7 +4228,7 @@ function attackPower(unit, normal = false) {
   const crit = normal && unit.talentCrit && Math.random() < .12 ? 3 : 1
   const stealth = normal && unit.stealthUntil > run?.time ? 1.3 : 1
   const trained = normal ? 1 + (unit.nativeTraits?.AT_GS_YACHA_PROTECT_ATK_DAMAGE_UP ?? 0) / 100 : 1
-  const base = unit.damage + borrowedAttribute(unit, 'Strength') * .4 + borrowedAttribute(unit, 'Intelligence') * .2
+  const base = unit.damage + (borrowedAttribute(unit, 'Strength')+jigukStrengthBonus(unit)) * .4 + borrowedAttribute(unit, 'Intelligence') * .2
   return (base * (orders.length ? 1.18 : 1) + bonus / 5) * crit * auraMultiplier(unit) * boostOf(unit) * stealth * trained *
     nativeDamageMultiplier(unit)
 }
@@ -4256,7 +4266,7 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 
 // Equivalent hits on one target, including overlaps where projectiles spread out.
 // A hit budget changes the damage scale and leaves each hit and collision intact.
-Object.assign(growth.skillDamageKinds,{ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
+Object.assign(growth.skillDamageKinds,{[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
 Object.assign(growth.damageFormulas,{
   ORDER_WRATH:{damage:['*',3,['+',['+',['*','AttackPower',10],['*','Level',5]],['*','Strength',10]]],implemented:true},
   ORDER_NOERYONG:{damage:['+',['+',['*','AttackPower',7],['*','Dexterity',13]],['*','Level',10]],implemented:true},
@@ -4266,10 +4276,12 @@ Object.assign(growth.damageFormulas,{
   ORDER_PHOENIXMETEOR:{damage:['*',3,['+',['*','AttackPower',6],['*','Strength',7]]],implemented:true},
   ORDER_WHIRLPOOL:{damage:['*',3,['+',['*','AttackPower',2.5],['*','Vital',4.5]]],implemented:true},
   // 回合技能數值：本作平衡，按力量同武器攻擊成長。
+  [awakenedJigukOrder]:{damage:['+',['+',['*','AttackPower',20],['*','Strength',20]],['*','Level',17]],
+    burn:['+',['+',['*','AttackPower',10],['*','Strength',9]],['*','Level',10]],implemented:true},
   ORDER_YEOMRYONG:{damage:['+',['*','AttackPower',12],['*','Strength',20]],implemented:true}
 })
 const skillOverlap = {
-  ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3, ORDER_WINDKICK:3, ORDER_BREATH_OF_WIND_DRAGON:3,
+  [awakenedJigukOrder]:2, ORDER_PHOENIXMETEOR:3, ORDER_WHIRLPOOL:7, ORDER_YEOMRYONG:5, ORDER_AVALANCHE:2, ORDER_WRATH:4, ORDER_NOERYONG:3, ORDER_WINDKICK:3, ORDER_BREATH_OF_WIND_DRAGON:3,
   ORDER_MAGIC6C: 2,
   ORDER_JUMONG_LIGHTSHOT: 3, ORDER_RECALL_AROUSAL_ARCHER: 10,
   ORDER_NOVA: 12, ORDER_MECHANIC_NOVA: 60, ORDER_FURY_OF_VOLCANO: 6,
@@ -4449,7 +4461,7 @@ function castTroopSkill(unit, target, ability) {
 
 function performTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || ability.heal || ability.supply || ability.extinguish ||
+  if (!target || target.hp <= 0 || distance(unit, target) > ability.range || (ability.order === awakenedJigukOrder && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
       (ability.pick && ability.pick !== 'spot')) {
     target = troopSkillTarget(unit, ability)
   }
@@ -4518,6 +4530,31 @@ function performTroopSkill(unit, target, ability) {
     const ghost=callSummon(unit,'merc-D57',center,{hp:Math.round(unit.maxHp*1.05*strength),damage:Math.round(ghostPower*.35),
       damageKind:'magic',reach:43,mobility:.9,iceGhost:{charged:0,power:Math.max(1,ghostPower*1.35)}})
     tauntAround(ghost,135,4.5)
+    return
+  }
+  if (ability.order === awakenedJigukOrder) {
+    if (target.airHeight) return
+    const stats=unit.nativeTraits ?? {}
+    const hitBefore=new WeakMap()
+    const burnPower=battleSkillDamage(unit,awakenedJigukOrder,{},'burn')*(1+(stats.AT_GS_JIGUK_BURN_DAMAGE??0)/100)
+    unit.jigukStrengthUntil=run.time+5
+    run.skillBursts.push({...center,kind:'celestialRing',original:'jigukAwakenedFire',color:ability.color,radius:ability.radius,
+      start:run.time,duration:1.438})
+    run.troopEffects.push({pulses:[center,center], next:0, at:run.time+.2, interval:1, radius:ability.radius, damage:power, damageKind,
+      label:ability.name, element:'火', airborne:false, stunPercent:stats.AT_GS_JIGUK_BOUNDARY_STUN??0,
+      amountFor:enemy=>{
+        if (!hitBefore.has(enemy)) {
+          const burn=enemy.awakenedJigukBurn
+          hitBefore.set(enemy,burn?.until>run.time?burn.stacks:0)
+        }
+        const extra=Math.min(stats.AT_GS_JIGUK_BOUNDARY_DAMAGE_MAX??0,hitBefore.get(enemy)*(stats.AT_GS_JIGUK_BOUNDARY_DAMAGE??0))
+        return power*(1+(stats.AT_GS_JIGUK_DAMAGE??0)/100)*(1+extra/100)
+      },
+      afterHit:enemy=>{
+        const burn=enemy.awakenedJigukBurn
+        if(burn?.casts.has(hitBefore)) return
+        applyAwakenedJigukBurn(enemy,burnPower,stats,hitBefore)
+      }})
     return
   }
   const celestial = celestialMoves[ability.order]
@@ -5500,7 +5537,7 @@ function auraMultiplier(unit) {
   }
   // +15 係修得共同特性嘅明王自身加成，唔係第二個隊伍光環。
   // 地屬性只攞 +2，冇屬性唔攞；兩個來源取最高。召喚物以主人施法傷害計，避免雙重加成。
-  const own = element && unit.nativeTraits?.[awakenedKingCommonTrait] > 0 ? 15 : 0
+  const own = (element && unit.nativeTraits?.[awakenedKingCommonTrait] > 0 ? 15 : 0) + (unit.battleId==='V06'?20:0)
   let common = 0
   if (element && awakenedKings.length && run.allies.includes(unit)) {
     for (const king of awakenedKings) {
@@ -6211,17 +6248,36 @@ function applyJigukBurn(enemy, power, shred) {
   applyResistanceShred(enemy,'magic','jigukBurn',burn.shred,seconds)
 }
 
+function applyAwakenedJigukBurn(enemy,power,stats,cast) {
+  if (enemy.hp <= 0 || enemy.airHeight) return
+  let burn=enemy.awakenedJigukBurn
+  const duration=5+(stats.AT_GS_JIGUK_BURN_ITER_DURATION??0)
+  if (!burn || burn.next || burn.until<=run.time) {
+    burn={kind:'awakenedJigukBurn',attach:enemy,pulses:[null],next:0,stacks:0,at:run.time+1,
+      visualStart:run.time,damage:power,shred:0,stepBonus:0,casts:new WeakSet()}
+    enemy.awakenedJigukBurn=burn
+    run.troopEffects.push(burn)
+  }
+  burn.casts.add(cast)
+  burn.stacks=Math.min(10,burn.stacks+Math.max(1,stats.AT_GS_JIGUK_BURN_ITER_UP??0))
+  burn.until=run.time+duration
+  burn.damage=Math.max(burn.damage,power)
+  burn.stepBonus=Math.max(burn.stepBonus,.1*(1+(stats.AT_GS_JIGUK_BURN_ITER_DAMAGE??0)/100))
+  burn.shred=Math.max(burn.shred,stats.AT_GS_JIGUK_BURN_MAGICRESIST??0)
+  applyResistanceShred(enemy,'magic','jigukBurn',burn.shred,duration)
+}
+
 function tickTroopEffects() {
   for (const effect of run.troopEffects) {
     if (effect.activeSource && (effect.activeSource.until <= run.time || effect.activeSource.summoner?.hp <= 0)) { effect.next = effect.pulses.length; continue }
-    if (effect.kind === 'jigukBurn') {
-      const enemy = effect.attach
-      if (enemy.hp <= 0 || enemy.airHeight || enemy.jigukBurn !== effect || effect.at > effect.until + 1e-6) {
+    if (effect.kind === 'jigukBurn' || effect.kind === 'awakenedJigukBurn') {
+      const enemy = effect.attach, awake=effect.kind==='awakenedJigukBurn'
+      if (enemy.hp <= 0 || enemy.airHeight || enemy[effect.kind] !== effect || effect.at > effect.until + 1e-6) {
         effect.next = 1
         continue
       }
       if (run.time < effect.at) continue
-      damage(enemy,effect.damage,false,'炎龍殺陣・灼傷','hit','magic','火')
+      damage(enemy,effect.damage*(awake ? 1+(effect.stacks-1)*effect.stepBonus : 1),false,awake ? '焰火無極陣・灼傷' : '炎龍殺陣・灼傷','hit','magic','火')
       effect.at += 1
       continue
     }
@@ -7602,10 +7658,11 @@ function drawActor(unit) {
   else if (!unit.sultanaClone || !drawSultanaOriginalClone(unit, x, y, group, flip)) {
     drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
   }
-  if (unit.enemy && unit.hp > 0 && unit.jigukBurn?.until > run?.time && !profile.reducedVfx) {
+  const visualBurn=unit.awakenedJigukBurn?.until>run?.time ? unit.awakenedJigukBurn : unit.jigukBurn
+  if (unit.enemy && unit.hp > 0 && visualBurn?.until > run?.time && !profile.reducedVfx) {
     const atlas = art.jigukOriginalBurn
     if (atlas?.bitmaps) {
-      const step = Math.floor(Math.max(0, run.time - unit.jigukBurn.visualStart) / .719 * 10) % 10
+      const step = Math.floor(Math.max(0, run.time - visualBurn.visualStart) / .719 * 10) % 10
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
       frame('jigukOriginalBurn', step, x, y - (unit.boss ? 30 : 16), .9)
@@ -7947,6 +8004,12 @@ function drawSkillBurst(burst) {
     return
   }
   if (burst.kind === 'celestialRing') {
+    if (burst.original && !profile.reducedVfx && art[burst.original]) {
+      const key=burst.original
+      skillArtUsed.add(key)
+      if (art[key].bitmaps) { frame(key,Math.floor(progress*20),x,y,.54); return }
+      requestSkillArt(key)
+    }
     ctx.save()
     ctx.globalAlpha=.30+fade*.48
     ctx.strokeStyle=burst.color
@@ -8666,9 +8729,10 @@ async function ready() {
       window.CloudArt.hide()
       const list = Object.keys(window.CloudArt.originals || {})
       const checks = ["localHero-hunter-idle","localHero-divineArcher-idle","localKingPortraits"]
+      if (list.includes("kingBodyV06-idle")) checks.push("kingBodyV06-idle","localAwakenedKingPortraits","jigukAwakenedFire")
       await Promise.all(checks.map(requestSkillArt))
       const sample = document.createElement("canvas")
-      sample.width=240; sample.height=140
+      sample.width=240; sample.height=checks.length>3?280:140
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -8677,9 +8741,11 @@ async function ready() {
         surface.drawImage(image,x,y,w,height,left,top,w*h/height,h)
         return true
       }
-      const verified=[display(checks[0],0,0,0,120),display(checks[1],0,75,0,120),display(checks[2],"T49",158,20,70)].filter(Boolean).length
+      const drawn=[display(checks[0],0,0,0,120),display(checks[1],0,75,0,120),display(checks[2],"T49",158,20,70)]
+      if(checks.length>3) drawn.push(display(checks[3],0,0,148,110),display(checks[4],"V06",88,155,70),display(checks[5],6,154,200,45))
+      const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
-      label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / 3 項。冇讀寫遊戲存檔。"
+      label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"
       panel.style.cssText="position:fixed;inset:1em;background:#18252c;color:#eee;z-index:10000;padding:1em"
       panel.append(label,sample); document.body.append(panel); return
     }
