@@ -391,8 +391,10 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 
 
 /* Keep battle-only confirmation separate from the town overlay. */
-.shell[data-mode="confirmAbandon"] header { display: none; }
-.shell[data-mode="confirmAbandon"] .actions button { min-height: 44px; }
+.shell[data-mode="confirmAbandon"] header,
+.shell[data-mode="confirmPracticeRestart"] header { display: none; }
+.shell[data-mode="confirmAbandon"] .actions button,
+.shell[data-mode="confirmPracticeRestart"] .actions button { min-height: 44px; }
 .shell[data-mode="confirmAbandon"] .actions button:last-child {
   border-color: #df8974; color: #ffe1d8; background: #522824;
 }
