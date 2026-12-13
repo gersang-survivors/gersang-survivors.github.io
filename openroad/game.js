@@ -2466,7 +2466,7 @@ function canFinishGuildLesson(quest, visit) {
     mode==='journey' && distance(town.player,townStops[3])<=39)
 }
 
-const beginnerErrands=new Set([50001,50005])
+const beginnerErrands=new Set([50001,50003,50004,50005])
 const physicalBeginnerContact=q=>restoredBeginnerHunt(q)||beginnerErrands.has(q?.id)
 function finishJourney(quest, visit=null) {
   if(physicalBeginnerContact(quest)&&(!atRestoredBeginnerContact(quest)||mode!=='journey'))return
@@ -3472,10 +3472,17 @@ const ryungsanWalkPasses=Object.freeze({
                     {to:60,id:259,x:-218,y:-195,arrival:[-226,-206],label:'隆山石門 · 前往三層',minLevel:0,ryungsan:true}]),
  60:Object.freeze([{to:59,id:260,x:-238,y:-215,arrival:[-208,-188],label:'隆山石門 · 返回二層',minLevel:0,ryungsan:true}])
 })
+// Native #507/#508 share a Room landing. Its #509 exit arrives near #506 but is distinct.
+const nightmareRoomWalkPasses=Object.freeze({
+ 305:Object.freeze([nightmarePasses[305],
+   {to:306,id:507,x:-279,y:211,arrival:[-192,179],label:'南壁 · 前往惡夢房間',minLevel:200},
+   {to:306,id:508,x:-279,y:-214,arrival:[-192,179],label:'北壁 · 前往惡夢房間',minLevel:200}]),
+ 306:Object.freeze([{to:305,id:509,x:-170,y:159,arrival:[-165,172],label:'房間出口 · 返回惡夢二層',minLevel:0}])
+})
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -3504,7 +3511,7 @@ function tickNightmarePass(dt) {
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
  panel((pass.ryungsan?'隆山石門 · ': '噩夢石門 · ')+fieldName(destination),
-   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':pass.id===526?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -12263,6 +12270,7 @@ function offscreenBossArrow(boss) {
   return offscreenBossArrows[row * 3 + column]
 }
 
+const bossHudParts = new WeakMap()
 function updateHud() {
   const chapter = activeChapter()
   const heroMaxHp = run.player.maxHp, heroHp = Math.max(0, Math.min(run.player.hp, heroMaxHp))
@@ -12281,12 +12289,17 @@ function updateHud() {
     const ratio = clamp(boss.hp / boss.maxHp, 0, 1)
     // Keep real, surviving slivers visible to players: don't report 0% until defeated.
     const percent = Math.ceil(ratio * 100)
-    const caption = bossBar.querySelector('span')
+    let parts = bossHudParts.get(bossBar)
+    if (!parts) {
+      const meter = bossBar.querySelector('b')
+      parts = {caption: bossBar.querySelector('span'), meter, fill: meter.firstElementChild, ratio: undefined}
+      bossHudParts.set(bossBar, parts)
+    }
+    const {caption, meter, fill} = parts
     const name = '首領 · ' + boss.name
     const arrow = offscreenBossArrow(boss)
     const text = name + ' · ' + percent + '%' + (arrow ? ' · 畫面外 ' + arrow : '')
     if (caption.textContent !== text) caption.textContent = text
-    const meter = bossBar.querySelector('b')
     if (meter.getAttribute('aria-label') !== name) {
       meter.setAttribute('role', 'progressbar')
       meter.setAttribute('aria-label', name)
@@ -12294,9 +12307,11 @@ function updateHud() {
       meter.setAttribute('aria-valuemax', '100')
     }
     if (meter.getAttribute('aria-valuenow') !== String(percent)) meter.setAttribute('aria-valuenow', String(percent))
-    const fill = meter.firstElementChild
-    const width = (ratio * 100).toFixed(1) + '%'
-    if (fill.style.width !== width) fill.style.width = width
+    if (parts.ratio !== ratio) {
+      parts.ratio = ratio
+      const width = (ratio * 100).toFixed(1) + '%'
+      if (fill.style.width !== width) fill.style.width = width
+    }
   }
   const pendingButton = get('upgradeNow'), pending = run.pendingUpgrades ?? 0
   setHudHidden(pendingButton, !pending)
