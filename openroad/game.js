@@ -71,6 +71,7 @@ function prepareSkillArt() {
   if (profile.squad.includes('T89')) for (const key of [...hangsammBodies,'kingBodyI12',...hangsammSkillArt]) wanted.add(key)
   if (profile.squad.includes('V28')) for (const key of [...awakenedYachaBodies]) wanted.add(key)
   if (profile.squad.includes('T99')) wanted.add('lasyaMembraneOriginal')
+  if (profile.squad.includes('V1')) for (const key of ['ironwallReady','ironwallBottom','ironwallUpper']) wanted.add(key)
   if (profile.squad.includes('T30')) wanted.add('frozenOrb')
   if (profile.squad.includes('T115')) wanted.add('thunderExplosion')
   if (profile.squad.includes('T67')) for (const key of ['windBreakMain','windBreakSide']) wanted.add(key)
@@ -806,7 +807,7 @@ const troopAbilities = {
   ORDER_DEATH_VIRUS: {name: '飛蝶魔滅', detail: '飛蝶爆開，範圍內敵人扣 15% 體力（遊戲設定：首領有上限）', range: 352, cooldown: 8.5},
   ORDER_DEATH_CHAIN: {name: '連幅幅飛蝶', detail: '先按目標體力同等級打一下，之後 6 秒每秒持續傷害', range: 224, cooldown: 10},
   ORDER_SNAKESTONE_BARRIER: {name: '蛇石術', detail: '四座蛇石圍住目標 10 秒，範圍內敵人減速 20%、受傷 +10%', range: 320, cooldown: 12},
-  ORDER_AROUSAL_SEONMU_IRONWALL: {name: '暴流鐵壁', detail: '身邊升起火牆跟住自己行 20 秒，周邊敵人 20% 沉默；自己被攻擊時周圍掉火球', range: 200, cooldown: 24},
+  ORDER_AROUSAL_SEONMU_IRONWALL: {name: '暴流鐵壁', detail: '鐵壁隨宣武功臣移動，持續 20 秒。附近地面普通敵人每秒有 20% 機率被定身 3 秒（本作設定）；受擊時對附近地面敵人落下火球，每秒最多一次。', range: 200, cooldown: 24},
   ORDER_YEOPO_MILITARY_ZONE: {name: '武力地帶', detail: '插下圖騰造出武力地帶 15 秒（遊戲設定），區內敵人每秒受傷 +3%，最多 30%', range: 200, cooldown: 18},
   ORDER_YEOPO_FLAME_FURY: {name: '黑焰盛怒', detail: '黑焰爆發 1 秒打 3 下；喺武力地帶入面威力由 12 倍升到 30 倍', range: 160, cooldown: 5.5},
   ORDER_SULTANA_RECALL: {name: '大地捕食', detail: '召出固定分身同荊棘，5 秒內每 0.5 秒打擊地面敵人，移速降低 10%。分身繼承普攻射程同攻速。', range: 240, cooldown: 11},
@@ -1875,6 +1876,25 @@ coastStory.push({
   spawn:[274,-157],palette:ryungsanRepairStoryField.palette,rocks:ryungsanRepairStoryField.rocks,
   reward:{silver:7100,hero:47000,troop:0,credit:9200}
 })
+// Chapter 57: OpenRoad's warehouse investigation, on the existing original Map61.
+const yardAuditGateY=-72
+const yardAuditDesk=[0,142,'山口貨棧']
+const yardAuditLatch=[0,-34,'北柵手輪']
+const yardAuditStation=[0,-199,'北棧點收處']
+const yardAuditRoutes={
+  close:{check:[-63,39,'西岸封存架'],detail:'比對舊渡口封存貨件',found:'封蠟未破；西岸簿冊卻記載同一件貨物已交收。',ending:'棧吏許舟：「封蠟未破，是西岸轉錄時重登了一次。已撤銷重複條目；東堤仍維持封閉。」'},
+  watch:{check:[68,38,'東側磅秤'],detail:'重秤持票輕車的貨件',found:'磅秤與巡堤簿相符；額外重量來自未卸下的空箱。',ending:'棧吏許舟：「已卸除空箱並校正貨單。這張票只適用於本車，不代表東堤已解除限行。」'}
+}
+coastStory.push({
+  arc:'商路復通',map:61,name:fieldName(northPassField),sourceMap:true,originalCover:northPassField.originalCover,
+  title:'釐清北棧重錄',contact:2,wait:0,goal:0,markers:[],monsters:[],northPass:true,yardAudit:true,
+  story:'山口貨棧尚未放行：兩本簿冊出現一項差異。棧吏許舟說：「封條或通行票只能查明貨件從何而來，不能代替現場核對。請按本趟堤令取證，再操作北柵手輪，把勘驗記錄親送北棧。」',
+  terrain:'沿用原作隆山四層（Map 61）。貨棧、磅秤、封存架及北柵均為《萬里商途》改編；此處並非通往其他原作地圖的出口。',
+  ending:'勘驗記錄已送抵北棧，請回村向元泰覆命。',
+  objective:'向棧吏查詢差異，依堤令勘驗，開啟北柵後步行送冊',
+  spawn:northPassField.spawn,palette:northPassField.palette,rocks:northPassField.rocks,
+  reward:{silver:7600,hero:51000,troop:0,credit:9800}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -1963,7 +1983,7 @@ const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
-const activeChapter = () => run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
+const activeChapter = () => run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const awakenedYamantakaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyV27-'+p)
 const fireDragonNativeBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT121-'+p)
 const hangsammBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT89-'+p)
@@ -2487,6 +2507,7 @@ function journeyDesk(station) {
 
 function hearingEnding(mission,state) {
   if(mission?.hearingTraffic)return hearingTraffic[trafficPolicy(state)].ending
+  if(mission?.yardAudit)return yardAuditRoutes[trafficPolicy(state)].ending
   if(mission?.northPass)return northPassTraffic[trafficPolicy(state)].ending
   if(!mission?.riftHearing)return mission?.ending ?? ''
   return mission.ending + (state.hearingPolicy==='watch' ? '\n\n「東堤只准輕車逐一通過，由玄旭點名。西埂只供巡堤人員通行，貨隊不得進入。」' :
@@ -2544,7 +2565,7 @@ function coastStoryDesk() {
       {label:'問玄旭 · 對巡堤簿',bit:2,i:1}
     ].map(s=>({label:s.label,detail:state.hearingChecks&s.bit?'已抄入驛簿 · 可回看':'未核對',click:()=>riftHearingContact(mission,state,s.i)})))
   } else if (state.accepted && mission.delivery) choices.unshift({label:'去搵商人・元泰', detail:'交路信 · 不用購買裝備', click:gearShop})
-  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
+  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.yardAudit?yardAuditRoutes[trafficPolicy(state)].detail:mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
   else choices.unshift({label:'接受任務', click: () => {
     if (!profile.claimed[3] || coastStory[state.step] !== mission || state.accepted) return
     state.accepted = true
@@ -5539,7 +5560,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     reactiveArmor: chapter.reactiveArmor ? {guard:null,lastKind:null,done:false} : null,
     lureSeal: chapter.lureSeal ? {guard:null,tracking:false,broken:false,done:false} : null,
     cargoSort: chapter.cargoSort ? {carry:-1,loaded:chapter.cargoSort.loads.map(()=>false),stamped:chapter.cargoSort.loads.map(()=>!chapter.cargoSort.inspect),inside:-1,done:false} : null,
-    northPass: chapter.northPass ? {policy:trafficPolicy(profile.coast),floor:60,seal:false,books:0,delivered:false} : null,
+    northPass: chapter.northPass ? {policy:trafficPolicy(profile.coast),floor:chapter.yardAudit?61:60,seal:false,books:0,delivered:false,
+      ...(chapter.yardAudit?{auditStep:0,auditHold:0}: {})} : null,
     hearingTraffic: chapter.hearingTraffic ? {policy:trafficPolicy(profile.coast),step:0,held:0} : null,
     riftCoil: chapter.riftCoil ? {sealed:[false,false],active:null,next:2.1} : null,
     riftSample: chapter.riftSample ? {stage:0,exposure:0,clean:0} : null,
@@ -5870,7 +5892,7 @@ function complete(won, withdrew = false) {
     get('hint').hidden = true
     panel(passed ? '完成 · ' + mission.title : '未完成 · ' + mission.title,
       passed ? (run.hearingTraffic||run.northPass?hearingEnding(mission,state)+'\n\n回村覆命領取獎勵。':chapter.ending+'\n\n返村覆命領獎。') : run.escort?.hp <= 0 ? (run.escort.label + '俾敵人破壞咗。下次留近車身，優先清走攔車嘅敵人。') : (run.hearingTraffic||run.northPass?'尚未完成交收，本次未消耗道具。你可以重新出發。':'未完成目標，今局唔會消耗道具。可以再出發。'),
-      [passed ? {label:'返村覆命', click: () => {enterTown(); coastStoryDesk()}} :
+      [passed ? {label:mission.yardAudit?'回村覆命':'返村覆命', click: () => {enterTown(); coastStoryDesk()}} :
         {label:'再試一次', click: () => startCoastMission(mission)}, {label:'返回村莊', click:enterTown}])
     return
   }
@@ -6202,6 +6224,8 @@ function openUpgrade(backToPause = false) {
 
 function blocked(chapter, x, y, pad = 0) {
   if (chapter.town) return blockedInTown(x, y, pad)
+  if (chapter.yardAudit && run?.northPass && Math.abs(y-yardAuditGateY)<8+pad &&
+      (run.northPass.auditStep<3||Math.abs(x)>27-pad))return true
   if (chapter.northPass && run?.northPass?.floor===60 && (!run.northPass.seal || !northPassLevelReady()) && Math.abs(x-northPassPortal[0])<25+pad && Math.abs(y-northPassPortal[1])<7+pad) return true
   if (chapter.hearingTraffic && run?.hearingTraffic && trafficGateClosed(run.hearingTraffic) && x>=100-pad && Math.abs(y-24)<9+pad) return true
   if (chapter.realmPuzzle) {
@@ -6404,8 +6428,8 @@ function chooseMonsterDrop(rates) {
   return null
 }
 
-// MonsterBook: exact native physical/magic columns for the eight verified Abyss opponents only.
-const abyssOriginalResistances = Object.freeze({
+// MonsterBook: audited native physical/magic columns for these specific expedition opponents.
+const scaledOriginalExpeditionResistances = Object.freeze({
   P97:Object.freeze({physical:445,magic:435}),
   P98:Object.freeze({physical:450,magic:440}),
   P99:Object.freeze({physical:445,magic:435}),
@@ -6413,19 +6437,34 @@ const abyssOriginalResistances = Object.freeze({
   P101:Object.freeze({physical:470,magic:460}),
   P102:Object.freeze({physical:470,magic:460}),
   P103:Object.freeze({physical:460,magic:470}),
-  P104:Object.freeze({physical:470,magic:460})
+  P104:Object.freeze({physical:470,magic:460}),
+  G194:Object.freeze({physical:290,magic:285}),
+  G42:Object.freeze({physical:255,magic:260}),
+  G77:Object.freeze({physical:250,magic:265}),
+  I45:Object.freeze({physical:295,magic:295}),
+  I38:Object.freeze({physical:285,magic:285}),
+  I35:Object.freeze({physical:300,magic:300}),
+  I36:Object.freeze({physical:290,magic:290}),
+  I99:Object.freeze({physical:350,magic:340}),
+  I100:Object.freeze({physical:360,magic:350}),
+  J129:Object.freeze({physical:290,magic:290}),
+  J138:Object.freeze({physical:295,magic:295}),
+  J139:Object.freeze({physical:295,magic:295}),
+  J134:Object.freeze({physical:295,magic:290}),
+  I09:Object.freeze({physical:360,magic:340}),
+  I10:Object.freeze({physical:350,magic:360})
 })
 function originalExpeditionResistance(code) {
-  return Object.hasOwn(abyssOriginalResistances,code) ? abyssOriginalResistances[code] : undefined
+  return Object.hasOwn(scaledOriginalExpeditionResistances,code) ? scaledOriginalExpeditionResistances[code] : undefined
 }
 function originalExpeditionResistanceText(code) {
   const stats=originalExpeditionResistance(code)
   return stats ? '原作抗性：物理 '+stats.physical+'／法術 '+stats.magic+'。戰鬥會換算抗性與削減效果，不直接套用原作傷害公式。' : ''
 }
 function monsterDamageMultiplier(target, kind) {
-  const abyss=originalExpeditionResistance(target.monsterCode)
-  const usesAbyss=abyss&&Object.hasOwn(abyss,kind)
-  const base = usesAbyss ? abyss[kind] : (growth.monsterResists[target.monsterCode]?.[kind] ?? 0)
+  const original=originalExpeditionResistance(target.monsterCode)
+  const usesScaledOriginal=original&&Object.hasOwn(original,kind)
+  const base = usesScaledOriginal ? original[kind] : (growth.monsterResists[target.monsterCode]?.[kind] ?? 0)
   let reduction = 0
   const effects = target.resistanceShreds?.[kind]
   if (effects) {
@@ -6433,9 +6472,9 @@ function monsterDamageMultiplier(target, kind) {
       if (effect.until > run.time) reduction += effect.points
     }
   }
-  // Abyss raw points exceed the legacy cap. Scale net points only for the verified code set;
-  // subtracting shred before conversion keeps it useful without flattening or overshooting early enemies.
-  const resistance = (base - reduction) / (usesAbyss ? 8 : 1)
+  // Use the R50 expedition conversion for these audited fields, preserving the other legacy rows.
+  // Converting after shred keeps the differences above the legacy cap and avoids sudden difficulty spikes.
+  const resistance = (base - reduction) / (usesScaledOriginal ? 8 : 1)
   // Normalize the original resistance curve against a zero-resistance target.
   // Battle damage already uses a smaller scale than the original attack power.
   return (215 - Math.min(260, resistance) * .8) / 215
@@ -8329,9 +8368,11 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
     case 'ORDER_AROUSAL_SEONMU_IRONWALL': {
       // 原作：範圍 5、維持 20 秒、每 1 秒；周邊敵人 20% 沉默 3 秒（遊戲當定身）；
       // 宣武功臣被攻擊時，周圍掉火球（隕石延遲 0.3 秒，每秒最多一粒）；火牆跟住佢行
-      run.skillBursts.push({...self, attach: unit, kind: 'ironwallReady', start: run.time, duration: 1})
-      run.skillBursts.push({...self, attach: unit, kind: 'ironwallBottom', start: run.time + .8, duration: 19.2})
-      run.skillBursts.push({...self, attach: unit, kind: 'ironwallUpper', start: run.time + .8, duration: 19.2})
+      // InfoSmoke: 13-frame preparation; mapped upper/lower atlases are the 11-frame loop, not the distinct start/end assets.
+      const wallReady=.934, wallDuration=20
+      run.skillBursts.push({...self, attach: unit, kind: 'ironwallReady', start: run.time, duration: wallReady})
+      run.skillBursts.push({...self, attach: unit, kind: 'ironwallBottom', start: run.time + wallReady, duration: wallDuration-wallReady})
+      run.skillBursts.push({...self, attach: unit, kind: 'ironwallUpper', start: run.time + wallReady, duration: wallDuration-wallReady})
       unit.ironwall = {until: run.time + 20, nextMeteor: run.time + .8,
         damage: battleSkillDamage(unit, 'ORDER_AROUSAL_SEONMU_METEOR'), damageKind, label}
       pulse({pulses: Array(20).fill(unit), attach: unit, at: run.time + 1, interval: 1, radius: 160, noDamage: true,
@@ -10275,7 +10316,43 @@ function tickRockfallSurvey(chapter) {
   showBattleToast('成功避過落石',r.dodged>=task.required?'火羅漢現身':'已標記安全路段')
 }
 function northPassLevelReady() { return grade(growth.experience,profile.heroExperience)>=50 }
+function yardAuditSites(p) {
+  return [yardAuditDesk,yardAuditRoutes[p.policy].check,yardAuditLatch,yardAuditStation]
+}
+function tickYardAudit(p,u,dt) {
+  const sites=yardAuditSites(p), target=sites[p.auditStep]
+  if(!target||Math.hypot(u.x-target[0],u.y-target[1])>30||(target===yardAuditStation&&u.y>=yardAuditGateY-35)){
+    if(p.auditHold)p.auditHold=0
+    return
+  }
+  if(p.auditStep===1){
+    p.auditHold+=dt
+    if(p.auditHold<.9)return
+    p.auditHold=0
+  }
+  p.auditStep++
+  if(p.auditStep===1)showBattleToast('棧吏許舟交付勘驗簿',yardAuditRoutes[p.policy].detail)
+  if(p.auditStep===2)showBattleToast('已抄錄查驗結果',yardAuditRoutes[p.policy].found)
+  if(p.auditStep===3)showBattleToast('已轉動手輪','請穿過北柵，向北棧交付勘驗簿')
+  if(p.auditStep===4){p.delivered=true;complete(true)}
+}
+function drawYardAudit(p) {
+  const gy=yardAuditGateY-camera.y, gx=-camera.x, open=p.auditStep>=3
+  ctx.save()
+  ctx.strokeStyle=open?'#a5efad':'#e6a079';ctx.lineWidth=3
+  ctx.beginPath()
+  if(open){ctx.moveTo(0,gy);ctx.lineTo(gx-27,gy);ctx.moveTo(gx+27,gy);ctx.lineTo(canvas.width,gy)}
+  else {ctx.moveTo(0,gy);ctx.lineTo(canvas.width,gy)}
+  ctx.stroke()
+  yardAuditSites(p).forEach(([x,y,name],i)=>{
+    ctx.strokeStyle=ctx.fillStyle=i<p.auditStep?'#a3bbb7':i===p.auditStep?'#a5efad':'#ebcc8c'
+    ctx.lineWidth=i===p.auditStep?4:2;ctx.beginPath();ctx.arc(x-camera.x,y-camera.y,30,0,Math.PI*2);ctx.stroke()
+    ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText(name+(i<p.auditStep?' ✓':''),x-camera.x,y-camera.y-40)
+  })
+  ctx.restore()
+}
 function northPassTarget(p) {
+  if(run.coastMission?.yardAudit)return yardAuditSites(p)[Math.min(3,p.auditStep)]
   if(p.floor===60) return p.seal?northPassPortal:northPassTraffic[p.policy].seal
   if(p.books===3)return northPassDesk
   const options=northPassChecks.filter((_,i)=>!(p.books&(1<<i)))
@@ -10285,11 +10362,16 @@ function northPassHint() {
   const p=run.northPass,target=northPassTarget(p)
   const dx=target[0]-run.player.x,dy=target[1]-run.player.y
   const arrow=Math.hypot(dx,dy)<=36?'':' · '+['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8]
+  if(run.coastMission?.yardAudit){
+    const hold=p.auditStep===1&&p.auditHold>0?' · 勘驗 '+Math.floor(p.auditHold/.9*100)+'%':''
+    return '隆山四層 · '+target[2]+hold+arrow
+  }
   const text=p.floor===60&&p.seal&&!northPassLevelReady()?'主角須達 Lv.50 才能通過':p.floor===61&&p.books!==3?'查核簿冊 '+(p.books?1:0)+'/2':''
   return (p.floor===60?'隆山三層':'隆山四層')+' · '+target[2]+(text?' · '+text:'')+arrow
 }
-function tickNorthPass() {
+function tickNorthPass(dt) {
   const p=run.northPass,u=run.player
+  if(run.coastMission?.yardAudit)return tickYardAudit(p,u,dt)
   const near=site=>Math.hypot(u.x-site[0],u.y-site[1])<=35
   if(p.floor===60){
     const seal=northPassTraffic[p.policy].seal
@@ -10310,6 +10392,7 @@ function tickNorthPass() {
 }
 function drawNorthPass() {
   const p=run.northPass,target=northPassTarget(p)
+  if(run.coastMission?.yardAudit)return drawYardAudit(p)
   const sites=p.floor===60?[northPassTraffic[p.policy].seal,northPassPortal]:[...northPassChecks,northPassDesk]
   ctx.save()
   sites.forEach((site,i)=>{
@@ -11333,7 +11416,7 @@ function update(dt) {
   if(run.hearingTraffic||run.northPass){
     camera.x += (player.x-canvas.width/2-camera.x)*Math.min(1,dt*7)
     camera.y += (player.y-canvas.height/2-camera.y)*Math.min(1,dt*7)
-    if(run.northPass)tickNorthPass();else tickHearingTraffic(dt)
+    if(run.northPass)tickNorthPass(dt);else tickHearingTraffic(dt)
     return
   }
   for (const fire of run.hostileFires) {
@@ -12155,7 +12238,7 @@ function drawHeroMarker(player) {
   ctx.restore()
 }
 
-const reducedBurstKeep = new Set(['sweep', 'extinguish', 'promotion', 'windBreakMain', 'frozenOrb', 'thunderExplosion'])
+const reducedBurstKeep = new Set(['sweep', 'extinguish', 'promotion', 'windBreakMain', 'frozenOrb', 'thunderExplosion', 'ironwallReady', 'ironwallUpper'])
 function drawReducedGroundEffects() {
   // 指示友方技能位置，唔代表精確傷害範圍；冰牆照實際半徑畫。
   const seen = new Set()
@@ -12164,7 +12247,7 @@ function drawReducedGroundEffects() {
   ctx.strokeStyle = '#e7aa70'
   ctx.globalAlpha = .7
   for (const b of run.skillBursts) {
-    if (!groundBursts.has(b.kind) || run.time < b.start || run.time >= b.start + b.duration || b.attach?.hp <= 0) continue
+    if (b.kind==='ironwallBottom' || !groundBursts.has(b.kind) || run.time < b.start || run.time >= b.start + b.duration || b.attach?.hp <= 0) continue
     const x = (b.attach ? b.attach.x + (b.ox ?? 0) : b.x) - camera.x
     const y = (b.attach ? b.attach.y + (b.oy ?? 0) : b.y) - camera.y
     if (x < -20 || x > canvas.width + 20 || y < -12 || y > canvas.height + 12) continue
@@ -12319,9 +12402,9 @@ const burstEffects = {
   snakeStoneBegin: {scale: 1, frames: 40},
   snakeStoneLoop: {scale: 1, loop: 1.2, frames: 30},
   snakeStoneDebuff: {scale: 1, loop: 1, frames: 60},
-  ironwallReady: {scale: 1},
-  ironwallBottom: {scale: 1, loop: .8},
-  ironwallUpper: {scale: 1, loop: .8},
+  ironwallReady: {scale: 1, frames: 13},
+  ironwallBottom: {scale: 1, frames: 11, loop: .790},
+  ironwallUpper: {scale: 1, frames: 11, loop: .790},
   seonmuMeteor: {scale: 1},
   seonmuBlast: {scale: 1},
   yeopoZone: {scale: 1, loop: 2},
@@ -12359,6 +12442,18 @@ function drawSkillBurst(burst) {
     y = (burst.attach ? burst.attach.y + (burst.oy ?? 0) : burst.y) - camera.y
   // 畫面外嘅特效直接略過（會移動嘅特效睇埋終點）
   if (burstOutsideView(x, y, burst.to)) return
+  if (/^ironwall(?:Ready|Bottom|Upper)$/.test(burst.kind)) {
+    if (run.time >= burst.start + burst.duration) return
+    const keys=burst.kind==='ironwallReady'?['ironwallReady']:['ironwallBottom','ironwallUpper']
+    if (profile.reducedVfx || !keys.every(key=>art[key]?.bitmaps)) {
+      if (!profile.reducedVfx) for (const key of keys) if (art[key]) requestSkillArt(key)
+      if (burst.kind==='ironwallBottom') return
+      ctx.save();ctx.globalAlpha=.72;ctx.strokeStyle='#f5bd82';ctx.lineWidth=2
+      if (burst.kind==='ironwallReady') ctx.setLineDash([8,7])
+      ctx.beginPath();ctx.arc(x,y,160,0,Math.PI*2);ctx.stroke();ctx.restore()
+      return
+    }
+  }
   if (burst.kind==='waterHunterIceTail') {
     const k='waterHunterIceTail'
     if (art[k]?.bitmaps && !profile.reducedVfx) frame(k,Math.min(4,Math.floor(progress*5)),x,y,1)
@@ -13986,10 +14081,12 @@ window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()))
 function clearPointerInput() {
   const id = pointer?.id
   pointer = null
-  if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+  if (id === undefined) return
+  if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
   const joystick = get('joystick')
-  joystick.hidden = true
-  joystick.firstElementChild.style.transform = ''
+  if (!joystick.hidden) joystick.hidden = true
+  const knob = joystick.firstElementChild.style
+  if (knob.transform) knob.transform = ''
 }
 function clearMovementInput() {
   keys.clear()
@@ -14018,7 +14115,14 @@ canvas.addEventListener('pointermove', event => {
   const strength = Math.min(1, Math.max(0, (distance - deadzone) / (33 - deadzone)))
   pointer.dx = distance && strength ? dx / distance * strength : 0
   pointer.dy = distance && strength ? dy / distance * strength : 0
-  get('joystick').firstElementChild.style.transform = 'translate(' + (18 * pointer.dx) + 'px,' + (18 * pointer.dy) + 'px)'
+  if (event.pointerType === 'mouse') return
+  // Snap the visual knob, not the movement vector, to half CSS pixels.
+  // This avoids repeated styling during tiny drift and a steady full throw.
+  const x = Math.round(36 * pointer.dx) / 2
+  const y = Math.round(36 * pointer.dy) / 2
+  const transform = x || y ? 'translate(' + x + 'px, ' + y + 'px)' : ''
+  const knob = get('joystick').firstElementChild.style
+  if (knob.transform !== transform) knob.transform = transform
 })
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   canvas.addEventListener(type, event => {
