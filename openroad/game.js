@@ -570,7 +570,7 @@ const expeditionFields = [
   // Original Map399 cover and four Abyss monsters; run geometry and waves are adapted.
   {map:399,tier:3,duration:570,requireLevel:150,monsters:['P101','P102','P103','P104'],
     captain:{code:'P104',at:[145,-165]},spawn:[-97,167],originalCover:'abyssNightmareMapOriginal',
-    adaptation:'原作地圖：被蠶食的噩夢同四種兇獸。本作改編：須彌山 Lv.150 門檻、免收原作 3,000,000 入場費，九分半生存戰；掉落用原作機率，特殊技能未實裝。',palette:['tombRough','tombFloor'],
+    adaptation:'原作地圖：被蠶食的噩夢同四種兇獸。本作改編：須彌山 Lv.150 門檻、免收原作 3,000,000 入場費，九分半生存戰；四獸普攻按原作第一段接觸時點，只有窮奇可對空，四獸免疫挑撥。掉落用原作機率，特殊技能未實裝。',palette:['tombRough','tombFloor'],
     rocks:[[-181,-78,39],[-50,40,33],[81,-59,39],[195,77,43]],
     fires:[[-162,82,27],[24,-126,28],[138,19,26]]},
   {map: 93, tier: 3, duration: 450, monsters: ['E99', 'E100'], captain: {code: 'E84', at: [200, -150]}, spawn: [-150, 180],
@@ -757,7 +757,7 @@ const troopAbilities = {
   ORDER_DOUBLE_SWORD: {name: '雙劍亂舞', detail: '身邊光劍旋轉 20 秒，持續打擊附近敵人，可重疊', range: 96, cooldown: 14},
   ORDER_TORNADO: {name: '風刃術', detail: '風刃沿敵人方向推進，掠過嘅怪物會受到打擊', range: 224, cooldown: 7.4},
   ORDER_ICE_BARRIER: {name: '冰釋術', detail: '向目標方向築起一條冰牆，阻擋敵人 15 秒，築起時打擊接觸嘅敵人', range: 320, cooldown: 8.4},
-  ORDER_FLOWER_NEEDLE_RAIN: {name: '滿天花雨', detail: '飛針喺目標一帶不規則落下，維持 10 秒，可重疊', range: 224, cooldown: 6.5},
+  ORDER_FLOWER_NEEDLE_RAIN: {name: '滿天花雨', detail: '風蜜蜂：地面飛針維持約 10 秒，可重疊。普攻仍可對空。', range: 224, cooldown: 6.5},
   ORDER_STONE_MAGIC: {name: '石塊術', detail: '巨石落地造成傷害，命中嘅怪物 8 秒無法動彈（首領 2 秒）', range: 224, cooldown: 6.8},
   ORDER_MONSTER_GEOSAN: {name: '石塊術', detail: '巨石落地造成傷害，命中嘅怪物 8 秒無法動彈（首領 2 秒）', range: 224, cooldown: 6.8},
   ORDER_KIMBOMB: {name: '暴雷擊', detail: '近敵接近時，由施法者身邊向外爆開', range: 145, cooldown: 6.9},
@@ -1732,6 +1732,20 @@ coastStory.push({
   spawn:abyssNightmareStoryField.spawn,palette:abyssNightmareStoryField.palette,rocks:abyssNightmareStoryField.rocks,fires:abyssNightmareStoryField.fires,
   reward:{silver:20500,hero:149000,troop:149000,credit:23200}
 })
+// Original Map399/P103 art; portable sample and contamination pools are OpenRoad fiction.
+coastStory.push({
+ arc:'蝕界守望',map:399,name:fieldName(abyssNightmareStoryField),sourceMap:true,originalCover:abyssNightmareStoryField.originalCover,
+ title:'將裂隙蝕樣送返岸',contact:0,wait:0,goal:0,
+ story:'錨石定住咗裂口，岸邊嘅封樣匠終於睇清污流來源。去北崖取樣，帶返南岸封存。紫池唔傷人，只會污染樣本；可繞道，或喺西台停留淨化。封存後擊退撞向岸堤嘅檮杌。',
+ terrain:'原作地名及怪物：被蠶食的惡夢 Map 399、被蠶食的檮杌（土）。蝕樣、污染池及封樣屬戰場改編，原作 Lv.150 巡獵入口不變。',
+ ending:'檮杌退返裂隙。封樣匠保住咗未變色嘅蝕樣，岸堤能繼續落釘，亦終於有證據追查上游污染。',
+ objective:'北崖取樣 · 避紫池或經西台淨化 · 南岸封樣後擊退檮杌',
+ markers:[],monsters:['P103'],
+ riftSample:{radius:27,threshold:.85,cleanTime:1.4,source:{x:-88,y:-135,name:'北崖取樣'},kit:{x:-178,y:142,name:'西台淨化'},bank:{x:110,y:129,name:'南岸封樣'},pools:[{x:6,y:-25,r:53},{x:71,y:63,r:40}]},
+ bossCode:'P103',bossName:'崩岸檮杌',bossAt:[163,-112],bossHealth:11900,bossDamage:62,
+ spawn:abyssNightmareStoryField.spawn,palette:abyssNightmareStoryField.palette,rocks:abyssNightmareStoryField.rocks,fires:abyssNightmareStoryField.fires,
+ reward:{silver:21000,hero:152000,troop:152000,credit:23600}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -2126,7 +2140,7 @@ function storyMissionGuide(mission) {
   const mobs = (mission.monsters ?? mission.mobs.map(sprite=>storyMobCodes[sprite]))
     .map(code=>growth.units[code]?.name ?? growth.expeditionMonsterNames[code]).filter(Boolean)
   const tasks = []
-  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch || mission.contractLanterns || mission.supplyChoice || mission.signalCrossing || mission.rockfallSurvey || mission.treatyCharge || mission.riftPulse || mission.riftBeam || mission.riftEcho || mission.riftWind) tasks.push(mission.objective)
+  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch || mission.contractLanterns || mission.supplyChoice || mission.signalCrossing || mission.rockfallSurvey || mission.treatyCharge || mission.riftPulse || mission.riftBeam || mission.riftEcho || mission.riftWind || mission.riftSample) tasks.push(mission.objective)
   if (mission.markers.length) {
     const verb = mission.objective ?? (mission.river ? '點亮烽火' : '調查哨塔')
     tasks.push(verb + ' ×' + mission.markers.length)
@@ -3246,7 +3260,14 @@ function lootLedger(filter = bagFilter, view = null) {
   status.setAttribute('role','status')
   status.style.margin = '3px 0 0'
   const row = document.createElement('li')
-  row.append(label,search,status)
+  const controls = document.createElement('div')
+  controls.className = 'bestiary-search-controls'
+  const clear = document.createElement('button')
+  clear.type = 'button'
+  clear.textContent = '清除'
+  clear.setAttribute('aria-label','清除背包搜尋')
+  controls.append(search,clear)
+  row.append(label,controls,status)
   const extra = get('panelExtra')
   extra.append(row)
   extra.hidden = false
@@ -3276,12 +3297,30 @@ function lootLedger(filter = bagFilter, view = null) {
     let visible = 0
     for (const {cell,key} of cells.values()) {
       const matches = words.every(word => key.includes(word))
-      cell.style.display = matches ? '' : 'none'
+      const display = matches ? '' : 'none'
+      if (cell.style.display !== display) cell.style.display = display
       if (matches) visible++
     }
-    status.textContent = visible ? visible + ' 種道具' : '冇符合嘅道具，可以試下其他分類。'
+    const summary = visible ? visible + ' 種道具' : '冇符合嘅道具，可以試下其他分類。'
+    if (status.textContent !== summary) status.textContent = summary
+    const disabled = search.value.length === 0
+    if (clear.disabled !== disabled) clear.disabled = disabled
   }
-  search.addEventListener('input', () => { apply(); sheet.scrollTop = 0 })
+  let composing = false, lastQuery = search.value
+  const refresh = () => {
+    if (lastQuery === search.value) return
+    lastQuery = search.value
+    apply()
+    sheet.scrollTop = 0
+  }
+  search.addEventListener('compositionstart', () => { composing = true })
+  search.addEventListener('compositionend', () => { composing = false; refresh() })
+  search.addEventListener('input', e => { if (!composing && !e.isComposing) refresh() })
+  clear.addEventListener('click', () => {
+    search.value = ''
+    refresh()
+    search.focus({preventScroll:true})
+  })
   apply()
   sheet.scrollTop = view?.scrollTop ?? 0
   const selected = cells.get(view?.id)?.cell
@@ -3449,6 +3488,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null} = {}) {
     '噩夢之房 · 太初之混沌掉落，商店冇得買。')
   if (id === altarGunId || id === altarSpearId) lines.push('Lv.61 原作指定傭兵可用 · 物理普攻；未加武器技能。',
     '噩夢祭壇 · '+(id === altarGunId ? '太初窮奇' : '太初檮杌')+'掉落，商店冇得買。')
+  if (Object.hasOwn(nativeEarlySupportBasics,id)) lines.push('Lv.'+growth.equipment[id].level+' · '+(nativeEarlySupportBasics[id][0] === 'magic' ? '法術' : '物理')+'普攻；不新增主動武器技能。')
   if (Object.hasOwn(advancedNativeWeaponBasics,id)) lines.push('Lv.'+growth.equipment[id].level+' · '+(advancedNativeWeaponBasics[id][0] === 'magic' ? '法術' : '物理')+'普攻；未改動武器技能。')
   if (Object.hasOwn(blackLotusBasics,id)) lines.push('Lv.200 · '+(blackLotusBasics[id][0] === 'magic' ? '法術' : '物理')+'普攻；未改動武器技能。')
   if (Object.hasOwn(nativeSupportWeaponBasics,id)) lines.push((nativeSupportWeaponBasics[id] === 'magic' ? '法術' : '物理') + '普攻；唔會新增技能。')
@@ -5209,6 +5249,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     reactiveArmor: chapter.reactiveArmor ? {guard:null,lastKind:null,done:false} : null,
     lureSeal: chapter.lureSeal ? {guard:null,tracking:false,broken:false,done:false} : null,
     cargoSort: chapter.cargoSort ? {carry:-1,loaded:chapter.cargoSort.loads.map(()=>false),stamped:chapter.cargoSort.loads.map(()=>!chapter.cargoSort.inspect),inside:-1,done:false} : null,
+    riftSample: chapter.riftSample ? {stage:0,exposure:0,clean:0} : null,
     riftWind: chapter.riftWind ? {used:[false,false]} : null,
     riftEcho: chapter.riftEcho ? {found:0,held:0,roundAt:0} : null,
     riftBeam: chapter.riftBeam ? {next:3.2,active:null,flash:null,used:new Set(),recoverUntil:0} : null,
@@ -6010,9 +6051,24 @@ function closest(from, entities, radius, accepts) {
 }
 
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
+// CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
+// Original A1 sprites are already in the private pack; A2 and map skills are not simulated.
+const abyssNightmareBasic = Object.freeze({
+  P101:[.875,8,10], P102:[.875,8,12], P103:[1.05,9,12], P104:[1.05,7,10]
+})
+function nativeAbyssNightmare(unit) {
+  return unit.enemy && Object.hasOwn(abyssNightmareBasic, unit.monsterCode)
+}
+function nativeTauntImmune(unit) { return nativeAbyssTiger(unit) || nativeAbyssNightmare(unit) }
+function nativeGroundOnlyBasic(unit) {
+  return unit.enemy && (unit.monsterCode === 'I09' || nativeAbyssTiger(unit) ||
+    (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
+}
+
 
 function canBasicAttack(unit, target) {
-  if (nativeAbyssTiger(unit)) return !target.airHeight
+  if (nativeGroundOnlyBasic(unit)) return !target.airHeight
+  if (nativeAbyssNightmare(unit)) return true // P102 has ATB_ATTACKAIR.
   return !target.airHeight || (unit.enemy && unit.monsterCode==='I10') || unit.battleId==='T87' || unit.dochulAvatar || unit.nativePrimalFire || unit.frostTiger || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
 }
 
@@ -6339,6 +6395,7 @@ const awakenedDevaTiming = {
   V09:[[.80,7,8],[.62,1,8]]
 }
 function startAttack(unit, target, skill = null) {
+  if (!skill && nativeAbyssNightmare(unit) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
   const actions = unit.sprite === 'hero' ? null : art[unit.sprite].actions
@@ -6375,8 +6432,9 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const attackDuration = abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
-  const attackContact = abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
+  const abyssNightmareTiming = !skill && nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : null
+  const attackDuration = abyssNightmareTiming ? abyssNightmareTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
+  const attackContact = abyssNightmareTiming ? attackDuration * abyssNightmareTiming[1] / abyssNightmareTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
   unit.attack = {target, angle, duration:attackDuration, contact:attackContact, elapsed: 0, hit: false, skill,
     projectile: ranged && (!ranged.attack2 || alternate) ? ranged : null}
@@ -6388,7 +6446,8 @@ function chiyomeKaiRadius(unit) {
 }
 
 function nativeGroundContactSkill(unit, order) {
-  return order === 'ORDER_IMAGINATION' || (order === 'ORDER_ICE_SPEAR' && unit.battleId === 'H46')
+  return order === 'ORDER_IMAGINATION' || (order === 'ORDER_ICE_SPEAR' && unit.battleId === 'H46') ||
+    (order === 'ORDER_FLOWER_NEEDLE_RAIN' && unit.battleId === 'H44')
 }
 
 function nativeGroundContactTarget(unit, ability, enemy) {
@@ -6402,7 +6461,7 @@ function troopSkillTarget(unit, ability) {
     return closest(unit, run.enemies, ability.range, enemy => nativeGroundContactTarget(unit, ability, enemy))
   }
   if (ability.taunt?.airborne) {
-    return closest(unit, run.enemies, ability.taunt.radius, enemy => !nativeAbyssTiger(enemy)) ? unit : null
+    return closest(unit, run.enemies, ability.taunt.radius, enemy => !nativeTauntImmune(enemy)) ? unit : null
   }
   if (ability.order === 'ORDER_CHIYOME_KAI_MAGICRES_DOWN') {
     return closest(unit, run.enemies, chiyomeKaiRadius(unit)) ? unit : null
@@ -8312,7 +8371,7 @@ function chargeIceGhost(ghost,lost) {
 function tauntAround(unit, radius, duration, basicOnly = false, airborne = false) {
   unit.tauntUntil = run.time + duration
   for (const enemy of run.enemies) {
-    if (enemy.hp <= 0 || (!airborne && enemy.airHeight) || nativeAbyssTiger(enemy) || distance(enemy, unit) > radius) continue
+    if (enemy.hp <= 0 || (!airborne && enemy.airHeight) || nativeTauntImmune(enemy) || distance(enemy, unit) > radius) continue
     enemy.taunter = unit
     enemy.tauntUntil = run.time + duration * (enemy.finalBoss ? .7 : 1)
     enemy.tauntBasicUntil = basicOnly ? enemy.tauntUntil : 0
@@ -9153,7 +9212,11 @@ function tickTroopEffects() {
       start: run.time, duration: .34})
     if (effect.kind === 'thunder') run.skillBursts.push({...center, radius: effect.radius, kind: 'thunder',
       start: run.time, duration: .934})
-    if (effect.kind === 'needleRain') run.skillBursts.push({...center, kind: 'needleRain', start: run.time, duration: .79})
+    if (effect.kind === 'needleRain') {
+      // Player SetImageData binds native groups 1-5; InfoSmoke starts 0/11/22/33/44, 11 frames at 790 ms.
+      run.skillBursts.push({...center, kind: 'needleRain', start: run.time, duration: .79,
+        variant: center.variant ?? 0})
+    }
     if (effect.kind === 'stoneFall') run.skillBursts.push({...center, kind: 'stoneDust', start: run.time, duration: 1.5})
     if (effect.kind === 'snakeTrap') {
       const angle = Math.random() * Math.PI * 2, r = Math.random() * effect.scatter
@@ -9654,6 +9717,34 @@ function tickRiftPulse(chapter) {
     r.active=null;r.next=run.time+task.repeat
     setAction(boss,'idle')
   }
+}
+function riftSampleHint(chapter) {
+ const s=run.riftSample
+ if(s.stage===0)return '去北崖取樣 · 沿路留意紫池'
+ if(s.stage===1)return s.exposure>0?'帶住乾淨蝕樣 · 離開紫池':'蝕樣完好 · 帶到南岸封樣'
+ if(s.stage===2)return '蝕樣已污染 · 到西台淨化 '+Math.min(99,Math.floor(s.clean/chapter.riftSample.cleanTime*100))+'%'
+ return '樣本已封存 · 擊退崩岸檮杌'
+}
+function tickRiftSample(chapter,dt) {
+ const s=run.riftSample
+ if(!s||s.stage===3)return
+ const {source,kit,bank,pools,radius,threshold,cleanTime}=chapter.riftSample,p=run.player
+ const near=site=>distance(p,site)<=radius
+ if(s.stage===0){
+  if(near(source)){s.stage=1;showBattleToast('已取得蝕樣','行紫池旁邊，可以保持樣本完好')}
+  return
+ }
+ if(s.stage===2){
+  s.clean=near(kit)?s.clean+dt:0
+  if(s.clean>=cleanTime){s.stage=1;s.clean=0;s.exposure=0;showBattleToast('蝕樣已淨化','帶到南岸封樣')}
+  return
+ }
+ s.exposure=pools.some(q=>distance(p,q)<=q.r)?s.exposure+dt:0
+ if(s.exposure>=threshold){
+  s.stage=2;s.exposure=0;showBattleToast('蝕樣受污染','到西台停留就可淨化，唔使重新開戰')
+ }else if(near(bank)){
+  s.stage=3;showBattleToast('南岸已封樣','崩岸檮杌現身')
+ }
 }
 function riftWindPhase(chapter,site) {
   const {cycle,warning,burst}=chapter.riftWind
@@ -10362,7 +10453,7 @@ function tickTestimony(chapter, dt) {
 }
 function objectiveMet(chapter) {
   return (!run.escort || (run.escort.hp > 0 && run.escort.arrived)) && run.kills >= chapter.goal && run.marks.every(mark => mark.active) &&
-    run.sentriesDefeated >= (chapter.sentries?.length ?? 0) && (!chapter.cargo || run.cargo?.phase === 'returned') && (!chapter.testimony || run.testimony?.status === 'finished') && (!chapter.gates || run.gatePuzzle?.index === chapter.gates.length) && (!chapter.coldRescue || run.coldRescue?.saved.length === chapter.coldRescue.people.length) && (!chapter.ledgerDiversion || run.diversion?.taken) && (!chapter.ventControl || run.vents?.mask === 0) && (!chapter.watchfield || run.watchfield?.taken) && (!chapter.counterweight || run.counterweight?.seated) && (!chapter.bridgeRepair || run.bridgeRepair?.done) && (!chapter.surveyRope || run.surveyRope?.phase==='done') && (!chapter.studyDrill || (run.studyDrill?.seen.near && run.studyDrill?.seen.far)) && (!chapter.realmPuzzle || run.realmPuzzle?.ink.every(Boolean)) && (!chapter.echoSurvey || run.echoSurvey?.taken) && (!chapter.sluiceGauge || run.sluiceGauge?.done) && (!chapter.sealRelay || run.sealRelay?.done) && (!chapter.compassPosts || run.compassPosts?.done) && (!chapter.cargoSort || run.cargoSort?.done) && (!chapter.lureSeal || run.lureSeal?.done) && (!chapter.reactiveArmor || run.reactiveArmor?.done) && (!chapter.twinGate || run.twinGate?.defeated===2) && (!chapter.dispatch || Boolean(run.dispatch?.outcome)) && (!chapter.supplyChoice || run.supplyChoice?.picked>=0) && (!chapter.signalCrossing || run.signalCrossing?.step===chapter.signalCrossing.sites.length) && (!chapter.rockfallSurvey || run.rockfallSurvey?.dodged>=chapter.rockfallSurvey.required) && (!chapter.riftEcho || run.riftEcho?.found===chapter.riftEcho.rows.length) && (!chapter.riftWind || run.riftWind?.used.every(Boolean))
+    run.sentriesDefeated >= (chapter.sentries?.length ?? 0) && (!chapter.cargo || run.cargo?.phase === 'returned') && (!chapter.testimony || run.testimony?.status === 'finished') && (!chapter.gates || run.gatePuzzle?.index === chapter.gates.length) && (!chapter.coldRescue || run.coldRescue?.saved.length === chapter.coldRescue.people.length) && (!chapter.ledgerDiversion || run.diversion?.taken) && (!chapter.ventControl || run.vents?.mask === 0) && (!chapter.watchfield || run.watchfield?.taken) && (!chapter.counterweight || run.counterweight?.seated) && (!chapter.bridgeRepair || run.bridgeRepair?.done) && (!chapter.surveyRope || run.surveyRope?.phase==='done') && (!chapter.studyDrill || (run.studyDrill?.seen.near && run.studyDrill?.seen.far)) && (!chapter.realmPuzzle || run.realmPuzzle?.ink.every(Boolean)) && (!chapter.echoSurvey || run.echoSurvey?.taken) && (!chapter.sluiceGauge || run.sluiceGauge?.done) && (!chapter.sealRelay || run.sealRelay?.done) && (!chapter.compassPosts || run.compassPosts?.done) && (!chapter.cargoSort || run.cargoSort?.done) && (!chapter.lureSeal || run.lureSeal?.done) && (!chapter.reactiveArmor || run.reactiveArmor?.done) && (!chapter.twinGate || run.twinGate?.defeated===2) && (!chapter.dispatch || Boolean(run.dispatch?.outcome)) && (!chapter.supplyChoice || run.supplyChoice?.picked>=0) && (!chapter.signalCrossing || run.signalCrossing?.step===chapter.signalCrossing.sites.length) && (!chapter.rockfallSurvey || run.rockfallSurvey?.dodged>=chapter.rockfallSurvey.required) && (!chapter.riftEcho || run.riftEcho?.found===chapter.riftEcho.rows.length) && (!chapter.riftWind || run.riftWind?.used.every(Boolean)) && (!chapter.riftSample || run.riftSample?.stage===3)
 }
 
 function finishRush(boss) {
@@ -10658,6 +10749,7 @@ function updateHud() {
     : run.twinGate && run.twinGate.defeated<2 ? (run.twinGate.defeated===1 ? '雙守衛 1 / 2 · 剩低嘅守衛已強化' : '雙守衛 0 / 2 · 先削弱兩隻再收尾')
     : run.reactiveArmor && !run.reactiveArmor.done ? (run.reactiveArmor.lastKind === 'physical' ? '轉甲守衛 · 而家抗物理，試用法術' : run.reactiveArmor.lastKind === 'magic' ? '轉甲守衛 · 而家抗法術，試用物理' : '擊倒轉甲守衛 · 交替用物理同法術')
     : run.lureSeal && !run.lureSeal.done ? (run.lureSeal.broken ? '熔殼已破 · 擊倒熔岩蟹' : run.lureSeal.tracking ? '熔岩蟹追緊你 · 引佢踩入鎮印' : '走近熔岩蟹 · 引佢追你')
+    : run.riftSample ? riftSampleHint(chapter)
     : run.riftWind ? riftWindHint(chapter)
     : run.riftEcho ? riftEchoHint(chapter)
     : run.riftBeam ? riftBeamHint()
@@ -10844,6 +10936,7 @@ function update(dt) {
   tickEscort(player, dt)
   tickRiftEcho(chapter,dt)
   tickRiftWind(chapter,dt)
+  tickRiftSample(chapter,dt)
   if (!freeField && !run.bossSpawned && run.time >= chapter.wait) {
     if (!run.coastMission && !run.secondTrial) run.bossSpawned = spawn(chapter, true)
     else if (objectiveMet(chapter)) {
@@ -10856,7 +10949,7 @@ function update(dt) {
       run.storyBoss = makeActor(sprite, ...chapter.bossAt, {enemy: true, boss: true, monsterCode: chapter.bossCode,
         name: chapter.bossName, airHeight: chapter.bossAirHeight ?? 0, hp: health, maxHp: health, damage: chapter.bossDamage,
         reach: 59, speed: 88, canRush: rushBoss, rushAt: run.time + 2,
-        sweepAt: rushBoss || chapter.surgeEncounter || chapter.treatyCharge || chapter.riftPulse || chapter.riftBeam || chapter.riftEcho || chapter.riftWind || barricaded ? null : run.time + 1.5, scale: 1.3})
+        sweepAt: rushBoss || chapter.surgeEncounter || chapter.treatyCharge || chapter.riftPulse || chapter.riftBeam || chapter.riftEcho || chapter.riftWind || chapter.riftSample || barricaded ? null : run.time + 1.5, scale: 1.3})
       run.enemies.push(run.storyBoss)
       run.bossSpawned = true
       showBattleToast(run.secondTrial ? '試煉首領現身' : chapter.sourceMap ? '首領現身' : chapter.escort ? '倭寇頭目現身' : '船長現身', chapter.bossName)
@@ -10922,9 +11015,9 @@ function update(dt) {
     if (enemy.sentry && distance(enemy, player) > 255) { setAction(enemy, 'idle'); continue }
     // 近身嘅傭兵會被纏住；首領照追主角
     let prey = player
-    // I09 and P99 basics are ground only; I10 retains ATB_ATTACKAIR.
-    const nativeGroundBasic = enemy.monsterCode === 'I09' || nativeAbyssTiger(enemy)
-    const taunted = enemy.taunter && enemy.taunter.hp > 0 && run.time < enemy.tauntUntil && (!nativeGroundBasic || !enemy.taunter.airHeight)
+    // ATB_ATTACKAIR is retained for I10 and P102; their ground-only neighbors skip flying targets.
+    const nativeGroundBasic = nativeGroundOnlyBasic(enemy)
+    const taunted = !nativeTauntImmune(enemy) && enemy.taunter && enemy.taunter.hp > 0 && run.time < enemy.tauntUntil && (!nativeGroundBasic || !enemy.taunter.airHeight)
     if (taunted) prey = enemy.taunter
     else if (!enemy.boss) {
       const guard = closest(enemy, [...run.allies, ...run.summons], Math.min(distance(enemy, player), enemy.reach + 70),
@@ -12558,6 +12651,30 @@ function drawScene() {
     ctx.fillText(r.broken?'鎮印・已破殼':'鎮印・引蟹入圈',x,y-task.radius-8)
     if (!r.broken) {
       ctx.fillStyle='#ffd487';ctx.fillText('熔殼・打唔穿',g.x-camera.x,g.y-camera.y-64)
+    }
+    ctx.restore()
+  }
+  if(run.riftSample){
+    const m=chapter.riftSample,s=run.riftSample
+    ctx.save()
+    if(s.stage!==3)for(const q of m.pools){
+      const x=q.x-camera.x,y=q.y-camera.y
+      ctx.beginPath();ctx.arc(x,y,q.r,0,Math.PI*2)
+      ctx.fillStyle='rgba(118,68,145,.37)';ctx.fill()
+      ctx.setLineDash([6,5]);ctx.strokeStyle='#d3a7ef';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([])
+      ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fbe6ff';ctx.fillText('污染池',x,y+4)
+    }
+    const target=s.stage===0?m.source:s.stage===2?m.kit:m.bank
+    for(const q of [m.source,m.kit,m.bank]){
+      const x=q.x-camera.x,y=q.y-camera.y,active=q===target&&s.stage!==3
+      ctx.beginPath();ctx.arc(x,y,m.radius,0,Math.PI*2)
+      ctx.strokeStyle=active?'#ffdc86':'#9e9fa9';ctx.lineWidth=active?3:1;ctx.stroke()
+      ctx.fillStyle=active?'#ffe197':'#e2e1df';ctx.textAlign='center';ctx.font='bold 12px sans-serif'
+      ctx.fillText(q.name,x,y+40);ctx.fillRect(x-5,y-10,10,12)
+      if(q===m.kit&&s.stage===2&&s.clean>0){ctx.fillStyle='#a7ffcc';ctx.fillRect(x-20,y+13,40*Math.min(1,s.clean/m.cleanTime),4)}
+    }
+    if(s.stage===1||s.stage===2){
+      ctx.fillStyle=s.stage===1?'#b9ffdc':'#edb3fb';ctx.fillRect(run.player.x-camera.x+14,run.player.y-camera.y-22,8,12)
     }
     ctx.restore()
   }
