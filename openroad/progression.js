@@ -821,7 +821,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,seaKingHelmId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,seaKingArmorId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
@@ -877,7 +877,7 @@ function equipItem(profile, id, unitId) {
 function equipmentApplies(profile, item, id, unitId, battleId = unitId) {
   if (!item) return false
   if (!unitId) return heroGearFits(profile, item)
-  return gearFits(battleId, item) && !((Object.hasOwn(nativeEarlySupportBasics,id) || Object.hasOwn(advancedNativeWeaponBasics,id) || Object.hasOwn(blackLotusBasics,id) || Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === blackTortoiseRingId || id === vermilionBirdRingId || id === azureDragonRingId || Object.hasOwn(abyssKingRings,id) || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === princessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
+  return gearFits(battleId, item) && !((Object.hasOwn(nativeEarlySupportBasics,id) || Object.hasOwn(advancedNativeWeaponBasics,id) || Object.hasOwn(blackLotusBasics,id) || Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === blackTortoiseRingId || id === vermilionBirdRingId || id === azureDragonRingId || Object.hasOwn(abyssKingRings,id) || id === phoenixHelmId || id === seaKingHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === princessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
 }
 
 function gearBonuses(profile, unitId, battleId = unitId) {
