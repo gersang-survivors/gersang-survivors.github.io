@@ -633,6 +633,11 @@ for (const [id,[basicDamageKind,summary]] of Object.entries(creekNativeWeapons))
 // Decoded Item/weapon + AttackAtbInfo, basic channel only (no weapon skill).
 const nativeSupportWeaponBasics = Object.freeze({"4818":"magic","4819":"magic","4820":"physical","4821":"magic","4822":"magic","639":"magic","2541":"physical"})
 for (const [id,basicDamageKind] of Object.entries(nativeSupportWeaponBasics)) growth.equipment[id].basicDamageKind = basicDamageKind
+// Native Black Lotus weapon family: correct basic damage channels, not active weapon skills.
+const blackLotusBasics = Object.freeze({"7581":["magic",120,150],"7582":["physical",120,150],"7583":["magic",100,120],"7584":["magic",120,150],"7585":["physical",180,240],"7586":["physical",115,150]})
+for (const [id,[basicDamageKind,low,high]] of Object.entries(blackLotusBasics)) {
+  Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均值 +${(low+high)/2}`})
+}
 // Decoded Nightmare Altar drop weapons: native class, basic damage and existing inventory IDs.
 const altarGunId = '464', altarSpearId = '406'
 growth.equipment[altarGunId] = {name:'雙發鐵炮',slot:'weapon',weaponType:'bullet',basicDamageKind:'physical',level:61,
@@ -838,7 +843,7 @@ function equipItem(profile, id, unitId) {
 function equipmentApplies(profile, item, id, unitId, battleId = unitId) {
   if (!item) return false
   if (!unitId) return heroGearFits(profile, item)
-  return gearFits(battleId, item) && !((Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
+  return gearFits(battleId, item) && !((Object.hasOwn(blackLotusBasics,id) || Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
 }
 
 function gearBonuses(profile, unitId, battleId = unitId) {

@@ -199,6 +199,11 @@ const expeditionOriginalBodies = {M89:ridgeMonsterArt,E56:creekSnakeBody,D65:'da
 const expeditionOriginalFaces={E56:creekSnakePortrait,D65:daidunHideoutFaces,D52:daidunHideoutFaces,M131:underworldSecondFaces,M132:underworldSecondFaces,M47:'daeguanVillageFaceOriginal',M81:'ghostCastleThirdFaceOriginal',D176:'guilinInnerFacesOriginal',D178:'guilinInnerFacesOriginal',D18:'ryungsanThirdFacesOriginal',D19:'ryungsanThirdFacesOriginal',D61:'ghostHideoutFacesOriginal',G194:'ghostHideoutFacesOriginal',G42:'sumiMountainFacesOriginal',G77:'sumiMountainFacesOriginal',J138:'nightmareFirstFacesOriginal',J139:'nightmareFirstFacesOriginal',J129:'nightmareSecondFacesOriginal',J134:'nightmareSecondFacesOriginal',I09:'nightmareRoomFacesOriginal',I10:'nightmareRoomFacesOriginal',I45:'nightmareRootFirstFacesOriginal',I38:'nightmareRootFirstFacesOriginal',I35:'nightmareRootSecondFacesOriginal',I36:'nightmareRootSecondFacesOriginal',D14:'ryungsanSecondFacesOriginal',D15:'ryungsanSecondFacesOriginal',D09:'ryungsanFirstFacesOriginal',D10:'ryungsanFirstFacesOriginal',I99:'nightmareAltarFacesOriginal',I100:'nightmareAltarFacesOriginal',P99:'abyssGuilinFacesOriginal'}
 growth.expeditionRegions[397]='被蠶食的桂林內城'
 growth.expeditionMonsterNames.P99='被蠶食的猛虎(風)'
+// Map397 decoded Character List/MonsterBook; odds per 100,000 kills.
+const abyssGuilinGoods=Object.freeze({"13234":"被侵蝕的猛虎符","13233":"猛虎斷刃","13247":"深淵暗黑精髓碎片","8834":"白虎戒環"})
+for(const [id,name] of Object.entries(abyssGuilinGoods)) growth.dropNames[id] ??= name
+growth.monsterDrops.P99=[13234,13233,13247,8834]
+growth.dropRates.P99={"13234":3000,"13233":500,"13247":700,"8834":1}
 growth.expeditionRegions[316]='噩夢祭壇'
 growth.expeditionMonsterNames.I99='太初窮奇'
 // Map316 decoded Character List/MonsterBook; odds per 100,000 kills.
@@ -545,7 +550,7 @@ const expeditionFields = [
   // Original map and P99; survival layout and captain are OpenRoad adaptations.
   {map:397,tier:3,duration:480,requireLevel:251,monsters:['P99'],
     captain:{code:'P99',at:[-76,-157]},spawn:[92,152],originalCover:'abyssGuilinMapOriginal',
-    adaptation:'原作地圖：被蠶食的桂林內城｜改編：八分鐘猛虎生存戰同首領。原作特殊技能同掉落未套用。',palette:['tombRough','tombFloor'],
+    adaptation:'原作地圖：被蠶食的桂林內城｜改編：八分鐘猛虎生存戰同首領。掉落用原作機率，特殊技能未套用。',palette:['tombRough','tombFloor'],
     rocks:[[-198,-72,40],[-49,38,38],[84,-32,48],[177,63,42]],
     fires:[[-169,68,31],[26,-97,28],[137,15,27]]},
   {map: 93, tier: 3, duration: 450, monsters: ['E99', 'E100'], captain: {code: 'E84', at: [200, -150]}, spawn: [-150, 180],
@@ -721,8 +726,8 @@ const troopAbilities = {
   ORDER_YEOPO_MILITARY_ZONE: {name: '武力地帶', detail: '插下圖騰造出武力地帶 15 秒（遊戲設定），區內敵人每秒受傷 +3%，最多 30%', range: 200, cooldown: 18},
   ORDER_YEOPO_FLAME_FURY: {name: '黑焰盛怒', detail: '黑焰爆發 1 秒打 3 下；喺武力地帶入面威力由 12 倍升到 30 倍', range: 160, cooldown: 5.5},
   ORDER_SULTANA_RECALL: {name: '大地捕食', detail: '召出固定分身同荊棘，5 秒內每 0.5 秒打擊地面敵人，移速降低 10%。分身繼承普攻射程同攻速。', range: 240, cooldown: 11},
-  ORDER_CHIYOME_KAI_MAGICRES_DOWN: {name: '詛魂咒語', detail: '咒語籠罩附近敵人，10 秒內魔法抵抗降低 30 點', range: 260, cooldown: 14},
-  ORDER_SAND_SOLDIER: {name: '召喚沙兵', detail: '沙兵企喺目標位置 10 秒，捲起沙暴每秒打附近敵人並減速 10%', range: 320, cooldown: 14},
+  ORDER_CHIYOME_KAI_MAGICRES_DOWN: {name: '詛魂咒語', detail: '以千代女為中心，籠罩 23 格內地面同空中敵人。遊戲設定：魔抗 −30 點，維持 10 秒；特性可擴大範圍同效果。', range: 736, cooldown: 14, anyTarget: true},
+  ORDER_SAND_SOLDIER: {name: '召喚沙兵', detail: '沙兵企喺地面目標位置 10 秒，沙沼每秒打附近地面敵人並減速 10%', range: 320, cooldown: 14},
   ORDER_RUSH: {name: '突擊', detail: '衝向目標，沿途斬中嘅敵人都受傷', range: 224, cooldown: 6},
   ORDER_MECHANIC_SIEGE_MODE: {name: '昂天大笑', detail: '架起炮車 6 秒（遊戲設定），每 0.5 秒向附近敵人開炮爆炸', range: 288, cooldown: 14},
   ORDER_ATB5_MPHPBURN: {name: '魔力火焰', detail: '燃燒法力轟炸目標範圍（遊戲冇法力：當 100 點法力計，最少普通攻擊 1.5 倍）', range: 224, cooldown: 6},
@@ -1648,6 +1653,20 @@ coastStory.push({
   spawn:guilinDispatchField.spawn,palette:guilinDispatchField.palette,rocks:guilinDispatchField.rocks,fires:guilinDispatchField.fires,
   reward:{silver:18500,hero:135000,troop:135000,credit:21100}
 })
+// Original Map397 and P99 art; the Riftwatch encounters are OpenRoad fiction.
+const abyssStoryField=expeditionFields.find(f=>f.map===397)
+coastStory.push({
+  arc:'蝕界守望',map:397,name:fieldName(abyssStoryField),sourceMap:true,originalCover:abyssStoryField.originalCover,
+  title:'踏過第一道蝕風',contact:0,wait:0,goal:0,
+  story:'舊商路安定未夠一晚，桂林城牆後面就有另一座城嘅倒影。渡入倒影追查，猛虎會儲力吹出向外擴散嘅一圈蝕風。見到藍色內圈就可以靠近避風，或者退到外圈之外。風圈掃過只會命中一次，唔使指定傭兵或者殺夠小怪。',
+  terrain:'原作地形及怪物：被蠶食的桂林內城 Map 397、被蠶食的猛虎（風）。主線入口、蝕風玩法同戰場係萬里商途改編；唔影響原作巡獵入口嘅 Lv.251 要求。',
+  ending:'蝕風散去之後，城牆上留下第二道裂縫嘅方向。返村交代你睇到嘅異象，蝕界守望由此開始。',
+  objective:'擊敗蝕風猛虎；儲力時行入藍圈或退到外圈之外',markers:[],monsters:['P99'],
+  riftPulse:{windup:1.8,duration:1.65,start:102,end:250,halfWidth:19,damage:80,repeat:5.8},
+  bossCode:'P99',bossName:'蝕風猛虎',bossAt:abyssStoryField.captain.at,bossHealth:10300,bossDamage:56,
+  spawn:abyssStoryField.spawn,palette:abyssStoryField.palette,rocks:abyssStoryField.rocks,fires:abyssStoryField.fires,
+  reward:{silver:19000,hero:140000,troop:140000,credit:22000}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -2042,7 +2061,7 @@ function storyMissionGuide(mission) {
   const mobs = (mission.monsters ?? mission.mobs.map(sprite=>storyMobCodes[sprite]))
     .map(code=>growth.units[code]?.name ?? growth.expeditionMonsterNames[code]).filter(Boolean)
   const tasks = []
-  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch || mission.contractLanterns || mission.supplyChoice || mission.signalCrossing || mission.rockfallSurvey || mission.treatyCharge) tasks.push(mission.objective)
+  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch || mission.contractLanterns || mission.supplyChoice || mission.signalCrossing || mission.rockfallSurvey || mission.treatyCharge || mission.riftPulse) tasks.push(mission.objective)
   if (mission.markers.length) {
     const verb = mission.objective ?? (mission.river ? '點亮烽火' : '調查哨塔')
     tasks.push(verb + ' ×' + mission.markers.length)
@@ -2992,7 +3011,8 @@ function itemIcon(id) {
     art.nativeSupportWeaponIconsOriginal?.frames[id] ? 'nativeSupportWeaponIconsOriginal' :
     art.ryungsanSecondDropsOriginal?.frames[id] ? 'ryungsanSecondDropsOriginal' :
     art.ryungsanFirstDropsOriginal?.frames[id] ? 'ryungsanFirstDropsOriginal' :
-    art.nightmareAltarDropsOriginal?.frames[id] ? 'nightmareAltarDropsOriginal' : null)
+    art.nightmareAltarDropsOriginal?.frames[id] ? 'nightmareAltarDropsOriginal' :
+    art.abyssGuilinDropsOriginal?.frames[id] ? 'abyssGuilinDropsOriginal' : null)
   const originalAtlas = art[originalItemKey]
   const drawOriginalItem = () => {
     // The two native mirrors point to the exact same sprite frame.
@@ -3017,7 +3037,7 @@ function itemIcon(id) {
     ink.strokeStyle = '#e8dba6'; ink.lineWidth = 2
     ink.beginPath(); ink.moveTo(18,10); ink.lineTo(25,32); ink.lineTo(18,54)
     ink.moveTo(10,32); ink.lineTo(52,32); ink.lineTo(45,26); ink.moveTo(52,32); ink.lineTo(45,38); ink.stroke()
-  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id) || Object.hasOwn(ghostHideoutGoods,id) || Object.hasOwn(sumiMountainGoods,id) || Object.hasOwn(nightmareFirstGoods,id) || Object.hasOwn(nightmareSecondGoods,id) || Object.hasOwn(nightmareRoomGoods,id) || Object.hasOwn(nightmareRootFirstGoods,id) || Object.hasOwn(nightmareRootSecondGoods,id) || Object.hasOwn(ryungsanSecondGoods,id) || Object.hasOwn(ryungsanFirstGoods,id) || Object.hasOwn(nightmareAltarGoods,id)) {
+  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id) || Object.hasOwn(ghostHideoutGoods,id) || Object.hasOwn(sumiMountainGoods,id) || Object.hasOwn(nightmareFirstGoods,id) || Object.hasOwn(nightmareSecondGoods,id) || Object.hasOwn(nightmareRoomGoods,id) || Object.hasOwn(nightmareRootFirstGoods,id) || Object.hasOwn(nightmareRootSecondGoods,id) || Object.hasOwn(ryungsanSecondGoods,id) || Object.hasOwn(ryungsanFirstGoods,id) || Object.hasOwn(nightmareAltarGoods,id) || Object.hasOwn(abyssGuilinGoods,id)) {
     // Generic manuscript-style marker when the owner's original pack isn't present.
     const ink = canvas.getContext('2d')
     ink.fillStyle = '#3d534f'; ink.fillRect(11,11,42,42)
@@ -3342,6 +3362,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null} = {}) {
     '噩夢之房 · 太初之混沌掉落，商店冇得買。')
   if (id === altarGunId || id === altarSpearId) lines.push('Lv.61 原作指定傭兵可用 · 物理普攻；未加武器技能。',
     '噩夢祭壇 · '+(id === altarGunId ? '太初窮奇' : '太初檮杌')+'掉落，商店冇得買。')
+  if (Object.hasOwn(blackLotusBasics,id)) lines.push('Lv.200 · '+(blackLotusBasics[id][0] === 'magic' ? '法術' : '物理')+'普攻；未改動武器技能。')
   if (Object.hasOwn(nativeSupportWeaponBasics,id)) lines.push((nativeSupportWeaponBasics[id] === 'magic' ? '法術' : '物理') + '普攻；唔會新增技能。')
   if (id === oldStoneRodId) lines.push('棒系傭兵可裝備 · 女鬼掉落，商店冇得買。')
   if (id === diamondRingId) lines.push('主角同傭兵共用背包。主角體力 +5、攻速 +2.4%、基礎攻擊 +0.4（結算取整）；獵人／神弓陷阱同連射冷卻縮短 2.8%。呢啲係本作換算，轉職試煉唔計。')
@@ -5096,6 +5117,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     reactiveArmor: chapter.reactiveArmor ? {guard:null,lastKind:null,done:false} : null,
     lureSeal: chapter.lureSeal ? {guard:null,tracking:false,broken:false,done:false} : null,
     cargoSort: chapter.cargoSort ? {carry:-1,loaded:chapter.cargoSort.loads.map(()=>false),stamped:chapter.cargoSort.loads.map(()=>!chapter.cargoSort.inspect),inside:-1,done:false} : null,
+    riftPulse: chapter.riftPulse ? {next:2.8,active:null} : null,
     treatyCharge: chapter.treatyCharge ? {next:2.2,active:null,recoverUntil:0} : null,
     rockfallSurvey: chapter.rockfallSurvey ? {dodged:0,next:2,warning:null} : null,
     signalCrossing: chapter.signalCrossing ? {step:0} : null,
@@ -6240,7 +6262,14 @@ function startAttack(unit, target, skill = null) {
   setAction(unit, action)
 }
 
+function chiyomeKaiRadius(unit) {
+  return (23 + (unit.nativeTraits?.AT_CHIYOME_ACTIVE_AREA ?? 0)) * 32
+}
+
 function troopSkillTarget(unit, ability) {
+  if (ability.order === 'ORDER_CHIYOME_KAI_MAGICRES_DOWN') {
+    return closest(unit, run.enemies, chiyomeKaiRadius(unit)) ? unit : null
+  }
   if (ability.order === 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL' && activeFireGuardian(unit)) {
     if (!unit.nativeTraits?.AT_GS_HANGSAM_HWAMUSIN_RE_RECALL || run.time < unit.guardian.recallAt) return null
     return closest(unit, run.enemies, ability.range, enemy => !enemy.airHeight &&
@@ -6603,7 +6632,8 @@ function castTroopSkill(unit, target, ability) {
 
 function performTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (!target || target.hp <= 0 || (ability.airOnly && (!target.airHeight || !run.enemies.includes(target))) || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder || ability.order === awakenedDamunOrder || ability.order === frostTigerOrder || ability.order === 'ORDER_HIGH_THORNPAIN' || ability.order === 'ORDER_MONSTER_CHEONGDONGSAJA' || ability.order === 'ORDER_MONSTER_NAHANDONGIN' || ability.order === 'ORDER_SULTANA_RECALL' || ability.order === 'ORDER_DEATHBREATH') && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
+  if (ability.order === 'ORDER_CHIYOME_KAI_MAGICRES_DOWN') target = troopSkillTarget(unit, ability)
+  if (!target || target.hp <= 0 || (ability.order === 'ORDER_SAND_SOLDIER' && (target.airHeight || !run.enemies.includes(target))) || (ability.airOnly && (!target.airHeight || !run.enemies.includes(target))) || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder || ability.order === awakenedDamunOrder || ability.order === frostTigerOrder || ability.order === 'ORDER_HIGH_THORNPAIN' || ability.order === 'ORDER_MONSTER_CHEONGDONGSAJA' || ability.order === 'ORDER_MONSTER_NAHANDONGIN' || ability.order === 'ORDER_SULTANA_RECALL' || ability.order === 'ORDER_DEATHBREATH') && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
       (ability.pick && ability.pick !== 'spot')) {
     target = troopSkillTarget(unit, ability)
   }
@@ -7809,9 +7839,9 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_CHIYOME_KAI_MAGICRES_DOWN': {
-      // 原作：以自己為中心範圍 23（成個畫面）；遊戲設定：魔抗下降 30 點、10 秒
+      // 原作 SkillInfo 8246：以自己為中心 23 格；遊戲設定：魔抗下降 30 點、10 秒。
       run.skillBursts.push({...self, attach: unit, kind: 'chiyomeKai', start: run.time, duration: 1.2})
-      const radius = 420 + (unit.nativeTraits?.AT_CHIYOME_ACTIVE_AREA ?? 0) * 32
+      const radius = chiyomeKaiRadius(unit)
       pulse({pulses: [self], at: run.time + .4, radius, airborne: 'both', noDamage: true, kind: 'chiyomeKai', onHit: enemy => {
         applyResistanceShred(enemy, 'magic', 'legendarySupport', 30 + (unit.nativeTraits?.AT_CHIYOME_MAGICRES_DOWN ?? 0), 10, 'chiyomeKai')
         mark('kaiDown', 1.4)(enemy)
@@ -9443,6 +9473,38 @@ function tickEscort(player, dt) {
   }
 }
 
+function riftPulseHint() {
+  const a=run.riftPulse.active
+  if (!a) return '追查蝕界 · 擊敗蝕風猛虎'
+  return run.time<a.release ? '蝕風儲力 · 入藍圈／退到外圈以外' : '蝕風擴散 · 避開移動風圈'
+}
+function riftPulseRadius(task,a) {
+  return task.start+(task.end-task.start)*clamp((run.time-a.release)/task.duration,0,1)
+}
+function tickRiftPulse(chapter) {
+  const r=run.riftPulse,task=chapter.riftPulse,boss=run.storyBoss
+  if (!r||!boss) return
+  if (boss.hp<=0) {r.active=null;return}
+  if (!r.active) {
+    if (run.time>=r.next && !boss.attack && run.time>=(boss.stunnedUntil??0)) {
+      r.active={x:boss.x,y:boss.y,release:run.time+task.windup,hit:false,previous:task.start}
+      setAction(boss,'cast')
+    }
+    return
+  }
+  const a=r.active
+  if (run.time<a.release) return
+  const radius=riftPulseRadius(task,a), d=Math.hypot(run.player.x-a.x,run.player.y-a.y)
+  if (!a.hit && d>=a.previous-task.halfWidth && d<=radius+task.halfWidth) {
+    a.hit=true
+    damage(run.player,task.damage,false,'蝕風','hit','magic')
+  }
+  a.previous=radius
+  if (run.time>=a.release+task.duration) {
+    r.active=null;r.next=run.time+task.repeat
+    setAction(boss,'idle')
+  }
+}
 function treatyChargeHint(chapter) {
   const r=run.treatyCharge,boss=run.storyBoss
   if (!r.active) return r.recoverUntil>run.time?'震地已打斷 · 隊伍有空檔進攻':'守住盟契 · 擊退奪印頭目'
@@ -10352,6 +10414,7 @@ function updateHud() {
     : run.twinGate && run.twinGate.defeated<2 ? (run.twinGate.defeated===1 ? '雙守衛 1 / 2 · 剩低嘅守衛已強化' : '雙守衛 0 / 2 · 先削弱兩隻再收尾')
     : run.reactiveArmor && !run.reactiveArmor.done ? (run.reactiveArmor.lastKind === 'physical' ? '轉甲守衛 · 而家抗物理，試用法術' : run.reactiveArmor.lastKind === 'magic' ? '轉甲守衛 · 而家抗法術，試用物理' : '擊倒轉甲守衛 · 交替用物理同法術')
     : run.lureSeal && !run.lureSeal.done ? (run.lureSeal.broken ? '熔殼已破 · 擊倒熔岩蟹' : run.lureSeal.tracking ? '熔岩蟹追緊你 · 引佢踩入鎮印' : '走近熔岩蟹 · 引佢追你')
+    : run.riftPulse ? riftPulseHint()
     : run.treatyCharge ? treatyChargeHint(chapter)
     : run.rockfallSurvey ? rockfallSurveyHint(chapter)
     : run.signalCrossing ? signalCrossingHint(chapter)
@@ -10544,15 +10607,17 @@ function update(dt) {
       run.storyBoss = makeActor(sprite, ...chapter.bossAt, {enemy: true, boss: true, monsterCode: chapter.bossCode,
         name: chapter.bossName, airHeight: chapter.bossAirHeight ?? 0, hp: health, maxHp: health, damage: chapter.bossDamage,
         reach: 59, speed: 88, canRush: rushBoss, rushAt: run.time + 2,
-        sweepAt: rushBoss || chapter.surgeEncounter || chapter.treatyCharge || barricaded ? null : run.time + 1.5, scale: 1.3})
+        sweepAt: rushBoss || chapter.surgeEncounter || chapter.treatyCharge || chapter.riftPulse || barricaded ? null : run.time + 1.5, scale: 1.3})
       run.enemies.push(run.storyBoss)
       run.bossSpawned = true
       showBattleToast(run.secondTrial ? '試煉首領現身' : chapter.sourceMap ? '首領現身' : chapter.escort ? '倭寇頭目現身' : '船長現身', chapter.bossName)
     }
   }
   tickTreatyCharge(chapter)
+  tickRiftPulse(chapter)
   run.iceWalls = run.iceWalls.filter(wall => run.time < wall.until)
   for (const enemy of run.enemies) {
+    if (enemy===run.storyBoss && run.riftPulse?.active) continue
     if (enemy===run.storyBoss && run.treatyCharge && (run.treatyCharge.active || run.treatyCharge.recoverUntil>run.time)) continue
     const basicOnly = enemy.taunter?.hp > 0 && run.time < enemy.tauntBasicUntil
     if (enemy.practiceDummy || enemy.hp <= 0 || run.time < (enemy.stunnedUntil ?? 0) ||
@@ -12243,6 +12308,27 @@ function drawScene() {
     }
     ctx.restore()
   }
+  if (run.riftPulse?.active) {
+    const a=run.riftPulse.active,task=chapter.riftPulse,x=a.x-camera.x,y=a.y-camera.y
+    const charging=run.time<a.release
+    ctx.save()
+    ctx.lineWidth=3
+    ctx.strokeStyle='#8cefff';ctx.fillStyle='rgba(36,177,230,.16)'
+    ctx.beginPath();ctx.arc(x,y,task.start-task.halfWidth,0,Math.PI*2);ctx.fill();ctx.stroke()
+    if (charging) {
+      ctx.strokeStyle='#ffd9a6';ctx.setLineDash([8,8])
+      ctx.beginPath();ctx.arc(x,y,task.end+task.halfWidth,0,Math.PI*2);ctx.stroke()
+      ctx.setLineDash([]);ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle='#e2fbff'
+      ctx.fillText('內圈避風 · '+(a.release-run.time).toFixed(1)+' 秒',x,y-task.start+8)
+    } else {
+      const radius=riftPulseRadius(task,a)
+      ctx.lineWidth=task.halfWidth*2;ctx.strokeStyle='rgba(165,84,42,.54)'
+      ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke()
+      ctx.lineWidth=4;ctx.strokeStyle='#ffe0a0'
+      ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke()
+    }
+    ctx.restore()
+  }
   if (run.treatyCharge?.active) {
     const a=run.treatyCharge.active,x=a.x-camera.x,y=a.y-camera.y
     ctx.save()
@@ -12965,10 +13051,13 @@ canvas.addEventListener('pointerdown', event => {
 canvas.addEventListener('pointermove', event => {
   if (pointer?.id !== event.pointerId) return
   const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y
-  // Radial clamping keeps the intended direction even when dragging beyond the ring.
-  const radius = Math.max(33, Math.hypot(dx, dy))
-  pointer.dx = dx / radius
-  pointer.dy = dy / radius
+  // Ignore tiny touch drift while resting, then smoothly reach full throw at 33 CSS px.
+  // Preserve desktop mouse precision and the intended direction past the ring.
+  const distance = Math.hypot(dx, dy)
+  const deadzone = event.pointerType === 'touch' ? 4 : 0
+  const strength = Math.min(1, Math.max(0, (distance - deadzone) / (33 - deadzone)))
+  pointer.dx = distance && strength ? dx / distance * strength : 0
+  pointer.dy = distance && strength ? dy / distance * strength : 0
   get('joystick').firstElementChild.style.transform = 'translate(' + (18 * pointer.dx) + 'px,' + (18 * pointer.dy) + 'px)'
 })
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
@@ -13208,7 +13297,10 @@ async function ready() {
       const nightmareAltarDropsTop=ryungsanFirstDropsTop+Math.ceil(ryungsanFirstDropIds.length/6)*42
       const nightmareAltarDropIds=Object.keys(art.nightmareAltarDropsOriginal?.frames ?? {})
       if(nightmareAltarDropIds.length) await requestSkillArt('nightmareAltarDropsOriginal')
-      sample.width=240; sample.height=nightmareAltarDropsTop+Math.ceil(nightmareAltarDropIds.length/6)*42
+      const abyssGuilinDropsTop=nightmareAltarDropsTop+Math.ceil(nightmareAltarDropIds.length/6)*42
+      const abyssGuilinDropIds=Object.keys(art.abyssGuilinDropsOriginal?.frames ?? {})
+      if(abyssGuilinDropIds.length) await requestSkillArt('abyssGuilinDropsOriginal')
+      sample.width=240; sample.height=abyssGuilinDropsTop+Math.ceil(abyssGuilinDropIds.length/6)*42
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -13262,6 +13354,7 @@ async function ready() {
       drawn.push(...supportWeaponsIds.map((id,i)=>display('nativeSupportWeaponIconsOriginal',id,i%6*40,supportWeaponsTop+Math.floor(i/6)*42,33)))
       drawn.push(...ryungsanFirstDropIds.map((id,i)=>display('ryungsanFirstDropsOriginal',id,i%6*40,ryungsanFirstDropsTop+Math.floor(i/6)*42,33)))
       drawn.push(...nightmareAltarDropIds.map((id,i)=>display('nightmareAltarDropsOriginal',id,i%6*40,nightmareAltarDropsTop+Math.floor(i/6)*42,33)))
+      drawn.push(...abyssGuilinDropIds.map((id,i)=>display('abyssGuilinDropsOriginal',id,i%6*40,abyssGuilinDropsTop+Math.floor(i/6)*42,33)))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"
