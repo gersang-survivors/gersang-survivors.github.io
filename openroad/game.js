@@ -3900,7 +3900,7 @@ function nativeHeavenlyRingRecipe(bookId, back) {
   ].join('\\n'),choices)
 }
 
-function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResult = false} = {}) {
+function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResult = false, gearPage = 0} = {}) {
   const names = {...growth.dropNames, ...fusionItems}
   const gear = growth.equipment[id]
   const name = names[id] ?? gear?.name ?? recipeMaterialName ?? id
@@ -4123,16 +4123,23 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
         if (profile.troopGear[unit]?.[gear.slot] === id && equipItem(profile,id,unit)) { save();itemDetail(id,back) }
       }})
     const fits = spare > 0 ? squadFirst.filter(unit => !wearing.includes(unit) &&
-      gearFits(unit,gear) && unitLevel(profile,unit) >= gear.level).slice(0,8) : []
-    for (const unit of fits) {
+      gearFits(unit,gear) && unitLevel(profile,unit) >= gear.level) : []
+    const size = 8, lastPage = Math.max(0,Math.ceil(fits.length/size)-1)
+    const page = Number.isSafeInteger(gearPage) ? Math.max(0,Math.min(gearPage,lastPage)) : 0
+    const browse = next => itemDetail(id,back,{recipeMaterialName,fromResult,gearPage:next})
+    for (const unit of fits.slice(page*size,(page+1)*size)) {
       const previous = profile.troopGear[unit]?.[gear.slot]
       const current = growth.equipment[previous]
       choices.push({label:'裝備至' + growth.units[unit].name, unit,
         detail:[current ? '替換' + current.name : '空位',equipmentComparison(gear,equipmentApplies(profile,current,previous,unit) ? current : undefined)].join(' · '),
         click: () => {
           if (spareGear(profile,id) > 0 && profile.troopGear[unit]?.[gear.slot] !== id &&
-              equipItem(profile,id,unit)) { save();itemDetail(id,back) }
+              equipItem(profile,id,unit)) { save();browse(page) }
         }})
+    }
+    if (lastPage > 0) {
+      if (page>0) choices.push({label:'上一頁傭兵',detail:(page+1)+' / '+(lastPage+1),click:()=>browse(page-1)})
+      if (page<lastPage) choices.push({label:'下一頁傭兵',detail:(page+1)+' / '+(lastPage+1),click:()=>browse(page+1)})
     }
     if (spare > 0 && !fits.length && !wearing.length)
       choices.push({label:'沒有符合條件的傭兵',detail:'裝備須符合武器類型及等級限制',disabled:true,click:() => {}})
@@ -6576,6 +6583,7 @@ function closest(from, entities, radius, accepts) {
 // CharInfo A1 attack timing (seconds, hit frame, frames per direction). Attack-air verified separately.
 const originalFieldBasic = Object.freeze({
   D09:[.840,6,10],D10:[.720,6,8],M89:[.600,5,6],M47:[.960,6,8],
+  D14:[.720,6,10],D15:[.960,6,12],D18:[.900,6,11],D19:[.900,6,11],
   J129:[1.620,5,12],J134:[.840,7,10],I38:[.840,6,10],I45:[.840,6,10]
 })
 const originalFieldBasicAir = new Set(['J129','J134','I38'])
@@ -6985,6 +6993,11 @@ const awakenedDevaTiming = {
   V08:[[1.00,1,5],[.43,3,5]],
   V09:[[.80,7,8],[.62,1,8]]
 }
+// Original CharInfo: [duration seconds, contact frame, directional frames].
+const guardianBodyTiming=Object.freeze({
+ E42:{basic:[.620,4,8],ORDER_MONSTER_CHEONGDONGSAJA:[1.120,2,16]},
+ E44:{basic:[.807,4,11],ORDER_MONSTER_NAHANDONGIN:[.682,2,9]}
+})
 function startAttack(unit, target, skill = null) {
   if (!skill && (nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
@@ -6995,6 +7008,7 @@ function startAttack(unit, target, skill = null) {
   const action = skill && actions?.cast ? 'cast' : alternate ? 'attack2' : 'attack'
   const data = actions?.[action]
   const attackRate = skill ? 1 : rateOf(unit)
+  const nativeGuardianTiming=guardianBodyTiming[unit.battleId]?.[skill?.order ?? 'basic']
   const nativeAwakenedDeva = awakenedDevaTiming[unit.battleId]?.[skill ? 1 : 0]
   const windBeeBasic = !skill && unit.battleId === 'H44'
   const nativeHangsam=unit.battleId==='T89'
@@ -7017,8 +7031,8 @@ function startAttack(unit, target, skill = null) {
   const dollNativeBasic = !skill && (unit.battleId === 'D55' || unit.battleId === 'T66')
   const awakeYamantaka=unit.battleId==='V27'
   const yamantaka = unit.battleId==='T88'
-  const duration = nativeAwakenedDeva ? nativeAwakenedDeva[0]/attackRate : nativeAwakenedKundari ? (skill ? .7 : .85/attackRate) : nativeAwakenedYacha ? (skill ? .8 : .8/attackRate) : nativeBaseYacha ? (skill ? 1.4 : .72/attackRate) : nativeIceGunggi ? (skill ? .66 : 1.2/attackRate) : nativeGunggi ? (skill ? .54 : 1.2/attackRate) : nativeTwinBlade ? (skill ? .62 : .62/attackRate) : nativeSnowSpirit ? (skill ? .87 : .87/attackRate) : nativeDokjo ? (skill ? 1.12 : 1.12/attackRate) : nativeWaterHunter ? (skill?.order==='ORDER_ICE_SPEAR'?.995:1.2/attackRate) : nativeHangsam ? (skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?.54:.8/attackRate) : unit.nativePrimalFire ? .682/attackRate : nativeFireLizard ? (skill?.order==='ORDER_FIRERAIN_OF_GOD'?.62:1.14 / attackRate) : awakenedDochul ? 1.02/attackRate : unit.dochulAvatar ? .96/attackRate : nativeDochul ? (skill?.order==='ORDER_GHOSTLANGE'?.77:1.02/attackRate) : nativeFireDragon ? (skill?(skill.order==='ORDER_MANAHEAL_DRAGON'?.807:.84):1.08/attackRate) : tauNative ? .745 / attackRate : gapmaNative ? .62 / attackRate : awakeYamantaka ? (skill ? 1.3/(1+(unit.nativeTraits?.AT_GS_DAEWHUI_CASTING_SPD??0)/100) : .8 / attackRate) : yamantaka ? (skill ? .6 : .85 / attackRate) : windBeeBasic ? 1.2 / attackRate : iceGolemBasic ? .620 / attackRate : dollNativeBasic ? 1.680 / attackRate : data ? data[3] / 1000 / attackRate : .54 / run.haste
-  const contact = nativeAwakenedDeva ? duration*nativeAwakenedDeva[1]/nativeAwakenedDeva[2] : nativeAwakenedKundari ? duration*(skill?3/10:4/13) : nativeAwakenedYacha ? duration*(skill?2/14:2/10) : nativeBaseYacha ? duration*(skill?6/12:6/8) : nativeIceGunggi ? duration*(skill?1:2)/8 : nativeGunggi ? duration*(skill?1:2)/8 : nativeTwinBlade ? duration*(skill?1:2)/8 : nativeSnowSpirit ? duration*(skill?2:4)/12 : nativeDokjo ? 0 : nativeWaterHunter ? duration*(skill?1/14:6/14) : nativeHangsam ? duration*(skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?3/10:4/10) : unit.nativePrimalFire ? duration*5/9 : nativeFireLizard ? duration*(skill?1/8:4/8) : awakenedDochul ? duration*(skill?2/12:9/12) : unit.dochulAvatar ? duration*.5 : nativeDochul ? duration*((skill?2:7)/12) : nativeFireDragon ? duration*((skill?.order==='ORDER_MANAHEAL_DRAGON'?6:7)/11) : tauNative ? duration*3/10 : gapmaNative ? duration*3/8 : awakeYamantaka ? duration*(skill?10/15:4/11) : yamantaka ? duration * (skill ? 1/9 : 8/10) : windBeeBasic ? duration * 3 / 8 : iceGolemBasic ? duration * 3 / 8 : dollNativeBasic ? duration * 2 / 12 : data ? duration * data[2] / data[1] : duration * .48
+  const duration = nativeGuardianTiming ? nativeGuardianTiming[0]/attackRate : nativeAwakenedDeva ? nativeAwakenedDeva[0]/attackRate : nativeAwakenedKundari ? (skill ? .7 : .85/attackRate) : nativeAwakenedYacha ? (skill ? .8 : .8/attackRate) : nativeBaseYacha ? (skill ? 1.4 : .72/attackRate) : nativeIceGunggi ? (skill ? .66 : 1.2/attackRate) : nativeGunggi ? (skill ? .54 : 1.2/attackRate) : nativeTwinBlade ? (skill ? .62 : .62/attackRate) : nativeSnowSpirit ? (skill ? .87 : .87/attackRate) : nativeDokjo ? (skill ? 1.12 : 1.12/attackRate) : nativeWaterHunter ? (skill?.order==='ORDER_ICE_SPEAR'?.995:1.2/attackRate) : nativeHangsam ? (skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?.54:.8/attackRate) : unit.nativePrimalFire ? .682/attackRate : nativeFireLizard ? (skill?.order==='ORDER_FIRERAIN_OF_GOD'?.62:1.14 / attackRate) : awakenedDochul ? 1.02/attackRate : unit.dochulAvatar ? .96/attackRate : nativeDochul ? (skill?.order==='ORDER_GHOSTLANGE'?.77:1.02/attackRate) : nativeFireDragon ? (skill?(skill.order==='ORDER_MANAHEAL_DRAGON'?.807:.84):1.08/attackRate) : tauNative ? .745 / attackRate : gapmaNative ? .62 / attackRate : awakeYamantaka ? (skill ? 1.3/(1+(unit.nativeTraits?.AT_GS_DAEWHUI_CASTING_SPD??0)/100) : .8 / attackRate) : yamantaka ? (skill ? .6 : .85 / attackRate) : windBeeBasic ? 1.2 / attackRate : iceGolemBasic ? .620 / attackRate : dollNativeBasic ? 1.680 / attackRate : data ? data[3] / 1000 / attackRate : .54 / run.haste
+  const contact = nativeGuardianTiming ? duration*nativeGuardianTiming[1]/nativeGuardianTiming[2] : nativeAwakenedDeva ? duration*nativeAwakenedDeva[1]/nativeAwakenedDeva[2] : nativeAwakenedKundari ? duration*(skill?3/10:4/13) : nativeAwakenedYacha ? duration*(skill?2/14:2/10) : nativeBaseYacha ? duration*(skill?6/12:6/8) : nativeIceGunggi ? duration*(skill?1:2)/8 : nativeGunggi ? duration*(skill?1:2)/8 : nativeTwinBlade ? duration*(skill?1:2)/8 : nativeSnowSpirit ? duration*(skill?2:4)/12 : nativeDokjo ? 0 : nativeWaterHunter ? duration*(skill?1/14:6/14) : nativeHangsam ? duration*(skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?3/10:4/10) : unit.nativePrimalFire ? duration*5/9 : nativeFireLizard ? duration*(skill?1/8:4/8) : awakenedDochul ? duration*(skill?2/12:9/12) : unit.dochulAvatar ? duration*.5 : nativeDochul ? duration*((skill?2:7)/12) : nativeFireDragon ? duration*((skill?.order==='ORDER_MANAHEAL_DRAGON'?6:7)/11) : tauNative ? duration*3/10 : gapmaNative ? duration*3/8 : awakeYamantaka ? duration*(skill?10/15:4/11) : yamantaka ? duration * (skill ? 1/9 : 8/10) : windBeeBasic ? duration * 3 / 8 : iceGolemBasic ? duration * 3 / 8 : dollNativeBasic ? duration * 2 / 12 : data ? duration * data[2] / data[1] : duration * .48
   // I09/I10 ANI_ATTACK1 is 8 frames over 1200ms; the decoded contact frames are 0 and 6.
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
@@ -13538,8 +13552,28 @@ function updateTown(dt) {
   player.clock += dt
 }
 
+function drawTownRoute() {
+  if (mode !== 'town' || !town.goal || !town.route.length) return
+  // Paint the existing nav waypoints on the ground, not a straight line through buildings.
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.setLineDash([3, 11])
+  ctx.beginPath()
+  ctx.moveTo(town.player.x - camera.x, town.player.y - camera.y)
+  for (const point of town.route) ctx.lineTo(point.x - camera.x, point.y - camera.y)
+  ctx.strokeStyle = '#241e24'
+  ctx.lineWidth = 6
+  ctx.stroke()
+  ctx.strokeStyle = '#ffdf9a'
+  ctx.lineWidth = 3
+  ctx.stroke()
+  ctx.restore()
+}
+
 function drawTown() {
   drawGround(townGround)
+  drawTownRoute()
   const scenery = townProps.filter(object => art[object.sprite]).map(object => ({...object, static: true}))
   const facilities = townStops.map((station, index) => {
     const label = get('townSpots').children[index]
