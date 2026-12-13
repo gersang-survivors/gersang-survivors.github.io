@@ -2071,6 +2071,7 @@ const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
+let guildLessonVisit = null
 const activeChapter = () => run?.coastMission?.sumiCross&&run.northPass?.floor===202 ? (run.coastMission.sumiInk?sumiInkFloor:run.coastMission.sumiWind?sumiWindFloor:run.coastMission.sumiEscort?sumiEscortFloor:run.coastMission.sumiLamp?sumiLampFloor:run.coastMission.sumiWitness?sumiWitnessFloor:sumiCrossFloor) : run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit && !run?.coastMission?.sumiCross ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const awakenedYamantakaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyV27-'+p)
 const fireDragonNativeBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT121-'+p)
@@ -2227,6 +2228,7 @@ function panel(title, text, options = [], tab = null, speaker = null) {
 }
 
 function enterTown() {
+  guildLessonVisit = null
   rememberSkillArt()
   bgm('camp')
   if (run) {
@@ -2364,6 +2366,9 @@ function questStatus(quest) {
       done: profile.bamboo >= quantity, station: 2}
     case 50006: return {text: '名冊要有 ' + quantity + ' 位同伴。目前 ' + Object.keys(profile.roster).length + ' 位。',
       done: Object.keys(profile.roster).length >= quantity, station: 1}
+    case guildLessonId: return {text:profile.acceptedQuest===guildLessonId
+      ? '已聽過商團簡介。請再與盧恩交談，了解加入、行首與大房。'
+      : '海賊首領已被擊退。請到新手軍營找盧恩，聽他說明何謂商團。',done:false}
     case 50008: return {text: profile.marketPriceChecked
       ? '已記低元泰嘅雞肉牌價，可以向韓逸覆命。'
       : '向村入面嘅商人・元泰查雞肉牌價。睇完返嚟覆命。',
@@ -2380,13 +2385,20 @@ function instructorIndex(quest) {
   return townStops.findIndex(stop => stop.label === quest.npc)
 }
 
-function finishJourney(quest) {
-  if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !questStatus(quest).done) return
+function canFinishGuildLesson(quest, visit) {
+  return !!(visit && visit===guildLessonVisit && visit.followUp && visit.quest===quest &&
+    mode==='journey' && distance(town.player,townStops[3])<=39)
+}
+
+function finishJourney(quest, visit=null) {
+  if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !(quest.id===guildLessonId ? canFinishGuildLesson(quest,visit) : questStatus(quest).done)) return
   if (quest.id === 50001) profile.chicken -= quest.quantity
   if (quest.id === 50002) profile.soup += 10
   profile.silver += quest.rewards.Money ?? 0
   profile.heroExperience += quest.rewards.Exp ?? 0
   profile.creditPoints += quest.rewards.Credit ?? 0
+  if (quest.id===guildLessonId) guildLessonVisit = null
+  for (const [id,quantity] of Object.entries(quest.rewards.Items ?? {})) profile.loot[id]=(profile.loot[id] ?? 0)+quantity
   profile.journeyStep += 1
   profile.acceptedQuest = 0
   profile.huntCounts = {}
@@ -2396,9 +2408,10 @@ function finishJourney(quest) {
   if (quest.rewards.Exp) rewards.push('主角經驗 +' + quest.rewards.Exp)
   if (quest.rewards.Credit) rewards.push('信用經驗 +' + quest.rewards.Credit)
   if (quest.id === 50002) rewards.push('半雞湯 ×10')
+  for (const [id,quantity] of Object.entries(quest.rewards.Items ?? {})) rewards.push(growth.dropNames[id]+' ×'+quantity)
   const next = growth.quests[profile.journeyStep]
   const actions = [{label: '返回村莊', click: enterTown}]
-  if (next) actions.unshift(next.npc === quest.npc
+  if (next) actions.unshift(next.npc === quest.npc && next.id !== guildLessonId
     ? {label: '同' + quest.npc.split('・').at(-1) + '再傾', click: () => journeyDesk()}
     : {label: '前往' + next.npc, click: () => goToStation(instructorIndex(next))})
   panel('已覆命 · ' + quest.title, rewards.join(' · '), actions, 'storyTab',
@@ -2468,6 +2481,7 @@ function journalActiveRows() {
 }
 
 function journalPanel(title, text, rows) {
+  guildLessonVisit = null
   mode = 'journey'
   get('routeName').textContent='任務簿'
   get('hud').hidden = true
@@ -2511,7 +2525,9 @@ const originalMainChapters = [
       50013
     ],
     "summary": "由盧恩接辦，循倭寇、山賊與海賊的線索，最後討伐海賊船長。"
-  }
+  },
+  {id:'guild-introduction',title:'新手軍營・商團入門',ids:[guildLessonId],
+    summary:'向盧恩問明商團的來由與職責。原作此任務只需交談，無須加入或創立商團。'}
 ]
 
 function questJournal() {
@@ -2588,7 +2604,7 @@ function originalMainChapter(index) {
 }
 function tutorialJournal() {
   const current=growth.quests[profile.journeyStep]
-  journalPanel('原作主線 · 新手軍營','按原作任務前置順序分章。下列三章是本作的編排；個別操作及路線仍有改編。',[
+  journalPanel('原作主線 · 新手軍營','按原作任務前置順序推進。章節分組為 OpenRoad 編排，個別操作或路線另標改編。',[
     ...originalMainChapters.map((chapter,i)=>{
       const finished=chapter.ids.filter(id=>growth.quests.slice(0,profile.journeyStep).some(q=>q.id===id)).length
       return {label:'第 '+(i+1)+' 章 · '+chapter.title,detail:finished+'／'+chapter.ids.length+' 項完成'+
@@ -2628,7 +2644,33 @@ function advancedJournal() {
   ])
 }
 
+function guildLessonDesk(quest, contact, physical, choices) {
+  const followUp = profile.acceptedQuest === guildLessonId
+  const visit = physical ? {quest,followUp} : null
+  guildLessonVisit = visit
+  if (!physical) {
+    choices.unshift({label:'步行前往盧恩',click:()=>goToStation(3)})
+    panel(quest.title, questStatus(quest).text,choices,'storyTab',contact.portrait)
+    return
+  }
+  const text = followUp
+    ? '盧恩：「若未加入任何商團，可到該團所在的村莊提出申請，由大房審核。入團後先當團員；若是至少一座村莊的最高投資者，便可成為行首。」\n\n盧恩：「創團另有條件：角色三十級、信用二十級，也要是至少一座村莊的最高投資者。那是創團的條件，今日只是講解，不必現在加入或創立。」'
+    : '盧恩：「討伐海賊的消息已傳到朝廷，也有商團想招攬你。所謂商團，就是志同道合的商人結伴，在交易、作戰和狩獵時互相扶持。入團另有團員優惠與技能。」\n\n盧恩：「若想知道團員、行首和大房有何分別，請一會兒再來找我。」'
+  if(followUp)choices.unshift({label:'聽畢並交回商團課程',click:()=>finishJourney(quest,visit)})
+  else choices.unshift({label:'聽完商團簡介',click:()=>{
+    if(growth.quests[profile.journeyStep]!==quest || profile.acceptedQuest ||
+      guildLessonVisit!==visit || mode!=='journey' || distance(town.player,contact)>39)return
+    profile.acceptedQuest=guildLessonId
+    profile.huntCounts={}
+    save()
+    enterTown()
+  }})
+  panel(quest.title,text,choices,'storyTab',contact.portrait)
+}
+
 function journeyDesk(station) {
+  const guildPhysical = mode==='town' && station===3 && distance(town.player,townStops[3])<=39
+  guildLessonVisit = null
   mode = 'journey'
   const quest = growth.quests[profile.journeyStep]
   const choices = [{label:'返回原作主線',click:tutorialJournal},
@@ -2646,6 +2688,7 @@ function journeyDesk(station) {
     panel('新手軍營任務已完成', '', choices, 'storyTab', contact.portrait)
     return
   }
+  if(quest.id===guildLessonId)return guildLessonDesk(quest,contact,guildPhysical,choices)
   const status = questStatus(quest)
   let action
   if (profile.acceptedQuest !== quest.id) {
@@ -3208,12 +3251,16 @@ function bestiary(query = '', restore = null) {
   const entries = huntIndex()
   const altitudeLabels = {all:'全部',ground:'地面',air:'飛行'}
   let altitude = Object.hasOwn(altitudeLabels,restore?.altitude) ? restore.altitude : 'all'
+  const resistanceOptions = {all:'全部（不比較）',physical:'物理抗性較低',magic:'法術抗性較低',equal:'物理與法術抗性相同'}
+  let resistance = Object.hasOwn(resistanceOptions,restore?.resistance) ? restore.resistance : 'all'
+  const facts = new Map(entries.map(entry => [entry.code, bestiaryOriginalResistance(entry.code)]))
   panel('狩獵圖鑑', '可查閱怪物、掉落道具及出沒地點。只列出已開放的巡獵地圖。', [
     {label: '返回傳送地圖', click: () => expeditionDesk()},
     ...entries.map(entry => ({label: entry.name,
       detail: [huntMonsterReferenceLabel(entry.code,entry.level), entry.flying ? '飛行' : '地面', entry.element !== null ? '元素 ' + entry.element : '',
+        facts.get(entry.code) ? '物抗 ' + facts.get(entry.code).physical + '／法抗 ' + facts.get(entry.code).magic : '',
         entry.fields.length + ' 個地點', entry.drops.length + ' 種一般掉落'].filter(Boolean).join(' · '),
-      click: () => bestiaryMonster(entry.code, search.value, {scrollTop:sheet.scrollTop, code:entry.code, altitude})}))
+      click: () => bestiaryMonster(entry.code, search.value, {scrollTop:sheet.scrollTop, code:entry.code, altitude, resistance})}))
   ], 'travelTab', townStops[1].portrait)
   const extra = get('panelExtra')
   const label = document.createElement('label')
@@ -3263,7 +3310,25 @@ function bestiary(query = '', restore = null) {
     altitudeGroup.append(button)
     return [key,button]
   })
-  row.append(label, searchControls, altitudeGroup, status)
+  const resistLabel = document.createElement('label')
+  resistLabel.htmlFor = 'bestiaryResistance'
+  resistLabel.textContent = '比較原作抗性'
+  const resistSelect = document.createElement('select')
+  resistSelect.id = resistLabel.htmlFor
+  Object.assign(resistSelect.style,{width:'100%',font:'inherit',fontSize:'16px',minHeight:'44px',padding:'5px 9px',color:'#fff0d1',background:'#202529',border:'1px solid #8e8365',borderRadius:'8px'})
+  for(const [value,title] of Object.entries(resistanceOptions)) {
+    const option = document.createElement('option')
+    option.value=value
+    option.textContent=title
+    resistSelect.append(option)
+  }
+  resistSelect.value=resistance
+  resistSelect.addEventListener('change',()=>{
+    resistance=Object.hasOwn(resistanceOptions,resistSelect.value) ? resistSelect.value : 'all'
+    filter(lastQuery)
+    sheet.scrollTop=0
+  })
+  row.append(label, searchControls, altitudeGroup, resistLabel, resistSelect, status)
   extra.append(row)
   extra.hidden = false
   const rows = [...get('actions').children].slice(1)
@@ -3276,7 +3341,9 @@ function bestiary(query = '', restore = null) {
     let count = 0
     for (const [i, row] of rows.entries()) {
       const altitudeMatch = altitude==='all' || (altitude==='air')===entries[i].flying
-      const show = altitudeMatch && words.every(word => huntSearchWordMatches(word, hay[i], entries[i].flying))
+      const stats = facts.get(entries[i].code)
+      const resistanceMatch = resistance==='all' || Boolean(stats && (resistance==='physical' ? stats.physical<stats.magic : resistance==='magic' ? stats.magic<stats.physical : stats.physical===stats.magic))
+      const show = altitudeMatch && resistanceMatch && words.every(word => huntSearchWordMatches(word, hay[i], entries[i].flying))
       const display = show ? '' : 'none'
       if (row.style.display !== display) row.style.display = display
       if (show) count++
@@ -4172,7 +4239,8 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     const quest = {id: 'item-' + id, title: name, monsters: sources.map(source => ({...source, quantity: 1}))}
     choices.push({label: '去打' + name, detail: '列出有呢啲怪嘅地圖', click: () => expeditionDesk(quest)})
   }
-  if (!recipeMaterialName && spare > 0 && (!gear?.heroJob || id === oldCatDollId || hwarangGearIds.has(id)) && !gear?.nonTrade) {
+  if (Object.hasOwn(guildLessonItemNames,id)) lines.push('原作任務獎勵・不可交易。此版先保留實物記錄，不開放裝備或兌換。')
+  if (!Object.hasOwn(guildLessonItemNames,id) && !recipeMaterialName && spare > 0 && (!gear?.heroJob || id === oldCatDollId || hwarangGearIds.has(id)) && !gear?.nonTrade) {
     const price = itemPrice(id)
     const sell = amount => {
       // Recheck at click time: a sold copy must never be one already equipped.
@@ -6609,7 +6677,8 @@ const originalFieldBasic = Object.freeze({
   D09:[.840,6,10],D10:[.720,6,8],M89:[.600,5,6],M47:[.960,6,8],
   D14:[.720,6,10],D15:[.960,6,12],D18:[.900,6,11],D19:[.900,6,11],
   J129:[1.620,5,12],J134:[.840,7,10],I38:[.840,6,10],I45:[.840,6,10],
-  I35:[.960,6,12],I36:[.960,9,12]
+  I35:[.960,6,12],I36:[.960,9,12],
+  D176:[1.200,5,8],D178:[.840,5,10]
 })
 const originalFieldBasicAir = new Set(['J129','J134','I38','I36'])
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
@@ -6626,7 +6695,7 @@ function nativeAbyssSavageforest(unit) { return unit.enemy && unit.monsterCode =
 function nativeAbyssIce(unit) { return unit.enemy && unit.monsterCode === 'P98' }
 function nativeTauntImmune(unit) { return nativeAbyssTiger(unit) || nativeAbyssNightmare(unit) || nativeAbyssIce(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit) }
 function nativeGroundOnlyBasic(unit) {
-  return unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
+  return unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
 }
 
@@ -6697,10 +6766,12 @@ const scaledOriginalExpeditionResistances = Object.freeze({
 function originalExpeditionResistance(code) {
   return Object.hasOwn(scaledOriginalExpeditionResistances,code) ? scaledOriginalExpeditionResistances[code] : undefined
 }
+function bestiaryOriginalResistance(code) {
+  return originalExpeditionResistance(code) ?? (Object.hasOwn(growth.monsterResists, code) ? growth.monsterResists[code] : undefined)
+}
 function originalExpeditionResistanceText(code) {
   const scaled = originalExpeditionResistance(code)
-  const legacy = Object.hasOwn(growth.monsterResists, code) ? growth.monsterResists[code] : undefined
-  const stats = scaled ?? legacy
+  const stats = bestiaryOriginalResistance(code)
   if (!stats) return '未有可核對的原作抗性數值。'
   const rules = scaled ? '本作先扣除減抗，再將淨抗性除以 8 計算傷害。' : '本作沿用既有戰鬥換算，不等同原作減傷率。'
   return '原作抗性：物理 ' + stats.physical + '／法術 ' + stats.magic + '。' + rules
@@ -7024,7 +7095,7 @@ const guardianBodyTiming=Object.freeze({
  E44:{basic:[.807,4,11],ORDER_MONSTER_NAHANDONGIN:[.682,2,9]}
 })
 function startAttack(unit, target, skill = null) {
-  if (!skill && (unit.enemy && unit.monsterCode === "I35" || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
+  if (!skill && (unit.enemy && (unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
   const actions = unit.sprite === 'hero' ? null : art[unit.sprite].actions
@@ -7036,6 +7107,9 @@ function startAttack(unit, target, skill = null) {
   const nativeGuardianTiming=guardianBodyTiming[unit.battleId]?.[skill?.order ?? 'basic']
   const nativeAwakenedDeva = awakenedDevaTiming[unit.battleId]?.[skill ? 1 : 0]
   const windBeeBasic = !skill && unit.battleId === 'H44'
+  // H44 CharInfo cast: 620ms with launch at frame 1 of 8. This does not
+  // change the flight time or cadence of individual rain packets.
+  const nativeWindBeeRain = unit.battleId==='H44' && skill?.order==='ORDER_FLOWER_NEEDLE_RAIN'
   const nativeHangsam=unit.battleId==='T89'
   const nativeWaterHunter=unit.battleId==='H46'
   const nativeFireLizard=unit.battleId==='H45'
@@ -7059,8 +7133,8 @@ function startAttack(unit, target, skill = null) {
   const nativeDollDeathbreath = unit.battleId==='D55' && skill?.order==='ORDER_DEATHBREATH'
   const awakeYamantaka=unit.battleId==='V27'
   const yamantaka = unit.battleId==='T88'
-  const duration = nativeDollDeathbreath ? .180 : nativeGuardianTiming ? nativeGuardianTiming[0]/attackRate : nativeAwakenedDeva ? nativeAwakenedDeva[0]/attackRate : nativeAwakenedKundari ? (skill ? .7 : .85/attackRate) : nativeAwakenedYacha ? (skill ? .8 : .8/attackRate) : nativeBaseYacha ? (skill ? 1.4 : .72/attackRate) : nativeIceGunggi ? (skill ? .66 : 1.2/attackRate) : nativeGunggi ? (skill ? .54 : 1.2/attackRate) : nativeTwinBlade ? (skill ? .62 : .62/attackRate) : nativeSnowSpirit ? (skill ? .87 : .87/attackRate) : nativeDokjo ? (skill ? 1.12 : 1.12/attackRate) : nativeWaterHunter ? (skill?.order==='ORDER_ICE_SPEAR'?.995:1.2/attackRate) : nativeHangsam ? (skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?.54:.8/attackRate) : unit.nativePrimalFire ? .682/attackRate : nativeFireLizard ? (skill?.order==='ORDER_FIRERAIN_OF_GOD'?.62:1.14 / attackRate) : awakenedDochul ? 1.02/attackRate : unit.dochulAvatar ? .96/attackRate : nativeDochul ? (skill?.order==='ORDER_GHOSTLANGE'?.77:1.02/attackRate) : nativeFireDragon ? (skill?(skill.order==='ORDER_MANAHEAL_DRAGON'?.807:.84):1.08/attackRate) : tauNative ? .745 / attackRate : gapmaNative ? .62 / attackRate : awakeYamantaka ? (skill ? 1.3/(1+(unit.nativeTraits?.AT_GS_DAEWHUI_CASTING_SPD??0)/100) : .8 / attackRate) : yamantaka ? (skill ? .6 : .85 / attackRate) : windBeeBasic ? 1.2 / attackRate : iceGolemBasic ? .620 / attackRate : dollNativeBasic ? 1.680 / attackRate : data ? data[3] / 1000 / attackRate : .54 / run.haste
-  const contact = nativeDollDeathbreath ? duration/2 : nativeGuardianTiming ? duration*nativeGuardianTiming[1]/nativeGuardianTiming[2] : nativeAwakenedDeva ? duration*nativeAwakenedDeva[1]/nativeAwakenedDeva[2] : nativeAwakenedKundari ? duration*(skill?3/10:4/13) : nativeAwakenedYacha ? duration*(skill?2/14:2/10) : nativeBaseYacha ? duration*(skill?6/12:6/8) : nativeIceGunggi ? duration*(skill?1:2)/8 : nativeGunggi ? duration*(skill?1:2)/8 : nativeTwinBlade ? duration*(skill?1:2)/8 : nativeSnowSpirit ? duration*(skill?2:4)/12 : nativeDokjo ? 0 : nativeWaterHunter ? duration*(skill?1/14:6/14) : nativeHangsam ? duration*(skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?3/10:4/10) : unit.nativePrimalFire ? duration*5/9 : nativeFireLizard ? duration*(skill?1/8:4/8) : awakenedDochul ? duration*(skill?2/12:9/12) : unit.dochulAvatar ? duration*.5 : nativeDochul ? duration*((skill?2:7)/12) : nativeFireDragon ? duration*((skill?.order==='ORDER_MANAHEAL_DRAGON'?6:7)/11) : tauNative ? duration*3/10 : gapmaNative ? duration*3/8 : awakeYamantaka ? duration*(skill?10/15:4/11) : yamantaka ? duration * (skill ? 1/9 : 8/10) : windBeeBasic ? duration * 3 / 8 : iceGolemBasic ? duration * 3 / 8 : dollNativeBasic ? duration * 2 / 12 : data ? duration * data[2] / data[1] : duration * .48
+  const duration = nativeWindBeeRain ? .620 : nativeDollDeathbreath ? .180 : nativeGuardianTiming ? nativeGuardianTiming[0]/attackRate : nativeAwakenedDeva ? nativeAwakenedDeva[0]/attackRate : nativeAwakenedKundari ? (skill ? .7 : .85/attackRate) : nativeAwakenedYacha ? (skill ? .8 : .8/attackRate) : nativeBaseYacha ? (skill ? 1.4 : .72/attackRate) : nativeIceGunggi ? (skill ? .66 : 1.2/attackRate) : nativeGunggi ? (skill ? .54 : 1.2/attackRate) : nativeTwinBlade ? (skill ? .62 : .62/attackRate) : nativeSnowSpirit ? (skill ? .87 : .87/attackRate) : nativeDokjo ? (skill ? 1.12 : 1.12/attackRate) : nativeWaterHunter ? (skill?.order==='ORDER_ICE_SPEAR'?.995:1.2/attackRate) : nativeHangsam ? (skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?.54:.8/attackRate) : unit.nativePrimalFire ? .682/attackRate : nativeFireLizard ? (skill?.order==='ORDER_FIRERAIN_OF_GOD'?.62:1.14 / attackRate) : awakenedDochul ? 1.02/attackRate : unit.dochulAvatar ? .96/attackRate : nativeDochul ? (skill?.order==='ORDER_GHOSTLANGE'?.77:1.02/attackRate) : nativeFireDragon ? (skill?(skill.order==='ORDER_MANAHEAL_DRAGON'?.807:.84):1.08/attackRate) : tauNative ? .745 / attackRate : gapmaNative ? .62 / attackRate : awakeYamantaka ? (skill ? 1.3/(1+(unit.nativeTraits?.AT_GS_DAEWHUI_CASTING_SPD??0)/100) : .8 / attackRate) : yamantaka ? (skill ? .6 : .85 / attackRate) : windBeeBasic ? 1.2 / attackRate : iceGolemBasic ? .620 / attackRate : dollNativeBasic ? 1.680 / attackRate : data ? data[3] / 1000 / attackRate : .54 / run.haste
+  const contact = nativeWindBeeRain ? duration/8 : nativeDollDeathbreath ? duration/2 : nativeGuardianTiming ? duration*nativeGuardianTiming[1]/nativeGuardianTiming[2] : nativeAwakenedDeva ? duration*nativeAwakenedDeva[1]/nativeAwakenedDeva[2] : nativeAwakenedKundari ? duration*(skill?3/10:4/13) : nativeAwakenedYacha ? duration*(skill?2/14:2/10) : nativeBaseYacha ? duration*(skill?6/12:6/8) : nativeIceGunggi ? duration*(skill?1:2)/8 : nativeGunggi ? duration*(skill?1:2)/8 : nativeTwinBlade ? duration*(skill?1:2)/8 : nativeSnowSpirit ? duration*(skill?2:4)/12 : nativeDokjo ? 0 : nativeWaterHunter ? duration*(skill?1/14:6/14) : nativeHangsam ? duration*(skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?3/10:4/10) : unit.nativePrimalFire ? duration*5/9 : nativeFireLizard ? duration*(skill?1/8:4/8) : awakenedDochul ? duration*(skill?2/12:9/12) : unit.dochulAvatar ? duration*.5 : nativeDochul ? duration*((skill?2:7)/12) : nativeFireDragon ? duration*((skill?.order==='ORDER_MANAHEAL_DRAGON'?6:7)/11) : tauNative ? duration*3/10 : gapmaNative ? duration*3/8 : awakeYamantaka ? duration*(skill?10/15:4/11) : yamantaka ? duration * (skill ? 1/9 : 8/10) : windBeeBasic ? duration * 3 / 8 : iceGolemBasic ? duration * 3 / 8 : dollNativeBasic ? duration * 2 / 12 : data ? duration * data[2] / data[1] : duration * .48
   // I09/I10 ANI_ATTACK1 is 8 frames over 1200ms; the decoded contact frames are 0 and 6.
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
