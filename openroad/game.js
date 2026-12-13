@@ -2363,6 +2363,26 @@ get('stopTownRoute')?.addEventListener('click', () => {
   if (destination && !destination.hidden) destination.focus({preventScroll:true})
 })
 
+function closeTownGuide(station = null) {
+  mode = 'town'
+  get('scrim').hidden = true
+  canvas.closest('main').dataset.mode = 'town'
+  setDock('town')
+  get('townSpots').hidden = false
+  get('townHint').hidden = false
+  if (panelKeyboardNavigation) get('townGuide').focus({preventScroll:true})
+  if (station) visitStation(station)
+}
+
+get('townGuide').addEventListener('click', () => {
+  if (mode !== 'town') return
+  mode = 'townGuide'
+  panel("城內指引", "選擇一個地點，角色便會沿城中道路走到該處。你亦可拖曳畫面自行步行，或點選畫面上的人物名牌。", [
+    ...townStops.map(station => ({label: station.label, detail: "步行前往", click: () => closeTownGuide(station)})),
+    {label: "返回城內", click: () => closeTownGuide()}
+  ])
+})
+
 function visitStation(station) {
   if (mode !== 'town') return
   if(station!==townStops[1])town.questTravel=null
@@ -2575,10 +2595,56 @@ const originalMainChapters = [
 ]
 
 // Verified source: #50015, #53000, #50016; quest directions are not portals.
+// Read-only movement exercise. Only the two confirmed native doors transition; no rewards or item use.
+function thousandLakePassage(back) {
+  const world={id:0,left:1111,right:1120,top:854,bottom:859,name:'千年湖入口外'}
+  const cave={id:43,left:0,right:5,top:42,bottom:46,name:'千年湖洞窟入口'}
+  const enter={x:1112,y:856}, monk={x:1116,y:855}, leave={x:1,y:44}
+  const actor={map:world,x:1119,y:858}
+  const equal=(a,b)=>a.x===b.x&&a.y===b.y
+  function move(dx,dy){
+    const g=actor.map,x=actor.x+dx,y=actor.y+dy
+    if(x<g.left||x>g.right||y<g.top||y>g.bottom)return show('已抵達導覽範圍邊緣。')
+    actor.x=x;actor.y=y
+    if(g===world&&equal(actor,enter)){
+      Object.assign(actor,{map:cave,x:1,y:44})
+      return show('由原作入口抵達洞窟（1, 44）。離開落點後，再走回出口即可返回。')
+    }
+    if(g===cave&&equal(actor,leave)){
+      Object.assign(actor,{map:world,x:1118,y:858})
+      return show('已沿原作出口回到千年湖入口外（1118, 858）。')
+    }
+    show(actor.map===world&&equal(actor,monk)?'已抵妙賢位置。此處只供走讀，不會接取 #53000。':'')
+  }
+  function show(note=''){
+    const g=actor.map,m=g===world?enter:leave
+    const steps=[[0,-1,'北'],[-1,0,'西'],[1,0,'東'],[0,1,'南']]
+    journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
+      ...steps.map(([dx,dy,label])=>({label:'向'+label+'走一格',detail:'移動一格',click:()=>move(dx,dy)})),
+      {label:'離開走讀',detail:'不用傳送符，不影響存檔',click:back}
+    ])
+    get('panelText').append(document.createTextNode(' 此為原作座標的局部示意，並非完整地形或戰場。'))
+    const field=document.createElement('div')
+    field.setAttribute('aria-label','原作座標走讀示意圖')
+    field.setAttribute('role','img')
+    field.style.cssText='display:grid;grid-template-columns:repeat('+(g.right-g.left+1)+',minmax(22px,1fr));gap:2px;max-width:340px;margin:8px auto;padding:4px'
+    for(let y=g.top;y<=g.bottom;y++)for(let x=g.left;x<=g.right;x++){
+      const tile=document.createElement('span'),pt={x,y},at=equal(actor,pt),door=equal(m,pt),guide=g===world&&equal(monk,pt)
+      tile.textContent=at?'行':door?'門':guide?'妙':'·'
+      tile.title=x+', '+y
+      tile.style.cssText='display:grid;place-items:center;min-height:24px;border-radius:4px;color:#fff2c7;background:'+(at?'#694017':door?'#7d3825':guide?'#493c75':'#263d3a')+';font-size:13px'
+      field.append(tile)
+    }
+    get('panelText').append(field)
+  }
+  show()
+}
+
 function thousandLakeFieldNotes(back = questJournal, page = 'index') {
   const returnRow={label:'返回入口指引',click:()=>thousandLakeFieldNotes(back)}
   if(page==='lake')return journalPanel('千年湖入口 · 原作路線',
     '千年湖位於朝鮮光州一帶。以下為原作路線資料；目前不能由萬里商途出發。',[
+      ...(profile.journeyStep>growth.quests.findIndex(q=>q.id===terrainLessonId)?[{label:'步行走讀千年湖入口',detail:'按原作座標走到洞口，並從原作出口返回。屬導覽練習，無戰利品或道具消耗。',click:()=>thousandLakePassage(()=>thousandLakeFieldNotes(back,'lake'))}]:[]),
       {label:'見守湖人妙賢',detail:'入口外・朝鮮野外（1116, 855）／#53000「千年湖的傳說」',disabled:true},
       {label:'徒步入口與回程',detail:'入口（1112, 856）進入千年湖洞窟；由洞窟原作出口返回（1118, 858）。洞窟另有通往山頂的原作入口。',disabled:true},
       {label:'傳送符的原作用途',detail:'獎勵 #11476 可將玩家送至入口外（1119, 858），原作使用一次即消失。本作只保留物品，不會扣除。',disabled:true},returnRow])
@@ -6869,14 +6935,19 @@ function nativeAbyssOrochi(unit) { return unit.enemy && unit.monsterCode === 'P9
 function nativeAbyssSavageforest(unit) { return unit.enemy && unit.monsterCode === 'P100' }
 function nativeAbyssIce(unit) { return unit.enemy && unit.monsterCode === 'P98' }
 function nativeTauntImmune(unit) { return nativeAbyssTiger(unit) || nativeAbyssNightmare(unit) || nativeAbyssIce(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit) }
+// Map123 hunting only; the original A1 bank does not change any scripted story encounter.
+const daidun123Basic = Object.freeze({D52:[.960,7,12],D65:[.960,9,11]})
+function daidunHuntBasic(unit) { return freeField?.map === 123 && unit.enemy && Object.hasOwn(daidun123Basic,unit.monsterCode) ? daidun123Basic[unit.monsterCode] : null }
+function daidunGroundBasic(unit) { return unit.monsterCode === 'D65' && !!daidunHuntBasic(unit) }
 function nativeGroundOnlyBasic(unit) {
-  return unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
+  return daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
     unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
 }
 
 
 function canBasicAttack(unit, target) {
+  if (target.airHeight && daidunHuntBasic(unit)) return !daidunGroundBasic(unit) // D52 includes ATB_ATTACKAIR; D65 does not.
   if (target.airHeight && sumiHuntBasic(unit)) return true // Both CharInfo rows specify ATB_ATTACKAIR.
   if (unit.enemy && target.airHeight && Object.hasOwn(originalFieldBasic,unit.monsterCode)) return originalFieldBasicAir.has(unit.monsterCode)
   if (nativeAbyssIce(unit) || nativeAbyssNightmare(unit)) return true // P102 has ATB_ATTACKAIR.
@@ -7276,7 +7347,9 @@ const guardianBodyTiming=Object.freeze({
  T86:{basic:[.850,4,10],ORDER_DARKKING_SPEAR_RAIN:[.600,3,10]},
  H47:{basic:[.960,5,11],ORDER_GUJIMODARKFIRE:[.720,1,11]},
  // Original Jungjang basic attack and 雷龍擊. 閃電箭 remains a basic-attack passive.
- T51:{basic:[.840,4,7],ORDER_NOERYONG:[.540,1,7]}
+ T51:{basic:[.840,4,7],ORDER_NOERYONG:[.540,1,7]},
+ // Original Jiguk basic attack and 炎龍殺陣. Burn creation and refresh remain in celestialMoves.
+ T49:{basic:[.960,4,7],ORDER_YEOMRYONG:[.540,1,7]}
 })
 function startAttack(unit, target, skill = null) {
   if (!skill && (unit.enemy && (unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
@@ -7326,7 +7399,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? (sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? (daidunHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -10417,7 +10490,8 @@ function tickAttack(unit, dt) {
           damageKind: growth.skillDamageKinds[order], element: attackElement(unit), earthDomainSource:earthDomainSource(unit), life: .65})
       }
     } else if (swing.projectile) {
-      launchRangedAttack(unit, swing)
+      // D65 can lose its ground target between windup and the arrow launch.
+      if (!daidunGroundBasic(unit) || !swing.target.airHeight) launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
       const before = swing.target.hp
       if(unit.frostTiger) frostTigerHit(unit,swing.target)
@@ -14840,6 +14914,7 @@ window.addEventListener('keydown', event => {
     if (mode === 'confirmAbandon') cancelAbandonBattle()
     else if (mode === 'confirmPracticeRestart') cancelPracticeRestart()
     else if (mode === 'troop') closeTroop()
+    else if (mode === 'townGuide') closeTownGuide()
     else if (mode === 'upgrade') deferUpgrade()
     else if (mode === 'paused') resume()
     else if (mode === 'play') pause()
