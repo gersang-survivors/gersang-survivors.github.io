@@ -2389,6 +2389,9 @@ function questStatus(quest) {
       done: profile.bamboo >= quantity, station: 2}
     case 50006: return {text: '名冊要有 ' + quantity + ' 位同伴。目前 ' + Object.keys(profile.roster).length + ' 位。',
       done: Object.keys(profile.roster).length >= quantity, station: 1}
+    case terrainLessonId: return {text:profile.acceptedQuest===terrainLessonId
+      ? '已聽過求助信及特殊地形的介紹。請再與盧恩交談，聽取千年湖入口與妙賢的說明。'
+      : '商團課程已完成。請與盧恩交談，了解求助信提到的千年湖。',done:false}
     case guildLessonId: return {text:profile.acceptedQuest===guildLessonId
       ? '已聽過商團簡介。請再與盧恩交談，了解加入、行首與大房。'
       : '海賊首領已被擊退。請到新手軍營找盧恩，聽他說明何謂商團。',done:false}
@@ -2408,19 +2411,20 @@ function instructorIndex(quest) {
   return townStops.findIndex(stop => stop.label === quest.npc)
 }
 
+const requiresInstructorVisit = quest => quest?.id===guildLessonId || quest?.id===terrainLessonId
 function canFinishGuildLesson(quest, visit) {
   return !!(visit && visit===guildLessonVisit && visit.followUp && visit.quest===quest &&
     mode==='journey' && distance(town.player,townStops[3])<=39)
 }
 
 function finishJourney(quest, visit=null) {
-  if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !(quest.id===guildLessonId ? canFinishGuildLesson(quest,visit) : questStatus(quest).done)) return
+  if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !(requiresInstructorVisit(quest) ? canFinishGuildLesson(quest,visit) : questStatus(quest).done)) return
   if (quest.id === 50001) profile.chicken -= quest.quantity
   if (quest.id === 50002) profile.soup += 10
   profile.silver += quest.rewards.Money ?? 0
   profile.heroExperience += quest.rewards.Exp ?? 0
   profile.creditPoints += quest.rewards.Credit ?? 0
-  if (quest.id===guildLessonId) guildLessonVisit = null
+  if (requiresInstructorVisit(quest)) guildLessonVisit = null
   for (const [id,quantity] of Object.entries(quest.rewards.Items ?? {})) profile.loot[id]=(profile.loot[id] ?? 0)+quantity
   profile.journeyStep += 1
   profile.acceptedQuest = 0
@@ -2434,7 +2438,7 @@ function finishJourney(quest, visit=null) {
   for (const [id,quantity] of Object.entries(quest.rewards.Items ?? {})) rewards.push(growth.dropNames[id]+' ×'+quantity)
   const next = growth.quests[profile.journeyStep]
   const actions = [{label: '返回村莊', click: enterTown}]
-  if (next) actions.unshift(next.npc === quest.npc && next.id !== guildLessonId
+  if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
     ? {label: '同' + quest.npc.split('・').at(-1) + '再傾', click: () => journeyDesk()}
     : {label: '前往' + next.npc, click: () => goToStation(instructorIndex(next))})
   panel('已覆命 · ' + quest.title, rewards.join(' · '), actions, 'storyTab',
@@ -2550,7 +2554,9 @@ const originalMainChapters = [
     "summary": "由盧恩接辦，循倭寇、山賊與海賊的線索，最後討伐海賊船長。"
   },
   {id:'guild-introduction',title:'新手軍營・商團入門',ids:[guildLessonId],
-    summary:'向盧恩問明商團的來由與職責。原作此任務只需交談，無須加入或創立商團。'}
+    summary:'向盧恩問明商團的來由與職責。原作此任務只需交談，無須加入或創立商團。'},
+  {id:'special-terrain-lesson',title:'新手軍營・千年湖來信',ids:[terrainLessonId],
+    summary:'先聽求助信與特殊地形的介紹，再回到盧恩處了解千年湖入口。這課不需前往千年湖；本作尚未開放該傳送。'}
 ]
 
 function questJournal() {
@@ -2614,7 +2620,7 @@ function originalQuestHuntPending(quest) {
 }
 function originalQuestRouteHint(quest) {
   if(originalQuestHuntPending(quest))return '待狩獵 · 先步行到傳送官'
-  if(quest.id===guildLessonId && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
+  if(requiresInstructorVisit(quest) && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
   return quest.npc+' · '+originalQuestProgress(quest)
 }
 function walkToOriginalQuest(quest) {
@@ -2684,7 +2690,8 @@ function advancedJournal() {
 }
 
 function guildLessonDesk(quest, contact, physical, choices) {
-  const followUp = profile.acceptedQuest === guildLessonId
+  const terrain=quest.id===terrainLessonId
+  const followUp = profile.acceptedQuest === quest.id
   const visit = physical ? {quest,followUp} : null
   guildLessonVisit = visit
   if (!physical) {
@@ -2692,14 +2699,17 @@ function guildLessonDesk(quest, contact, physical, choices) {
     panel(quest.title, questStatus(quest).text,choices,'storyTab',contact.portrait)
     return
   }
-  const text = followUp
+  const terrainText = followUp
+    ? '盧恩：「千年湖在朝鮮光州附近。到入口後，可以找世代管理千年湖的妙賢；信中請託仍等人查明。」\n\n盧恩：「原作的傳送符可直達入口，使用一次便會消失。我的課到這裡告一段落，往後也別忘了在軍營學過的事。」\n\n本作目前只保留原作獎勵中的傳送符記錄，不開放使用、傳送或領取妙賢的委託。'
+    : '盧恩：「我收到一封求助信，說朝鮮有一處叫千年湖的特殊地形，需要商人相助。世界各地都有這些地方，棲息著比平常更難對付的怪物，狩獵得來的經驗與物品也更豐厚。」\n\n盧恩：「筆跡像是女子所寫，寄件人卻還不清楚。先記下這些，再回來聽我說明怎樣找到入口。」'
+  const text = terrain ? terrainText : followUp
     ? '盧恩：「若未加入任何商團，可到該團所在的村莊提出申請，由大房審核。入團後先當團員；若是至少一座村莊的最高投資者，便可成為行首。」\n\n盧恩：「創團另有條件：角色三十級、信用二十級，也要是至少一座村莊的最高投資者。那是創團的條件，今日只是講解，不必現在加入或創立。」'
     : '盧恩：「討伐海賊的消息已傳到朝廷，也有商團想招攬你。所謂商團，就是志同道合的商人結伴，在交易、作戰和狩獵時互相扶持。入團另有團員優惠與技能。」\n\n盧恩：「若想知道團員、行首和大房有何分別，請一會兒再來找我。」'
-  if(followUp)choices.unshift({label:'聽畢並交回商團課程',click:()=>finishJourney(quest,visit)})
-  else choices.unshift({label:'聽完商團簡介',click:()=>{
+  if(followUp)choices.unshift({label:terrain?'聽畢並結束地形課程':'聽畢並交回商團課程',click:()=>finishJourney(quest,visit)})
+  else choices.unshift({label:terrain?'聽完千年湖來信':'聽完商團簡介',click:()=>{
     if(growth.quests[profile.journeyStep]!==quest || profile.acceptedQuest ||
       guildLessonVisit!==visit || mode!=='journey' || distance(town.player,contact)>39)return
-    profile.acceptedQuest=guildLessonId
+    profile.acceptedQuest=quest.id
     profile.huntCounts={}
     save()
     enterTown()
@@ -2727,7 +2737,7 @@ function journeyDesk(station) {
     panel('新手軍營任務已完成', '', choices, 'storyTab', contact.portrait)
     return
   }
-  if(quest.id===guildLessonId)return guildLessonDesk(quest,contact,guildPhysical,choices)
+  if(requiresInstructorVisit(quest))return guildLessonDesk(quest,contact,guildPhysical,choices)
   const status = questStatus(quest)
   let action
   if (profile.acceptedQuest !== quest.id) {
@@ -4327,7 +4337,8 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     const quest = {id: 'item-' + id, title: name, monsters: sources.map(source => ({...source, quantity: 1}))}
     choices.push({label: '去打' + name, detail: '列出有呢啲怪嘅地圖', click: () => expeditionDesk(quest)})
   }
-  if (Object.hasOwn(guildLessonItemNames,id)) lines.push('原作任務獎勵・不可交易。此版先保留實物記錄，不開放裝備或兌換。')
+  if (id==='11476') lines.push('原作傳送目標是千年湖入口的妙賢。此為教學存錄，不可交易；傳送與消耗功能尚未開放。')
+  else if (Object.hasOwn(guildLessonItemNames,id)) lines.push('原作任務獎勵・不可交易。此版先保留實物記錄，不開放裝備或兌換。')
   if (!Object.hasOwn(guildLessonItemNames,id) && !recipeMaterialName && spare > 0 && (!gear?.heroJob || id === oldCatDollId || hwarangGearIds.has(id)) && !gear?.nonTrade) {
     const price = itemPrice(id)
     const sell = amount => {
@@ -6501,12 +6512,16 @@ function upgradeValue(card) {
   return stats[card.id]
 }
 
-function drawUpgrades(state) {
-  const pool = upgradeCards.filter(card => (state.upgrades[card.id] ?? 0) < card.max &&
-    (!card.eligible || card.eligible(state)) &&
-    (card.group !== 'troop' || state.allies.some(ally => !card.applies || card.applies(ally))))
-  const choices = []
+function upgradeOfferEligible(card, state) {
+  return (state.upgrades[card.id] ?? 0) < card.max && (!card.eligible || card.eligible(state)) &&
+    (card.group !== 'troop' || state.allies.some(ally => !card.applies || card.applies(ally)))
+}
+
+function drawUpgrades(state, retained = []) {
+  const pool = upgradeCards.filter(card => !retained.includes(card) && upgradeOfferEligible(card,state))
+  const choices = retained.slice()
   const pick = matches => {
+    if (choices.length >= 3) return
     const options = pool.filter(matches)
     const fresh = options.filter(card => !state.lastOffers.includes(card.id))
     const available = fresh.length ? fresh : options
@@ -6542,15 +6557,27 @@ function levelUp() {
   openUpgrade()
 }
 
+function deferUpgrade() {
+  if (mode !== 'upgrade' || !run) return
+  run.deferThisRun = true
+  if (run.upgradeBackToPause) { mode = 'play'; pause() }
+  else resume()
+}
+
 function openUpgrade(backToPause = false) {
   const close = () => {
     if (backToPause) { mode = 'play'; pause() }
     else resume()
   }
   if (!run.pendingUpgrades) return
-  const cards = drawUpgrades(run)
-  if (!cards.length) { run.pendingUpgrades = 0; if (backToPause) close(); return }
+  const pending = run.pendingUpgradeOffer
+  const retained = pending?.filter(card => upgradeOfferEligible(card,run)) ?? []
+  // Changes such as healing or troop promotion can invalidate a card; retain every valid offer.
+  const cards = pending && retained.length === pending.length ? pending : drawUpgrades(run,retained)
+  if (!cards.length) { run.pendingUpgradeOffer = null; run.pendingUpgrades = 0; if (backToPause) close(); return }
   mode = 'upgrade'
+  run.upgradeBackToPause = backToPause
+  run.pendingUpgradeOffer = cards
   run.lastOffers = cards.map(card => card.id)
   const waiting = run.pendingUpgrades
   const choices = cards.map(card => {
@@ -6578,6 +6605,7 @@ function openUpgrade(backToPause = false) {
       for (const ally of affected) {
         run.skillBursts.push({x: ally.x, y: ally.y, radius: 45, kind: 'upgrade', start: run.time, duration: .5})
       }
+      run.pendingUpgradeOffer = null
       run.pendingUpgrades = Math.max(0, run.pendingUpgrades - 1)
       // Finish the pending stack without leaving its parent screen.
       if (backToPause) {
@@ -6590,7 +6618,7 @@ function openUpgrade(backToPause = false) {
     }}
   })
   choices.push({label: '暫存，遲啲揀', detail: (backToPause ? '返回暫停選單' : '戰鬥繼續') + '；待選 ' + waiting + ' 張，稍後可以再揀',
-    click: () => { run.deferThisRun = true; close() }})
+    cardGroup:'upgrade-defer', click: deferUpgrade})
   choices.push({label: profile.deferUpgrades ? '升級時彈出揀卡' : '以後升級都自動暫存',
     detail: profile.deferUpgrades ? '改返每次升級即刻揀' : '升級唔再截停戰鬥，有空先揀',
     click: () => { profile.deferUpgrades = !profile.deferUpgrades; save(); openUpgrade(backToPause) }})
@@ -6778,9 +6806,11 @@ const originalFieldBasic = Object.freeze({
   D176:[1.200,5,8],D178:[.840,5,10],
   I99:[.780,8,9],I100:[.960,11,12],
   // Native Map49 A1 basic only; no change to the adapted captain, skills, resistance or loot.
-  M131:[2.160,8,9],M132:[1.860,11,14]
+  M131:[2.160,8,9],M132:[1.860,11,14],
+  // Map304 source A1 contact, both explicitly allowed to target airborne units.
+  J138:[1.500,5,11],J139:[1.260,2,9]
 })
-const originalFieldBasicAir = new Set(['J129','J134','I38','I36','I99','I100'])
+const originalFieldBasicAir = new Set(['J129','J134','I38','I36','I99','I100','J138','J139'])
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
 // Original A1 sprites are already in the private pack; A2 and map skills are not simulated.
@@ -7195,7 +7225,10 @@ const guardianBodyTiming=Object.freeze({
  E42:{basic:[.620,4,8],ORDER_MONSTER_CHEONGDONGSAJA:[1.120,2,16]},
  E44:{basic:[.807,4,11],ORDER_MONSTER_NAHANDONGIN:[.682,2,9]},
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
- T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]}
+ T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
+ // Original Kundari-family animation markers, independent of private bitmap availability.
+ T86:{basic:[.850,4,10],ORDER_DARKKING_SPEAR_RAIN:[.600,3,10]},
+ H47:{basic:[.960,5,11],ORDER_GUJIMODARKFIRE:[.720,1,11]}
 })
 function startAttack(unit, target, skill = null) {
   if (!skill && (unit.enemy && (unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
@@ -14759,6 +14792,7 @@ window.addEventListener('keydown', event => {
     if (mode === 'confirmAbandon') cancelAbandonBattle()
     else if (mode === 'confirmPracticeRestart') cancelPracticeRestart()
     else if (mode === 'troop') closeTroop()
+    else if (mode === 'upgrade') deferUpgrade()
     else if (mode === 'paused') resume()
     else if (mode === 'play') pause()
     else if (!run && mode !== 'town' && mode !== 'loading') enterTown()

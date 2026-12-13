@@ -3,16 +3,24 @@
 const growth = window.PROGRESSION_DATA
 // Source: Online/Quest/quest.txt #50014 and ChineseT.gts/QuestText.dat 24293–24306.
 const guildLessonId = 50014
+const terrainLessonId = 50015
 const guildLessonRewards = Object.freeze({8776:1,11385:5})
 const guildLessonItemNames = Object.freeze({
   8776:'訓練生的屠羿戒指（不可交易）',
-  11385:'[新手] 兌換銅錢（不可交易）'
+  11385:'[新手] 兌換銅錢（不可交易）',
+  11476:'傳送符（妙賢）・教學存錄'
 })
 for (const [id,name] of Object.entries(guildLessonItemNames)) growth.dropNames[id] ??= name
 if (growth.quests.at(-1)?.id === 50013 && !growth.quests.some(q=>q.id===guildLessonId)) {
   growth.quests.push({id:guildLessonId,title:'創立並加入商團',npc:growth.beginnerNpcs.MAPNPC1198.name,
     map:growth.quests.at(-1).map,quantity:0,target:'與盧恩繼續對話',
     rewards:{Exp:50000,Credit:100,Items:guildLessonRewards},monsters:[]})
+}
+// Native quest #50015, QuestText 24307–24319. The reward record is not a usable teleport.
+if (growth.quests.at(-1)?.id === guildLessonId && !growth.quests.some(q=>q.id===terrainLessonId)) {
+  growth.quests.push({id:terrainLessonId,title:'探查特殊地形',npc:growth.beginnerNpcs.MAPNPC1198.name,
+    map:growth.quests.at(-1).map,quantity:0,target:'與盧恩繼續對話',
+    rewards:{Exp:50000,Credit:100,Items:{...guildLessonRewards,11476:1}},monsters:[]})
 }
 // Original MonsterUpperGeneralList D55, with the same credit and roster migration as the other beasts.
 // Original Taiwanese beast: do not substitute the field D52 monster, or consume the T121 dragon.
@@ -281,7 +289,7 @@ growth.units.H46.skills = [...growth.units.H46.skills,'ORDER_MAGIC_ICE_ARROW']
 growth.units.H45.skills = [...growth.units.H45.skills,'ORDER_DARKNESSDOG']
 growth.units.H44 = {name:'蜜蜂(風)',sprite:'seaPirate',attributes:[100,50,200,50],attack:'windBeeNeedle',
   damageKind:'physical',weaponType:'needle',weaponDamage:80,reach:210,damage:68,scale:1,skills:['ORDER_FLOWER_NEEDLE_RAIN']}
-growth.units.H47 = {name:'三尾狐(雷)',sprite:'merc-M12',attributes:[50,50,100,200],attack:'arrow',
+growth.units.H47 = {name:'三尾狐(雷)',sprite:'merc-H46',attributes:[50,50,100,200],attack:'arrow',
   damageKind:'magic',weaponType:'craw',weaponDamage:80,reach:186,damage:68,scale:1,skills:['ORDER_GUJIMODARKFIRE']}
 // T88 uses the exact FourDevaList bill of materials; training hall rewards remain OpenRoad's acquisition path.
 // T89 source basic may target air; retain existing native trait tables and fusion recipe.
@@ -659,7 +667,7 @@ const advancedNativeWeaponBasics = Object.freeze({"2267":["magic",47,65],"3572":
 for (const [id,[basicDamageKind,low,high]] of Object.entries(advancedNativeWeaponBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均值 +${(low+high)/2}`})
 }
-const nativeEarlySupportBasics = Object.freeze({"2276":["physical",101,153],"557":["magic",6,8],"2476":["physical",32,47],"452":["physical",9,13],"395":["physical",10,14],"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
+const nativeEarlySupportBasics = Object.freeze({"2481":["physical",44,67],"2276":["physical",101,153],"557":["magic",6,8],"2476":["physical",32,47],"452":["physical",9,13],"395":["physical",10,14],"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
 for (const [id,[basicDamageKind,low,high]] of Object.entries(nativeEarlySupportBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均 +${(low+high)/2}`})
 }
