@@ -58,6 +58,12 @@ function prepareSkillArt() {
   let recent = []
   try { recent = JSON.parse(localStorage.getItem(skillArtUsageKey)) ?? [] } catch {}
   const wanted = new Set(recent.flat())
+  // These returning original King atlases are optional but should be ready before a first attack or walk.
+  for (const id of ['T49','T50','T51','T52']) if (profile.squad.includes(id)) {
+    const key = 'kingBody' + id
+    if (art[key]) wanted.add(key)
+    else for (const pose of ['idle','move','attack','cast','down']) wanted.add(key + '-' + pose)
+  }
   if (profile.squad.includes('T62')) for (const key of ['kingBodyT62',...chaosThornKeys]) wanted.add(key)
   if (profile.squad.includes('T86')) for (const key of ['kundariSpearRain','kundariShred',...baseKundariBodies]) wanted.add(key)
   if (profile.squad.includes('V29')) for (const key of [...awakenedKundariBodies,'kundariAwakenedFlash','kundariAwakenedSpark']) wanted.add(key)
@@ -1930,6 +1936,18 @@ coastStory.push({
   objective:'步行核對兩份路證，再交回結果',
   reward:{silver:8600,hero:58000,troop:0,credit:11000}
 })
+const sumiLampHigh=[[-81,105,'下站燈盤'],[-6,-12,'上站燈盤'],[-9,44,'山臺核驗圈']]
+const sumiLampLow=[[-19,-132,'下站燈架'],[-79,164,'上站燈架'],[0,123,'北院核驗圈']]
+const sumiLampFloor={...sumiCrossFloor,title:'重啟須彌山引路燈'}
+coastStory.push({
+  ...coastStory.find(c=>c.sumiCross),
+  title:'重啟須彌山引路燈',sumiLamp:true,
+  story:'元泰：「分箱已查清，但回報的人誤入岔路。請先在北院領取備燈，再點亮下站、上站兩盞燈，最後站在核驗圈內一秒確認燈號。次序錯了，便要重新點燈。未達一百五十級，可在北院測試同一套燈號。」',
+  terrain:'原作地理：隆山四層至須彌山（Map 61 → 202，傳送點 444，Lv.150）。燈號、核驗圈與免收通行費為《萬里商途》改編；本章不增設回程傳送。',
+  ending:'元泰：「兩盞燈已接通。今後，下站見到上站回燈，才可派出押貨人，不必再靠猜測選路。」',
+  objective:'依序點亮下站及上站，再在核驗圈確認一秒',
+  reward:{silver:9000,hero:60000,troop:0,credit:11600}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -2018,7 +2036,7 @@ const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
-const activeChapter = () => run?.coastMission?.sumiCross&&run.northPass?.floor===202 ? (run.coastMission.sumiWitness?sumiWitnessFloor:sumiCrossFloor) : run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit && !run?.coastMission?.sumiCross ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
+const activeChapter = () => run?.coastMission?.sumiCross&&run.northPass?.floor===202 ? (run.coastMission.sumiLamp?sumiLampFloor:run.coastMission.sumiWitness?sumiWitnessFloor:sumiCrossFloor) : run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit && !run?.coastMission?.sumiCross ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const awakenedYamantakaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyV27-'+p)
 const fireDragonNativeBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT121-'+p)
 const hangsammBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT89-'+p)
@@ -2602,7 +2620,7 @@ function coastStoryDesk() {
       {label:'問玄旭 · 對巡堤簿',bit:2,i:1}
     ].map(s=>({label:s.label,detail:state.hearingChecks&s.bit?'已抄入驛簿 · 可回看':'未核對',click:()=>riftHearingContact(mission,state,s.i)})))
   } else if (state.accepted && mission.delivery) choices.unshift({label:'去搵商人・元泰', detail:'交路信 · 不用購買裝備', click:gearShop})
-  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.yardAudit?yardAuditRoutes[trafficPolicy(state)].detail:mission.sumiWitness?'對過路簿同分箱印':mission.sumiCross?'從北棧裝封，循山徑交驗關牒':mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
+  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.yardAudit?yardAuditRoutes[trafficPolicy(state)].detail:mission.sumiLamp?'點亮上下站，核驗燈號':mission.sumiWitness?'對過路簿同分箱印':mission.sumiCross?'從北棧裝封，循山徑交驗關牒':mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
   else choices.unshift({label:'接受任務', click: () => {
     if (!profile.claimed[3] || coastStory[state.step] !== mission || state.accepted) return
     state.accepted = true
@@ -10430,6 +10448,10 @@ function drawYardAudit(p) {
 }
 function sumiLevelReady(){return grade(growth.experience,profile.heroExperience)>=150}
 function sumiCrossSites(p){
+  if(run.coastMission?.sumiLamp){
+    if(p.floor===202)return sumiLampHigh
+    return sumiLevelReady()?[sumiCrossStart,sumiCrossPortal]:[sumiCrossStart,...sumiLampLow]
+  }
   if(run.coastMission?.sumiWitness){
     if(p.floor===202)return [sumiWitnessMile,sumiWitnessSign,sumiWitnessCabinet]
     return sumiLevelReady()?[sumiCrossStart,sumiCrossPortal]:[sumiCrossStart,sumiWitnessReconcile,sumiWitnessYardProof,sumiWitnessDesk]
@@ -10438,7 +10460,10 @@ function sumiCrossSites(p){
   return sumiLevelReady()?[sumiCrossStart,sumiCrossPortal]:[sumiCrossStart,sumiCrossCarrier,sumiCrossPost]
 }
 function sumiCrossTarget(p){const sites=sumiCrossSites(p);return sites[Math.min(sites.length-1,p.crossStep)]}
-function tickSumiCross(p,u){
+function tickSumiCross(p,u,dt){
+  if(run.coastMission?.sumiLamp&&(p.floor===202||(!sumiLevelReady()&&p.crossStep>0))){
+    return tickSumiLamp(p,u,dt)
+  }
   const site=sumiCrossTarget(p)
   if(Math.hypot(u.x-site[0],u.y-site[1])>25)return
   if(p.floor===61&&p.crossStep===1&&site===sumiCrossPortal){
@@ -10447,7 +10472,8 @@ function tickSumiCross(p,u){
     ;[u.x,u.y]=sumiCrossFloor.spawn
     run.allies.forEach((a,i)=>{a.x=u.x+((i%3)-1)*24;a.y=u.y+24+Math.floor(i/3)*17})
     camera.x=u.x-canvas.width/2;camera.y=u.y-canvas.height/2
-    get('routeName').textContent=(run.coastMission.sumiWitness?sumiWitnessFloor.name:sumiCrossFloor.name)+' · '+(run.coastMission.sumiWitness?sumiWitnessFloor.title:sumiCrossFloor.title)
+    get('routeName').textContent=(run.coastMission.sumiLamp?sumiLampFloor.name:run.coastMission.sumiWitness?sumiWitnessFloor.name:sumiCrossFloor.name)+' · '+(run.coastMission.sumiLamp?sumiLampFloor.title:run.coastMission.sumiWitness?sumiWitnessFloor.title:sumiCrossFloor.title)
+    if(run.coastMission.sumiLamp){showBattleToast('已進入須彌山','先點亮下站燈盤。');return}
     if(run.coastMission.sumiWitness){showBattleToast('已進入須彌山','先行到山腳路碑，再上掌管臺核對分箱印。');return}
     showBattleToast('已進入須彌山','在界碑校印後，將關牒交予接牒臺')
     return
@@ -10460,6 +10486,21 @@ function tickSumiCross(p,u){
   else if(site===sumiCrossCarrier)showBattleToast('行腳使已接收副本','返回北棧，將收條記入收發簿')
   else if(site===sumiCrossStamp)showBattleToast('已校驗界碑印記','前往接牒臺交付關牒')
   else showBattleToast('關牒已裝封',sumiLevelReady()?'沿山徑進入須彌山':'未達 150 級，請將副本交予行腳使')
+}
+function tickSumiLamp(p,u,dt){
+  const local=p.floor!==202, offset=local?1:0, sites=local?sumiLampLow:sumiLampHigh
+  const hit=sites.findIndex(site=>Math.hypot(u.x-site[0],u.y-site[1])<=25)
+  const step=p.crossStep-offset
+  if(hit!==2)p.lampHold=0
+  if(hit!==p.lampLast){
+    p.lampLast=hit
+    if(hit===step&&hit<2){p.crossStep++;showBattleToast('引路燈已亮',sites[hit+1][2])}
+    else if(hit===1&&step===0){p.crossStep=offset;showBattleToast('點燈次序不符','請先點亮下站，再前往上站。')}
+  }
+  if(hit===2&&step===2){
+    p.lampHold=(p.lampHold??0)+dt
+    if(p.lampHold>=1){p.delivered=true;complete(true)}
+  }
 }
 function drawSumiCross(p){
   const active=sumiCrossTarget(p)
@@ -10496,7 +10537,7 @@ function northPassHint() {
 }
 function tickNorthPass(dt) {
   const p=run.northPass,u=run.player
-  if(run.coastMission?.sumiCross)return tickSumiCross(p,u)
+  if(run.coastMission?.sumiCross)return tickSumiCross(p,u,dt)
   if(run.coastMission?.yardAudit)return tickYardAudit(p,u,dt)
   const near=site=>Math.hypot(u.x-site[0],u.y-site[1])<=35
   if(p.floor===60){
@@ -11356,13 +11397,25 @@ function updatePickupNotices() {
   setHudHidden(notices, mode !== 'play' || !run.pickups.length)
   if (notices.pickups === run.pickups) return
   notices.pickups = run.pickups
-  notices.replaceChildren(...run.pickups.map(({id, count}) => {
-    const row = document.createElement('li')
-    const label = document.createElement('span')
-    label.textContent = '已入背包 · ' + growth.dropNames[id] + ' ×' + count
-    row.append(itemIcon(id), label)
-    return row
-  }))
+  // Retain each icon and live-region row until its pickup really leaves the queue.
+  const active = new Set(run.pickups.map(({id}) => String(id)))
+  const rows = new Map()
+  for (const row of notices.children) rows.set(row.dataset.pickup, row)
+  for (const [id, row] of rows) if (!active.has(id)) row.remove()
+  run.pickups.forEach(({id, count}, index) => {
+    const key = String(id)
+    let row = rows.get(key)
+    if (!row) {
+      row = document.createElement('li')
+      row.dataset.pickup = key
+      row.append(itemIcon(id), document.createElement('span'))
+    }
+    const label = row.lastElementChild
+    const text = '已入背包 · ' + growth.dropNames[id] + ' ×' + count
+    if (label.textContent !== text) label.textContent = text
+    const anchor = notices.children[index] ?? null
+    if (row !== anchor) notices.insertBefore(row, anchor)
+  })
 }
 
 function setHudHidden(element, hidden) {
@@ -12145,7 +12198,7 @@ function drawOriginalKingBody(unit, x, y) {
   if (!atlas.bitmaps) {
     requestSkillArt(key)
     // Keep the already decoded exact body while one of this unit's other pose pages loads.
-    if (base === 'kingBodyT86' && pose !== 'idle') {
+    if ((base === 'kingBodyT86' || base === 'kingBodyT50' || base === 'kingBodyT52') && pose !== 'idle') {
       const idleKey = base + '-idle', idleAtlas = art[idleKey], idle = idleAtlas?.kingPoses?.idle
       if (idle && idleAtlas.bitmaps) {
         const [first, count, , length] = idle
