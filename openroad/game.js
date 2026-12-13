@@ -148,6 +148,7 @@ const expeditionMonsters = {
   D09:'boar',D10:'chief', // fallback only without original art
   D14:'chief', D15:'boar', // fallback only without original art
   I99:'hellPython', I100:'boar', // fallback only without original art
+  P99:'whiteTiger', // public fallback only
   I45:'boar', I38:'hellPython', // fallback only without original art
   I09:'chief', I10:'hellPython', // fallback only without original art
   J129:'chief', J134:'hellPython', // fallback only without original art
@@ -194,8 +195,10 @@ const creekSnakePortrait = 'creekSnakeFaceOriginal'
 const daidunHideoutCover='daidunHideoutOriginal'
 const daidunHideoutFaces='daidunHideoutFacesOriginal'
 const underworldSecondFaces='underworldSecondFacesOriginal'
-const expeditionOriginalBodies = {M89:ridgeMonsterArt,E56:creekSnakeBody,D65:'daidunBodyD65Original',D52:'daidunBodyD52Original',M131:'underworldBodyM131Original',M132:'underworldBodyM132Original',M47:'daeguanVillageBodyM47Original',M81:'ghostCastleThirdBodyM81Original',D176:'guilinInnerBodyD176Original',D178:'guilinInnerBodyD178Original',D18:'ryungsanThirdBodyD18Original',D19:'ryungsanThirdBodyD19Original',D61:'ghostHideoutBodyD61Original',G194:'ghostHideoutBodyG194Original',G42:'sumiMountainBodyG42Original',G77:'sumiMountainBodyG77Original',J138:'nightmareFirstBodyJ138Original',J139:'nightmareFirstBodyJ139Original',J129:'nightmareSecondBodyJ129Original',J134:'nightmareSecondBodyJ134Original',I09:'nightmareRoomBodyI09Original',I10:'nightmareRoomBodyI10Original',I45:'nightmareRootFirstBodyI45Original',I38:'nightmareRootFirstBodyI38Original',I35:'nightmareRootSecondBodyI35Original',I36:'nightmareRootSecondBodyI36Original',D14:'ryungsanSecondBodyD14Original',D15:'ryungsanSecondBodyD15Original',D09:'ryungsanFirstBodyD09Original',D10:'ryungsanFirstBodyD10Original',I99:'nightmareAltarBodyI99Original',I100:'nightmareAltarBodyI100Original'}
-const expeditionOriginalFaces={E56:creekSnakePortrait,D65:daidunHideoutFaces,D52:daidunHideoutFaces,M131:underworldSecondFaces,M132:underworldSecondFaces,M47:'daeguanVillageFaceOriginal',M81:'ghostCastleThirdFaceOriginal',D176:'guilinInnerFacesOriginal',D178:'guilinInnerFacesOriginal',D18:'ryungsanThirdFacesOriginal',D19:'ryungsanThirdFacesOriginal',D61:'ghostHideoutFacesOriginal',G194:'ghostHideoutFacesOriginal',G42:'sumiMountainFacesOriginal',G77:'sumiMountainFacesOriginal',J138:'nightmareFirstFacesOriginal',J139:'nightmareFirstFacesOriginal',J129:'nightmareSecondFacesOriginal',J134:'nightmareSecondFacesOriginal',I09:'nightmareRoomFacesOriginal',I10:'nightmareRoomFacesOriginal',I45:'nightmareRootFirstFacesOriginal',I38:'nightmareRootFirstFacesOriginal',I35:'nightmareRootSecondFacesOriginal',I36:'nightmareRootSecondFacesOriginal',D14:'ryungsanSecondFacesOriginal',D15:'ryungsanSecondFacesOriginal',D09:'ryungsanFirstFacesOriginal',D10:'ryungsanFirstFacesOriginal',I99:'nightmareAltarFacesOriginal',I100:'nightmareAltarFacesOriginal'}
+const expeditionOriginalBodies = {M89:ridgeMonsterArt,E56:creekSnakeBody,D65:'daidunBodyD65Original',D52:'daidunBodyD52Original',M131:'underworldBodyM131Original',M132:'underworldBodyM132Original',M47:'daeguanVillageBodyM47Original',M81:'ghostCastleThirdBodyM81Original',D176:'guilinInnerBodyD176Original',D178:'guilinInnerBodyD178Original',D18:'ryungsanThirdBodyD18Original',D19:'ryungsanThirdBodyD19Original',D61:'ghostHideoutBodyD61Original',G194:'ghostHideoutBodyG194Original',G42:'sumiMountainBodyG42Original',G77:'sumiMountainBodyG77Original',J138:'nightmareFirstBodyJ138Original',J139:'nightmareFirstBodyJ139Original',J129:'nightmareSecondBodyJ129Original',J134:'nightmareSecondBodyJ134Original',I09:'nightmareRoomBodyI09Original',I10:'nightmareRoomBodyI10Original',I45:'nightmareRootFirstBodyI45Original',I38:'nightmareRootFirstBodyI38Original',I35:'nightmareRootSecondBodyI35Original',I36:'nightmareRootSecondBodyI36Original',D14:'ryungsanSecondBodyD14Original',D15:'ryungsanSecondBodyD15Original',D09:'ryungsanFirstBodyD09Original',D10:'ryungsanFirstBodyD10Original',I99:'nightmareAltarBodyI99Original',I100:'nightmareAltarBodyI100Original',P99:'abyssGuilinBodyP99Original'}
+const expeditionOriginalFaces={E56:creekSnakePortrait,D65:daidunHideoutFaces,D52:daidunHideoutFaces,M131:underworldSecondFaces,M132:underworldSecondFaces,M47:'daeguanVillageFaceOriginal',M81:'ghostCastleThirdFaceOriginal',D176:'guilinInnerFacesOriginal',D178:'guilinInnerFacesOriginal',D18:'ryungsanThirdFacesOriginal',D19:'ryungsanThirdFacesOriginal',D61:'ghostHideoutFacesOriginal',G194:'ghostHideoutFacesOriginal',G42:'sumiMountainFacesOriginal',G77:'sumiMountainFacesOriginal',J138:'nightmareFirstFacesOriginal',J139:'nightmareFirstFacesOriginal',J129:'nightmareSecondFacesOriginal',J134:'nightmareSecondFacesOriginal',I09:'nightmareRoomFacesOriginal',I10:'nightmareRoomFacesOriginal',I45:'nightmareRootFirstFacesOriginal',I38:'nightmareRootFirstFacesOriginal',I35:'nightmareRootSecondFacesOriginal',I36:'nightmareRootSecondFacesOriginal',D14:'ryungsanSecondFacesOriginal',D15:'ryungsanSecondFacesOriginal',D09:'ryungsanFirstFacesOriginal',D10:'ryungsanFirstFacesOriginal',I99:'nightmareAltarFacesOriginal',I100:'nightmareAltarFacesOriginal',P99:'abyssGuilinFacesOriginal'}
+growth.expeditionRegions[397]='被蠶食的桂林內城'
+growth.expeditionMonsterNames.P99='被蠶食的猛虎(風)'
 growth.expeditionRegions[316]='噩夢祭壇'
 growth.expeditionMonsterNames.I99='太初窮奇'
 // Map316 decoded Character List/MonsterBook; odds per 100,000 kills.
@@ -539,12 +542,18 @@ const expeditionFields = [
     adaptation:'原作地圖：噩夢祭壇｜改編：雙獸生存戰、波次同首領；窮奇可飛，記得帶對空傭兵。掉落按原作機率，原作特殊技能未套用。',palette:['tombRough','tombFloor'],
     rocks:[[-198,-77,43],[-74,50,45],[105,34,52],[199,-25,42]],
     fires:[[-164,30,35],[23,-84,32],[139,105,33]]},
+  // Original map and P99; survival layout and captain are OpenRoad adaptations.
+  {map:397,tier:3,duration:480,requireLevel:251,monsters:['P99'],
+    captain:{code:'P99',at:[-76,-157]},spawn:[92,152],originalCover:'abyssGuilinMapOriginal',
+    adaptation:'原作地圖：被蠶食的桂林內城｜改編：八分鐘猛虎生存戰同首領。原作特殊技能同掉落未套用。',palette:['tombRough','tombFloor'],
+    rocks:[[-198,-72,40],[-49,38,38],[84,-32,48],[177,63,42]],
+    fires:[[-169,68,31],[26,-97,28],[137,15,27]]},
   {map: 93, tier: 3, duration: 450, monsters: ['E99', 'E100'], captain: {code: 'E84', at: [200, -150]}, spawn: [-150, 180],
     palette: ['tombFloor', 'tombRough'], rocks: [[-123, 55, 51], [127, 55, 51], [-125, -150, 55], [125, -150, 55]]}
 ]
 // 推薦等級：按原作怪物經驗值，對照原版升級經驗表推算（遊戲設定）。同一地圖等差太大就拆開。
 const monsterLevels = {M25: 1, M07: 1, M26: 1, M27: 2, M18: 3, M08: 3, M02: 2, M01: 4, M57: 8, M63: 9, M20: 9, M13: 10,
-  N42: 6, N43: 10, E56: grade(growth.experience, 20000), D65: grade(growth.experience,18000), D52: grade(growth.experience,55000), M131: grade(growth.experience,2700), M132: grade(growth.experience,2600), M81: grade(growth.experience,3400), D176: grade(growth.experience,25000), D178: grade(growth.experience,90000), D09: grade(growth.experience,200), D10: grade(growth.experience,240), D14: grade(growth.experience,340), D15: grade(growth.experience,320), D18: grade(growth.experience,630), D19: grade(growth.experience,475), D61: grade(growth.experience,22000), G194: grade(growth.experience,225000), G42: grade(growth.experience,45000), G77: grade(growth.experience,60000), J138: grade(growth.experience,210000), J139: grade(growth.experience,210000), J129: grade(growth.experience,190000), J134: grade(growth.experience,330000), I09: grade(growth.experience,1700000), I10: grade(growth.experience,1700000), I35: grade(growth.experience,310000), I36: grade(growth.experience,190000), I99: grade(growth.experience,1700000), I100: grade(growth.experience,1700000), I45: grade(growth.experience,210000), I38: grade(growth.experience,150000), M47: grade(growth.experience,3700), M40: 47, D63: 118, D62: 124, D54: 150, M33: 11, M89: 14, M43: 17, M30: 18, M41: 29, E33: 78, E34: 100,
+  N42: 6, N43: 10, E56: grade(growth.experience, 20000), D65: grade(growth.experience,18000), D52: grade(growth.experience,55000), M131: grade(growth.experience,2700), M132: grade(growth.experience,2600), M81: grade(growth.experience,3400), D176: grade(growth.experience,25000), D178: grade(growth.experience,90000), D09: grade(growth.experience,200), D10: grade(growth.experience,240), D14: grade(growth.experience,340), D15: grade(growth.experience,320), D18: grade(growth.experience,630), D19: grade(growth.experience,475), D61: grade(growth.experience,22000), G194: grade(growth.experience,225000), G42: grade(growth.experience,45000), G77: grade(growth.experience,60000), J138: grade(growth.experience,210000), J139: grade(growth.experience,210000), J129: grade(growth.experience,190000), J134: grade(growth.experience,330000), I09: grade(growth.experience,1700000), I10: grade(growth.experience,1700000), I35: grade(growth.experience,310000), I36: grade(growth.experience,190000), I99: grade(growth.experience,1700000), I100: grade(growth.experience,1700000), P99: grade(growth.experience,3300000), I45: grade(growth.experience,210000), I38: grade(growth.experience,150000), M47: grade(growth.experience,3700), M40: 47, D63: 118, D62: 124, D54: 150, M33: 11, M89: 14, M43: 17, M30: 18, M41: 29, E33: 78, E34: 100,
   M134: 36, M29: 38, M85: 23, M66: 25, M79: 30, M69: 30, M68: 30, M87: 35, M78: 72, D191: 49, D192: 57, D193: 64, D194: 71, M136: 43, M135: 44, M128: 73, M130: 76, M127: 93,
   ...Object.fromEntries(['E86', 'E88', 'E87', 'E49', 'E92', 'E94', 'E82', 'E96', 'E97', 'E83', 'E89', 'E91', 'E81', 'E99', 'E100', 'E84'].map(code => [code, 120]))}
 function fieldLevel(field) {
@@ -711,7 +720,7 @@ const troopAbilities = {
   ORDER_AROUSAL_SEONMU_IRONWALL: {name: '暴流鐵壁', detail: '身邊升起火牆跟住自己行 20 秒，周邊敵人 20% 沉默；自己被攻擊時周圍掉火球', range: 200, cooldown: 24},
   ORDER_YEOPO_MILITARY_ZONE: {name: '武力地帶', detail: '插下圖騰造出武力地帶 15 秒（遊戲設定），區內敵人每秒受傷 +3%，最多 30%', range: 200, cooldown: 18},
   ORDER_YEOPO_FLAME_FURY: {name: '黑焰盛怒', detail: '黑焰爆發 1 秒打 3 下；喺武力地帶入面威力由 12 倍升到 30 倍', range: 160, cooldown: 5.5},
-  ORDER_SULTANA_RECALL: {name: '大地捕食', detail: '召出固定分身同荊棘，5 秒內每 0.5 秒打擊並減速地面同飛行怪。分身繼承普攻射程同攻速。', range: 240, cooldown: 11, anyTarget:true},
+  ORDER_SULTANA_RECALL: {name: '大地捕食', detail: '召出固定分身同荊棘，5 秒內每 0.5 秒打擊地面敵人，移速降低 10%。分身繼承普攻射程同攻速。', range: 240, cooldown: 11},
   ORDER_CHIYOME_KAI_MAGICRES_DOWN: {name: '詛魂咒語', detail: '咒語籠罩附近敵人，10 秒內魔法抵抗降低 30 點', range: 260, cooldown: 14},
   ORDER_SAND_SOLDIER: {name: '召喚沙兵', detail: '沙兵企喺目標位置 10 秒，捲起沙暴每秒打附近敵人並減速 10%', range: 320, cooldown: 14},
   ORDER_RUSH: {name: '突擊', detail: '衝向目標，沿途斬中嘅敵人都受傷', range: 224, cooldown: 6},
@@ -1626,6 +1635,19 @@ coastStory.push({
   spawn:ryungsanRepairStoryField.spawn,palette:ryungsanRepairStoryField.palette,rocks:ryungsanRepairStoryField.rocks,mud:ryungsanRepairStoryField.mud,
   reward:{silver:17000,hero:127000,troop:127000,credit:19800}
 })
+// Native Guilin interior reused; the trade-arc finale and boss charge are adapted.
+coastStory.push({
+  arc:'南路商盟',map:171,name:fieldName(guilinDispatchField),sourceMap:true,originalCover:guilinDispatchField.originalCover,
+  title:'守住南路商盟契印',contact:2,wait:0,goal:0,
+  story:'盟貨同路圖都送齊，桂林商戶準備蓋下最後一枚盟印。攔路頭目會儲力震地：儲力時集中攻擊可以打斷，打唔切就避開佢腳下嘅紅圈。唔使指定傭兵或技能，直接擊敗佢一樣可以完成盟約。',
+  terrain:'沿用原作桂林內城 Map 171、地圖原圖同原作怪物。盟契終章同震地機關係萬里商途改編。',
+  ending:'最後一枚盟印蓋好。桂林同隆山商隊正式共用新商路，返去搵元泰交契，完成南路商盟。',
+  objective:'擊退阻止蓋印嘅頭目；儲力時可打斷或避開震地',markers:[],monsters:['D176'],
+  treatyCharge:{windup:2.4,radius:112,damage:76,breakRate:.045,recovery:2.2,repeat:6.3},
+  bossCode:'D178',bossName:'桂林奪印頭目',bossAt:guilinDispatchField.captain.at,bossHealth:9850,bossDamage:53,
+  spawn:guilinDispatchField.spawn,palette:guilinDispatchField.palette,rocks:guilinDispatchField.rocks,fires:guilinDispatchField.fires,
+  reward:{silver:18500,hero:135000,troop:135000,credit:21100}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -2020,7 +2042,7 @@ function storyMissionGuide(mission) {
   const mobs = (mission.monsters ?? mission.mobs.map(sprite=>storyMobCodes[sprite]))
     .map(code=>growth.units[code]?.name ?? growth.expeditionMonsterNames[code]).filter(Boolean)
   const tasks = []
-  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch || mission.contractLanterns || mission.supplyChoice || mission.signalCrossing || mission.rockfallSurvey) tasks.push(mission.objective)
+  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch || mission.contractLanterns || mission.supplyChoice || mission.signalCrossing || mission.rockfallSurvey || mission.treatyCharge) tasks.push(mission.objective)
   if (mission.markers.length) {
     const verb = mission.objective ?? (mission.river ? '點亮烽火' : '調查哨塔')
     tasks.push(verb + ' ×' + mission.markers.length)
@@ -2642,11 +2664,12 @@ function linkedDaeguanHunts(field) {
   // Original MapPortal 444/445 reach Sumi at Lv150; no reverse to either entrance.
   // MapPortal 503/504: the Lv200 Nightmare branch connects back to Sumi (standard travel, not the original paid shortcut).
   // MapPortal 507/508 entrances at Lv200; 509 return has no native level gate.
+  // MapPortal 708 enters Map397 from 171 at Lv251; 713 returns with no separate gate.
   // MapPortal 524/525 enter the Nightmare Altar at Lv200, 526 returns to 312 without a separate portal gate.
   // MapPortal 516/517: Nightmare Root 1F <-> 2F, hero Lv200 (both original portal rows).
   // MapPortal 514/515: Mount Sumeru to Nightmare Root 1F at Lv200 and return.
   // MapPortal 505/506: Nightmare 1F ↔ 2F with Lv200 endpoints; no optional paid shortcut.
-  const maps = ({58:[59],59:[58,60],60:grade(growth.experience,profile.heroExperience)>=50?[59,61]:[59],61:[60,202],93:[202],202:[304,311],311:[202,312],312:[311,316],316:[312],304:[202,305],305:[304,306],306:[305],170:[171],171:[170],42:[56,122],56:[42],122:[42],5:[6,7],6:[5],7:field.variant?[5]:[5,55],55:[7],31:[123],123:[31],47:[49],49:grade(growth.experience,profile.heroExperience)>=70?[47,52]:[47],52:[49]})[field.map] ?? []
+  const maps = ({58:[59],59:[58,60],60:grade(growth.experience,profile.heroExperience)>=50?[59,61]:[59],61:[60,202],93:[202],202:[304,311],311:[202,312],312:[311,316],316:[312],304:[202,305],305:[304,306],306:[305],170:[171],171:[170,397],397:[171],42:[56,122],56:[42],122:[42],5:[6,7],6:[5],7:field.variant?[5]:[5,55],55:[7],31:[123],123:[31],47:[49],49:grade(growth.experience,profile.heroExperience)>=70?[47,52]:[47],52:[49]})[field.map] ?? []
   return availableHuntFields().filter(candidate => !candidate.coast && !candidate.variant && maps.includes(candidate.map))
 }
 
@@ -3178,7 +3201,7 @@ function itemSources(id) {
 
 // 遊戲設定：指定巡獵貨品有獨立收購價；其餘用一般賣價。
 function itemPrice(id) {
-  if (id === goldenHuntingSlingId || id === oldIltahongMirrorId || id === flyingSnowRodId || id === oldPrincessMirrorId || id === greatMoonAxeId || id === amaterasuGlovesId || id === greatPowerBowId || id === heavenlyBeadsId || id === emperorGlovesId || hwarangGearIds.has(id) || id === oldCatDollId || id === oldPunishmentAxeId || id === oldBaekjeBraceletId) return 5 // Retain existing loot buyback.
+  if (id === altarGunId || id === altarSpearId || id === goldenHuntingSlingId || id === oldIltahongMirrorId || id === flyingSnowRodId || id === oldPrincessMirrorId || id === greatMoonAxeId || id === amaterasuGlovesId || id === greatPowerBowId || id === heavenlyBeadsId || id === emperorGlovesId || hwarangGearIds.has(id) || id === oldCatDollId || id === oldPunishmentAxeId || id === oldBaekjeBraceletId) return 5 // Retain existing loot buyback.
   if (Object.hasOwn(ridgeDropSale, id)) return ridgeDropSale[id]
   const gear = growth.equipment[id]
   return gear ? Math.max(10, (gear.level ?? 1) * 10) : 5
@@ -3317,7 +3340,9 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null} = {}) {
     '須彌山 · 冷酷的窮奇掉落，商店冇得買。')
   if (id === flyingSnowRodId) lines.push('指定棒系傭兵可用；物理普攻，冇附加技能。',
     '噩夢之房 · 太初之混沌掉落，商店冇得買。')
-  if (Object.hasOwn(nativeSupportWeaponBasics,id)) lines.push((nativeSupportWeaponBasics[id] === 'magic' ? '法術' : '物理') + '普攻；唭係新增技能。')
+  if (id === altarGunId || id === altarSpearId) lines.push('Lv.61 原作指定傭兵可用 · 物理普攻；未加武器技能。',
+    '噩夢祭壇 · '+(id === altarGunId ? '太初窮奇' : '太初檮杌')+'掉落，商店冇得買。')
+  if (Object.hasOwn(nativeSupportWeaponBasics,id)) lines.push((nativeSupportWeaponBasics[id] === 'magic' ? '法術' : '物理') + '普攻；唔會新增技能。')
   if (id === oldStoneRodId) lines.push('棒系傭兵可裝備 · 女鬼掉落，商店冇得買。')
   if (id === diamondRingId) lines.push('主角同傭兵共用背包。主角體力 +5、攻速 +2.4%、基礎攻擊 +0.4（結算取整）；獵人／神弓陷阱同連射冷卻縮短 2.8%。呢啲係本作換算，轉職試煉唔計。')
   if (id === diamondRingId) lines.push('原作巡獵掉落：大觀嶺溪谷嘅紫紋蛇神 · 商店冇得買。未足 Lv.90 時，已戴嘅指環會保留，但唔加屬性。')
@@ -4264,9 +4289,18 @@ function nativeTraitDesk(id, notice = '', returnToRoster = barracks) {
     if (key === 'AT_GS_HANGSAM_HWAMUSIN_DAMAGE_UP') {
       detail = (prerequisiteMet ? '' : '需要火神 Lv. 1。') + '炎狼傷害增加 ' + next[0] + '%。Lv. 5 可每 2 秒重新部署火武神。'
     }
+    const cost = nativeTraitCost(key)
+    const maximum = rank >= trait.maxRank
+    const prerequisiteName = growth.nativeTraits[id][nativeTraitPrerequisite(key)]?.name
+    const status = !live ? '待接入戰鬥' : maximum ? '滿級' : '下一級 · ' + cost + ' 點'
+    const blockers = []
+    if (live && !maximum) {
+      if (!prerequisiteMet && !detail.startsWith('需要')) blockers.push(prerequisiteName ? '需要「' + prerequisiteName + '」Lv. 1' : '未解鎖前置特性')
+      if (points < cost) blockers.push('尚欠 ' + (cost - points) + ' 點')
+    }
     return {label: trait.name + ' Lv. ' + rank + '/' + trait.maxRank, glyph: ['trait', window.UI_ICONS?.traits?.[id]?.[key]],
-      detail: (live ? rank >= trait.maxRank ? '滿級 · ' : '下一級 · ' + nativeTraitCost(key) + ' 點 · ' : '待接入戰鬥 · ') + detail,
-      disabled: !live || !prerequisiteMet || points < nativeTraitCost(key) || rank >= trait.maxRank, click: () => {
+      detail: [status, ...blockers, detail].join(' · '),
+      disabled: !live || !prerequisiteMet || points < cost || maximum, click: () => {
         if (trainNativeTrait(profile, id, key)) { save(); nativeTraitDesk(id, '', returnToRoster) }
       }}
   })
@@ -4275,11 +4309,11 @@ function nativeTraitDesk(id, notice = '', returnToRoster = barracks) {
   const summary = '可用 ' + points + ' 點 · 已用 ' + spent + '/' + budget + ' 點 · ' + nativeTraitRule(id)
     + (spent > budget ? '\n舊配點保留，效果照常；免費重置後可按目前等級重新分配。' : '')
   panel(growth.units[id].name + ' · 原作特性', (notice ? notice + '\n' : '') + summary,
-    [...options, {
+    [{label: '返回傭兵資料', cardGroup: 'trait-back', click: () => unitDetail(id, returnToRoster)}, ...options, {
       label: '重置特性', cardGroup: 'trait-reset',
       detail: spent ? '免費重置後可分配 ' + budget + ' 點，只影響呢位傭兵。' : '未用過特性點，毋須重置。',
       disabled: !spent, click: () => confirmNativeTraitReset(id, returnToRoster)
-    }, {label: '返回傭兵資料', click: () => unitDetail(id, returnToRoster)}], 'squadTab')
+    }], 'squadTab')
 }
 
 function confirmNativeTraitReset(id, returnToRoster = barracks) {
@@ -5062,6 +5096,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     reactiveArmor: chapter.reactiveArmor ? {guard:null,lastKind:null,done:false} : null,
     lureSeal: chapter.lureSeal ? {guard:null,tracking:false,broken:false,done:false} : null,
     cargoSort: chapter.cargoSort ? {carry:-1,loaded:chapter.cargoSort.loads.map(()=>false),stamped:chapter.cargoSort.loads.map(()=>!chapter.cargoSort.inspect),inside:-1,done:false} : null,
+    treatyCharge: chapter.treatyCharge ? {next:2.2,active:null,recoverUntil:0} : null,
     rockfallSurvey: chapter.rockfallSurvey ? {dodged:0,next:2,warning:null} : null,
     signalCrossing: chapter.signalCrossing ? {step:0} : null,
     supplyChoice: chapter.supplyChoice ? {hover:-1,elapsed:0,picked:-1} : null,
@@ -6099,7 +6134,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (target.finalBoss) {
       recordDivineVictory(target)
       // 有原作掉率嘅改編首領只用上面一個判定；其他首領保留本作額外抽獎。
-      const rates = (['D52','M132','M47','M81','D178','D18','G194','G77','J139','J134','I10','I38','I36','D15','D10','I99'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
+      const rates = (['D52','M132','M47','M81','D178','D18','G194','G77','J139','J134','I10','I38','I36','D15','D10','I99','P99'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
       let got = 0
       for (let roll = 0; roll < 6 || (!got && roll < 40); roll++) {
         const bonus = chooseMonsterDrop(rates)
@@ -6568,7 +6603,7 @@ function castTroopSkill(unit, target, ability) {
 
 function performTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (!target || target.hp <= 0 || (ability.airOnly && (!target.airHeight || !run.enemies.includes(target))) || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder || ability.order === awakenedDamunOrder || ability.order === frostTigerOrder || ability.order === 'ORDER_HIGH_THORNPAIN' || ability.order === 'ORDER_MONSTER_CHEONGDONGSAJA' || ability.order === 'ORDER_MONSTER_NAHANDONGIN' || ability.order === 'ORDER_DEATHBREATH') && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
+  if (!target || target.hp <= 0 || (ability.airOnly && (!target.airHeight || !run.enemies.includes(target))) || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder || ability.order === awakenedDamunOrder || ability.order === frostTigerOrder || ability.order === 'ORDER_HIGH_THORNPAIN' || ability.order === 'ORDER_MONSTER_CHEONGDONGSAJA' || ability.order === 'ORDER_MONSTER_NAHANDONGIN' || ability.order === 'ORDER_SULTANA_RECALL' || ability.order === 'ORDER_DEATHBREATH') && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
       (ability.pick && ability.pick !== 'spot')) {
     target = troopSkillTarget(unit, ability)
   }
@@ -7758,7 +7793,8 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_SULTANA_RECALL': {
-      // 5 秒固定時間；未模擬原作魔力維持。分身動作同地刺使用已驗證嘅本機原圖。
+      // 原作 ORDER_SULTANACLON_FLOORING 判定 0（地面），每 500ms 命中，移速 -10%。
+      // OpenRoad 採 5 秒固定時間；未模擬原作魔力維持。分身同地刺沿用原圖。
       if (unit.sultanaClone) unit.sultanaClone.until = run.time
       const clone = callSummon(unit,unit.sprite,center,{sultanaClone:true,fixed:true,until:run.time+5.35,
         scale:(unit.scale ?? 1)*.86,attackType:unit.attackType,reach:unit.reach,attackRate:unit.attackRate,
@@ -7767,7 +7803,7 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
       const floor = {x:clone.x,y:clone.y}
       run.skillBursts.push({...floor, kind: art.sultanaOriginalFloor ? 'sultanaOriginalFloor' : 'sandStorm', start: run.time, duration: 5})
       pulse({pulses: repeatedPulses(floor, 5, .5), at: run.time + .3, interval: .5, radius: 160, kind: 'sultanaFloor',
-        element:'地',airborne:'both',slowPercent:10,expires:run.time+5,
+        element:'地',airborne:false,slowPercent:10,expires:run.time+5,
         damage:power*(1+(unit.nativeTraits?.AT_SULTANA_FLOORING_DAMAGE ?? 0)/100),
         activeSource:clone})
       return true
@@ -9407,6 +9443,35 @@ function tickEscort(player, dt) {
   }
 }
 
+function treatyChargeHint(chapter) {
+  const r=run.treatyCharge,boss=run.storyBoss
+  if (!r.active) return r.recoverUntil>run.time?'震地已打斷 · 隊伍有空檔進攻':'守住盟契 · 擊退奪印頭目'
+  const left=Math.max(0,Math.ceil(r.active.hp-boss.hp)) // total real damage during this windup
+  return '頭目儲力 · 打斷 '+Math.min(left,r.active.need)+'／'+r.active.need+' 或避紅圈'
+}
+function tickTreatyCharge(chapter) {
+  const r=run.treatyCharge,task=chapter.treatyCharge,boss=run.storyBoss
+  if (!r||!boss) return
+  if (boss.hp<=0) {r.active=null;return}
+  if (!r.active) {
+    if (run.time>=r.next) {
+      r.active={x:boss.x,y:boss.y,hp:boss.hp,need:Math.ceil(boss.maxHp*task.breakRate),at:run.time+task.windup}
+      boss.attack=null
+      setAction(boss,'cast')
+    }
+    return
+  }
+  const a=r.active
+  if (a.hp-boss.hp>=a.need) {
+    r.active=null;r.recoverUntil=run.time+task.recovery;r.next=r.recoverUntil+task.repeat
+    showBattleToast('打斷震地','頭目露出破綻')
+    return
+  }
+  if (run.time<a.at) return
+  r.active=null;r.next=run.time+task.repeat
+  run.hits.push({x:a.x,y:a.y,sprite:'hit',time:.42,duration:.42,scale:2.2})
+  if (Math.hypot(run.player.x-a.x,run.player.y-a.y)<task.radius) damage(run.player,task.damage,false,'奪印震地','hit','physical')
+}
 function rockfallSurveyHint(chapter) {
   const r=run.rockfallSurvey,task=chapter.rockfallSurvey
   if(r.dodged>=task.required)return '路圖已標好 · 擊退火羅漢'
@@ -10287,6 +10352,7 @@ function updateHud() {
     : run.twinGate && run.twinGate.defeated<2 ? (run.twinGate.defeated===1 ? '雙守衛 1 / 2 · 剩低嘅守衛已強化' : '雙守衛 0 / 2 · 先削弱兩隻再收尾')
     : run.reactiveArmor && !run.reactiveArmor.done ? (run.reactiveArmor.lastKind === 'physical' ? '轉甲守衛 · 而家抗物理，試用法術' : run.reactiveArmor.lastKind === 'magic' ? '轉甲守衛 · 而家抗法術，試用物理' : '擊倒轉甲守衛 · 交替用物理同法術')
     : run.lureSeal && !run.lureSeal.done ? (run.lureSeal.broken ? '熔殼已破 · 擊倒熔岩蟹' : run.lureSeal.tracking ? '熔岩蟹追緊你 · 引佢踩入鎮印' : '走近熔岩蟹 · 引佢追你')
+    : run.treatyCharge ? treatyChargeHint(chapter)
     : run.rockfallSurvey ? rockfallSurveyHint(chapter)
     : run.signalCrossing ? signalCrossingHint(chapter)
     : run.supplyChoice ? supplyChoiceHint(chapter)
@@ -10478,14 +10544,16 @@ function update(dt) {
       run.storyBoss = makeActor(sprite, ...chapter.bossAt, {enemy: true, boss: true, monsterCode: chapter.bossCode,
         name: chapter.bossName, airHeight: chapter.bossAirHeight ?? 0, hp: health, maxHp: health, damage: chapter.bossDamage,
         reach: 59, speed: 88, canRush: rushBoss, rushAt: run.time + 2,
-        sweepAt: rushBoss || chapter.surgeEncounter || barricaded ? null : run.time + 1.5, scale: 1.3})
+        sweepAt: rushBoss || chapter.surgeEncounter || chapter.treatyCharge || barricaded ? null : run.time + 1.5, scale: 1.3})
       run.enemies.push(run.storyBoss)
       run.bossSpawned = true
       showBattleToast(run.secondTrial ? '試煉首領現身' : chapter.sourceMap ? '首領現身' : chapter.escort ? '倭寇頭目現身' : '船長現身', chapter.bossName)
     }
   }
+  tickTreatyCharge(chapter)
   run.iceWalls = run.iceWalls.filter(wall => run.time < wall.until)
   for (const enemy of run.enemies) {
+    if (enemy===run.storyBoss && run.treatyCharge && (run.treatyCharge.active || run.treatyCharge.recoverUntil>run.time)) continue
     const basicOnly = enemy.taunter?.hp > 0 && run.time < enemy.tauntBasicUntil
     if (enemy.practiceDummy || enemy.hp <= 0 || run.time < (enemy.stunnedUntil ?? 0) ||
         (!basicOnly && (tickBossRush(enemy, player, chapter, dt) || tickCaptainSweep(enemy, player))) ||
@@ -12175,6 +12243,15 @@ function drawScene() {
     }
     ctx.restore()
   }
+  if (run.treatyCharge?.active) {
+    const a=run.treatyCharge.active,x=a.x-camera.x,y=a.y-camera.y
+    ctx.save()
+    ctx.strokeStyle='#ffa9a2';ctx.fillStyle='rgba(150,18,8,.28)';ctx.lineWidth=4
+    ctx.beginPath();ctx.arc(x,y,chapter.treatyCharge.radius,0,Math.PI*2);ctx.fill();ctx.stroke()
+    ctx.font='bold 14px sans-serif';ctx.fillStyle='#ffccc2';ctx.textAlign='center'
+    ctx.fillText('震地 '+Math.max(0,a.at-run.time).toFixed(1)+' 秒',x,y-chapter.treatyCharge.radius-8)
+    ctx.restore()
+  }
   if(run.rockfallSurvey?.warning){
     const w=run.rockfallSurvey.warning,task=chapter.rockfallSurvey,x=w.x-camera.x,y=w.y-camera.y
     const time=Math.max(0,w.impact-run.time),pct=clamp(1-time/task.warning,0,1)
@@ -13025,7 +13102,7 @@ async function ready() {
       const availableSultana = sultana.filter(([key]) => list.includes(key))
       const menuKey = 'localOriginalMenuFaces'
       const menuFaces = list.includes(menuKey) ? Object.keys(art[menuKey].frames) : []
-      const kundariChecks=[['nightmareAltarMapOriginal',0],['nightmareAltarBodyI99Original',12],['nightmareAltarBodyI100Original',12],['nightmareAltarFacesOriginal','I99'],['nightmareAltarFacesOriginal','I100'],['ryungsanFirstMapOriginal',0],['ryungsanFirstBodyD09Original',12],['ryungsanFirstBodyD10Original',12],['ryungsanFirstFacesOriginal','D09'],['ryungsanFirstFacesOriginal','D10'],['ryungsanSecondMapOriginal',0],['ryungsanSecondBodyD14Original',12],['ryungsanSecondBodyD15Original',12],['ryungsanSecondFacesOriginal','D14'],['ryungsanSecondFacesOriginal','D15'],['nightmareRootSecondMapOriginal',0],['nightmareRootSecondBodyI35Original',12],['nightmareRootSecondBodyI36Original',12],['nightmareRootSecondFacesOriginal','I35'],['nightmareRootSecondFacesOriginal','I36'],['bontenTeleportOriginal',6],['lasyaMembraneOriginal',4],['nightmareRootFirstMapOriginal',0],['nightmareRootFirstBodyI45Original',2],['nightmareRootFirstBodyI38Original',2],['nightmareRootFirstFacesOriginal','I45'],['nightmareRootFirstFacesOriginal','I38'],...awakenedYachaBodies.map(k=>[k,2]),['nightmareRoomMapOriginal',0],['nightmareRoomBodyI09Original',1],['nightmareRoomBodyI10Original',1],['nightmareRoomFacesOriginal','I09'],['nightmareRoomFacesOriginal','I10'],['localBaseYachaFace','T87'],...baseYachaBodies.map(k=>[k,2]),['baseYachaShield',15],['baseYachaBlizzard',20],['kingBodyT65',47],['localIceGunggiFace','T65'],['iceGunggiBasicOriginal',4],...iceGunggiRainArt.map(k=>[k,10]),['nightmareSecondMapOriginal',0],['nightmareSecondBodyJ129Original',73],['nightmareSecondBodyJ134Original',0],['nightmareSecondFacesOriginal','J129'],['nightmareSecondFacesOriginal','J134'],['kingBodyD57',51],['localGunggiFace','D57'],['gunggiBasicOriginal',4],['gunggiNativeFeathers',4],['nightmareFirstMapOriginal',0],['nightmareFirstBodyJ138Original',66],['nightmareFirstBodyJ139Original',0],['nightmareFirstFacesOriginal','J138'],['nightmareFirstFacesOriginal','J139'],['kingBodyE37',90],['localTwinBladeFace','E37'],['kingBodyE38',134],['localSnowSpiritFace','E38'],['snowSpiritOriginalIce',4],['sumiMountainMapOriginal',0],['sumiMountainBodyG42Original',80],['sumiMountainBodyG77Original',50],['sumiMountainFacesOriginal','G42'],['sumiMountainFacesOriginal','G77'],['kingBodyE36',52],['localDokjoFace','E36'],['dokjoOriginalPoison',4],['ghostHideoutMapOriginal',0],['ghostHideoutBodyD61Original',51],['ghostHideoutBodyG194Original',0],['ghostHideoutFacesOriginal','D61'],['ghostHideoutFacesOriginal','G194'],['kingBodyH46',87],['localWaterHunterFace','H46'],['waterHunterIceArrow',6],['waterHunterIceTail',2],...hangsammBodies.map(k=>[k,2]),['kingBodyI12',57],['localHangsammFace','T89'],...hangsammSkillArt.map(k=>[k,3]),['ryungsanThirdMapOriginal',0],['ryungsanThirdBodyD18Original',112],['ryungsanThirdBodyD19Original',143],['ryungsanThirdFacesOriginal','D18'],['ryungsanThirdFacesOriginal','D19'],['kingBodyH45',48],['localFireLizardFace','H45'],['kingBodyT64',100],['kingBodyG193',100],['localAwakenedDochulFace','T64'],['dochulAvatarVortex',12],['guilinInnerMapOriginal',0],['guilinInnerBodyD176Original',80],['guilinInnerBodyD178Original',65],['guilinInnerFacesOriginal','D176'],['guilinInnerFacesOriginal','D178'],['kingBodyD56',100],['localDochulFace','D56'],['dochulBasicOriginal',4],['dochulGhostSpear',4],...fireDragonNativeBodies.map(k=>[k,2]),['localFireDragonFace','T121'],['fireDragonNativeRecall',20],['ghostCastleThirdMapOriginal',0],['ghostCastleThirdBodyM81Original',160],['ghostCastleThirdFaceOriginal','M81'],['kingBodyE40',61],['localTauFace','E40'],['tauNativeShock',4],['kingBodyE39',98],['localTribalElderFace','E39'],['tribalElderCactus',4],['kingBodyE41',50],['localGapmaFace','E41'],['gapmaGodSpear',9],['daeguanVillageMapOriginal',0],['daeguanVillageBodyM47Original',88],['daeguanVillageFaceOriginal','M47'],...awakenedYamantakaBodies.map(k=>[k,2]),['localAwakenedYamantakaFace','V27'],['yamantakaAwakeWind',5],['yamantakaAwakeExplode',7],...yamantakaBodies.map(k=>[k,2]),['localYamantakaFace','T88'],['yamantakaTornado',6],['underworldSecondMapOriginal',0],['underworldBodyM131Original',100],['underworldBodyM132Original',0],['underworldSecondFacesOriginal','M131'],['underworldSecondFacesOriginal','M132'],['kingBodyH44',80],['localWindBeeFace','H44'],['daidunHideoutOriginal',0],['daidunBodyD52Original',100],['daidunBodyD65Original',63],['daidunHideoutFacesOriginal','D52'],['daidunHideoutFacesOriginal','D65'],['kingBodyT66',100],['localAwakenedDollFace','T66'],['dollWindBreath1',6],['dollWindBreath2',6],['dollWindBreath3',6],['dollWindBreath4',2],['kingBodyD55',100],['localDollFace','D55'],['dollDeathbreathFire',6],['dollDeathbreathPoison',6],['dollDeathbreathIce',6],['creekSnakeBodyOriginal',89],['creekSnakeFaceOriginal','E56'],['kingBodyE43',54],['localIceGolemFace','E43'],['iceGolemOriginalBasic',4],['kingBodyE44',114],['localNahanFace','E44'],['nahanOriginalFirewall',15],['kingBodyE42',133],['localHaetaeFace','E42'],['haetaeOriginalSplash',13],['kingBodyV29-idle',0],['localAwakenedKundariFace','V29'],['kundariAwakenedFlash',10],['kundariAwakenedSpark',4],['kingBodyH47',69],['kingBodyT86-idle',0],['localKundariFamilyFaces','H47'],['localKundariFamilyFaces','T86'],['kundariSpearRain',10],['kundariShred',4]].filter(([key])=>list.includes(key))
+      const kundariChecks=[['abyssGuilinMapOriginal',0],['abyssGuilinBodyP99Original',12],['abyssGuilinFacesOriginal','P99'],['nightmareAltarMapOriginal',0],['nightmareAltarBodyI99Original',12],['nightmareAltarBodyI100Original',12],['nightmareAltarFacesOriginal','I99'],['nightmareAltarFacesOriginal','I100'],['ryungsanFirstMapOriginal',0],['ryungsanFirstBodyD09Original',12],['ryungsanFirstBodyD10Original',12],['ryungsanFirstFacesOriginal','D09'],['ryungsanFirstFacesOriginal','D10'],['ryungsanSecondMapOriginal',0],['ryungsanSecondBodyD14Original',12],['ryungsanSecondBodyD15Original',12],['ryungsanSecondFacesOriginal','D14'],['ryungsanSecondFacesOriginal','D15'],['nightmareRootSecondMapOriginal',0],['nightmareRootSecondBodyI35Original',12],['nightmareRootSecondBodyI36Original',12],['nightmareRootSecondFacesOriginal','I35'],['nightmareRootSecondFacesOriginal','I36'],['bontenTeleportOriginal',6],['lasyaMembraneOriginal',4],['nightmareRootFirstMapOriginal',0],['nightmareRootFirstBodyI45Original',2],['nightmareRootFirstBodyI38Original',2],['nightmareRootFirstFacesOriginal','I45'],['nightmareRootFirstFacesOriginal','I38'],...awakenedYachaBodies.map(k=>[k,2]),['nightmareRoomMapOriginal',0],['nightmareRoomBodyI09Original',1],['nightmareRoomBodyI10Original',1],['nightmareRoomFacesOriginal','I09'],['nightmareRoomFacesOriginal','I10'],['localBaseYachaFace','T87'],...baseYachaBodies.map(k=>[k,2]),['baseYachaShield',15],['baseYachaBlizzard',20],['kingBodyT65',47],['localIceGunggiFace','T65'],['iceGunggiBasicOriginal',4],...iceGunggiRainArt.map(k=>[k,10]),['nightmareSecondMapOriginal',0],['nightmareSecondBodyJ129Original',73],['nightmareSecondBodyJ134Original',0],['nightmareSecondFacesOriginal','J129'],['nightmareSecondFacesOriginal','J134'],['kingBodyD57',51],['localGunggiFace','D57'],['gunggiBasicOriginal',4],['gunggiNativeFeathers',4],['nightmareFirstMapOriginal',0],['nightmareFirstBodyJ138Original',66],['nightmareFirstBodyJ139Original',0],['nightmareFirstFacesOriginal','J138'],['nightmareFirstFacesOriginal','J139'],['kingBodyE37',90],['localTwinBladeFace','E37'],['kingBodyE38',134],['localSnowSpiritFace','E38'],['snowSpiritOriginalIce',4],['sumiMountainMapOriginal',0],['sumiMountainBodyG42Original',80],['sumiMountainBodyG77Original',50],['sumiMountainFacesOriginal','G42'],['sumiMountainFacesOriginal','G77'],['kingBodyE36',52],['localDokjoFace','E36'],['dokjoOriginalPoison',4],['ghostHideoutMapOriginal',0],['ghostHideoutBodyD61Original',51],['ghostHideoutBodyG194Original',0],['ghostHideoutFacesOriginal','D61'],['ghostHideoutFacesOriginal','G194'],['kingBodyH46',87],['localWaterHunterFace','H46'],['waterHunterIceArrow',6],['waterHunterIceTail',2],...hangsammBodies.map(k=>[k,2]),['kingBodyI12',57],['localHangsammFace','T89'],...hangsammSkillArt.map(k=>[k,3]),['ryungsanThirdMapOriginal',0],['ryungsanThirdBodyD18Original',112],['ryungsanThirdBodyD19Original',143],['ryungsanThirdFacesOriginal','D18'],['ryungsanThirdFacesOriginal','D19'],['kingBodyH45',48],['localFireLizardFace','H45'],['kingBodyT64',100],['kingBodyG193',100],['localAwakenedDochulFace','T64'],['dochulAvatarVortex',12],['guilinInnerMapOriginal',0],['guilinInnerBodyD176Original',80],['guilinInnerBodyD178Original',65],['guilinInnerFacesOriginal','D176'],['guilinInnerFacesOriginal','D178'],['kingBodyD56',100],['localDochulFace','D56'],['dochulBasicOriginal',4],['dochulGhostSpear',4],...fireDragonNativeBodies.map(k=>[k,2]),['localFireDragonFace','T121'],['fireDragonNativeRecall',20],['ghostCastleThirdMapOriginal',0],['ghostCastleThirdBodyM81Original',160],['ghostCastleThirdFaceOriginal','M81'],['kingBodyE40',61],['localTauFace','E40'],['tauNativeShock',4],['kingBodyE39',98],['localTribalElderFace','E39'],['tribalElderCactus',4],['kingBodyE41',50],['localGapmaFace','E41'],['gapmaGodSpear',9],['daeguanVillageMapOriginal',0],['daeguanVillageBodyM47Original',88],['daeguanVillageFaceOriginal','M47'],...awakenedYamantakaBodies.map(k=>[k,2]),['localAwakenedYamantakaFace','V27'],['yamantakaAwakeWind',5],['yamantakaAwakeExplode',7],...yamantakaBodies.map(k=>[k,2]),['localYamantakaFace','T88'],['yamantakaTornado',6],['underworldSecondMapOriginal',0],['underworldBodyM131Original',100],['underworldBodyM132Original',0],['underworldSecondFacesOriginal','M131'],['underworldSecondFacesOriginal','M132'],['kingBodyH44',80],['localWindBeeFace','H44'],['daidunHideoutOriginal',0],['daidunBodyD52Original',100],['daidunBodyD65Original',63],['daidunHideoutFacesOriginal','D52'],['daidunHideoutFacesOriginal','D65'],['kingBodyT66',100],['localAwakenedDollFace','T66'],['dollWindBreath1',6],['dollWindBreath2',6],['dollWindBreath3',6],['dollWindBreath4',2],['kingBodyD55',100],['localDollFace','D55'],['dollDeathbreathFire',6],['dollDeathbreathPoison',6],['dollDeathbreathIce',6],['creekSnakeBodyOriginal',89],['creekSnakeFaceOriginal','E56'],['kingBodyE43',54],['localIceGolemFace','E43'],['iceGolemOriginalBasic',4],['kingBodyE44',114],['localNahanFace','E44'],['nahanOriginalFirewall',15],['kingBodyE42',133],['localHaetaeFace','E42'],['haetaeOriginalSplash',13],['kingBodyV29-idle',0],['localAwakenedKundariFace','V29'],['kundariAwakenedFlash',10],['kundariAwakenedSpark',4],['kingBodyH47',69],['kingBodyT86-idle',0],['localKundariFamilyFaces','H47'],['localKundariFamilyFaces','T86'],['kundariSpearRain',10],['kundariShred',4]].filter(([key])=>list.includes(key))
       const chaos = ['kingBodyT62','localAwakenedBeastPortraits','chaosAwakenedThorn0','chaosAwakenedThorn1','chaosAwakenedThorn2'].filter(key=>list.includes(key))
       const ridgeProbe = [[ridgeMapArt,0,0,0,52],[creekMapArt,0,120,0,52],[ridgeMonsterArt,84,105,53,37]].filter(([key]) => list.includes(key))
       await Promise.all([...checks, ...new Set(kundariChecks.map(([key])=>key)), ...chaos, ...ridgeProbe.map(([key])=>key), ...availableSultana.map(([key]) => key), ...(menuFaces.length ? [menuKey] : [])].map(requestSkillArt))

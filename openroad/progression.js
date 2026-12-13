@@ -633,6 +633,12 @@ for (const [id,[basicDamageKind,summary]] of Object.entries(creekNativeWeapons))
 // Decoded Item/weapon + AttackAtbInfo, basic channel only (no weapon skill).
 const nativeSupportWeaponBasics = Object.freeze({"4818":"magic","4819":"magic","4820":"physical","4821":"magic","4822":"magic","639":"magic","2541":"physical"})
 for (const [id,basicDamageKind] of Object.entries(nativeSupportWeaponBasics)) growth.equipment[id].basicDamageKind = basicDamageKind
+// Decoded Nightmare Altar drop weapons: native class, basic damage and existing inventory IDs.
+const altarGunId = '464', altarSpearId = '406'
+growth.equipment[altarGunId] = {name:'雙發鐵炮',slot:'weapon',weaponType:'bullet',basicDamageKind:'physical',level:61,
+  units:[...growth.equipment['463'].units],stats:{damage:49.5},summary:'原作武器傷害 40–59 · 本作取平均 +49.5'}
+growth.equipment[altarSpearId] = {name:'旗槍',slot:'weapon',weaponType:'spear',basicDamageKind:'physical',level:61,
+  units:[...growth.equipment['405'].units],stats:{damage:55},summary:'原作武器傷害 44–66 · 本作取平均 +55'}
 const gearStock = Object.entries(growth.equipment).map(([id, item]) => ({id, ...item}))
 const gearSlots = {weapon: '武器', head: '頭盔', body: '盔甲', hands: '手套', waist: '腰帶', feet: '鞋', ring: '指環'}
 const attributeNames = {strength: '力量', dexterity: '敏捷', vitality: '體質', intelligence: '智力',
@@ -832,7 +838,7 @@ function equipItem(profile, id, unitId) {
 function equipmentApplies(profile, item, id, unitId, battleId = unitId) {
   if (!item) return false
   if (!unitId) return heroGearFits(profile, item)
-  return gearFits(battleId, item) && !((Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
+  return gearFits(battleId, item) && !((Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
 }
 
 function gearBonuses(profile, unitId, battleId = unitId) {
@@ -1022,8 +1028,8 @@ function trainNativeTrait(profile, id, key) {
   return true
 }
 
-function nativeTraitPrerequisiteMet(profile, id, key) {
-  const prerequisite = {
+function nativeTraitPrerequisite(key) {
+  return {
     AT_GS_DAEWHUI_PHYSICS_RESIST:'AT_GS_DAEWHUI_PATIENCE',
     AT_GS_DAEWHUI_CASTING_SPD:'AT_GS_DAEWHUI_ABSORB_WIND_DAMAGE',
     AT_GS_GUNDARI_BURST_DAMAGE_UP:'AT_GS_GUNDARI_HASTE',
@@ -1041,6 +1047,10 @@ function nativeTraitPrerequisiteMet(profile, id, key) {
   AT_GS_JUNGJANG_ELECTRIC_EXPLOSION_RATE:'AT_GS_JUNGJANG_ELECTRIC_SHOCK',
   AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG:'AT_GS_JUNGJANG_SHOCK_DAMAGE'
   }[key]
+}
+
+function nativeTraitPrerequisiteMet(profile, id, key) {
+  const prerequisite = nativeTraitPrerequisite(key)
   return !prerequisite || (profile.nativeRanks[id]?.[prerequisite] ?? 0) > 0
 }
 

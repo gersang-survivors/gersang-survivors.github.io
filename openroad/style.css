@@ -470,3 +470,5 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 .result-more-drops summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; }
 .result-more-drops[open] .result-drops { margin-top: 6px; }
 .result-more-drops:not([open]) .result-drops { display: none; }
+
+.actions button[data-card-group='trait-back'] { grid-column: 1 / -1; min-height: 44px; }
