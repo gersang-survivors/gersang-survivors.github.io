@@ -2176,6 +2176,21 @@ let panelKeyboardNavigation = false
 let panelReturnFocus = null
 document.addEventListener('keydown', event => {
   if (['Tab', 'Enter', ' ', 'Escape'].includes(event.key)) panelKeyboardNavigation = true
+  if (event.key !== 'Tab' || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return
+  const scrim = get('scrim'), dock = get('dock')
+  if (scrim.hidden) return
+  const selector = 'button, a[href], input:not([type=hidden]), select, textarea, [tabindex]'
+  const targets = [scrim, ...(!dock.hidden ? [dock] : [])].flatMap(root =>
+    [...root.querySelectorAll(selector)].filter(el => el.tabIndex >= 0 &&
+      !el.matches(':disabled') && !el.closest('[hidden], [inert]') &&
+      el.getClientRects().length && getComputedStyle(el).visibility === 'visible'))
+  if (!targets.length) return
+  const current = targets.indexOf(document.activeElement)
+  const edge = event.shiftKey ? 0 : targets.length - 1
+  if (current >= 0 && current !== edge) return
+  // Keep game shortcuts behind the overlay out of the Tab order; the visible camp dock belongs to the panel.
+  event.preventDefault()
+  targets[event.shiftKey ? targets.length - 1 : 0].focus()
 }, true)
 document.addEventListener('pointerdown', () => { panelKeyboardNavigation = false }, true)
 document.addEventListener('click', event => {
@@ -2559,6 +2574,26 @@ const originalMainChapters = [
     summary:'先聽求助信與特殊地形的介紹，再回到盧恩處了解千年湖入口。這課不需前往千年湖；本作尚未開放該傳送。'}
 ]
 
+// Verified source: #50015, #53000, #50016; quest directions are not portals.
+function thousandLakeFieldNotes(back = questJournal, page = 'index') {
+  const returnRow={label:'返回入口指引',click:()=>thousandLakeFieldNotes(back)}
+  if(page==='lake')return journalPanel('千年湖入口 · 原作路線',
+    '千年湖位於朝鮮光州一帶。以下為原作路線資料；目前不能由萬里商途出發。',[
+      {label:'見守湖人妙賢',detail:'入口外・朝鮮野外（1116, 855）／#53000「千年湖的傳說」',disabled:true},
+      {label:'徒步入口與回程',detail:'入口（1112, 856）進入千年湖洞窟；由洞窟原作出口返回（1118, 858）。洞窟另有通往山頂的原作入口。',disabled:true},
+      {label:'傳送符的原作用途',detail:'獎勵 #11476 可將玩家送至入口外（1119, 858），原作使用一次即消失。本作只保留物品，不會扣除。',disabled:true},returnRow])
+  if(page==='daily')return journalPanel('玄旭 · 每日村莊的和平',
+    '這是新手軍營的每日委託，不是妙賢的後續。其原作狩獵點尚未在萬里商途開放。',[
+      {label:'每日任務 #50016',detail:'原作最低 Lv.150。於倭寇出沒的區域、櫻花樹盡頭通往燈火處，擊退偶爾出現的倭寇總監督官（N44）一名。',disabled:true},
+      {label:'原作覆命人：教官・玄旭',detail:'原作須擊退目標後回新手軍營覆命；本頁不會接取任務或發放獎勵。',disabled:true},returnRow])
+  return journalPanel('探查特殊地形 · 入口指引',
+    '盧恩的地形課在軍營完成。千年湖見妙賢與玄旭每日委託是兩條不同路線；此處只供查閱。',[
+      {label:'千年湖入口 · 妙賢',detail:'原作入口、傳送符目的地與後續 #53000',click:()=>thousandLakeFieldNotes(back,'lake')},
+      {label:'玄旭 · 每日村莊的和平',detail:'原作 #50016，另有 Lv.150 門檻',click:()=>thousandLakeFieldNotes(back,'daily')},
+      {label:'返回上一頁',click:back}
+    ])
+}
+
 function questJournal() {
   const current = growth.quests[profile.journeyStep]
   const active = journalActiveRows()
@@ -2566,6 +2601,9 @@ function questJournal() {
   const rows = [
     ...(current?[{label:'繼續原作主線 · '+current.title, detail:originalQuestRouteHint(current), click:()=>walkToOriginalQuest(current)}]:[]),
     {label:'原作主線 · 新手軍營', detail:Math.min(profile.journeyStep,growth.quests.length)+'／'+growth.quests.length+' 項完成 · '+originalMainChapters.length+' 章',click:tutorialJournal},
+    ...(profile.journeyStep>=growth.quests.findIndex(q=>q.id===terrainLessonId)?[
+      {label:'千年湖與玄旭 · 原作入口指引',detail:'原作地圖及任務分流 · 查閱，不會傳送',click:()=>thousandLakeFieldNotes()}
+    ]:[]),
     {label:'萬里商途 · 舊篇故事',detail:'本作原創關卡；原有進度和獎勵保留',click:campaignJournal},
     {label:'進行中／可覆命', detail:active.length+' 項跟進'+(ready?' · '+ready+' 項可覆命／確認':''),click:()=>journalPanel('進行中／可覆命',
       '已接任務喺度一齊睇，可覆命嘅排最前。', [...journalActiveRows(),{label:'返回任務簿',click:questJournal}])},
@@ -2643,6 +2681,7 @@ function originalMainChapter(index) {
     ...quests.map((quest,i)=>({label:(i+1)+'　'+quest.title,detail:originalQuestRouteHint(quest)+
       (quest.id===50008?' · 目前以村內查價代替原作走訪五鎮':''),disabled:quest!==growth.quests[profile.journeyStep],
       click:()=>walkToOriginalQuest(quest)})),
+    ...(chapter.ids.includes(terrainLessonId)?[{label:'查閱原作入口指引',detail:'區分妙賢後續與玄旭每日委託',click:()=>thousandLakeFieldNotes(()=>originalMainChapter(index))}]:[]),
     {label:'返回原作主線',click:tutorialJournal},
     {label:'返回任務簿',click:questJournal}
   ])
@@ -4337,7 +4376,10 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     const quest = {id: 'item-' + id, title: name, monsters: sources.map(source => ({...source, quantity: 1}))}
     choices.push({label: '去打' + name, detail: '列出有呢啲怪嘅地圖', click: () => expeditionDesk(quest)})
   }
-  if (id==='11476') lines.push('原作傳送目標是千年湖入口的妙賢。此為教學存錄，不可交易；傳送與消耗功能尚未開放。')
+  if (id==='11476') {
+    lines.push('原作傳送目標是千年湖入口的妙賢。此為教學存錄，不可交易；傳送與消耗功能尚未開放。')
+    choices.push({label:'查看千年湖入口指引',detail:'原作目的地與步行入口 · 不會消耗此符',click:()=>thousandLakeFieldNotes(()=>itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery,gearPage}),'lake')})
+  }
   else if (Object.hasOwn(guildLessonItemNames,id)) lines.push('原作任務獎勵・不可交易。此版先保留實物記錄，不開放裝備或兌換。')
   if (!Object.hasOwn(guildLessonItemNames,id) && !recipeMaterialName && spare > 0 && (!gear?.heroJob || id === oldCatDollId || hwarangGearIds.has(id)) && !gear?.nonTrade) {
     const price = itemPrice(id)
@@ -6811,6 +6853,9 @@ const originalFieldBasic = Object.freeze({
   J138:[1.500,5,11],J139:[1.260,2,9]
 })
 const originalFieldBasicAir = new Set(['J129','J134','I38','I36','I99','I100','J138','J139'])
+// Native Map202 hunts only: the story examiner and demonstration retain their scripted timing.
+const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
+function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
 // Original A1 sprites are already in the private pack; A2 and map skills are not simulated.
@@ -6832,6 +6877,7 @@ function nativeGroundOnlyBasic(unit) {
 
 
 function canBasicAttack(unit, target) {
+  if (target.airHeight && sumiHuntBasic(unit)) return true // Both CharInfo rows specify ATB_ATTACKAIR.
   if (unit.enemy && target.airHeight && Object.hasOwn(originalFieldBasic,unit.monsterCode)) return originalFieldBasicAir.has(unit.monsterCode)
   if (nativeAbyssIce(unit) || nativeAbyssNightmare(unit)) return true // P102 has ATB_ATTACKAIR.
   return !target.airHeight || (unit.enemy && unit.monsterCode==='I10') || unit.battleId==='T87' || unit.dochulAvatar || unit.nativePrimalFire || unit.frostTiger || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
@@ -7228,7 +7274,9 @@ const guardianBodyTiming=Object.freeze({
  T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
  // Original Kundari-family animation markers, independent of private bitmap availability.
  T86:{basic:[.850,4,10],ORDER_DARKKING_SPEAR_RAIN:[.600,3,10]},
- H47:{basic:[.960,5,11],ORDER_GUJIMODARKFIRE:[.720,1,11]}
+ H47:{basic:[.960,5,11],ORDER_GUJIMODARKFIRE:[.720,1,11]},
+ // Original Jungjang basic attack and 雷龍擊. 閃電箭 remains a basic-attack passive.
+ T51:{basic:[.840,4,7],ORDER_NOERYONG:[.540,1,7]}
 })
 function startAttack(unit, target, skill = null) {
   if (!skill && (unit.enemy && (unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
@@ -7278,7 +7326,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? ((unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? (sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
