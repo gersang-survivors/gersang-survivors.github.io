@@ -2467,7 +2467,7 @@ function canFinishGuildLesson(quest, visit) {
 }
 
 function finishJourney(quest, visit=null) {
-  if(restoredBeginnerHunt(quest)&&(!atRestoredBeginnerContact()||mode!=='journey'))return
+  if(restoredBeginnerHunt(quest)&&(!atRestoredBeginnerContact(quest)||mode!=='journey'))return
   if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !(requiresInstructorVisit(quest) ? canFinishGuildLesson(quest,visit) : questStatus(quest).done)) return
   if (quest.id === 50001) profile.chicken -= quest.quantity
   if (quest.id === 50002) profile.soup += 10
@@ -2837,15 +2837,16 @@ function guildLessonDesk(quest, contact, physical, choices) {
   panel(quest.title,text,choices,'storyTab',contact.portrait)
 }
 
-const restoredBeginnerZone = {50009:'倭寇地區（新手）',50010:'倭寇地區（新手）',50011:'西面路口',50012:'海賊地區（新手）',50013:'海賊地區（新手）'}
+const restoredBeginnerZone = {50007:'北郊',50009:'倭寇地區（新手）',50010:'倭寇地區（新手）',50011:'西面路口',50012:'海賊地區（新手）',50013:'海賊地區（新手）'}
 const restoredBeginnerText = {
+  50007:'既已招募傭兵，且到北郊一試身手。近來山賊屢擾行旅，請討伐二十名山賊，再回軍營向韓逸覆命。',
   50009:'韓逸已將你討伐山賊的經過告訴我。請往西北越過山地，討伐倭寇與鐵炮倭寇各二十名，再回來覆命。',
   50010:'倭寇雖有折損，隊伍仍未瓦解。沿山路往前，尋找並擊敗倭寇頭目；若讓他逃脫，餘眾仍可與其他匪徒會合。',
   50011:'倭寇頭目雖然敗退，山賊仍聚集在軍營西面的路口，圖與海賊會合。請先攔截弓手山賊與鐵鎚山賊，再向盧恩覆命。',
   50013:'據報，海賊船長已從西岸登陸，正在清點前哨的損失。請前往新手軍營西岸的海賊地區，擊退船長，再向盧恩覆命。',
   50012:'山賊已潰，海賊正於西岸建立前哨。請向敬辰查問方向，趁其立足未穩，討伐海賊及鐵鉤海賊。'
 }
-function atRestoredBeginnerContact(){return !run&&distance(town.player,townStops[3])<=39}
+function atRestoredBeginnerContact(quest=growth.quests[profile.journeyStep]){return !run&&distance(town.player,townStops[instructorIndex(quest)])<=39}
 
 function journeyDesk(station) {
   const guildPhysical = mode==='town' && station===3 && distance(town.player,townStops[3])<=39
@@ -2869,13 +2870,15 @@ function journeyDesk(station) {
   }
   if(requiresInstructorVisit(quest))return guildLessonDesk(quest,contact,guildPhysical,choices)
   if(restoredBeginnerHunt(quest)&&!atRestoredBeginnerContact()){
-    choices.unshift({label:'步行前往盧恩',click:()=>goToStation(3)})
-    return panel(quest.title,restoredBeginnerText[quest.id]+'\n須抵達盧恩處，方可接取與覆命。',choices,'storyTab',contact.portrait)
+    const instructor=quest.npc.split('・').at(-1)
+    choices.unshift({label:'步行前往'+instructor,click:()=>goToStation(index)})
+    return panel(quest.title,restoredBeginnerText[quest.id]+'\n須抵達'+instructor+'處，方可接取與覆命。',choices,'storyTab',contact.portrait)
   }
   const status = questStatus(quest)
   let action
   if (profile.acceptedQuest !== quest.id) {
     action = {label: '接受任務', click: () => {
+      if(restoredBeginnerHunt(quest)&&(growth.quests[profile.journeyStep]!==quest||profile.acceptedQuest||mode!=='journey'||!atRestoredBeginnerContact(quest)))return
       profile.acceptedQuest = quest.id
       profile.huntCounts = {}
       save()
@@ -3449,10 +3452,18 @@ const altarPassRoutes=Object.freeze({
                     {to:316,id:525,x:-240,y:-35,arrival:[-180,173],label:'西門 · 前往噩夢祭壇'}]),
  316:Object.freeze([{to:312,id:526,x:-167,y:157,arrival:[188,229],label:'祭壇出口 · 返回噩夢根源二層'}])
 })
+// Native Ryungsan floor links (#257–260): no independent level or toll gate.
+// Ring and arrival coordinates are adapted to the existing survival layouts.
+const ryungsanWalkPasses=Object.freeze({
+ 58:Object.freeze([{to:59,id:257,x:-235,y:-203,arrival:[226,216],label:'隆山石門 · 前往二層',minLevel:0,ryungsan:true}]),
+ 59:Object.freeze([{to:58,id:258,x:215,y:207,arrival:[-225,-195],label:'隆山石門 · 返回一層',minLevel:0,ryungsan:true},
+                    {to:60,id:259,x:-218,y:-195,arrival:[-226,-206],label:'隆山石門 · 前往三層',minLevel:0,ryungsan:true}]),
+ 60:Object.freeze([{to:59,id:260,x:-238,y:-215,arrival:[-208,-188],label:'隆山石門 · 返回二層',minLevel:0,ryungsan:true}])
+})
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return altarPassRoutes[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -3480,8 +3491,8 @@ function tickNightmarePass(dt) {
  const arrival=pass.arrival??[entry.x,entry.y]
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
- panel('噩夢石門 · '+fieldName(destination),
-   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.id===505?'原作 Lv.200、通行費 300 萬；本作免收。':pass.id===526?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+ panel((pass.ryungsan?'隆山石門 · ': '噩夢石門 · ')+fieldName(destination),
+   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.id===505?'原作 Lv.200、通行費 300 萬；本作免收。':pass.id===526?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -3489,7 +3500,7 @@ function tickNightmarePass(dt) {
 function drawNightmarePass() {
  const gates=nightmarePassList();if(!gates.length)return
  for(const p of gates){
-  const x=p.x-camera.x,y=p.y-camera.y,ready=p.id===526||grade(growth.experience,profile.heroExperience)>=200
+  const x=p.x-camera.x,y=p.y-camera.y,ready=grade(growth.experience,profile.heroExperience)>=(p.minLevel??(p.id===526?0:200))
   ctx.save();ctx.strokeStyle=ready?'#e6bb75':'#a17e75';ctx.fillStyle='rgba(151,107,71,.24)';ctx.lineWidth=2
   ctx.beginPath();ctx.arc(x,y,32,0,Math.PI*2);ctx.fill();ctx.stroke()
   if(run.nightPassHold>0&&run.nightPassId===p.id){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
@@ -6381,7 +6392,7 @@ function reportChoices() {
   if (run?.isolated) return choices
   const quest = activeHunt()
   if (quest && questStatus(quest).done) {
-    choices.push({label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => restoredBeginnerHunt(quest)?goToStation(3):journeyDesk()})
+    choices.push({label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => restoredBeginnerHunt(quest)?goToStation(instructorIndex(quest)):journeyDesk()})
   }
   if (profile.sideState === 'accepted' && tombQuestDone()) {
     choices.push({label: '向白七覆命', click: tombQuestDesk})
@@ -12323,13 +12334,15 @@ function updateHud() {
     if (freeField && !huntBoss && !sweepWarning && !huntElite && enemy.elite && enemy.hp > 0) huntElite = true
   }
   const huntThreat = freeField && (huntBoss ? '首領在場' : huntElite ? '精英在場' : survivalWaves[huntWave].label)
-  setHudText('hint', run.practice ? (run.practice.type==='air'?'對空靶':'地面靶') + ' · 累積傷害 ' + run.practice.damage.toLocaleString('zh-HK') : freeField
+  // Resolve the priority before touching the visible HUD; the door prompt otherwise replaced the wave text every frame.
+  const doorHint = !warning && !sweepWarning && nightmarePassNear(79) ?
+    (run.nightPassLatch ? '石門 · 先走出圓圈再返回' : '石門 · 踏入標記片刻，再確認是否換層') : ''
+  setHudText('hint', doorHint || (run.practice ? (run.practice.type==='air'?'對空靶':'地面靶') + ' · 累積傷害 ' + run.practice.damage.toLocaleString('zh-HK') : freeField
     ? (warning ? '頭目準備衝鋒' : sweepWarning ? '離開船長紅圈' :
       '第 ' + (huntWave + 1) + '/' + survivalWaves.length + ' 波 · ' + huntThreat + ' · 擊倒 ' + run.kills +
       (run.sideHunt ? ' · ' + huntSummary(growth.sideQuest, profile.sideCounts) :
         run.hunt ? ' · ' + huntSummary(run.hunt) : ''))
-    : objective + ' · ' + (warning ? '督守準備衝鋒' : sweepWarning ? '離開船長紅圈' : state))
-  if(!warning&&!sweepWarning&&nightmarePassNear(79))setHudText('hint',run.nightPassLatch?'石門 · 先走出圓圈再返回':'石門 · 踏入標記片刻，再確認是否換層')
+    : objective + ' · ' + (warning ? '督守準備衝鋒' : sweepWarning ? '離開船長紅圈' : state)))
   const toast = get('battleToast')
   setHudHidden(toast, mode !== 'play' || !run.toast || run.time >= run.toast.until)
   if (!toast.hidden && toast.textContent !== run.toast.line) toast.textContent = run.toast.line
