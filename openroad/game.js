@@ -200,6 +200,17 @@ const expeditionOriginalBodies = {M89:ridgeMonsterArt,E56:creekSnakeBody,D65:'da
 const expeditionOriginalFaces={E56:creekSnakePortrait,D65:daidunHideoutFaces,D52:daidunHideoutFaces,M131:underworldSecondFaces,M132:underworldSecondFaces,M47:'daeguanVillageFaceOriginal',M81:'ghostCastleThirdFaceOriginal',D176:'guilinInnerFacesOriginal',D178:'guilinInnerFacesOriginal',D18:'ryungsanThirdFacesOriginal',D19:'ryungsanThirdFacesOriginal',D61:'ghostHideoutFacesOriginal',G194:'ghostHideoutFacesOriginal',G42:'sumiMountainFacesOriginal',G77:'sumiMountainFacesOriginal',J138:'nightmareFirstFacesOriginal',J139:'nightmareFirstFacesOriginal',J129:'nightmareSecondFacesOriginal',J134:'nightmareSecondFacesOriginal',I09:'nightmareRoomFacesOriginal',I10:'nightmareRoomFacesOriginal',I45:'nightmareRootFirstFacesOriginal',I38:'nightmareRootFirstFacesOriginal',I35:'nightmareRootSecondFacesOriginal',I36:'nightmareRootSecondFacesOriginal',D14:'ryungsanSecondFacesOriginal',D15:'ryungsanSecondFacesOriginal',D09:'ryungsanFirstFacesOriginal',D10:'ryungsanFirstFacesOriginal',I99:'nightmareAltarFacesOriginal',I100:'nightmareAltarFacesOriginal',P99:'abyssGuilinFacesOriginal',P101:'abyssNightmareFacesOriginal',P102:'abyssNightmareFacesOriginal',P103:'abyssNightmareFacesOriginal',P104:'abyssNightmareFacesOriginal'}
 growth.expeditionRegions[399]='被蠶食的噩夢'
 Object.assign(growth.expeditionMonsterNames,{P101:'被蠶食的饕餮(火)',P102:'被蠶食的窮奇(水)',P103:'被蠶食的檮杌(風)',P104:'被蠶食的混沌(雷)'})
+// Map399 decoded Character List/MonsterBook; odds per 100,000 kills.
+const abyssNightmareGoods=Object.freeze({"5798":"力量的根源","6943":"小型地之屬性石","9464":"降三世明王的戒指","9465":"金剛夜叉明王的戒指","9466":"大威德明王的戒指","9467":"軍茶利明王的戒指","12527":"地之原石","12710":"激戰的死神手環製造書","12711":"激戰的死神綁腿製造書","13237":"被侵蝕的饕餮肩角","13238":"饕餮的腳鐐","13239":"被侵蝕的窮奇羽毛碎片","13240":"窮奇的細刺","13241":"被侵蝕的檮杌尖牙","13242":"檮杌的尾毛","13243":"被侵蝕的混沌刺角","13244":"混沌的鬃毛","13247":"深淵暗黑精髓碎片"})
+for(const [id,name] of Object.entries(abyssNightmareGoods)) growth.dropNames[id] ??= name
+growth.monsterDrops.P101=[13237,13238,6943,12527,12710,12711,13247,9464,5798]
+growth.dropRates.P101={"13237":3000,"13238":500,"6943":800,"12527":1500,"12710":5,"12711":5,"13247":2000,"9464":1,"5798":200}
+growth.monsterDrops.P102=[13239,13240,6943,12527,12710,12711,13247,9465,5798]
+growth.dropRates.P102={"13239":3000,"13240":500,"6943":800,"12527":1500,"12710":5,"12711":5,"13247":2000,"9465":1,"5798":200}
+growth.monsterDrops.P103=[13241,13242,6943,12527,12710,12711,13247,9466,5798]
+growth.dropRates.P103={"13241":3000,"13242":500,"6943":800,"12527":1500,"12710":5,"12711":5,"13247":2000,"9466":1,"5798":200}
+growth.monsterDrops.P104=[13243,13244,6943,12527,12710,12711,13247,9467,5798]
+growth.dropRates.P104={"13243":3000,"13244":500,"6943":800,"12527":1500,"12710":5,"12711":5,"13247":2000,"9467":1,"5798":200}
 growth.expeditionRegions[397]='被蠶食的桂林內城'
 growth.expeditionMonsterNames.P99='被蠶食的猛虎(風)'
 // Map397 decoded Character List/MonsterBook; odds per 100,000 kills.
@@ -559,7 +570,7 @@ const expeditionFields = [
   // Original Map399 cover and four Abyss monsters; run geometry and waves are adapted.
   {map:399,tier:3,duration:570,requireLevel:150,monsters:['P101','P102','P103','P104'],
     captain:{code:'P104',at:[145,-165]},spawn:[-97,167],originalCover:'abyssNightmareMapOriginal',
-    adaptation:'原作地圖：被蠶食的噩夢同四種兇獸。本作改編：須彌山 Lv.150 門檻、免收原作 3,000,000 入場費，九分半生存戰；原作地圖技同掉落未實裝。',palette:['tombRough','tombFloor'],
+    adaptation:'原作地圖：被蠶食的噩夢同四種兇獸。本作改編：須彌山 Lv.150 門檻、免收原作 3,000,000 入場費，九分半生存戰；掉落用原作機率，特殊技能未實裝。',palette:['tombRough','tombFloor'],
     rocks:[[-181,-78,39],[-50,40,33],[81,-59,39],[195,77,43]],
     fires:[[-162,82,27],[24,-126,28],[138,19,26]]},
   {map: 93, tier: 3, duration: 450, monsters: ['E99', 'E100'], captain: {code: 'E84', at: [200, -150]}, spawn: [-150, 180],
@@ -767,7 +778,7 @@ const troopAbilities = {
   ORDER_FIRERAIN_OF_GOD: {name: '天罰火勢', detail: '多支火箭依次落向目標周圍，逐個落點判定傷害', range: 240, cooldown: 6.7},
   ORDER_GARUDA: {name: '召喚不死鳥', detail: '召出不死鳥向前飛過敵陣，沿途打擊怪物', range: 260, cooldown: 8.1},
   ORDER_MANY_ARROW: {name: '百萬視', detail: '向飛行敵人落下箭雨，傷害按敏捷、攻擊力同等級計算', range: 224, cooldown: 6.5, airOnly: true},
-  ORDER_IMAGINATION: {name: '忠臣的魂', detail: '召出忠臣之魂，吸取地面敵人法力並造成傷害', range: 224, cooldown: 8.6},
+  ORDER_IMAGINATION: {name: '忠臣的魂', detail: '只打仲有法力嘅地面怪。按實際吸取量造成傷害；本作每次最多吸取 300。', range: 224, cooldown: 8.6},
   ORDER_AROUSAL_SIHO_LIGHTNING: {name: '雷電矢', detail: '瞄準飛行敵人降落雷矢，傷害按敏捷、攻擊力同等級計算', range: 288, cooldown: 6.6, airOnly: true},
   ORDER_RECALL_AROUSAL_ARCHER: {name: '召喚弓手', detail: '召喚高級弓兵，達 Lv. 150 同時召喚高級弓騎兵', range: 320, cooldown: 9, anyTarget: true},
   ORDER_SWORD_DANCE: {name: '劍輪', detail: '喺目標位置持續旋轉劍輪', range: 240, cooldown: 6.6},
@@ -919,7 +930,7 @@ function abilitiesFor(id, nativeTraits = nativeTraitEffects(profile,id)) {
       if (id==='D57' && order==='ORDER_FEATHERSRAIN_SKILL') return {...ability,order,
         detail:'打地面同飛行敵人；每 0.5 秒一段，持續 10 秒。傷害隨攻擊力、智力同等級上升；空中炮彈只加對空傷害。'}
       if (id==='H46' && order==='ORDER_ICE_SPEAR') return {...ability,order,
-        detail:'原作傭兵版本：落冰槍打地面，1 秒內每 0.4 秒判定，傷害按攻擊力、敏捷同等級。'}
+        detail:'原作傭兵版本：對地，範圍 3，維持 1 秒，每 0.4 秒判定。傷害按攻擊力、敏捷同等級；普攻仍可對空。'}
       if (id==='T64' && order==='ORDER_RECALL_HWASIN') return {...ability,order,
         detail:'召喚一隻火焰饕餮 15 秒，可以挑撥同施放火旋風；強化特性提高召喚獸力量同體力。'}
       if (id==='E40' && order==='ORDER_MONSTER_TAU') return {...ability,order,
@@ -1703,6 +1714,24 @@ coastStory.push({
   spawn:abyssStoryField.spawn,palette:abyssStoryField.palette,rocks:abyssStoryField.rocks,fires:abyssStoryField.fires,
   reward:{silver:20000,hero:146000,troop:146000,credit:22800}
 })
+// Original Map399 and P101 art; the sidewind and anchors are OpenRoad fiction.
+const abyssNightmareStoryField=expeditionFields.find(f=>f.map===399)
+coastStory.push({
+  arc:'蝕界守望',map:399,name:fieldName(abyssNightmareStoryField),sourceMap:true,originalCover:abyssNightmareStoryField.originalCover,
+  title:'穿過逆風定住裂口',contact:0,wait:0,goal:0,
+  story:'循真印入到噩夢深處，前路有兩段橫風。地面箭嘴會預告方向；橫風只會推人，唔會扣血。可以等風停先行，亦可以頂風穿過。行近東、西兩塊鎮風石，各自止住一段風，先可以引出守口嘅饕餮。',
+  terrain:'原作地形及怪物：被蠶食的噩夢 Map 399、被蠶食的饕餮（火）。鎮風石、側風同主線戰場係萬里商途改編；須彌山巡獵入口維持本作 Lv.150。',
+  ending:'鎮返裂口外沿之後，噩夢深處仍然傳出回聲。返村報平安，記低饕餮守住嘅位置。',
+  objective:'靠近東、西鎮風石，令兩段橫風停低，再擊敗饕餮',
+  markers:[],monsters:['P101'],
+  riftWind:{radius:32,force:104,cycle:4.4,warning:1,burst:2.25,sites:[
+    {x:112,y:134,low:56,high:108,offset:0,name:'東石'},
+    {x:-89,y:-122,low:-103,high:-36,offset:1.1,name:'西石'}
+  ]},
+  bossCode:'P101',bossName:'裂口饕餮',bossAt:[145,-165],bossHealth:11400,bossDamage:60,
+  spawn:abyssNightmareStoryField.spawn,palette:abyssNightmareStoryField.palette,rocks:abyssNightmareStoryField.rocks,fires:abyssNightmareStoryField.fires,
+  reward:{silver:20500,hero:149000,troop:149000,credit:23200}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -2097,7 +2126,7 @@ function storyMissionGuide(mission) {
   const mobs = (mission.monsters ?? mission.mobs.map(sprite=>storyMobCodes[sprite]))
     .map(code=>growth.units[code]?.name ?? growth.expeditionMonsterNames[code]).filter(Boolean)
   const tasks = []
-  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch || mission.contractLanterns || mission.supplyChoice || mission.signalCrossing || mission.rockfallSurvey || mission.treatyCharge || mission.riftPulse || mission.riftBeam || mission.riftEcho) tasks.push(mission.objective)
+  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch || mission.contractLanterns || mission.supplyChoice || mission.signalCrossing || mission.rockfallSurvey || mission.treatyCharge || mission.riftPulse || mission.riftBeam || mission.riftEcho || mission.riftWind) tasks.push(mission.objective)
   if (mission.markers.length) {
     const verb = mission.objective ?? (mission.river ? '點亮烽火' : '調查哨塔')
     tasks.push(verb + ' ×' + mission.markers.length)
@@ -2626,6 +2655,12 @@ function boardProgressText() {
   return lines.length ? '\n' + lines.join('\n') : ''
 }
 
+const airborneHuntMonsters = new Set(['M20', 'G194', 'G77', 'J138', 'J134', 'I38', 'I36', 'I99', 'P102'])
+const huntAirSearchTerms = new Set(['飛行', '空中', 'airborne', 'flying'])
+// A complete flight keyword filters by combat altitude, even for ground monsters named 飛行刺蝟.
+function huntSearchWordMatches(word, text, flies) { return huntAirSearchTerms.has(word) ? flies : text.includes(word) }
+function huntMonsterFlies(code) { return airborneHuntMonsters.has(code) }
+
 function allFieldMonsters(field) {
   return field.captain ? [...field.monsters, field.captain.code] : field.monsters
 }
@@ -2757,7 +2792,7 @@ function huntIndex() {
         const drops = Object.entries(growth.dropRates[code] ?? {}).filter(([, rate]) => rate > 0)
           .map(([id]) => growth.dropNames[id] ?? growth.equipment[id]?.name ?? fusionItems[id] ?? id)
         entries.set(code, {code, name: growth.expeditionMonsterNames[code] ?? code,
-          level: monsterLevels[code] ?? null, flying: code === 'M20', drops, fields: []})
+          level: monsterLevels[code] ?? null, flying: huntMonsterFlies(code), drops, fields: []})
       }
       entries.get(code).fields.push(field)
     }
@@ -2810,13 +2845,13 @@ function bestiary(query = '', restore = null) {
   const rows = [...get('actions').children].slice(1)
   const sheet = get('actions').closest('.sheet')
   const norm = value => value.normalize('NFKC').toLocaleLowerCase('zh-HK')
-  const hay = entries.map(entry => norm([entry.name, entry.code, ...(entry.flying ? ['飛行'] : []),
+  const hay = entries.map(entry => norm([entry.name, entry.code,
     ...entry.fields.map(fieldName), ...entry.drops].join(' ')))
   const filter = () => {
     const words = norm(search.value).trim().split(/\s+/).filter(Boolean)
     let count = 0
     for (const [i, row] of rows.entries()) {
-      const show = words.every(word => hay[i].includes(word))
+      const show = words.every(word => huntSearchWordMatches(word, hay[i], entries[i].flying))
       const display = show ? '' : 'none'
       if (row.style.display !== display) row.style.display = display
       if (show) count++
@@ -2890,11 +2925,12 @@ function addHuntMapSearch(fields, choices) {
   const cards = [...get('actions').children].slice(0, fields.length)
   const norm = value => value.normalize('NFKC').toLocaleLowerCase('zh-HK')
   const text = fields.map((field, i) => norm([choices[i].label, choices[i].detail, ...allFieldMonsters(field)].join(' ')))
+  const flyingFields = fields.map(field => allFieldMonsters(field).some(huntMonsterFlies))
   search.addEventListener('input', () => {
     const words = norm(search.value).trim().split(/\s+/).filter(Boolean)
     let count = 0
     for (let i = 0; i < cards.length; i++) {
-      const visible = words.every(word => text[i].includes(word))
+      const visible = words.every(word => huntSearchWordMatches(word, text[i], flyingFields[i]))
       const display = visible ? '' : 'none'
       if (cards[i].style.display !== display) cards[i].style.display = display
       if (visible) count++
@@ -2964,7 +3000,7 @@ function expeditionDesk(filterQuest, section) {
       ' · ' + clockText(field.duration) + ' · 精英／首領' + (relevant || sideRelevant || boardRelevant ? ' · 有任務目標' : '') +
       (field.adaptation ? ' · ' + field.adaptation : '') +
       (field.fires ? ' · 有火場' : '') +
-      (codes.includes('M20') ? ' · 有飛行怪物' : '') +
+      (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
       (profile.trainingOrder && field.tier >= 2 ? ' · 軍需訓練' : ''),
       click: () => fieldStart(field)}
@@ -3062,7 +3098,8 @@ function itemIcon(id) {
     art.ryungsanSecondDropsOriginal?.frames[id] ? 'ryungsanSecondDropsOriginal' :
     art.ryungsanFirstDropsOriginal?.frames[id] ? 'ryungsanFirstDropsOriginal' :
     art.nightmareAltarDropsOriginal?.frames[id] ? 'nightmareAltarDropsOriginal' :
-    art.abyssGuilinDropsOriginal?.frames[id] ? 'abyssGuilinDropsOriginal' : null)
+    art.abyssGuilinDropsOriginal?.frames[id] ? 'abyssGuilinDropsOriginal' :
+    art.abyssNightmareDropsOriginal?.frames[id] ? 'abyssNightmareDropsOriginal' : null)
   const originalAtlas = art[originalItemKey]
   const drawOriginalItem = () => {
     // The two native mirrors point to the exact same sprite frame.
@@ -3087,7 +3124,7 @@ function itemIcon(id) {
     ink.strokeStyle = '#e8dba6'; ink.lineWidth = 2
     ink.beginPath(); ink.moveTo(18,10); ink.lineTo(25,32); ink.lineTo(18,54)
     ink.moveTo(10,32); ink.lineTo(52,32); ink.lineTo(45,26); ink.moveTo(52,32); ink.lineTo(45,38); ink.stroke()
-  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id) || Object.hasOwn(ghostHideoutGoods,id) || Object.hasOwn(sumiMountainGoods,id) || Object.hasOwn(nightmareFirstGoods,id) || Object.hasOwn(nightmareSecondGoods,id) || Object.hasOwn(nightmareRoomGoods,id) || Object.hasOwn(nightmareRootFirstGoods,id) || Object.hasOwn(nightmareRootSecondGoods,id) || Object.hasOwn(ryungsanSecondGoods,id) || Object.hasOwn(ryungsanFirstGoods,id) || Object.hasOwn(nightmareAltarGoods,id) || Object.hasOwn(abyssGuilinGoods,id)) {
+  } else if (Object.hasOwn(ridgeDropSale, id) || Object.hasOwn(creekSnakeGoods, id) || Object.hasOwn(daidunHideoutGoods,id) || Object.hasOwn(underworldSecondGoods,id) || Object.hasOwn(daeguanVillageGoods,id) || Object.hasOwn(ghostCastleThirdGoods,id) || Object.hasOwn(guilinInnerGoods,id) || Object.hasOwn(ryungsanThirdGoods,id) || Object.hasOwn(ghostHideoutGoods,id) || Object.hasOwn(sumiMountainGoods,id) || Object.hasOwn(nightmareFirstGoods,id) || Object.hasOwn(nightmareSecondGoods,id) || Object.hasOwn(nightmareRoomGoods,id) || Object.hasOwn(nightmareRootFirstGoods,id) || Object.hasOwn(nightmareRootSecondGoods,id) || Object.hasOwn(ryungsanSecondGoods,id) || Object.hasOwn(ryungsanFirstGoods,id) || Object.hasOwn(nightmareAltarGoods,id) || Object.hasOwn(abyssGuilinGoods,id) || Object.hasOwn(abyssNightmareGoods,id)) {
     // Generic manuscript-style marker when the owner's original pack isn't present.
     const ink = canvas.getContext('2d')
     ink.fillStyle = '#3d534f'; ink.fillRect(11,11,42,42)
@@ -3271,7 +3308,7 @@ function itemSources(id) {
 
 // 遊戲設定：指定巡獵貨品有獨立收購價；其餘用一般賣價。
 function itemPrice(id) {
-  if (id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === goldenHuntingSlingId || id === oldIltahongMirrorId || id === flyingSnowRodId || id === oldPrincessMirrorId || id === greatMoonAxeId || id === amaterasuGlovesId || id === greatPowerBowId || id === heavenlyBeadsId || id === emperorGlovesId || hwarangGearIds.has(id) || id === oldCatDollId || id === oldPunishmentAxeId || id === oldBaekjeBraceletId) return 5 // Retain existing loot buyback.
+  if (id === altarGunId || id === altarSpearId || id === whiteTigerRingId || Object.hasOwn(abyssKingRings,id) || id === goldenHuntingSlingId || id === oldIltahongMirrorId || id === flyingSnowRodId || id === oldPrincessMirrorId || id === greatMoonAxeId || id === amaterasuGlovesId || id === greatPowerBowId || id === heavenlyBeadsId || id === emperorGlovesId || hwarangGearIds.has(id) || id === oldCatDollId || id === oldPunishmentAxeId || id === oldBaekjeBraceletId) return 5 // Retain existing loot buyback.
   if (Object.hasOwn(ridgeDropSale, id)) return ridgeDropSale[id]
   const gear = growth.equipment[id]
   return gear ? Math.max(10, (gear.level ?? 1) * 10) : 5
@@ -3416,6 +3453,8 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null} = {}) {
   if (Object.hasOwn(blackLotusBasics,id)) lines.push('Lv.200 · '+(blackLotusBasics[id][0] === 'magic' ? '法術' : '物理')+'普攻；未改動武器技能。')
   if (Object.hasOwn(nativeSupportWeaponBasics,id)) lines.push((nativeSupportWeaponBasics[id] === 'magic' ? '法術' : '物理') + '普攻；唔會新增技能。')
   if (id === oldStoneRodId) lines.push('棒系傭兵可裝備 · 女鬼掉落，商店冇得買。')
+  if (Object.hasOwn(abyssKingRings,id)) lines.push('Lv.231 傭兵可戴 · 未足等級嘅已戴戒指會保留，但暫時唔加屬性。',
+    '被蠶食的噩夢 · '+abyssKingRings[id][2]+'原作掉落 0.001%；現時商店冇得買，未開製造。')
   if (id === whiteTigerRingId) lines.push('Lv.215 傭兵可戴 · 力量 +125 · 體質 +25 · 智力 +25。',
     '被蠶食的桂林內城 · 猛虎原作掉落 0.001%，商店冇得買；未足 Lv.215 嘅已戴戒環唔加屬性。')
   if (id === diamondRingId) lines.push('主角同傭兵共用背包。主角體力 +5、攻速 +2.4%、基礎攻擊 +0.4（結算取整）；獵人／神弓陷阱同連射冷卻縮短 2.8%。呢啲係本作換算，轉職試煉唔計。')
@@ -5170,6 +5209,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     reactiveArmor: chapter.reactiveArmor ? {guard:null,lastKind:null,done:false} : null,
     lureSeal: chapter.lureSeal ? {guard:null,tracking:false,broken:false,done:false} : null,
     cargoSort: chapter.cargoSort ? {carry:-1,loaded:chapter.cargoSort.loads.map(()=>false),stamped:chapter.cargoSort.loads.map(()=>!chapter.cargoSort.inspect),inside:-1,done:false} : null,
+    riftWind: chapter.riftWind ? {used:[false,false]} : null,
     riftEcho: chapter.riftEcho ? {found:0,held:0,roundAt:0} : null,
     riftBeam: chapter.riftBeam ? {next:3.2,active:null,flash:null,used:new Set(),recoverUntil:0} : null,
     riftPulse: chapter.riftPulse ? {next:2.8,active:null} : null,
@@ -6235,7 +6275,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (target.finalBoss) {
       recordDivineVictory(target)
       // 有原作掉率嘅改編首領只用上面一個判定；其他首領保留本作額外抽獎。
-      const rates = (['D52','M132','M47','M81','D178','D18','G194','G77','J139','J134','I10','I38','I36','D15','D10','I99','P99','P104'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
+      const rates = (['D52','M132','M47','M81','D178','D18','G194','G77','J139','J134','I10','I38','I36','D15','D10','I99','P99','P101','P102','P103','P104'].includes(target.monsterCode)) ? undefined : growth.dropRates[target.monsterCode]
       let got = 0
       for (let roll = 0; roll < 6 || (!got && roll < 40); roll++) {
         const bonus = chooseMonsterDrop(rates)
@@ -6347,7 +6387,20 @@ function chiyomeKaiRadius(unit) {
   return (23 + (unit.nativeTraits?.AT_CHIYOME_ACTIVE_AREA ?? 0)) * 32
 }
 
+function nativeGroundContactSkill(unit, order) {
+  return order === 'ORDER_IMAGINATION' || (order === 'ORDER_ICE_SPEAR' && unit.battleId === 'H46')
+}
+
+function nativeGroundContactTarget(unit, ability, enemy) {
+  return enemy && enemy.hp > 0 && !enemy.airHeight &&
+    distance(unit, enemy) <= ability.range &&
+    (ability.order !== 'ORDER_IMAGINATION' || (enemy.mana ?? growth.monsterMana[enemy.monsterCode] ?? 0) > 0)
+}
+
 function troopSkillTarget(unit, ability) {
+  if (nativeGroundContactSkill(unit, ability.order)) {
+    return closest(unit, run.enemies, ability.range, enemy => nativeGroundContactTarget(unit, ability, enemy))
+  }
   if (ability.taunt?.airborne) {
     return closest(unit, run.enemies, ability.taunt.radius, enemy => !nativeAbyssTiger(enemy)) ? unit : null
   }
@@ -6388,8 +6441,7 @@ function troopSkillTarget(unit, ability) {
   }
   if (ability.order !== 'ORDER_MAGIC4C') {
     const eligible = enemy =>
-      (ability.anyTarget || Boolean(enemy.airHeight) === Boolean(ability.airOnly)) &&
-      (ability.order !== 'ORDER_IMAGINATION' || (enemy.mana ?? growth.monsterMana[enemy.monsterCode] ?? 0) > 0)
+      (ability.anyTarget || Boolean(enemy.airHeight) === Boolean(ability.airOnly))
     if (ability.highestHp) return strongestEnemy(unit, ability.range, eligible)
     return closest(unit, run.enemies, ability.range, eligible)
   }
@@ -6717,6 +6769,10 @@ function castTroopSkill(unit, target, ability) {
 function performTroopSkill(unit, target, ability) {
   if (!ability) return
   if (ability.order === 'ORDER_CHIYOME_KAI_MAGICRES_DOWN' || ability.taunt?.airborne) target = troopSkillTarget(unit, ability)
+  if (nativeGroundContactSkill(unit, ability.order) && (!run.enemies.includes(target) || !nativeGroundContactTarget(unit, ability, target))) {
+    target = troopSkillTarget(unit, ability)
+    if (!target) return
+  }
   if (!target || target.hp <= 0 || (ability.order === 'ORDER_SAND_SOLDIER' && (target.airHeight || !run.enemies.includes(target))) || (ability.airOnly && (!target.airHeight || !run.enemies.includes(target))) || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder || ability.order === awakenedDamunOrder || ability.order === frostTigerOrder || ability.order === 'ORDER_HIGH_THORNPAIN' || ability.order === 'ORDER_MONSTER_CHEONGDONGSAJA' || ability.order === 'ORDER_MONSTER_NAHANDONGIN' || ability.order === 'ORDER_SULTANA_RECALL' || ability.order === 'ORDER_DEATHBREATH') && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
       (ability.pick && ability.pick !== 'spot')) {
     target = troopSkillTarget(unit, ability)
@@ -9447,7 +9503,7 @@ function spawn(chapter, boss = false, formation = null) {
       monsterCode: chapter.monsters ? selected : trialMonster, hp, maxHp: hp,
       scale: finalBoss ? 1.9 : undefined, rushAt: finalBoss ? run.time + 3 : run.time + 1.9,
       damageKind: selected === 'D63' ? 'magic' : 'physical',
-      airHeight: selected === 'M20' || selected === 'G194' || selected === 'G77' || selected === 'J138' || selected === 'J134' || selected === 'I38' || selected === 'I36' || selected === 'I99' || selected === 'P102' ? 52 : 0,
+      airHeight: huntMonsterFlies(selected) ? 52 : 0,
       canRush: (boss && !!chapter.wall) || Boolean(finalBoss),
       attackType: ({chief: 'arrow', gunPirate: 'shot'})[sprite],
       damage: finalBoss ? finalBoss.damage : (run.coastMission ? 8 + profile.coast.step * 2 : boss ? 14 : 7 + stageIndex) * (wave?.damage ?? 1) * (elite ? 1.4 : 1) * Math.sqrt(strength),
@@ -9598,6 +9654,33 @@ function tickRiftPulse(chapter) {
     r.active=null;r.next=run.time+task.repeat
     setAction(boss,'idle')
   }
+}
+function riftWindPhase(chapter,site) {
+  const {cycle,warning,burst}=chapter.riftWind
+  const age=run.time+site.offset,phase=age%cycle,direction=Math.floor(age/cycle)%2?-1:1
+  return {active:phase>=warning&&phase<warning+burst,warning:phase<warning,direction}
+}
+function riftWindHint(chapter) {
+  const used=run.riftWind.used
+  if (used.every(Boolean)) return '兩段風已停 · 擊敗裂口饕餮'
+  const remaining=chapter.riftWind.sites.filter((_,i)=>!used[i]).map(s=>s.name).join('、')
+  return '鎮風石 '+used.filter(Boolean).length+'/2 · 靠近'+remaining+' · 橫風只推唔扣血'
+}
+function tickRiftWind(chapter,dt) {
+  const wind=run.riftWind
+  if (!wind) return
+  const p=run.player
+  chapter.riftWind.sites.forEach((site,i)=>{
+    if (wind.used[i]) return
+    if (distance(p,site)<=chapter.riftWind.radius) {
+      wind.used[i]=true
+      showBattleToast(site.name+'已鎮風',wind.used.every(Boolean)?'裂口饕餮現身':'另一段風仲未停')
+      return
+    }
+    const phase=riftWindPhase(chapter,site)
+    if(phase.active&&p.y>=site.low&&p.y<=site.high)
+      shift(p,chapter.riftWind.force*phase.direction*dt,0,chapter,false)
+  })
 }
 function riftEchoPoints(chapter) {
   const task=chapter.riftEcho,r=run.riftEcho,row=task.rows[r.found]
@@ -10279,7 +10362,7 @@ function tickTestimony(chapter, dt) {
 }
 function objectiveMet(chapter) {
   return (!run.escort || (run.escort.hp > 0 && run.escort.arrived)) && run.kills >= chapter.goal && run.marks.every(mark => mark.active) &&
-    run.sentriesDefeated >= (chapter.sentries?.length ?? 0) && (!chapter.cargo || run.cargo?.phase === 'returned') && (!chapter.testimony || run.testimony?.status === 'finished') && (!chapter.gates || run.gatePuzzle?.index === chapter.gates.length) && (!chapter.coldRescue || run.coldRescue?.saved.length === chapter.coldRescue.people.length) && (!chapter.ledgerDiversion || run.diversion?.taken) && (!chapter.ventControl || run.vents?.mask === 0) && (!chapter.watchfield || run.watchfield?.taken) && (!chapter.counterweight || run.counterweight?.seated) && (!chapter.bridgeRepair || run.bridgeRepair?.done) && (!chapter.surveyRope || run.surveyRope?.phase==='done') && (!chapter.studyDrill || (run.studyDrill?.seen.near && run.studyDrill?.seen.far)) && (!chapter.realmPuzzle || run.realmPuzzle?.ink.every(Boolean)) && (!chapter.echoSurvey || run.echoSurvey?.taken) && (!chapter.sluiceGauge || run.sluiceGauge?.done) && (!chapter.sealRelay || run.sealRelay?.done) && (!chapter.compassPosts || run.compassPosts?.done) && (!chapter.cargoSort || run.cargoSort?.done) && (!chapter.lureSeal || run.lureSeal?.done) && (!chapter.reactiveArmor || run.reactiveArmor?.done) && (!chapter.twinGate || run.twinGate?.defeated===2) && (!chapter.dispatch || Boolean(run.dispatch?.outcome)) && (!chapter.supplyChoice || run.supplyChoice?.picked>=0) && (!chapter.signalCrossing || run.signalCrossing?.step===chapter.signalCrossing.sites.length) && (!chapter.rockfallSurvey || run.rockfallSurvey?.dodged>=chapter.rockfallSurvey.required) && (!chapter.riftEcho || run.riftEcho?.found===chapter.riftEcho.rows.length)
+    run.sentriesDefeated >= (chapter.sentries?.length ?? 0) && (!chapter.cargo || run.cargo?.phase === 'returned') && (!chapter.testimony || run.testimony?.status === 'finished') && (!chapter.gates || run.gatePuzzle?.index === chapter.gates.length) && (!chapter.coldRescue || run.coldRescue?.saved.length === chapter.coldRescue.people.length) && (!chapter.ledgerDiversion || run.diversion?.taken) && (!chapter.ventControl || run.vents?.mask === 0) && (!chapter.watchfield || run.watchfield?.taken) && (!chapter.counterweight || run.counterweight?.seated) && (!chapter.bridgeRepair || run.bridgeRepair?.done) && (!chapter.surveyRope || run.surveyRope?.phase==='done') && (!chapter.studyDrill || (run.studyDrill?.seen.near && run.studyDrill?.seen.far)) && (!chapter.realmPuzzle || run.realmPuzzle?.ink.every(Boolean)) && (!chapter.echoSurvey || run.echoSurvey?.taken) && (!chapter.sluiceGauge || run.sluiceGauge?.done) && (!chapter.sealRelay || run.sealRelay?.done) && (!chapter.compassPosts || run.compassPosts?.done) && (!chapter.cargoSort || run.cargoSort?.done) && (!chapter.lureSeal || run.lureSeal?.done) && (!chapter.reactiveArmor || run.reactiveArmor?.done) && (!chapter.twinGate || run.twinGate?.defeated===2) && (!chapter.dispatch || Boolean(run.dispatch?.outcome)) && (!chapter.supplyChoice || run.supplyChoice?.picked>=0) && (!chapter.signalCrossing || run.signalCrossing?.step===chapter.signalCrossing.sites.length) && (!chapter.rockfallSurvey || run.rockfallSurvey?.dodged>=chapter.rockfallSurvey.required) && (!chapter.riftEcho || run.riftEcho?.found===chapter.riftEcho.rows.length) && (!chapter.riftWind || run.riftWind?.used.every(Boolean))
 }
 
 function finishRush(boss) {
@@ -10575,6 +10658,7 @@ function updateHud() {
     : run.twinGate && run.twinGate.defeated<2 ? (run.twinGate.defeated===1 ? '雙守衛 1 / 2 · 剩低嘅守衛已強化' : '雙守衛 0 / 2 · 先削弱兩隻再收尾')
     : run.reactiveArmor && !run.reactiveArmor.done ? (run.reactiveArmor.lastKind === 'physical' ? '轉甲守衛 · 而家抗物理，試用法術' : run.reactiveArmor.lastKind === 'magic' ? '轉甲守衛 · 而家抗法術，試用物理' : '擊倒轉甲守衛 · 交替用物理同法術')
     : run.lureSeal && !run.lureSeal.done ? (run.lureSeal.broken ? '熔殼已破 · 擊倒熔岩蟹' : run.lureSeal.tracking ? '熔岩蟹追緊你 · 引佢踩入鎮印' : '走近熔岩蟹 · 引佢追你')
+    : run.riftWind ? riftWindHint(chapter)
     : run.riftEcho ? riftEchoHint(chapter)
     : run.riftBeam ? riftBeamHint()
     : run.riftPulse ? riftPulseHint()
@@ -10759,6 +10843,7 @@ function update(dt) {
   }
   tickEscort(player, dt)
   tickRiftEcho(chapter,dt)
+  tickRiftWind(chapter,dt)
   if (!freeField && !run.bossSpawned && run.time >= chapter.wait) {
     if (!run.coastMission && !run.secondTrial) run.bossSpawned = spawn(chapter, true)
     else if (objectiveMet(chapter)) {
@@ -10771,7 +10856,7 @@ function update(dt) {
       run.storyBoss = makeActor(sprite, ...chapter.bossAt, {enemy: true, boss: true, monsterCode: chapter.bossCode,
         name: chapter.bossName, airHeight: chapter.bossAirHeight ?? 0, hp: health, maxHp: health, damage: chapter.bossDamage,
         reach: 59, speed: 88, canRush: rushBoss, rushAt: run.time + 2,
-        sweepAt: rushBoss || chapter.surgeEncounter || chapter.treatyCharge || chapter.riftPulse || chapter.riftBeam || chapter.riftEcho || barricaded ? null : run.time + 1.5, scale: 1.3})
+        sweepAt: rushBoss || chapter.surgeEncounter || chapter.treatyCharge || chapter.riftPulse || chapter.riftBeam || chapter.riftEcho || chapter.riftWind || barricaded ? null : run.time + 1.5, scale: 1.3})
       run.enemies.push(run.storyBoss)
       run.bossSpawned = true
       showBattleToast(run.secondTrial ? '試煉首領現身' : chapter.sourceMap ? '首領現身' : chapter.escort ? '倭寇頭目現身' : '船長現身', chapter.bossName)
@@ -12476,6 +12561,28 @@ function drawScene() {
     }
     ctx.restore()
   }
+  if (run.riftWind) {
+    ctx.save()
+    chapter.riftWind.sites.forEach((site,i)=>{
+      const used=run.riftWind.used[i],phase=riftWindPhase(chapter,site)
+      const x=site.x-camera.x,y=site.y-camera.y
+      if(!used&&(phase.active||phase.warning)){
+        ctx.fillStyle=phase.active?'rgba(115,193,243,.21)':'rgba(115,193,243,.09)'
+        ctx.fillRect(0,site.low-camera.y,canvas.width,site.high-site.low)
+        ctx.strokeStyle=phase.active?'#a4e4ff':'#6f93b0';ctx.lineWidth=2
+        for(let xx=25;xx<canvas.width;xx+=79){
+          const yy=(site.low+site.high)/2-camera.y, end=xx+phase.direction*13
+          ctx.beginPath();ctx.moveTo(xx-phase.direction*12,yy);ctx.lineTo(end,yy)
+          ctx.lineTo(end-phase.direction*7,yy-6);ctx.moveTo(end,yy);ctx.lineTo(end-phase.direction*7,yy+6);ctx.stroke()
+        }
+      }
+      ctx.fillStyle=used?'#64baad':'#324964';ctx.strokeStyle=used?'#b8fff0':'#b6e4ff';ctx.lineWidth=2
+      ctx.fillRect(x-11,y-16,22,25);ctx.strokeRect(x-11,y-16,22,25)
+      ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#e8faff'
+      ctx.fillText(site.name+(used?' · 已止風':''),x,y+25)
+    })
+    ctx.restore()
+  }
   if (run.riftEcho) {
     ctx.save()
     for (const p of riftEchoPoints(chapter)) {
@@ -13507,7 +13614,10 @@ async function ready() {
       const abyssGuilinDropsTop=nightmareAltarDropsTop+Math.ceil(nightmareAltarDropIds.length/6)*42
       const abyssGuilinDropIds=Object.keys(art.abyssGuilinDropsOriginal?.frames ?? {})
       if(abyssGuilinDropIds.length) await requestSkillArt('abyssGuilinDropsOriginal')
-      sample.width=240; sample.height=abyssGuilinDropsTop+Math.ceil(abyssGuilinDropIds.length/6)*42
+      const abyssNightmareDropsTop=abyssGuilinDropsTop+Math.ceil(abyssGuilinDropIds.length/6)*42
+      const abyssNightmareDropIds=Object.keys(art.abyssNightmareDropsOriginal?.frames ?? {})
+      if(abyssNightmareDropIds.length) await requestSkillArt('abyssNightmareDropsOriginal')
+      sample.width=240; sample.height=abyssNightmareDropsTop+Math.ceil(abyssNightmareDropIds.length/6)*42
       const surface=sample.getContext("2d")
       const display = (key, i, left, top, h) => {
         const atlas=art[key], spec=atlas?.frames[i], image=atlas?.bitmaps?.[spec?.[0]]
@@ -13562,6 +13672,7 @@ async function ready() {
       drawn.push(...ryungsanFirstDropIds.map((id,i)=>display('ryungsanFirstDropsOriginal',id,i%6*40,ryungsanFirstDropsTop+Math.floor(i/6)*42,33)))
       drawn.push(...nightmareAltarDropIds.map((id,i)=>display('nightmareAltarDropsOriginal',id,i%6*40,nightmareAltarDropsTop+Math.floor(i/6)*42,33)))
       drawn.push(...abyssGuilinDropIds.map((id,i)=>display('abyssGuilinDropsOriginal',id,i%6*40,abyssGuilinDropsTop+Math.floor(i/6)*42,33)))
+      drawn.push(...abyssNightmareDropIds.map((id,i)=>display('abyssNightmareDropsOriginal',id,i%6*40,abyssNightmareDropsTop+Math.floor(i/6)*42,33)))
       const verified=drawn.filter(Boolean).length
       const panel=document.createElement("section"),label=document.createElement("p")
       label.textContent="私人原圖測試：已讀到 "+list.length+" 組；已繪製 "+verified+" / "+drawn.length+" 項。冇讀寫遊戲存檔。"
