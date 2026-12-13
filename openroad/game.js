@@ -2837,9 +2837,10 @@ function guildLessonDesk(quest, contact, physical, choices) {
   panel(quest.title,text,choices,'storyTab',contact.portrait)
 }
 
-const restoredBeginnerZone = {50011:'西面路口',50012:'海賊地區（新手）'}
+const restoredBeginnerZone = {50011:'西面路口',50012:'海賊地區（新手）',50013:'海賊地區（新手）'}
 const restoredBeginnerText = {
   50011:'倭寇頭目雖然敗退，山賊仍聚集在軍營西面的路口，圖與海賊會合。請先攔截弓手山賊與鐵鎚山賊，再向盧恩覆命。',
+  50013:'據報，海賊船長已從西岸登陸，正在清點前哨的損失。請前往新手軍營西岸的海賊地區，擊退船長，再向盧恩覆命。',
   50012:'山賊已潰，海賊正於西岸建立前哨。請向敬辰查問方向，趁其立足未穩，討伐海賊及鐵鉤海賊。'
 }
 function atRestoredBeginnerContact(){return !run&&distance(town.player,townStops[3])<=39}
@@ -3510,6 +3511,17 @@ function originalMonsterElement(code) {
   return Object.hasOwn(originalMonsterElements,code) ? monsterElementNames[originalMonsterElements[code]] : null
 }
 
+// Keep the public hunt IDs stable; the Korean client uses separate wild and recruit rows.
+const huntResistanceSources=Object.freeze({
+ E33:{code:'E54',wild:true,air:false},E34:{code:'E112',wild:true,air:true},
+ N42:{code:'N42',wild:false},N43:{code:'N43',wild:false}
+})
+function huntResistanceProvenance(code) {
+ const source=huntResistanceSources[code]
+ if(!source)return ''
+ if(source.wild)return '已核對原作野怪代碼 '+source.code+'（怪物圖鑑與角色表；並非可招募版本）。狩獵普攻'+(source.air?'可對空':'僅對地')+'。'
+ return '已核對原作角色表代碼 '+source.code+'。此處列原始抗性，不代表原作最終減傷。'
+}
 function huntIndex() {
   const entries = new Map()
   for (const field of availableHuntFields()) {
@@ -3615,7 +3627,7 @@ function bestiary(query = '', restore = null) {
   const rows = [...get('actions').children].slice(1)
   const sheet = get('actions').closest('.sheet')
   const norm = value => value.normalize('NFKC').toLocaleLowerCase('zh-HK')
-  const hay = entries.map(entry => norm([entry.name, entry.code, entry.element === null ? '' : '元素' + entry.element,
+  const hay = entries.map(entry => norm([entry.name, entry.code,huntResistanceSources[entry.code]?.code??'', entry.element === null ? '' : '元素' + entry.element,
     ...entry.fields.map(fieldName), ...entry.drops].join(' ')))
   const filter = value => {
     const words = norm(value).trim().split(/\s+/).filter(Boolean)
@@ -3659,7 +3671,7 @@ function bestiaryMonster(code, query, back = null) {
   const entry = huntIndex().find(mob => mob.code === code)
   if (!entry) return bestiary(query, back)
   mode = 'expedition'
-  const resistanceText = typeof originalExpeditionResistanceText === 'function' ? originalExpeditionResistanceText(code) : ''
+  const resistanceText = [originalExpeditionResistanceText(code),huntResistanceProvenance(code)].filter(Boolean).join('\n')
   const facts = ['原作怪物等級：未核實', huntMonsterReferenceLabel(code,entry.level),
     entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。', '原作元素：' + (entry.element ?? '未核實') + '（圖鑑資料，不代表戰鬥換算）。', resistanceText].filter(Boolean).join('\n')
   panel(entry.name, facts + '\n\n一般擊殺掉落：' + (entry.drops.length ? entry.drops.join('、') : '沒有獨立掉落表。') +
@@ -7107,14 +7119,21 @@ function forestGroundHuntBasic(unit) {
   if (freeField?.map === 7 && freeField.variant === 'creekSnake' && unit.monsterCode === 'E56') return [1.620,3,8]
   return null
 }
+// Scope this targeting correction to the actual Map61 wild hunt, not recruit or story actors.
+function northWildAirFlag(unit) {
+ if(freeField?.map!==61||freeField.variant||!unit.enemy)return undefined
+ const source=huntResistanceSources[unit.monsterCode]
+ return source?.wild===true?source.air:undefined
+}
 function nativeGroundOnlyBasic(unit) {
-  return !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
+  return northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
     unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
 }
 
 
 function canBasicAttack(unit, target) {
+  if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
   if (target.airHeight && forestGroundHuntBasic(unit)) return false
   if (target.airHeight && ghostHuntBasic(unit)) return true
   if (target.airHeight && daidunHuntBasic(unit)) return !daidunGroundBasic(unit) // D52 includes ATB_ATTACKAIR; D65 does not.
@@ -7535,7 +7554,8 @@ function startAttack(unit, target, skill = null) {
   const action = skill && actions?.cast ? 'cast' : alternate ? 'attack2' : 'attack'
   const data = actions?.[action]
   const attackRate = skill ? 1 : rateOf(unit)
-  const nativeGuardianTiming=guardianBodyTiming[unit.battleId]?.[skill?.order ?? 'basic']
+  // V25 native clone A1: 870 ms, contact frame 5 of 12. The 速射 attack-rate bonus still applies.
+  const nativeGuardianTiming=unit.sultanaClone===true&&!skill ? [.870,5,12] : guardianBodyTiming[unit.battleId]?.[skill?.order ?? 'basic']
   const nativeAwakenedDeva = awakenedDevaTiming[unit.battleId]?.[skill ? 1 : 0]
   const windBeeBasic = !skill && unit.battleId === 'H44'
   // H44 CharInfo cast: 620ms with launch at frame 1 of 8. This does not
@@ -13105,7 +13125,7 @@ function drawActor(unit) {
   }
   else if (expeditionOriginalBodies[unit.monsterCode] && drawOriginalExpeditionBody(unit, x, y)) {}
   else if (!((awakenedDevaTiming[unit.battleId] || ['T62','T86','H47','V29','E36','E37','E38','E39','E40','E41','E42','E44','E43','D55','D56','D57','T64','T65','T66','H44','H45','H46','T87','T88','V27','V28','T89'].includes(unit.battleId)) && drawOriginalKingBody(unit,x,y)) &&
-    (!unit.sultanaClone || !drawSultanaOriginalClone(unit, x, y, group, flip))) {
+    (unit.sultanaClone !== true || !drawSultanaOriginalClone(unit, x, y, group, flip))) {
     drawTroopForm(unit.battleId, unit.sprite, index, x, y, unit.scale ?? 1, flip, pose)
   }
   if (unit.airHeight && unit.resistanceShreds?.magic?.kundariSpear?.until > run.time && !profile.reducedVfx) {
@@ -15151,9 +15171,11 @@ canvas.addEventListener('pointerdown', event => {
   if (event.pointerType !== 'mouse') {
     const joystick = get('joystick')
     const bounds = canvas.getBoundingClientRect()
-    joystick.style.left = event.clientX - bounds.left + 'px'
-    joystick.style.top = event.clientY - bounds.top + 'px'
     joystick.hidden = false
+    // Inset only the visual guide. Movement still starts at the actual finger position.
+    const guide = (point, extent, half) => extent <= 2 * half ? extent / 2 : Math.max(half, Math.min(extent - half, point))
+    joystick.style.left = guide(event.clientX - bounds.left, bounds.width, joystick.offsetWidth / 2 + 2) + 'px'
+    joystick.style.top = guide(event.clientY - bounds.top, bounds.height, joystick.offsetHeight / 2 + 2) + 'px'
   }
 })
 canvas.addEventListener('pointermove', event => {

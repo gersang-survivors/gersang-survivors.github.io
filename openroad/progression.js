@@ -4,15 +4,16 @@ const growth = window.PROGRESSION_DATA
 // Source: Online/Quest/quest.txt #50014 and ChineseT.gts/QuestText.dat 24293–24306.
 const guildLessonId = 50014
 const terrainLessonId = 50015
-const restoredBeginnerHuntIds = new Set([50011,50012])
+const restoredBeginnerHuntIds = new Set([50011,50012,50013])
 function restoredBeginnerHunt(q){return restoredBeginnerHuntIds.has(q?.id)}
-for(const [id,item] of [[50011,8763],[50012,8775]]){
+for(const [id,item] of [[50011,8763],[50012,8775],[50013,8774]]){
   const quest=growth.quests.find(q=>q.id===id)
   if(quest)quest.rewards.Items={[item]:1,11385:5}
 }
 const guildLessonRewards = Object.freeze({8776:1,11385:5})
 const guildLessonItemNames = Object.freeze({
   8763:'訓練生的天使之翼5日（不可交易）',
+  8774:'訓練生的屠羿盔甲（不可交易）',
   8775:'訓練生的屠羿頭盔（不可交易）',
   8776:'訓練生的屠羿戒指（不可交易）',
   11385:'[新手] 兌換銅錢（不可交易）',
@@ -154,6 +155,8 @@ growth.nativeTraits.V15 = {
   AT_MANSEONYA_DAMANGE:{name:'雷主',detail:'解鎖主人的領域（雷）：範圍內雷屬性友軍技能傷害 +%d%%，以原有 7 格為基礎再擴闊 %d 格。唔加普攻。',maxRank:10,
     effects:{AT_MANSEONYA_DAMANGE:[1,1,2,2,3,3,4,5,6,7],AT_MANSEONYA_AREA:[1,2,3,4,5,6,7,8,9,10]}}
 }
+// V16 main and V25 clone both use the native magic ATTACKATB_SULTANA_ATK.
+growth.units.V16.damageKind = 'magic'
 growth.nativeTraits.V16 = {
   AT_SULTANA_FLOORING_DAMAGE:{name:'速射',detail:'大地捕食傷害 +%d%%；本體同分身嘅普攻射程 +%d 格、攻速 +%d%%。',maxRank:10,
     effects:{AT_SULTANA_FLOORING_DAMAGE:[10,20,30,40,50,60,70,80,90,100],AT_SULTANA_ATK_RANGE:[1,1,2,2,3,3,4,4,5,5],AT_SULTANA_ATK_SPEED:[2,3,5,7,9,12,15,30,40,50]}},
@@ -854,7 +857,7 @@ function readEquipment(saved, roster) {
     const id = canonical(key)
     const item = growth.equipment[id]
     if (!item || item.slot !== slot || !available[id] ||
-        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId,evilSpiritBootsId,evilSpiritBeltId,soulGlovesId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
+        (unitId ? !gearFits(unitId, item) || ([damunRingId,jungjangRingId,gwangmokRingId].includes(id) && grade(growth.experience, roster[unitId]) < item.level) :
           !heroGear.some(entry => entry.id === id && heroGearFits(saved ?? {}, entry)))) return []
     available[id]--
     return [[slot, id]]
@@ -910,7 +913,7 @@ function equipItem(profile, id, unitId) {
 function equipmentApplies(profile, item, id, unitId, battleId = unitId) {
   if (!item) return false
   if (!unitId) return heroGearFits(profile, item)
-  return gearFits(battleId, item) && !((Object.hasOwn(nativeEarlySupportBasics,id) || Object.hasOwn(advancedNativeWeaponBasics,id) || Object.hasOwn(blackLotusBasics,id) || Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === blackTortoiseRingId || id === vermilionBirdRingId || id === azureDragonRingId || Object.hasOwn(abyssKingRings,id) || id === phoenixHelmId || id === seaKingHelmId || id === seaKingArmorId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === princessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
+  return gearFits(battleId, item) && !((Object.hasOwn(nativeEarlySupportBasics,id) || Object.hasOwn(advancedNativeWeaponBasics,id) || Object.hasOwn(blackLotusBasics,id) || Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === blackTortoiseRingId || id === vermilionBirdRingId || id === azureDragonRingId || Object.hasOwn(abyssKingRings,id) || id === phoenixHelmId || id === seaKingHelmId || id === seaKingArmorId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === soulGlovesId || id === evilSpiritBeltId || id === evilSpiritBootsId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === princessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
 }
 
 function gearBonuses(profile, unitId, battleId = unitId) {
@@ -1147,7 +1150,7 @@ function readJourney(saved) {
   const checkedOldMarket = Array.isArray(saved?.surveyedMarkets) && saved.surveyedMarkets.some(id => /^KY00000[1-5]$/.test(id))
   const acceptedQuest = id && saved?.acceptedQuest === id ? id : 0
   // A completed old 15+15 contract does not lose its receipt; a partial old save keeps the real count.
-  const legacyBeginnerReady = restoredBeginnerHunt(quest)&&acceptedQuest&&saved?.nativeBeginnerHuntVersion!==2&&
+  const legacyBeginnerReady = (quest?.id===50011||quest?.id===50012)&&acceptedQuest&&saved?.nativeBeginnerHuntVersion!==2&&
     quest.monsters.every(target=>count(saved?.huntCounts?.[target.code])>=15)
   const huntCounts = acceptedQuest ? Object.fromEntries(huntTargets(quest).map(target => [target.code,
     saved.clearedQuest === id || legacyBeginnerReady ? target.quantity : Math.min(target.quantity, count(saved.huntCounts?.[target.code]))])) : {}
