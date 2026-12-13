@@ -3425,11 +3425,51 @@ function linkedDaeguanHunts(field) {
   return availableHuntFields().filter(candidate => !candidate.coast && !candidate.variant && maps.includes(candidate.map))
 }
 
-function fieldStart(field, huntView = null) {
+// MapPortal 505/506 connects Nightmare 1F and 2F at Lv200. Arena positions are adapted.
+// The native 3M outbound fee is waived in this survival version, as in the existing hunt route.
+const nightmarePasses=Object.freeze({304:{to:305,id:505,x:175,y:-198},305:{to:304,id:506,x:-185,y:173}})
+function nightmarePass() {
+ return freeField && !freeField.coast && !freeField.variant && !run?.practice ? nightmarePasses[freeField.map] ?? null : null
+}
+function nightmarePassNear(radius=32) {
+ const p=nightmarePass();return p&&Math.hypot(run.player.x-p.x,run.player.y-p.y)<=radius
+}
+function tickNightmarePass(dt) {
+ const pass=nightmarePass()
+ if(!pass||run.player.hp<=0)return false
+ if(!nightmarePassNear(43)){run.nightPassLatch=false;run.nightPassHold=0;return false}
+ if(!nightmarePassNear()||run.nightPassLatch){run.nightPassHold=0;return false}
+ const destination=availableHuntFields().find(f=>f.map===pass.to&&!f.variant&&!f.coast)
+ if(!destination)return false
+ run.nightPassHold=(run.nightPassHold??0)+dt
+ if(run.nightPassHold<.82)return false
+ const old=run,origin=freeField,entry=nightmarePasses[destination.map]
+ old.nightPassLatch=true;old.nightPassHold=0
+ mode='paused';keys.clear();clearPointerInput()
+ panel('噩夢石門 · '+fieldName(destination),
+   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由對側入口開始。\n原作 Lv.200'+(pass.id===505?'、通行費 300 萬；本作免收。':'；返回不收費。'),
+   [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,[entry.x,entry.y])}},
+    {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
+ return true
+}
+function drawNightmarePass() {
+ const p=nightmarePass();if(!p)return
+ const x=p.x-camera.x,y=p.y-camera.y
+ const ready=grade(growth.experience,profile.heroExperience)>=200
+ ctx.save();ctx.strokeStyle=ready?'#e6bb75':'#a17e75';ctx.fillStyle='rgba(151,107,71,.24)';ctx.lineWidth=2
+ ctx.beginPath();ctx.arc(x,y,32,0,Math.PI*2);ctx.fill();ctx.stroke()
+ if(run.nightPassHold>0){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
+ ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=ready?'#fff0c5':'#efb6aa'
+ ctx.fillText(p.to===305?'石門 · 噩夢二層':'石門 · 噩夢一層',x,y-40)
+ ctx.restore()
+}
+function fieldStart(field, huntView = null, arrival = null) {
   if (!availableHuntFields().includes(field)) return
-  freeField = {...field, name: fieldName(field), markers: [], huntView}
-  stageIndex = field.tier
+  const next = {...field, name:fieldName(field), markers:[], huntView}
+  if(arrival)next.spawn=arrival
+  freeField=next;stageIndex=field.tier
   start()
+  if(arrival){next.spawn=field.spawn;run.nightPassLatch=true;run.nightPassHold=0}
 }
 
 const originalMonsterElements = Object.freeze({"M90":0,"D09":0,"D10":0,"D14":0,"D15":0,"D176":0,"D178":0,"D18":0,"D19":0,"D191":0,"D192":0,"D193":0,"D194":0,"D52":0,"D54":0,"D61":0,"D62":0,"D63":0,"D65":0,"E100":0,"E33":0,"E34":0,"E49":0,"E56":0,"E81":0,"E82":0,"E83":0,"E84":0,"E86":0,"E87":0,"E88":0,"E89":0,"E91":0,"E92":0,"E94":0,"E96":0,"E97":0,"E99":0,"G194":4,"G42":0,"G77":0,"I09":1,"I10":4,"I100":3,"I35":2,"I36":2,"I38":2,"I45":1,"I99":2,"J129":1,"J134":4,"J138":2,"J139":3,"M01":0,"M02":0,"M06":0,"M07":0,"M08":0,"M127":0,"M128":0,"M13":0,"M130":0,"M131":0,"M132":0,"M134":0,"M135":0,"M136":0,"M18":0,"M20":0,"M25":0,"M26":0,"M27":0,"M29":0,"M30":0,"M33":0,"M40":0,"M41":0,"M43":0,"M47":0,"M57":0,"M63":0,"M66":0,"M68":0,"M69":0,"M78":0,"M79":0,"M81":0,"M85":0,"M87":0,"M89":0,"P100":4,"P101":1,"P102":2,"P103":3,"P104":4,"P97":1,"P98":2,"P99":3})
@@ -5570,6 +5610,7 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   unit.attackType = unit.battleId === 'V16' ? 'shot' : form.attack
   unit.damageKind = form.damageKind
   unit.basicDamageKind = gear.weaponBasicDamageKind ?? form.damageKind
+  unit.nativeBasicAir = form.nativeBasicAir === true
   unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + ((unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) + (unit.nativeTraits.AT_SULTANA_ATK_RANGE ?? 0)) * 32
   unit.scale = form.scale
   unit.damage = Math.round(form.damage + (unit.rosterLevel - 1) * .4 + (unit.battleLevel - 1) * 1.4 +
@@ -7044,7 +7085,7 @@ function canBasicAttack(unit, target) {
   if (target.airHeight && sumiHuntBasic(unit)) return true // Both CharInfo rows specify ATB_ATTACKAIR.
   if (unit.enemy && target.airHeight && Object.hasOwn(originalFieldBasic,unit.monsterCode)) return originalFieldBasicAir.has(unit.monsterCode)
   if (nativeAbyssIce(unit) || nativeAbyssNightmare(unit)) return true // P102 has ATB_ATTACKAIR.
-  return !target.airHeight || (unit.enemy && unit.monsterCode==='I10') || unit.battleId==='T87' || unit.dochulAvatar || unit.nativePrimalFire || unit.frostTiger || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
+  return !target.airHeight || (unit.enemy && unit.monsterCode==='I10') || unit.battleId==='T87' || unit.nativeBasicAir || unit.dochulAvatar || unit.nativePrimalFire || unit.frostTiger || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
 }
 
 function aimHeight(target) {
@@ -12215,6 +12256,7 @@ function updateHud() {
       (run.sideHunt ? ' · ' + huntSummary(growth.sideQuest, profile.sideCounts) :
         run.hunt ? ' · ' + huntSummary(run.hunt) : ''))
     : objective + ' · ' + (warning ? '督守準備衝鋒' : sweepWarning ? '離開船長紅圈' : state))
+  if(!warning&&!sweepWarning&&nightmarePassNear(79))setHudText('hint',run.nightPassLatch?'石門 · 先走出圓圈再返回':'石門 · 踏入標記片刻，再確認是否換層')
   const toast = get('battleToast')
   setHudHidden(toast, mode !== 'play' || !run.toast || run.time >= run.toast.until)
   if (!toast.hidden && toast.textContent !== run.toast.line) toast.textContent = run.toast.line
@@ -12275,6 +12317,7 @@ function update(dt) {
   const [dx, dy] = movement()
   const step = run.speed * dt * (run.coldRescue?.warm <= 0 && !run.bossSpawned ? .72 : 1) * (muddy(chapter, player.x, player.y) ? .59 : 1) / Math.max(1, Math.hypot(dx, dy))
   if (pushCounterweight(chapter,dx*step,dy*step)) shift(player, dx * step, dy * step, chapter, !player.attack)
+  if(tickNightmarePass(dt))return
   if(run.hearingTraffic||run.northPass){
     camera.x += (player.x-canvas.width/2-camera.x)*Math.min(1,dt*7)
     camera.y += (player.y-canvas.height/2-camera.y)*Math.min(1,dt*7)
@@ -14156,6 +14199,7 @@ function staticBattleScenery(chapter) {
 function drawScene() {
   const chapter = activeChapter()
   drawGround(chapter)
+  drawNightmarePass()
   if(freeField?.nativePirateNotice){
     const {x,y,radius}=pirateNoticeSite;ctx.save();ctx.strokeStyle='#ffd487';ctx.fillStyle='#ffd487';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x-camera.x,y-camera.y,radius,0,Math.PI*2);ctx.stroke();ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText('洞窟告示板 · E／暫停',x-camera.x,y-camera.y-48);ctx.restore()
   }
@@ -14988,11 +15032,21 @@ function drawScene() {
 }
 
 let fittedSize = ''
-function fit() {
+function fit(recenter = true) {
   const {clientWidth: width, clientHeight: height} = canvas.parentElement
   fittedSize = width + 'x' + height
-  canvas.width = width < 620 ? 520 : 1050
-  canvas.height = Math.max(200, Math.floor((height || 560) * canvas.width / (width || 1000)))
+  const backingWidth = width < 620 ? 520 : 1050
+  const backingHeight = Math.max(200, Math.floor((height || 560) * backingWidth / (width || 1000)))
+  const previousWidth = canvas.width, previousHeight = canvas.height
+  // Even assigning the same canvas dimension discards its backing buffer and drawing state.
+  if (backingWidth !== previousWidth) canvas.width = backingWidth
+  if (backingHeight !== previousHeight) canvas.height = backingHeight
+  if (!recenter) {
+    // Keep the same world point at screen centre during browser chrome and orientation changes.
+    camera.x += (previousWidth - backingWidth) / 2
+    camera.y += (previousHeight - backingHeight) / 2
+    return
+  }
   if (run) {
     camera.x = run.player.x - canvas.width / 2
     camera.y = run.player.y - canvas.height / 2
@@ -15001,10 +15055,11 @@ function fit() {
     camera.y = town.player.y - canvas.height / 2
   }
 }
-window.addEventListener('resize', fit)
+const fitViewport = () => fit(false)
+window.addEventListener('resize', fitViewport)
 // 手機轉橫／轉直：iOS 轉向時 resize 會早過版面更新，所以每幀檢查畫布外框有冇變，變咗就重新計，唔會變扁
-window.addEventListener('orientationchange', () => { clearMovementInput(); setTimeout(fit, 250) })
-window.visualViewport?.addEventListener('resize', fit)
+window.addEventListener('orientationchange', () => { clearMovementInput(); setTimeout(fitViewport, 250) })
+window.visualViewport?.addEventListener('resize', fitViewport)
 // 用 ResizeObserver 睇住畫布外框，唔使每幀讀 clientWidth（會逼瀏覽器重排）
 let refitPending = false
 if (window.ResizeObserver) new ResizeObserver(() => { refitPending = true }).observe(canvas.parentElement)
@@ -15012,7 +15067,7 @@ function refitIfResized() {
   if (!refitPending) return
   refitPending = false
   const parent = canvas.parentElement
-  if (parent.clientWidth + 'x' + parent.clientHeight !== fittedSize) fit()
+  if (parent.clientWidth + 'x' + parent.clientHeight !== fittedSize) fitViewport()
 }
 window.addEventListener('keydown', event => {
   const key = event.key.toLowerCase()

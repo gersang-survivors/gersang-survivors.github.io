@@ -136,6 +136,8 @@ growth.nativeTraits.T49 = {
     effects:{AT_BURN_DAMAGE:[20,40,60,80,100,120,140,160,180,200],AT_BURN_MAGICRESIST:[1,2,3,4,5,6,8,10,12,15]}}
 }
 // 仙人萬善爺：舊客戶端嘅龍之鼓舞對應台版正式公告嘅雷主。
+// V15 CharInfo: ATB_ATTACKAIR; AttackAtbInfo explicitly marks the basic attack as magic.
+Object.assign(growth.units.V15,{damageKind:'magic',nativeBasicAir:true})
 growth.nativeTraits.V15 = {
   AT_MANSEONYA_DRAGON_RAGE_DAMAGE:{name:'憤怒',detail:'龍之憤怒傷害 +%d%%；命中飛行敵人降低魔抗 %d 點，維持 10 秒。',maxRank:10,
     effects:{AT_MANSEONYA_DRAGON_RAGE_DAMAGE:[10,20,30,40,50,60,75,90,120,150],AT_MANSEONYA_MAGICRES_DOWN:[1,2,3,4,5,6,8,10,12,15]}},
@@ -667,7 +669,7 @@ const advancedNativeWeaponBasics = Object.freeze({"2267":["magic",47,65],"3572":
 for (const [id,[basicDamageKind,low,high]] of Object.entries(advancedNativeWeaponBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均值 +${(low+high)/2}`})
 }
-const nativeEarlySupportBasics = Object.freeze({"411":["physical",59,89],"569":["magic",18,27],"2481":["physical",44,67],"2276":["physical",101,153],"557":["magic",6,8],"2476":["physical",32,47],"452":["physical",9,13],"395":["physical",10,14],"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
+const nativeEarlySupportBasics = Object.freeze({"5583":["physical",30,45],"5584":["physical",40,55],"5585":["physical",50,70],"5586":["physical",100,130],"5587":["physical",150,185],"411":["physical",59,89],"569":["magic",18,27],"2481":["physical",44,67],"2276":["physical",101,153],"557":["magic",6,8],"2476":["physical",32,47],"452":["physical",9,13],"395":["physical",10,14],"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
 for (const [id,[basicDamageKind,low,high]] of Object.entries(nativeEarlySupportBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均 +${(low+high)/2}`})
 }
