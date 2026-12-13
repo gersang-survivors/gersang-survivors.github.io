@@ -1895,6 +1895,25 @@ coastStory.push({
   spawn:northPassField.spawn,palette:northPassField.palette,rocks:northPassField.rocks,
   reward:{silver:7600,hero:51000,troop:0,credit:9800}
 })
+// MapPortal 444: Map61 → Map202, Lv150 and 10000 silver in native files. Scenario coordinates are adapted.
+const sumiCrossStart=[0,123,'北棧裝封臺']
+const sumiCrossPortal=[36,-218,'前往須彌山']
+const sumiCrossCarrier=[-19,-132,'候關的行腳使']
+const sumiCrossPost=[-79,164,'留底收發臺']
+const sumiCrossStamp=[-81,105,'界碑校印臺']
+const sumiCrossDesk=[-6,-12,'須彌山接牒臺']
+const sumiCrossField=expeditionFields.find(f=>f.map===202&&!f.zone)
+const sumiCrossFloor={...sumiCrossField,map:202,name:fieldName(sumiCrossField),title:'循山徑交驗關牒',markers:[],monsters:[]}
+coastStory.push({
+  arc:'商路復通',map:61,name:fieldName(northPassField),sourceMap:true,originalCover:northPassField.originalCover,
+  title:'循山徑交驗關牒',contact:2,wait:0,goal:0,markers:[],monsters:[],northPass:true,sumiCross:true,
+  story:'北棧已更正貨冊，尚須送交一份關牒。許舟：「請先裝封。達到 150 級可親自步行入須彌山，在界碑校印後交牒。未達 150 級，請把副本交予候關的行腳使，再返回北棧登記收條。未獲入山許可，不得越關。」',
+  terrain:'原作地理：隆山四層通往須彌山（Map 61 → 202，傳送點 444），須達 150 級。原作收取銀兩 10,000，本章不收費；裝封、校印、候關行腳使及交牒位置均為《萬里商途》改編。',
+  ending:'許舟：「關牒已有正式記錄。下一隊商旅只須查閱收發簿，便知應循哪一條路，不必重填北棧貨冊。」',
+  objective:'裝封後沿山徑親送關牒，或交給行腳使並於北棧登記',
+  spawn:northPassField.spawn,palette:northPassField.palette,rocks:northPassField.rocks,
+  reward:{silver:8200,hero:56000,troop:0,credit:10400}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -1983,7 +2002,7 @@ const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
-const activeChapter = () => run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
+const activeChapter = () => run?.coastMission?.sumiCross&&run.northPass?.floor===202 ? sumiCrossFloor : run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit && !run?.coastMission?.sumiCross ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const awakenedYamantakaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyV27-'+p)
 const fireDragonNativeBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT121-'+p)
 const hangsammBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT89-'+p)
@@ -2507,6 +2526,7 @@ function journeyDesk(station) {
 
 function hearingEnding(mission,state) {
   if(mission?.hearingTraffic)return hearingTraffic[trafficPolicy(state)].ending
+  if(mission?.sumiCross)return mission.ending
   if(mission?.yardAudit)return yardAuditRoutes[trafficPolicy(state)].ending
   if(mission?.northPass)return northPassTraffic[trafficPolicy(state)].ending
   if(!mission?.riftHearing)return mission?.ending ?? ''
@@ -2565,7 +2585,7 @@ function coastStoryDesk() {
       {label:'問玄旭 · 對巡堤簿',bit:2,i:1}
     ].map(s=>({label:s.label,detail:state.hearingChecks&s.bit?'已抄入驛簿 · 可回看':'未核對',click:()=>riftHearingContact(mission,state,s.i)})))
   } else if (state.accepted && mission.delivery) choices.unshift({label:'去搵商人・元泰', detail:'交路信 · 不用購買裝備', click:gearShop})
-  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.yardAudit?yardAuditRoutes[trafficPolicy(state)].detail:mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
+  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.yardAudit?yardAuditRoutes[trafficPolicy(state)].detail:mission.sumiCross?'從北棧裝封，循山徑交驗關牒':mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
   else choices.unshift({label:'接受任務', click: () => {
     if (!profile.claimed[3] || coastStory[state.step] !== mission || state.accepted) return
     state.accepted = true
@@ -5265,11 +5285,13 @@ function loadHeroPortraits() {
   }
 }
 
+const portraitRenderTarget = new WeakMap()
 function drawLocalKingPortrait(canvas, unit, queue = false) {
-  const exactKey=unit==='H45'?'localFireLizardFace':unit==='T89'?'localHangsammFace':unit==='H46'?'localWaterHunterFace':unit==='T87'?'localBaseYachaFace':null
+  portraitRenderTarget.set(canvas, unit)
+  const exactKey=unit==='M63'?'localHookPirateFace':unit==='H45'?'localFireLizardFace':unit==='T89'?'localHangsammFace':unit==='H46'?'localWaterHunterFace':unit==='T87'?'localBaseYachaFace':null
   const exact=exactKey ? art[exactKey] : null
   if (exact?.frames[unit] && queue && !exact.bitmaps) requestSkillArt(exactKey)?.then(()=>{
-    if (canvas.isConnected && exact.bitmaps) drawLocalKingPortrait(canvas,unit,false)
+    if (canvas.isConnected && exact.bitmaps && portraitRenderTarget.get(canvas) === unit) drawLocalKingPortrait(canvas,unit,false)
   })
   const key = exact?.frames[unit] && exact.bitmaps ? exactKey
     : art.localOriginalMenuFaces?.frames[unit] ? 'localOriginalMenuFaces'
@@ -5301,6 +5323,7 @@ function drawLocalKingPortrait(canvas, unit, queue = false) {
   if (!crop) return false
   const [page, sx, sy, w, h] = crop
   const paint = () => {
+    if (portraitRenderTarget.get(canvas) !== unit || (atlas !== exact && exact?.bitmaps)) return false
     const image = atlas.bitmaps?.[page]
     if (!image) return false
     const surface = canvas.getContext('2d')
@@ -5316,7 +5339,7 @@ function drawLocalKingPortrait(canvas, unit, queue = false) {
 }
 
 function drawUnitFace(canvas, unit) {
-  if (drawLocalKingPortrait(canvas, unit)) return true
+  if (drawLocalKingPortrait(canvas, unit, true)) return true
   const spot = faceSheet?.units[unit]
   if (!spot || !faceSheet.image.complete || !faceSheet.image.naturalWidth) return false
   const surface = canvas.getContext('2d')
@@ -5560,8 +5583,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     reactiveArmor: chapter.reactiveArmor ? {guard:null,lastKind:null,done:false} : null,
     lureSeal: chapter.lureSeal ? {guard:null,tracking:false,broken:false,done:false} : null,
     cargoSort: chapter.cargoSort ? {carry:-1,loaded:chapter.cargoSort.loads.map(()=>false),stamped:chapter.cargoSort.loads.map(()=>!chapter.cargoSort.inspect),inside:-1,done:false} : null,
-    northPass: chapter.northPass ? {policy:trafficPolicy(profile.coast),floor:chapter.yardAudit?61:60,seal:false,books:0,delivered:false,
-      ...(chapter.yardAudit?{auditStep:0,auditHold:0}: {})} : null,
+    northPass: chapter.northPass ? {policy:trafficPolicy(profile.coast),floor:(chapter.yardAudit||chapter.sumiCross)?61:60,seal:false,books:0,delivered:false,
+      ...(chapter.yardAudit?{auditStep:0,auditHold:0}:chapter.sumiCross?{crossStep:0}: {})} : null,
     hearingTraffic: chapter.hearingTraffic ? {policy:trafficPolicy(profile.coast),step:0,held:0} : null,
     riftCoil: chapter.riftCoil ? {sealed:[false,false],active:null,next:2.1} : null,
     riftSample: chapter.riftSample ? {stage:0,exposure:0,clean:0} : null,
@@ -5892,7 +5915,7 @@ function complete(won, withdrew = false) {
     get('hint').hidden = true
     panel(passed ? '完成 · ' + mission.title : '未完成 · ' + mission.title,
       passed ? (run.hearingTraffic||run.northPass?hearingEnding(mission,state)+'\n\n回村覆命領取獎勵。':chapter.ending+'\n\n返村覆命領獎。') : run.escort?.hp <= 0 ? (run.escort.label + '俾敵人破壞咗。下次留近車身，優先清走攔車嘅敵人。') : (run.hearingTraffic||run.northPass?'尚未完成交收，本次未消耗道具。你可以重新出發。':'未完成目標，今局唔會消耗道具。可以再出發。'),
-      [passed ? {label:mission.yardAudit?'回村覆命':'返村覆命', click: () => {enterTown(); coastStoryDesk()}} :
+      [passed ? {label:(mission.yardAudit||mission.sumiCross)?'回村覆命':'返村覆命', click: () => {enterTown(); coastStoryDesk()}} :
         {label:'再試一次', click: () => startCoastMission(mission)}, {label:'返回村莊', click:enterTown}])
     return
   }
@@ -6224,6 +6247,9 @@ function openUpgrade(backToPause = false) {
 
 function blocked(chapter, x, y, pad = 0) {
   if (chapter.town) return blockedInTown(x, y, pad)
+  if (chapter.sumiCross && run?.northPass?.floor===61 &&
+      (run.northPass.crossStep!==1||!sumiLevelReady()) && Math.abs(x-sumiCrossPortal[0])<22+pad &&
+      Math.abs(y-sumiCrossPortal[1])<8+pad)return true
   if (chapter.yardAudit && run?.northPass && Math.abs(y-yardAuditGateY)<8+pad &&
       (run.northPass.auditStep<3||Math.abs(x)>27-pad))return true
   if (chapter.northPass && run?.northPass?.floor===60 && (!run.northPass.seal || !northPassLevelReady()) && Math.abs(x-northPassPortal[0])<25+pad && Math.abs(y-northPassPortal[1])<7+pad) return true
@@ -6452,14 +6478,35 @@ const scaledOriginalExpeditionResistances = Object.freeze({
   J139:Object.freeze({physical:295,magic:295}),
   J134:Object.freeze({physical:295,magic:290}),
   I09:Object.freeze({physical:360,magic:340}),
-  I10:Object.freeze({physical:350,magic:360})
+  I10:Object.freeze({physical:350,magic:360}),
+  D09:Object.freeze({physical:0,magic:0}),
+  D10:Object.freeze({physical:0,magic:0}),
+  D14:Object.freeze({physical:0,magic:0}),
+  D15:Object.freeze({physical:0,magic:0}),
+  D176:Object.freeze({physical:230,magic:240}),
+  D178:Object.freeze({physical:275,magic:275}),
+  D18:Object.freeze({physical:80,magic:60}),
+  D19:Object.freeze({physical:70,magic:90}),
+  D52:Object.freeze({physical:255,magic:255}),
+  D61:Object.freeze({physical:230,magic:235}),
+  D65:Object.freeze({physical:230,magic:220}),
+  E56:Object.freeze({physical:220,magic:240}),
+  M131:Object.freeze({physical:140,magic:160}),
+  M132:Object.freeze({physical:150,magic:140}),
+  M47:Object.freeze({physical:220,magic:180}),
+  M81:Object.freeze({physical:220,magic:190}),
+  M89:Object.freeze({physical:0,magic:0})
 })
 function originalExpeditionResistance(code) {
   return Object.hasOwn(scaledOriginalExpeditionResistances,code) ? scaledOriginalExpeditionResistances[code] : undefined
 }
 function originalExpeditionResistanceText(code) {
-  const stats=originalExpeditionResistance(code)
-  return stats ? '原作抗性：物理 '+stats.physical+'／法術 '+stats.magic+'。戰鬥會換算抗性與削減效果，不直接套用原作傷害公式。' : ''
+  const scaled = originalExpeditionResistance(code)
+  const legacy = Object.hasOwn(growth.monsterResists, code) ? growth.monsterResists[code] : undefined
+  const stats = scaled ?? legacy
+  if (!stats) return '未有可核對的原作抗性數值。'
+  const rules = scaled ? '本作先扣除減抗，再將淨抗性除以 8 計算傷害。' : '本作沿用既有戰鬥換算，不等同原作減傷率。'
+  return '原作抗性：物理 ' + stats.physical + '／法術 ' + stats.magic + '。' + rules
 }
 function monsterDamageMultiplier(target, kind) {
   const original=originalExpeditionResistance(target.monsterCode)
@@ -10351,7 +10398,46 @@ function drawYardAudit(p) {
   })
   ctx.restore()
 }
+function sumiLevelReady(){return grade(growth.experience,profile.heroExperience)>=150}
+function sumiCrossSites(p){
+  if(p.floor===202)return [sumiCrossStamp,sumiCrossDesk]
+  return sumiLevelReady()?[sumiCrossStart,sumiCrossPortal]:[sumiCrossStart,sumiCrossCarrier,sumiCrossPost]
+}
+function sumiCrossTarget(p){const sites=sumiCrossSites(p);return sites[Math.min(sites.length-1,p.crossStep)]}
+function tickSumiCross(p,u){
+  const site=sumiCrossTarget(p)
+  if(Math.hypot(u.x-site[0],u.y-site[1])>25)return
+  if(p.floor===61&&p.crossStep===1&&site===sumiCrossPortal){
+    if(!sumiLevelReady())return
+    p.floor=202;p.crossStep=0
+    ;[u.x,u.y]=sumiCrossFloor.spawn
+    run.allies.forEach((a,i)=>{a.x=u.x+((i%3)-1)*24;a.y=u.y+24+Math.floor(i/3)*17})
+    camera.x=u.x-canvas.width/2;camera.y=u.y-canvas.height/2
+    get('routeName').textContent=sumiCrossFloor.name+' · '+sumiCrossFloor.title
+    showBattleToast('已進入須彌山','在界碑校印後，將關牒交予接牒臺')
+    return
+  }
+  if(site===sumiCrossDesk||site===sumiCrossPost){p.delivered=true;complete(true);return}
+  p.crossStep++
+  if(site===sumiCrossCarrier)showBattleToast('行腳使已接收副本','返回北棧，將收條記入收發簿')
+  else if(site===sumiCrossStamp)showBattleToast('已校驗界碑印記','前往接牒臺交付關牒')
+  else showBattleToast('關牒已裝封',sumiLevelReady()?'沿山徑進入須彌山':'未達 150 級，請將副本交予行腳使')
+}
+function drawSumiCross(p){
+  const active=sumiCrossTarget(p)
+  const sites=sumiCrossSites(p), displayed=p.floor===61&&!sumiLevelReady()?[...sites,sumiCrossPortal]:sites
+  ctx.save();ctx.font='bold 15px sans-serif';ctx.textAlign='center'
+  for(const site of displayed){
+    const [x,y,label]=site, locked=site===sumiCrossPortal&&(!sumiLevelReady()||p.crossStep!==1)
+    const done=sites.indexOf(site)>=0&&sites.indexOf(site)<p.crossStep
+    ctx.strokeStyle=ctx.fillStyle=locked?'#e6a079':done?'#a3bbb7':site===active?'#a5efad':'#ebcc8c'
+    ctx.lineWidth=site===active?4:2;ctx.beginPath();ctx.arc(x-camera.x,y-camera.y,25,0,Math.PI*2);ctx.stroke()
+    ctx.fillText(label+(locked?'（未開放）':done?' ✓':''),x-camera.x,y-camera.y-36)
+  }
+  ctx.restore()
+}
 function northPassTarget(p) {
+  if(run.coastMission?.sumiCross)return sumiCrossTarget(p)
   if(run.coastMission?.yardAudit)return yardAuditSites(p)[Math.min(3,p.auditStep)]
   if(p.floor===60) return p.seal?northPassPortal:northPassTraffic[p.policy].seal
   if(p.books===3)return northPassDesk
@@ -10362,6 +10448,7 @@ function northPassHint() {
   const p=run.northPass,target=northPassTarget(p)
   const dx=target[0]-run.player.x,dy=target[1]-run.player.y
   const arrow=Math.hypot(dx,dy)<=36?'':' · '+['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8]
+  if(run.coastMission?.sumiCross)return (p.floor===202?'須彌山':'隆山四層')+' · '+target[2]+arrow
   if(run.coastMission?.yardAudit){
     const hold=p.auditStep===1&&p.auditHold>0?' · 勘驗 '+Math.floor(p.auditHold/.9*100)+'%':''
     return '隆山四層 · '+target[2]+hold+arrow
@@ -10371,6 +10458,7 @@ function northPassHint() {
 }
 function tickNorthPass(dt) {
   const p=run.northPass,u=run.player
+  if(run.coastMission?.sumiCross)return tickSumiCross(p,u)
   if(run.coastMission?.yardAudit)return tickYardAudit(p,u,dt)
   const near=site=>Math.hypot(u.x-site[0],u.y-site[1])<=35
   if(p.floor===60){
@@ -10392,6 +10480,7 @@ function tickNorthPass(dt) {
 }
 function drawNorthPass() {
   const p=run.northPass,target=northPassTarget(p)
+  if(run.coastMission?.sumiCross)return drawSumiCross(p)
   if(run.coastMission?.yardAudit)return drawYardAudit(p)
   const sites=p.floor===60?[northPassTraffic[p.policy].seal,northPassPortal]:[...northPassChecks,northPassDesk]
   ctx.save()
@@ -12025,8 +12114,10 @@ function drawOriginalKingBody(unit, x, y) {
       : marker + (1 - marker) * (swing.elapsed - swing.contact) / Math.max(.001, swing.duration - swing.contact)
   } else progress = Math.max(0, unit.clock / length) % 1
   const group = pose === 'down' ? 0 : packedDirection[unit.direction]
+  // A single uniform presentation scale keeps the awakened silhouette and ground pivot intact.
+  const battleScale = unit.battleId === 'V28' && base === 'kingBodyV28' ? .64 : atlas.kingScale
   frame(key, first + group * count + Math.floor(clamp(progress, 0, .999) * count + 1e-8),
-    x, y, atlas.kingScale, unit.direction > 4 && pose !== 'down')
+    x, y, battleScale, unit.direction > 4 && pose !== 'down')
   return true
 }
 
@@ -14255,7 +14346,7 @@ async function ready() {
       const availableSultana = sultana.filter(([key]) => list.includes(key))
       const menuKey = 'localOriginalMenuFaces'
       const menuFaces = list.includes(menuKey) ? Object.keys(art[menuKey].frames) : []
-      const kundariChecks=[['abyssSavageforestMapOriginal',0],['abyssSavageforestBodyP100Original',12],['abyssSavageforestFacesOriginal','P100'],['abyssSavageforestDropsOriginal','13236'],['abyssSavageforestDropsOriginal','13235'],['abyssSavageforestDropsOriginal','8836'],['abyssOrochiMapOriginal',0],['abyssOrochiBodyP97Original',12],['abyssOrochiFacesOriginal','P97'],['abyssOrochiDropsOriginal','13230'],['abyssOrochiDropsOriginal','13229'],['abyssOrochiDropsOriginal','8833'],['abyssIceMapOriginal',0],['abyssIceBodyP98Original',12],['abyssIceFacesOriginal','P98'],['abyssIceDropsOriginal','13232'],['abyssIceDropsOriginal','13231'],['abyssIceDropsOriginal','8835'],['abyssNightmareMapOriginal',0],['abyssNightmareBodyP101Original',12],['abyssNightmareBodyP102Original',12],['abyssNightmareBodyP103Original',12],['abyssNightmareBodyP104Original',12],['abyssNightmareFacesOriginal','P101'],['abyssNightmareFacesOriginal','P102'],['abyssNightmareFacesOriginal','P103'],['abyssNightmareFacesOriginal','P104'],['abyssGuilinMapOriginal',0],['abyssGuilinBodyP99Original',12],['abyssGuilinFacesOriginal','P99'],['nightmareAltarMapOriginal',0],['nightmareAltarBodyI99Original',12],['nightmareAltarBodyI100Original',12],['nightmareAltarFacesOriginal','I99'],['nightmareAltarFacesOriginal','I100'],['ryungsanFirstMapOriginal',0],['ryungsanFirstBodyD09Original',12],['ryungsanFirstBodyD10Original',12],['ryungsanFirstFacesOriginal','D09'],['ryungsanFirstFacesOriginal','D10'],['ryungsanSecondMapOriginal',0],['ryungsanSecondBodyD14Original',12],['ryungsanSecondBodyD15Original',12],['ryungsanSecondFacesOriginal','D14'],['ryungsanSecondFacesOriginal','D15'],['nightmareRootSecondMapOriginal',0],['nightmareRootSecondBodyI35Original',12],['nightmareRootSecondBodyI36Original',12],['nightmareRootSecondFacesOriginal','I35'],['nightmareRootSecondFacesOriginal','I36'],['bontenTeleportOriginal',6],['lasyaMembraneOriginal',4],['nightmareRootFirstMapOriginal',0],['nightmareRootFirstBodyI45Original',2],['nightmareRootFirstBodyI38Original',2],['nightmareRootFirstFacesOriginal','I45'],['nightmareRootFirstFacesOriginal','I38'],...awakenedYachaBodies.map(k=>[k,2]),['nightmareRoomMapOriginal',0],['nightmareRoomBodyI09Original',1],['nightmareRoomBodyI10Original',1],['nightmareRoomFacesOriginal','I09'],['nightmareRoomFacesOriginal','I10'],['localBaseYachaFace','T87'],...baseYachaBodies.map(k=>[k,2]),['baseYachaShield',15],['baseYachaBlizzard',20],['kingBodyT65',47],['localIceGunggiFace','T65'],['iceGunggiBasicOriginal',4],...iceGunggiRainArt.map(k=>[k,10]),['nightmareSecondMapOriginal',0],['nightmareSecondBodyJ129Original',73],['nightmareSecondBodyJ134Original',0],['nightmareSecondFacesOriginal','J129'],['nightmareSecondFacesOriginal','J134'],['kingBodyD57',51],['localGunggiFace','D57'],['gunggiBasicOriginal',4],['gunggiNativeFeathers',4],['nightmareFirstMapOriginal',0],['nightmareFirstBodyJ138Original',66],['nightmareFirstBodyJ139Original',0],['nightmareFirstFacesOriginal','J138'],['nightmareFirstFacesOriginal','J139'],['kingBodyE37',90],['localTwinBladeFace','E37'],['kingBodyE38',134],['localSnowSpiritFace','E38'],['snowSpiritOriginalIce',4],['sumiMountainMapOriginal',0],['sumiMountainBodyG42Original',80],['sumiMountainBodyG77Original',50],['sumiMountainFacesOriginal','G42'],['sumiMountainFacesOriginal','G77'],['kingBodyE36',52],['localDokjoFace','E36'],['dokjoOriginalPoison',4],['ghostHideoutMapOriginal',0],['ghostHideoutBodyD61Original',51],['ghostHideoutBodyG194Original',0],['ghostHideoutFacesOriginal','D61'],['ghostHideoutFacesOriginal','G194'],['kingBodyH46',87],['localWaterHunterFace','H46'],['waterHunterIceArrow',6],['waterHunterIceTail',2],...hangsammBodies.map(k=>[k,2]),['kingBodyI12',57],['localHangsammFace','T89'],...hangsammSkillArt.map(k=>[k,3]),['ryungsanThirdMapOriginal',0],['ryungsanThirdBodyD18Original',112],['ryungsanThirdBodyD19Original',143],['ryungsanThirdFacesOriginal','D18'],['ryungsanThirdFacesOriginal','D19'],['kingBodyH45',48],['localFireLizardFace','H45'],['kingBodyT64',100],['kingBodyG193',100],['localAwakenedDochulFace','T64'],['dochulAvatarVortex',12],['guilinInnerMapOriginal',0],['guilinInnerBodyD176Original',80],['guilinInnerBodyD178Original',65],['guilinInnerFacesOriginal','D176'],['guilinInnerFacesOriginal','D178'],['kingBodyD56',100],['localDochulFace','D56'],['dochulBasicOriginal',4],['dochulGhostSpear',4],...fireDragonNativeBodies.map(k=>[k,2]),['localFireDragonFace','T121'],['fireDragonNativeRecall',20],['ghostCastleThirdMapOriginal',0],['ghostCastleThirdBodyM81Original',160],['ghostCastleThirdFaceOriginal','M81'],['kingBodyE40',61],['localTauFace','E40'],['tauNativeShock',4],['kingBodyE39',98],['localTribalElderFace','E39'],['tribalElderCactus',4],['kingBodyE41',50],['localGapmaFace','E41'],['gapmaGodSpear',9],['daeguanVillageMapOriginal',0],['daeguanVillageBodyM47Original',88],['daeguanVillageFaceOriginal','M47'],...awakenedYamantakaBodies.map(k=>[k,2]),['localAwakenedYamantakaFace','V27'],['yamantakaAwakeWind',5],['yamantakaAwakeExplode',7],...yamantakaBodies.map(k=>[k,2]),['localYamantakaFace','T88'],['yamantakaTornado',6],['underworldSecondMapOriginal',0],['underworldBodyM131Original',100],['underworldBodyM132Original',0],['underworldSecondFacesOriginal','M131'],['underworldSecondFacesOriginal','M132'],['kingBodyH44',80],['localWindBeeFace','H44'],['daidunHideoutOriginal',0],['daidunBodyD52Original',100],['daidunBodyD65Original',63],['daidunHideoutFacesOriginal','D52'],['daidunHideoutFacesOriginal','D65'],['kingBodyT66',100],['localAwakenedDollFace','T66'],['dollWindBreath1',6],['dollWindBreath2',6],['dollWindBreath3',6],['dollWindBreath4',2],['kingBodyD55',100],['localDollFace','D55'],['dollDeathbreathFire',6],['dollDeathbreathPoison',6],['dollDeathbreathIce',6],['creekSnakeBodyOriginal',89],['creekSnakeFaceOriginal','E56'],['kingBodyE43',54],['localIceGolemFace','E43'],['iceGolemOriginalBasic',4],['kingBodyE44',114],['localNahanFace','E44'],['nahanOriginalFirewall',15],['kingBodyE42',133],['localHaetaeFace','E42'],['haetaeOriginalSplash',13],['kingBodyV29-idle',0],['localAwakenedKundariFace','V29'],['kundariAwakenedFlash',10],['kundariAwakenedSpark',4],['kingBodyH47',69],['kingBodyT86-idle',0],['localKundariFamilyFaces','H47'],['localKundariFamilyFaces','T86'],['kundariSpearRain',10],['kundariShred',4]].filter(([key])=>list.includes(key))
+      const kundariChecks=[['localHookPirateFace','M63'],['abyssSavageforestMapOriginal',0],['abyssSavageforestBodyP100Original',12],['abyssSavageforestFacesOriginal','P100'],['abyssSavageforestDropsOriginal','13236'],['abyssSavageforestDropsOriginal','13235'],['abyssSavageforestDropsOriginal','8836'],['abyssOrochiMapOriginal',0],['abyssOrochiBodyP97Original',12],['abyssOrochiFacesOriginal','P97'],['abyssOrochiDropsOriginal','13230'],['abyssOrochiDropsOriginal','13229'],['abyssOrochiDropsOriginal','8833'],['abyssIceMapOriginal',0],['abyssIceBodyP98Original',12],['abyssIceFacesOriginal','P98'],['abyssIceDropsOriginal','13232'],['abyssIceDropsOriginal','13231'],['abyssIceDropsOriginal','8835'],['abyssNightmareMapOriginal',0],['abyssNightmareBodyP101Original',12],['abyssNightmareBodyP102Original',12],['abyssNightmareBodyP103Original',12],['abyssNightmareBodyP104Original',12],['abyssNightmareFacesOriginal','P101'],['abyssNightmareFacesOriginal','P102'],['abyssNightmareFacesOriginal','P103'],['abyssNightmareFacesOriginal','P104'],['abyssGuilinMapOriginal',0],['abyssGuilinBodyP99Original',12],['abyssGuilinFacesOriginal','P99'],['nightmareAltarMapOriginal',0],['nightmareAltarBodyI99Original',12],['nightmareAltarBodyI100Original',12],['nightmareAltarFacesOriginal','I99'],['nightmareAltarFacesOriginal','I100'],['ryungsanFirstMapOriginal',0],['ryungsanFirstBodyD09Original',12],['ryungsanFirstBodyD10Original',12],['ryungsanFirstFacesOriginal','D09'],['ryungsanFirstFacesOriginal','D10'],['ryungsanSecondMapOriginal',0],['ryungsanSecondBodyD14Original',12],['ryungsanSecondBodyD15Original',12],['ryungsanSecondFacesOriginal','D14'],['ryungsanSecondFacesOriginal','D15'],['nightmareRootSecondMapOriginal',0],['nightmareRootSecondBodyI35Original',12],['nightmareRootSecondBodyI36Original',12],['nightmareRootSecondFacesOriginal','I35'],['nightmareRootSecondFacesOriginal','I36'],['bontenTeleportOriginal',6],['lasyaMembraneOriginal',4],['nightmareRootFirstMapOriginal',0],['nightmareRootFirstBodyI45Original',2],['nightmareRootFirstBodyI38Original',2],['nightmareRootFirstFacesOriginal','I45'],['nightmareRootFirstFacesOriginal','I38'],...awakenedYachaBodies.map(k=>[k,2]),['nightmareRoomMapOriginal',0],['nightmareRoomBodyI09Original',1],['nightmareRoomBodyI10Original',1],['nightmareRoomFacesOriginal','I09'],['nightmareRoomFacesOriginal','I10'],['localBaseYachaFace','T87'],...baseYachaBodies.map(k=>[k,2]),['baseYachaShield',15],['baseYachaBlizzard',20],['kingBodyT65',47],['localIceGunggiFace','T65'],['iceGunggiBasicOriginal',4],...iceGunggiRainArt.map(k=>[k,10]),['nightmareSecondMapOriginal',0],['nightmareSecondBodyJ129Original',73],['nightmareSecondBodyJ134Original',0],['nightmareSecondFacesOriginal','J129'],['nightmareSecondFacesOriginal','J134'],['kingBodyD57',51],['localGunggiFace','D57'],['gunggiBasicOriginal',4],['gunggiNativeFeathers',4],['nightmareFirstMapOriginal',0],['nightmareFirstBodyJ138Original',66],['nightmareFirstBodyJ139Original',0],['nightmareFirstFacesOriginal','J138'],['nightmareFirstFacesOriginal','J139'],['kingBodyE37',90],['localTwinBladeFace','E37'],['kingBodyE38',134],['localSnowSpiritFace','E38'],['snowSpiritOriginalIce',4],['sumiMountainMapOriginal',0],['sumiMountainBodyG42Original',80],['sumiMountainBodyG77Original',50],['sumiMountainFacesOriginal','G42'],['sumiMountainFacesOriginal','G77'],['kingBodyE36',52],['localDokjoFace','E36'],['dokjoOriginalPoison',4],['ghostHideoutMapOriginal',0],['ghostHideoutBodyD61Original',51],['ghostHideoutBodyG194Original',0],['ghostHideoutFacesOriginal','D61'],['ghostHideoutFacesOriginal','G194'],['kingBodyH46',87],['localWaterHunterFace','H46'],['waterHunterIceArrow',6],['waterHunterIceTail',2],...hangsammBodies.map(k=>[k,2]),['kingBodyI12',57],['localHangsammFace','T89'],...hangsammSkillArt.map(k=>[k,3]),['ryungsanThirdMapOriginal',0],['ryungsanThirdBodyD18Original',112],['ryungsanThirdBodyD19Original',143],['ryungsanThirdFacesOriginal','D18'],['ryungsanThirdFacesOriginal','D19'],['kingBodyH45',48],['localFireLizardFace','H45'],['kingBodyT64',100],['kingBodyG193',100],['localAwakenedDochulFace','T64'],['dochulAvatarVortex',12],['guilinInnerMapOriginal',0],['guilinInnerBodyD176Original',80],['guilinInnerBodyD178Original',65],['guilinInnerFacesOriginal','D176'],['guilinInnerFacesOriginal','D178'],['kingBodyD56',100],['localDochulFace','D56'],['dochulBasicOriginal',4],['dochulGhostSpear',4],...fireDragonNativeBodies.map(k=>[k,2]),['localFireDragonFace','T121'],['fireDragonNativeRecall',20],['ghostCastleThirdMapOriginal',0],['ghostCastleThirdBodyM81Original',160],['ghostCastleThirdFaceOriginal','M81'],['kingBodyE40',61],['localTauFace','E40'],['tauNativeShock',4],['kingBodyE39',98],['localTribalElderFace','E39'],['tribalElderCactus',4],['kingBodyE41',50],['localGapmaFace','E41'],['gapmaGodSpear',9],['daeguanVillageMapOriginal',0],['daeguanVillageBodyM47Original',88],['daeguanVillageFaceOriginal','M47'],...awakenedYamantakaBodies.map(k=>[k,2]),['localAwakenedYamantakaFace','V27'],['yamantakaAwakeWind',5],['yamantakaAwakeExplode',7],...yamantakaBodies.map(k=>[k,2]),['localYamantakaFace','T88'],['yamantakaTornado',6],['underworldSecondMapOriginal',0],['underworldBodyM131Original',100],['underworldBodyM132Original',0],['underworldSecondFacesOriginal','M131'],['underworldSecondFacesOriginal','M132'],['kingBodyH44',80],['localWindBeeFace','H44'],['daidunHideoutOriginal',0],['daidunBodyD52Original',100],['daidunBodyD65Original',63],['daidunHideoutFacesOriginal','D52'],['daidunHideoutFacesOriginal','D65'],['kingBodyT66',100],['localAwakenedDollFace','T66'],['dollWindBreath1',6],['dollWindBreath2',6],['dollWindBreath3',6],['dollWindBreath4',2],['kingBodyD55',100],['localDollFace','D55'],['dollDeathbreathFire',6],['dollDeathbreathPoison',6],['dollDeathbreathIce',6],['creekSnakeBodyOriginal',89],['creekSnakeFaceOriginal','E56'],['kingBodyE43',54],['localIceGolemFace','E43'],['iceGolemOriginalBasic',4],['kingBodyE44',114],['localNahanFace','E44'],['nahanOriginalFirewall',15],['kingBodyE42',133],['localHaetaeFace','E42'],['haetaeOriginalSplash',13],['kingBodyV29-idle',0],['localAwakenedKundariFace','V29'],['kundariAwakenedFlash',10],['kundariAwakenedSpark',4],['kingBodyH47',69],['kingBodyT86-idle',0],['localKundariFamilyFaces','H47'],['localKundariFamilyFaces','T86'],['kundariSpearRain',10],['kundariShred',4]].filter(([key])=>list.includes(key))
       const chaos = ['kingBodyT62','localAwakenedBeastPortraits','chaosAwakenedThorn0','chaosAwakenedThorn1','chaosAwakenedThorn2'].filter(key=>list.includes(key))
       const ridgeProbe = [[ridgeMapArt,0,0,0,52],[creekMapArt,0,120,0,52],[ridgeMonsterArt,84,105,53,37]].filter(([key]) => list.includes(key))
       await Promise.all([...checks, ...new Set(kundariChecks.map(([key])=>key)), ...chaos, ...ridgeProbe.map(([key])=>key), ...availableSultana.map(([key]) => key), ...(menuFaces.length ? [menuKey] : [])].map(requestSkillArt))
