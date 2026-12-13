@@ -1158,7 +1158,7 @@ const chapters = [
 ]
 
 // 萬里商途精簡版一轉試煉：沿用山口戰場，唔當係原作武道場完整流程。
-// 萬里商途原創主線：地圖同故事係新設計，海賊代碼沿用原作圖鑑。
+// 萬里商途舊篇故事：地圖同故事係新設計，海賊代碼沿用原作圖鑑。
 const coastStory = [
   {name: '鹽風河口', title: '斷纜嘅運鹽船', contact: 0, wait: 12, goal: 0,
     story: '白石關重開，等候過關嘅運鹽船卻冇到。韓逸請你沿鹽風河口查兩處斷纜，搵出失蹤船隊嘅方向。',
@@ -2329,14 +2329,14 @@ function questStatus(quest) {
     done: targets.every(mob => (profile.huntCounts[mob.code] ?? 0) >= mob.quantity), station: 1}
   }
   switch (id) {
-    case 50000: return {text: '聽韓逸講解，然後再同佢對話。', done: true}
-    case 50001: return {text: '向商人・元泰買 ' + quantity + ' 份' + target + '，交返畀韓逸。',
+    case 50000: return {text: '聽韓逸講解，然後再次與他對話。', done: true}
+    case 50001: return {text: '步行前往元泰處購買 ' + quantity + ' 份' + target + '，再返回韓逸處交付。',
       done: profile.chicken >= quantity, station: 2}
     case 50003: return {text: '飲半雞湯，將飽度補到 ' + quantity + '。目前飽度 ' + profile.satiety + '。',
       done: profile.satiety >= quantity}
     case 50004: return {text: '曹鐵西升到 Lv. 5。目前 Lv. ' + grade(growth.experience, profile.heroExperience) + '。',
       done: grade(growth.experience, profile.heroExperience) >= 5, station: 1}
-    case 50005: return {text: '向商人・元泰買 ' + target + '，再返嚟畀韓逸查閱。',
+    case 50005: return {text: '前往元泰處購買' + target + '，再返回韓逸處覆命。',
       done: profile.bamboo >= quantity, station: 2}
     case 50006: return {text: '名冊要有 ' + quantity + ' 位同伴。目前 ' + Object.keys(profile.roster).length + ' 位。',
       done: Object.keys(profile.roster).length >= quantity, station: 1}
@@ -2420,10 +2420,10 @@ function journalActiveRows() {
   const tutorial = growth.quests[profile.journeyStep]
   if (tutorial && profile.acceptedQuest===tutorial.id) {
     const status = questStatus(tutorial)
-    rows.push({label:tutorial.title, detail:'新手教學 · '+(status.done?'可以覆命':tutorial.npc), ready:status.done, click:()=>journeyDesk()})
+    rows.push({label:tutorial.title, detail:'原作主線 · '+(status.done?'可以覆命':tutorial.npc), ready:status.done, click:()=>walkToOriginalQuest(tutorial)})
   }
   const sea = coastStory[profile.coast.step]
-  if (sea && profile.coast.accepted) rows.push({label:sea.title, detail:'原創主線 · '+(profile.coast.cleared?'可以覆命':sea.name),
+  if (sea && profile.coast.accepted) rows.push({label:sea.title, detail:'舊篇故事 · '+(profile.coast.cleared?'可以覆命':sea.name),
     ready:profile.coast.cleared, click:coastStoryDesk})
   if (profile.sideState==='accepted') rows.push({label:growth.sideQuest.title,
     detail:'白七嘅支線 · '+(tombQuestDone()?'可以覆命':huntSummary(growth.sideQuest,profile.sideCounts)),ready:tombQuestDone(),click:tombQuestDesk})
@@ -2452,22 +2452,60 @@ function journalPanel(title, text, rows) {
   get('actions').closest('.sheet').scrollTop=0
 }
 
+const originalMainChapters = [
+  {
+    "id": "newcomer",
+    "title": "新手軍營・初入商途",
+    "ids": [
+      50000,
+      50001,
+      50002,
+      50003,
+      50004
+    ],
+    "summary": "先聽韓逸講解，再到元泰處購買雞肉；往北郊練習狩獵，回營補給並升至五級。"
+  },
+  {
+    "id": "squad",
+    "title": "新手軍營・招兵行商",
+    "ids": [
+      50005,
+      50006,
+      50007,
+      50008
+    ],
+    "summary": "購置竹槍、招募傭兵，帶隊討伐山賊，再查驗商貨行情。"
+  },
+  {
+    "id": "coastal-defense",
+    "title": "新手軍營・沿海追剿",
+    "ids": [
+      50009,
+      50010,
+      50011,
+      50012,
+      50013
+    ],
+    "summary": "由盧恩接辦，循倭寇、山賊與海賊的線索，最後討伐海賊船長。"
+  }
+]
+
 function questJournal() {
-  const next = campaignPosition()
+  const current = growth.quests[profile.journeyStep]
   const active = journalActiveRows()
   const ready = active.filter(row=>row.ready).length
   const rows = [
-    ...(next?[{label:'繼續主線 · '+next.action, detail:next.mission.name+' · '+next.mission.title, click:next.click}]:[]),
-    {label:'原創主線 · 關卡列表', detail:next?'第 '+next.step+'／'+(chapters.length+coastStory.length)+' 關 · 可睇完整路線':'兩段主線已通關', click:campaignJournal},
+    ...(current?[{label:'繼續原作主線 · '+current.title, detail:current.npc+' · '+originalQuestProgress(current), click:()=>walkToOriginalQuest(current)}]:[]),
+    {label:'原作主線 · 新手軍營', detail:Math.min(profile.journeyStep,growth.quests.length)+'／'+growth.quests.length+' 項完成 · '+originalMainChapters.length+' 章',click:tutorialJournal},
+    {label:'萬里商途 · 舊篇故事',detail:'本作原創關卡；原有進度和獎勵保留',click:campaignJournal},
     {label:'進行中／可覆命', detail:active.length+' 項跟進'+(ready?' · '+ready+' 項可覆命／確認':''),click:()=>journalPanel('進行中／可覆命',
       '已接任務喺度一齊睇，可覆命嘅排最前。', [...journalActiveRows(),{label:'返回任務簿',click:questJournal}])},
-    {label:'新手軍營 · 原作教學', detail:profile.journeyStep+'/'+growth.quests.length+' 項完成 · 同主線分開',click:tutorialJournal},
     {label:'支線同收服委託', detail:'白七委託、漢陽怪物收服',click:sideJournal},
     {label:'玄旭告示板', detail:'每日、每週同一次任務分開睇',click:()=>boardDesk()},
     {label:'進階試煉', detail:'主角轉職、雲師每日神獸訓練',click:advancedJournal},
     {label:'返回村莊',click:enterTown}
   ]
-  journalPanel('任務簿','主線講《萬里商途》自己嘅故事；教學、告示板同委託唔使混埋做。',rows)
+  journalPanel('任務簿','主線依照所核對的新手軍營任務順序推進。每章包含多項任務；舊篇故事及各類委託可獨立進行。',rows)
 }
 
 function campaignJournal(showAll = false) {
@@ -2492,8 +2530,8 @@ function campaignJournal(showAll = false) {
       get('actions').querySelector('[data-card-group="campaign-scope"]')?.focus({preventScroll:true})
     }
   }] : []
-  journalPanel('原創主線 · 章節簿','按章查閱進度。劇情屬本作原創，戰場並非原作地圖復刻。',[
-    ...(next?[{label:'繼續主線 · '+next.action, detail:next.mission.name+' · '+(next.action==='去覆命'?'搵'+next.contact:storyMissionGuide(next.mission).objective),click:next.click}]:[]),
+  journalPanel('萬里商途 · 舊篇故事','劇情屬本作原創；已完成的關卡和獎勵不會重置。',[
+    ...(next?[{label:'繼續舊篇 · '+next.action, detail:next.mission.name+' · '+(next.action==='去覆命'?'搵'+next.contact:storyMissionGuide(next.mission).objective),click:next.click}]:[]),
     {label:'返回任務簿',click:questJournal},
     ...toggle,
     ...(showAll?all:nearby),
@@ -2502,11 +2540,36 @@ function campaignJournal(showAll = false) {
   get('actions').querySelector('[data-card-group="campaign-scope"]')?.setAttribute('aria-expanded',String(showAll))
 }
 
+function originalQuestProgress(quest) {
+  const index=growth.quests.indexOf(quest)
+  return index<profile.journeyStep?'已完成':index>profile.journeyStep?'待前置任務完成':
+    profile.acceptedQuest===quest.id?(questStatus(quest).done?'可覆命':'進行中'):'可接任務'
+}
+function walkToOriginalQuest(quest) {
+  if(growth.quests[profile.journeyStep]!==quest)return tutorialJournal()
+  const station=instructorIndex(quest)
+  if(station>=0)goToStation(station)
+}
+function originalMainChapter(index) {
+  const chapter=originalMainChapters[index]
+  if(!chapter)return tutorialJournal()
+  const quests=chapter.ids.map(id=>growth.quests.find(q=>q.id===id)).filter(Boolean)
+  journalPanel('第 '+(index+1)+' 章 · '+chapter.title,chapter.summary,[
+    ...quests.map((quest,i)=>({label:(i+1)+'　'+quest.title,detail:quest.npc+' · '+originalQuestProgress(quest)+
+      (quest.id===50008?' · 目前以村內查價代替原作走訪五鎮':''),disabled:quest!==growth.quests[profile.journeyStep],
+      click:()=>walkToOriginalQuest(quest)})),
+    {label:'返回原作主線',click:tutorialJournal},
+    {label:'返回任務簿',click:questJournal}
+  ])
+}
 function tutorialJournal() {
-  journalPanel('新手軍營 · 原作教學','按原作教學次序改編，保留傭兵、商人、飽度同狩獵任務。',[
-    ...growth.quests.map((quest,i)=>({label:(i+1)+'　'+quest.title,detail:
-      (i<profile.journeyStep?'已完成':i>profile.journeyStep?'待解鎖':profile.acceptedQuest===quest.id?(questStatus(quest).done?'可以覆命':'進行中'):'可接任務')+' · '+quest.npc,
-      disabled:i!==profile.journeyStep,click:()=>journeyDesk()})),
+  const current=growth.quests[profile.journeyStep]
+  journalPanel('原作主線 · 新手軍營','按原作任務前置順序分章。下列三章是本作的編排；個別操作及路線仍有改編。',[
+    ...originalMainChapters.map((chapter,i)=>{
+      const finished=chapter.ids.filter(id=>growth.quests.slice(0,profile.journeyStep).some(q=>q.id===id)).length
+      return {label:'第 '+(i+1)+' 章 · '+chapter.title,detail:finished+'／'+chapter.ids.length+' 項完成'+
+        (chapter.ids.includes(current?.id)?' · 目前章節':finished===chapter.ids.length?' · 已完成':''),click:()=>originalMainChapter(i)}
+    }),
     {label:'玩法講解',click:()=>showTutorial(0,tutorialJournal)},
     {label:'返回任務簿',click:questJournal}
   ])
@@ -2544,7 +2607,7 @@ function advancedJournal() {
 function journeyDesk(station) {
   mode = 'journey'
   const quest = growth.quests[profile.journeyStep]
-  const choices = [{label:'返回新手教學列表',click:tutorialJournal},
+  const choices = [{label:'返回原作主線',click:tutorialJournal},
     {label:'任務簿',click:questJournal},{label:'返回村莊',click:enterTown}]
   const index = instructorIndex(quest ?? growth.quests.at(-1))
   const contact = townStops[Number.isInteger(station) ? station : index]
@@ -2587,10 +2650,12 @@ function journeyDesk(station) {
   } else if (quest.id === 50006) {
     action = {label: '招募同伴', detail: '可免費招募狸貓加入名冊', click: () => recruitHall('monster')}
   } else if (status.station !== undefined) {
-    action = {label: '前往' + townStops[status.station].label, click: townStops[status.station].open}
+    action = {label: '步行前往' + townStops[status.station].label, click: () => goToStation(status.station)}
   }
   if (action) choices.unshift(action)
-  panel(quest.title, '新手軍營 ' + (profile.journeyStep + 1) + '/' + growth.quests.length + '\n' + status.text,
+  const chapterIndex=originalMainChapters.findIndex(ch=>ch.ids.includes(quest.id))
+  const part=chapterIndex<0?'新手軍營':'第 '+(chapterIndex+1)+' 章 · '+originalMainChapters[chapterIndex].title
+  panel(quest.title, part + '\n' + status.text,
     choices, 'storyTab', contact.portrait)
 }
 
@@ -2633,10 +2698,10 @@ function coastStoryDesk() {
   mode = 'journey'
   const arc = mission?.arc ?? (mission ? '鹽風海路' : coastStory.at(-1).arc ?? '鹽風海路')
   get('routeName').textContent = contact.label + ' · ' + arc
-  const choices = [{label:'返回主線列表', click: campaignJournal}, {label:'返回村莊', click: enterTown}]
+  const choices = [{label:'返回舊篇列表', click: campaignJournal}, {label:'返回村莊', click: enterTown}]
   if (!profile.claimed[3]) {
     choices.unshift({label:'查看驛站試煉', click: chapterMenu})
-    panel('主線 · 鹽風海路', '白石關仲未打通。完成驛站試煉「白石關破陣」先會收到運鹽船嘅消息。', choices, 'storyTab', contact.portrait)
+    panel('舊篇故事 · 鹽風海路', '白石關仲未打通。完成驛站試煉「白石關破陣」先會收到運鹽船嘅消息。', choices, 'storyTab', contact.portrait)
     return
   }
   if (state.step >= coastHunts.length) choices.unshift({label:'巡獵鹽風海路', detail: '兩張地圖 · 正常戰鬥經驗、掉落同討伐進度', click: () => expeditionDesk(null, 'coast')})
@@ -2666,7 +2731,7 @@ function coastStoryDesk() {
   const trafficMemo=mission.hearingTraffic?'\n\n本趟堤令：'+hearingTraffic[trafficPolicy(state)].label:''
   const hearingMemo=mission.riftHearing&&state.accepted&&!state.cleared?'\n\n韓逸：「兩份記錄須一併查核，方可更改通行牌。」'+
     '\n驛簿：封樣 '+(state.hearingChecks&1?'已核對':'未核對')+' · 巡堤 '+(state.hearingChecks&2?'已核對':'未核對'):''
-  panel(mission.title, '原創主線 · ' + arc + ' · 第 ' + (chapters.length + state.step + 1) + ' 關 · ' + mission.name +
+  panel(mission.title, '舊篇故事 · ' + arc + ' · 第 ' + (chapters.length + state.step + 1) + ' 關 · ' + mission.name +
     '\n\n' + (state.cleared ? '下一步：向' + contact.label + '覆命。\n\n' + hearingEnding(mission,state) :
       (mission.delivery || mission.hearingTraffic || mission.northPass ? '任務目標：' + guide.objective : '戰鬥目標：' + guide.objective + '\n常見敵人：' + guide.mobs) + '\n\n' + mission.story + '\n\n' + mission.terrain + hearingMemo + trafficMemo) +
     '\n\n一次性獎勵：銀兩 ' + reward.silver + (mission.delivery || mission.northPass ? ' · 主角經驗 ' : ' · 主角／每位出戰傭兵經驗 ') + reward.hero +
@@ -4392,7 +4457,7 @@ function gearShop() {
   const delivery = profile.coast
   if (profile.claimed[3] && coastStory[delivery.step] === ridgeLetterMission && delivery.accepted) {
     const received = delivery.cleared
-    choices.unshift({label:received ? '帶收條向韓逸覆命' : '交稜線路信畀元泰', detail:'原創主線 · 唔使買裝備',
+    choices.unshift({label:received ? '帶收條向韓逸覆命' : '交稜線路信畀元泰', detail:'舊篇故事 · 唔使買裝備',
       click:() => {
         const state = profile.coast
         if (!profile.claimed[3] || coastStory[state.step] !== ridgeLetterMission || !state.accepted) return
@@ -4407,7 +4472,7 @@ function gearShop() {
   const supplies = [{quest: 50001, field: 'chicken', cost: 350}, {quest: 50005, field: 'bamboo', cost: 500}]
   if (profile.acceptedQuest === 50008) {
     const survey = profile.marketPriceChecked
-      ? {label: '返回韓逸覆命', detail: '已記錄 · 雞肉 ' + supplies[0].cost + ' 兩', click: () => journeyDesk(0)}
+      ? {label: '步行返回韓逸覆命', detail: '已記錄 · 雞肉 ' + supplies[0].cost + ' 兩', click: () => goToStation(0)}
       : {label: '查閱雞肉牌價', item: growth.shopItems.chicken, detail: '雞肉 ' + supplies[0].cost + ' 兩 · 查價免費', click: () => {
         profile.marketPriceChecked = true
         save()
@@ -4419,6 +4484,7 @@ function gearShop() {
   for (const {quest, field, cost} of supplies) {
     if (profile.acceptedQuest !== quest) continue
     const {target, quantity} = growth.quests[profile.journeyStep]
+    if (profile[field] >= quantity) questItems.push({label:'步行返回韓逸覆命',cardGroup:'quest',click:()=>goToStation(0)})
     questItems.push({label: '任務 · 買' + target, item: growth.shopItems[field], cardGroup: 'quest',
       detail: profile[field] >= quantity ? '已買齊' : cost + ' 銀兩',
       disabled: profile.silver < cost || profile[field] >= quantity, click: () => {
@@ -5101,10 +5167,10 @@ function briefing(index) {
   get('hint').hidden = true
   const guide = storyMissionGuide(chapter)
   const progress = profile.claimed[index] ? ' · 已完成／可重玩' : ''
-  panel(chapter.title, '原創主線 · 第 ' + (index+1) + '／' + (chapters.length+coastStory.length) + ' 關 · ' + chapter.name + progress +
+  panel(chapter.title, '舊篇故事 · 第 ' + (index+1) + '／' + (chapters.length+coastStory.length) + ' 關 · ' + chapter.name + progress +
     '\n\n戰鬥目標：' + guide.objective + '\n常見敵人：' + guide.mobs + '\n\n' + chapter.story + '\n\n' + chapter.terrain, [
     {label: '進入' + chapter.name, click: start},
-    {label: '返回主線列表', click: chapterMenu}
+    {label: '返回舊篇列表', click: chapterMenu}
   ])
 }
 
@@ -6508,8 +6574,11 @@ function closest(from, entities, radius, accepts) {
 // CharInfo: Nightmare 2F A1 duration, marked impact frame and direction frame count.
 // Both monsters carry ATB_ATTACKAIR. Their distinct scripted specials are not emulated here.
 // CharInfo A1 attack timing (seconds, hit frame, frames per direction). Attack-air verified separately.
-const originalNightmareBasic = Object.freeze({J129:[1.620,5,12],J134:[.840,7,10],I38:[.840,6,10],I45:[.840,6,10]})
-const originalNightmareBasicAir = new Set(['J129','J134','I38'])
+const originalFieldBasic = Object.freeze({
+  D09:[.840,6,10],D10:[.720,6,8],M89:[.600,5,6],M47:[.960,6,8],
+  J129:[1.620,5,12],J134:[.840,7,10],I38:[.840,6,10],I45:[.840,6,10]
+})
+const originalFieldBasicAir = new Set(['J129','J134','I38'])
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
 // Original A1 sprites are already in the private pack; A2 and map skills are not simulated.
@@ -6530,7 +6599,7 @@ function nativeGroundOnlyBasic(unit) {
 
 
 function canBasicAttack(unit, target) {
-  if (unit.enemy && target.airHeight && Object.hasOwn(originalNightmareBasic,unit.monsterCode)) return originalNightmareBasicAir.has(unit.monsterCode)
+  if (unit.enemy && target.airHeight && Object.hasOwn(originalFieldBasic,unit.monsterCode)) return originalFieldBasicAir.has(unit.monsterCode)
   if (nativeAbyssIce(unit) || nativeAbyssNightmare(unit)) return true // P102 has ATB_ATTACKAIR.
   return !target.airHeight || (unit.enemy && unit.monsterCode==='I10') || unit.battleId==='T87' || unit.dochulAvatar || unit.nativePrimalFire || unit.frostTiger || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
 }
@@ -6954,7 +7023,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? ((unit.enemy && Object.hasOwn(originalNightmareBasic,unit.monsterCode) ? originalNightmareBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? ((unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -11557,6 +11626,15 @@ function setHudProgress(id, max, value) {
   if (meter.value !== value) meter.value = value
 }
 
+const offscreenBossArrows = ['↖', '↑', '↗', '←', '', '→', '↙', '↓', '↘']
+function offscreenBossArrow(boss) {
+  if (!Number.isFinite(boss.x) || !Number.isFinite(boss.y)) return ''
+  const x = boss.x - camera.x, y = boss.y - camera.y - (boss.airHeight ?? 0)
+  const column = x < 0 ? 0 : x > canvas.width ? 2 : 1
+  const row = y < 0 ? 0 : y > canvas.height ? 2 : 1
+  return offscreenBossArrows[row * 3 + column]
+}
+
 function updateHud() {
   const chapter = activeChapter()
   const heroMaxHp = run.player.maxHp, heroHp = Math.max(0, Math.min(run.player.hp, heroMaxHp))
@@ -11577,7 +11655,8 @@ function updateHud() {
     const percent = Math.ceil(ratio * 100)
     const caption = bossBar.querySelector('span')
     const name = '首領 · ' + boss.name
-    const text = name + ' · ' + percent + '%'
+    const arrow = offscreenBossArrow(boss)
+    const text = name + ' · ' + percent + '%' + (arrow ? ' · 畫面外 ' + arrow : '')
     if (caption.textContent !== text) caption.textContent = text
     const meter = bossBar.querySelector('b')
     if (meter.getAttribute('aria-label') !== name) {
@@ -12327,9 +12406,10 @@ function drawOriginalKingBody(unit, x, y) {
   if (!atlas.bitmaps) {
     requestSkillArt(key)
     // Keep the already decoded exact body while one of this unit's other pose pages loads.
-    const liveYachaOrKundari = (base === 'kingBodyT87' || base === 'kingBodyV28' || base === 'kingBodyV29') &&
+    const liveExactIdle = (base === 'kingBodyT87' || base === 'kingBodyV28' || base === 'kingBodyV29' ||
+      base === 'kingBodyT89' || base === 'kingBodyT121') &&
       (pose === 'move' || pose === 'attack' || pose === 'cast')
-    if (liveYachaOrKundari || ((base === 'kingBodyT86' || base === 'kingBodyT50' || base === 'kingBodyT52' || base === 'kingBodyT88' || base === 'kingBodyV27') && pose !== 'idle')) {
+    if (liveExactIdle || ((base === 'kingBodyT86' || base === 'kingBodyT50' || base === 'kingBodyT52' || base === 'kingBodyT88' || base === 'kingBodyV27') && pose !== 'idle')) {
       const idleKey = base + '-idle', idleAtlas = art[idleKey], idle = idleAtlas?.kingPoses?.idle
       if (idle && idleAtlas.bitmaps) {
         const [first, count, , length] = idle
