@@ -1948,6 +1948,18 @@ coastStory.push({
   objective:'依序點亮下站及上站，再在核驗圈確認一秒',
   reward:{silver:9000,hero:60000,troop:0,credit:11600}
 })
+const sumiEscortHigh=[[-81,105],[-45,62],[-9,44],[-6,-12]]
+const sumiEscortLow=[[-79,164],[-48,142],[0,123],[0,95]]
+const sumiEscortFloor={...sumiCrossFloor,title:'護送燈下第一隊行商'}
+coastStory.push({
+  ...coastStory.find(c=>c.sumiCross),
+  title:'護送燈下第一隊行商',sumiEscort:true,
+  story:'元泰：「道路已亮，行商卻不敢獨自出發。先到北院領取護送旗，再往會合圈接引商隊。請沿燈線同行；若距離太遠，商隊便會停下等候。抵達終點後，請靠近商隊交接。未達一百五十級者，改護送北院短程商隊。」',
+  terrain:'原作地理：隆山四層至須彌山（Map 61 → 202，傳送點 444，Lv.150）。會合圈、商隊路線與免收通行費為《萬里商途》改編；本章不增設回程傳送。',
+  ending:'元泰：「商隊已安全交接，沿途沒有落單。下一隊依舊要等護送者到齊才出發；看見燈亮，不等於可以先走。」',
+  objective:'循燈線伴隨商隊，抵達終點後靠近交接',
+  reward:{silver:9400,hero:62000,troop:0,credit:12000}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -2036,7 +2048,7 @@ const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
-const activeChapter = () => run?.coastMission?.sumiCross&&run.northPass?.floor===202 ? (run.coastMission.sumiLamp?sumiLampFloor:run.coastMission.sumiWitness?sumiWitnessFloor:sumiCrossFloor) : run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit && !run?.coastMission?.sumiCross ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
+const activeChapter = () => run?.coastMission?.sumiCross&&run.northPass?.floor===202 ? (run.coastMission.sumiEscort?sumiEscortFloor:run.coastMission.sumiLamp?sumiLampFloor:run.coastMission.sumiWitness?sumiWitnessFloor:sumiCrossFloor) : run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit && !run?.coastMission?.sumiCross ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const awakenedYamantakaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyV27-'+p)
 const fireDragonNativeBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT121-'+p)
 const hangsammBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT89-'+p)
@@ -2620,7 +2632,7 @@ function coastStoryDesk() {
       {label:'問玄旭 · 對巡堤簿',bit:2,i:1}
     ].map(s=>({label:s.label,detail:state.hearingChecks&s.bit?'已抄入驛簿 · 可回看':'未核對',click:()=>riftHearingContact(mission,state,s.i)})))
   } else if (state.accepted && mission.delivery) choices.unshift({label:'去搵商人・元泰', detail:'交路信 · 不用購買裝備', click:gearShop})
-  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.yardAudit?yardAuditRoutes[trafficPolicy(state)].detail:mission.sumiLamp?'點亮上下站，核驗燈號':mission.sumiWitness?'對過路簿同分箱印':mission.sumiCross?'從北棧裝封，循山徑交驗關牒':mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
+  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.yardAudit?yardAuditRoutes[trafficPolicy(state)].detail:mission.sumiEscort?'循燈線護送首隊行商':mission.sumiLamp?'點亮上下站，核驗燈號':mission.sumiWitness?'對過路簿同分箱印':mission.sumiCross?'從北棧裝封，循山徑交驗關牒':mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
   else choices.unshift({label:'接受任務', click: () => {
     if (!profile.claimed[3] || coastStory[state.step] !== mission || state.accepted) return
     state.accepted = true
@@ -3056,6 +3068,12 @@ function fieldStart(field, huntView = null) {
   start()
 }
 
+const originalMonsterElements = Object.freeze({"D09":0,"D10":0,"D14":0,"D15":0,"D176":0,"D178":0,"D18":0,"D19":0,"D191":0,"D192":0,"D193":0,"D194":0,"D52":0,"D54":0,"D61":0,"D62":0,"D63":0,"D65":0,"E100":0,"E33":0,"E34":0,"E49":0,"E56":0,"E81":0,"E82":0,"E83":0,"E84":0,"E86":0,"E87":0,"E88":0,"E89":0,"E91":0,"E92":0,"E94":0,"E96":0,"E97":0,"E99":0,"G194":4,"G42":0,"G77":0,"I09":1,"I10":4,"I100":3,"I35":2,"I36":2,"I38":2,"I45":1,"I99":2,"J129":1,"J134":4,"J138":2,"J139":3,"M01":0,"M02":0,"M06":0,"M07":0,"M08":0,"M127":0,"M128":0,"M13":0,"M130":0,"M131":0,"M132":0,"M134":0,"M135":0,"M136":0,"M18":0,"M20":0,"M25":0,"M26":0,"M27":0,"M29":0,"M30":0,"M33":0,"M40":0,"M41":0,"M43":0,"M47":0,"M57":0,"M63":0,"M66":0,"M68":0,"M69":0,"M78":0,"M79":0,"M81":0,"M85":0,"M87":0,"M89":0,"P100":4,"P101":1,"P102":2,"P103":3,"P104":4,"P97":1,"P98":2,"P99":3})
+const monsterElementNames = Object.freeze(['無','火','水','風','雷','土'])
+function originalMonsterElement(code) {
+  return Object.hasOwn(originalMonsterElements,code) ? monsterElementNames[originalMonsterElements[code]] : null
+}
+
 function huntIndex() {
   const entries = new Map()
   for (const field of availableHuntFields()) {
@@ -3064,7 +3082,7 @@ function huntIndex() {
         const drops = Object.entries(growth.dropRates[code] ?? {}).filter(([, rate]) => rate > 0)
           .map(([id]) => growth.dropNames[id] ?? growth.equipment[id]?.name ?? fusionItems[id] ?? id)
         entries.set(code, {code, name: growth.expeditionMonsterNames[code] ?? code,
-          level: monsterLevels[code] ?? null, flying: huntMonsterFlies(code), drops, fields: []})
+          level: monsterLevels[code] ?? null, element: originalMonsterElement(code), flying: huntMonsterFlies(code), drops, fields: []})
       }
       entries.get(code).fields.push(field)
     }
@@ -3081,7 +3099,7 @@ function bestiary(query = '', restore = null) {
   panel('狩獵圖鑑', '可查閱怪物、掉落道具及出沒地點。只列出已開放的巡獵地圖。', [
     {label: '返回傳送地圖', click: () => expeditionDesk()},
     ...entries.map(entry => ({label: entry.name,
-      detail: [huntMonsterReferenceLabel(entry.code,entry.level), entry.flying ? '飛行' : '地面',
+      detail: [huntMonsterReferenceLabel(entry.code,entry.level), entry.flying ? '飛行' : '地面', entry.element !== null ? '元素 ' + entry.element : '',
         entry.fields.length + ' 個地點', entry.drops.length + ' 種一般掉落'].filter(Boolean).join(' · '),
       click: () => bestiaryMonster(entry.code, search.value, {scrollTop:sheet.scrollTop, code:entry.code, altitude})}))
   ], 'travelTab', townStops[1].portrait)
@@ -3139,7 +3157,7 @@ function bestiary(query = '', restore = null) {
   const rows = [...get('actions').children].slice(1)
   const sheet = get('actions').closest('.sheet')
   const norm = value => value.normalize('NFKC').toLocaleLowerCase('zh-HK')
-  const hay = entries.map(entry => norm([entry.name, entry.code,
+  const hay = entries.map(entry => norm([entry.name, entry.code, entry.element === null ? '' : '元素' + entry.element,
     ...entry.fields.map(fieldName), ...entry.drops].join(' ')))
   const filter = value => {
     const words = norm(value).trim().split(/\s+/).filter(Boolean)
@@ -3183,7 +3201,7 @@ function bestiaryMonster(code, query, back = null) {
   mode = 'expedition'
   const resistanceText = typeof originalExpeditionResistanceText === 'function' ? originalExpeditionResistanceText(code) : ''
   const facts = ['原作怪物等級：未核實', huntMonsterReferenceLabel(code,entry.level),
-    entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。', resistanceText].filter(Boolean).join('\n')
+    entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。', '原作元素：' + (entry.element ?? '未核實') + '（圖鑑資料，不代表戰鬥換算）。', resistanceText].filter(Boolean).join('\n')
   panel(entry.name, facts + '\n\n一般擊殺掉落：' + (entry.drops.length ? entry.drops.join('、') : '沒有獨立掉落表。') +
     '\n以下為可前往的狩獵地點。\n' + huntLevelExplanation, [
     {label: '返回狩獵圖鑑', click: () => bestiary(query, back)},
@@ -5449,6 +5467,7 @@ function syncSoundToggle() {
   if (!button || !state) return
   button.textContent = state.music ? '♪' : state.sound ? '♩' : '✕'
   button.title = state.music ? '配樂＋音效' : state.sound ? '只開音效' : '靜音'
+  button.setAttribute('aria-label', state.music ? '聲音：配樂和音效開啟，按下切換為只有音效' : state.sound ? '聲音：只有音效，按下切換為靜音' : '聲音：靜音，按下開啟配樂和音效')
   button.dataset.off = String(!state.sound)
 }
 get('soundToggle')?.addEventListener('click', () => {
@@ -10459,8 +10478,11 @@ function sumiCrossSites(p){
   if(p.floor===202)return [sumiCrossStamp,sumiCrossDesk]
   return sumiLevelReady()?[sumiCrossStart,sumiCrossPortal]:[sumiCrossStart,sumiCrossCarrier,sumiCrossPost]
 }
-function sumiCrossTarget(p){const sites=sumiCrossSites(p);return sites[Math.min(sites.length-1,p.crossStep)]}
+function sumiCrossTarget(p){
+  if(run.coastMission?.sumiEscort&&(p.floor===202||(!sumiLevelReady()&&p.crossStep>0)))return sumiEscortTarget(p)
+const sites=sumiCrossSites(p);return sites[Math.min(sites.length-1,p.crossStep)]}
 function tickSumiCross(p,u,dt){
+  if(run.coastMission?.sumiEscort&&(p.floor===202||(!sumiLevelReady()&&p.crossStep>0)))return tickSumiEscort(p,u,dt)
   if(run.coastMission?.sumiLamp&&(p.floor===202||(!sumiLevelReady()&&p.crossStep>0))){
     return tickSumiLamp(p,u,dt)
   }
@@ -10472,7 +10494,8 @@ function tickSumiCross(p,u,dt){
     ;[u.x,u.y]=sumiCrossFloor.spawn
     run.allies.forEach((a,i)=>{a.x=u.x+((i%3)-1)*24;a.y=u.y+24+Math.floor(i/3)*17})
     camera.x=u.x-canvas.width/2;camera.y=u.y-canvas.height/2
-    get('routeName').textContent=(run.coastMission.sumiLamp?sumiLampFloor.name:run.coastMission.sumiWitness?sumiWitnessFloor.name:sumiCrossFloor.name)+' · '+(run.coastMission.sumiLamp?sumiLampFloor.title:run.coastMission.sumiWitness?sumiWitnessFloor.title:sumiCrossFloor.title)
+    get('routeName').textContent=(run.coastMission.sumiEscort?sumiEscortFloor.name:run.coastMission.sumiLamp?sumiLampFloor.name:run.coastMission.sumiWitness?sumiWitnessFloor.name:sumiCrossFloor.name)+' · '+(run.coastMission.sumiEscort?sumiEscortFloor.title:run.coastMission.sumiLamp?sumiLampFloor.title:run.coastMission.sumiWitness?sumiWitnessFloor.title:sumiCrossFloor.title)
+    if(run.coastMission.sumiEscort){showBattleToast('已進入須彌山','前往下站會合圈，伴隨商隊前進。');return}
     if(run.coastMission.sumiLamp){showBattleToast('已進入須彌山','先點亮下站燈盤。');return}
     if(run.coastMission.sumiWitness){showBattleToast('已進入須彌山','先行到山腳路碑，再上掌管臺核對分箱印。');return}
     showBattleToast('已進入須彌山','在界碑校印後，將關牒交予接牒臺')
@@ -10482,6 +10505,7 @@ function tickSumiCross(p,u,dt){
   p.crossStep++
   if(site===sumiWitnessMile||site===sumiWitnessReconcile)showBattleToast('過路記錄：六箱','第七站之後先出現七條記錄，睇埋分箱印。')
   else if(site===sumiWitnessSign||site===sumiWitnessYardProof)showBattleToast('同印分箱：六變七','唔係失貨，係一箱拆成兩箱；行去案臺交結果。')
+  else if(run.coastMission.sumiEscort)showBattleToast('已領取護送旗',sumiLevelReady()?'循山徑前往下站。':'前往北院會合圈。')
   else if(run.coastMission.sumiWitness)showBattleToast('登記簿已封存',sumiLevelReady()?'行原路上須彌山。':'先去北院書吏核對過路簿。')
   else if(site===sumiCrossCarrier)showBattleToast('行腳使已接收副本','返回北棧，將收條記入收發簿')
   else if(site===sumiCrossStamp)showBattleToast('已校驗界碑印記','前往接牒臺交付關牒')
@@ -10502,7 +10526,34 @@ function tickSumiLamp(p,u,dt){
     if(p.lampHold>=1){p.delivered=true;complete(true)}
   }
 }
+function sumiEscortRoute(p){return p.floor===202?sumiEscortHigh:sumiEscortLow}
+function sumiEscortTarget(p){
+  const e=p.escort, [x,y]=sumiEscortRoute(p)[0]
+  return e?[e.x,e.y,e.next>=sumiEscortRoute(p).length?'靠近商隊交接':'陪同商隊前進']:[x,y,'會合圈：接引商隊']
+}
+function tickSumiEscort(p,u,dt){
+  const route=sumiEscortRoute(p), [x,y]=route[0]
+  if(!p.escort){
+    if(Math.hypot(u.x-x,u.y-y)<=24){p.escort={x,y,next:1};showBattleToast('商隊已出發','留在商隊附近；離開護送圈時，商隊會等候。')}
+    return
+  }
+  const e=p.escort,d=Math.hypot(u.x-e.x,u.y-e.y)
+  if(e.next>=route.length){if(d<=24){p.delivered=true;complete(true)};return}
+  if(d>60)return
+  const [nx,ny]=route[e.next], dx=nx-e.x,dy=ny-e.y, remaining=Math.hypot(dx,dy), stride=42*dt
+  if(remaining<=stride){e.x=nx;e.y=ny;e.next++}
+  else{e.x+=dx/remaining*stride;e.y+=dy/remaining*stride}
+}
+function drawSumiEscort(p){
+  const route=sumiEscortRoute(p),[x,y]=sumiEscortTarget(p),e=p.escort
+  ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#e6bf83';ctx.setLineDash([4,6]);ctx.beginPath()
+  route.forEach(([a,b],i)=>i?ctx.lineTo(a-camera.x,b-camera.y):ctx.moveTo(a-camera.x,b-camera.y));ctx.stroke()
+  ctx.setLineDash([]);ctx.strokeStyle='#a5efad';ctx.beginPath();ctx.arc(x-camera.x,y-camera.y,e&&e.next<route.length?60:24,0,Math.PI*2);ctx.stroke()
+  if(e){ctx.fillStyle='#e6bf83';ctx.fillRect(x-camera.x-7,y-camera.y-3,14,7)}
+  ctx.fillStyle='#fff0c6';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText(e?'商隊':'會合圈',x-camera.x,y-camera.y-22);ctx.restore()
+}
 function drawSumiCross(p){
+  if(run.coastMission?.sumiEscort&&(p.floor===202||(!sumiLevelReady()&&p.crossStep>0)))return drawSumiEscort(p)
   const active=sumiCrossTarget(p)
   const sites=sumiCrossSites(p), displayed=p.floor===61&&!sumiLevelReady()?[...sites,sumiCrossPortal]:sites
   ctx.save();ctx.font='bold 15px sans-serif';ctx.textAlign='center'

@@ -646,7 +646,7 @@ const advancedNativeWeaponBasics = Object.freeze({"2267":["magic",47,65],"3572":
 for (const [id,[basicDamageKind,low,high]] of Object.entries(advancedNativeWeaponBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均值 +${(low+high)/2}`})
 }
-const nativeEarlySupportBasics = Object.freeze({"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
+const nativeEarlySupportBasics = Object.freeze({"395":["physical",10,14],"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
 for (const [id,[basicDamageKind,low,high]] of Object.entries(nativeEarlySupportBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均 +${(low+high)/2}`})
 }

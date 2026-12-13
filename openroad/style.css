@@ -230,7 +230,7 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
   .sheet { padding: 13px; }
 }
 .sound-toggle {
-  margin-left: auto; margin-right: 8px; width: 36px; height: 36px; border-radius: 50%;
+  margin-left: auto; margin-right: 8px; width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%;
   border: 1px solid var(--metal); background: #17231ce8; color: var(--gold); font-size: 18px; line-height: 1;
   pointer-events: auto;
 }
