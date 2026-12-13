@@ -71,6 +71,8 @@ function prepareSkillArt() {
   if (profile.squad.includes('T89')) for (const key of [...hangsammBodies,'kingBodyI12',...hangsammSkillArt]) wanted.add(key)
   if (profile.squad.includes('V28')) for (const key of [...awakenedYachaBodies]) wanted.add(key)
   if (profile.squad.includes('T99')) wanted.add('lasyaMembraneOriginal')
+  if (profile.squad.includes('T30')) wanted.add('frozenOrb')
+  if (profile.squad.includes('T115')) wanted.add('thunderExplosion')
   if (profile.squad.includes('T67')) for (const key of ['windBreakMain','windBreakSide']) wanted.add(key)
   if (profile.squad.includes('T21')) for (const key of ['blueDragonCut','blueDragonGround']) wanted.add(key)
   if (profile.squad.includes('T59')) for (const key of ['fierceDragon0','fierceDragon1','fierceDragon2','fierceDragon3','fierceLand']) wanted.add(key)
@@ -626,8 +628,29 @@ function fieldLevel(field) {
   const levels = (field.coast ? allFieldMonsters(field) : field.monsters).map(code => monsterLevels[code] ?? 1)
   return [Math.min(...levels), Math.max(...levels)]
 }
-const huntLevelLabel = (low, high) => '經驗參考 Lv. ' + (low === high ? low : low + '–' + high)
-const huntLevelExplanation = '地圖等級按怪物經驗推算，唔代表單刷戰力或入場限制。後段有精英，最後有首領；可帶治療傭兵。'
+const huntLevelLabel = (low, high) => '本作參考 Lv. ' + (low === high ? low : low + '–' + high)
+// Only explicit source rows belong here; a native entry requirement is never a monster level.
+const huntXPReferenceCodes = new Set(["E56","D65","D52","M131","M132","M81","D176","D178","D09","D10","D14","D15","D18","D19","D61","G194","G42","G77","J138","J139","J129","J134","I09","I10","I35","I36","I99","I100","P97","P100","P98","P99","P101","P102","P103","P104","I45","I38","M47"])
+function huntMonsterReferenceLabel(code, level) {
+  if(level === null) return ''
+  return huntLevelLabel(level,level) + (huntXPReferenceCodes.has(code) ? '（經驗值換算）' : '（本作設定）')
+}
+// MapPortal Need_Lv, recorded by destination and incoming portal ID.
+const huntOriginalPortalLevels = {
+  61:[50,[261]], 52:[70,[459]], 122:[150,[372]], 123:[150,[374]], 202:[150,[444,445]],
+  304:[200,[503,506]], 305:[200,[505]], 306:[200,[507,508]],
+  311:[200,[514,517]], 312:[200,[516]], 316:[200,[524,525]],
+  395:[251,[706]],396:[251,[707]],397:[251,[708]],398:[251,[709]],399:[0,[710]]
+}
+function huntEntryLevelLabel(field, withPortal = false) {
+  const local = '本作巡獵門檻：' + (field.requireLevel ? '主角 Lv. ' + field.requireLevel : '無獨立等級門檻')
+  const original = !field.coast && huntOriginalPortalLevels[field.map]
+  if(!withPortal || !original) return local
+  const [level, codes]=original
+  return local + ' · 原作指定傳送 ' + codes.map(id=>'#'+id).join('／') + '：' +
+    (level ? '主角 Lv. ' + level : '無等級門檻') + '（其他條件另計）'
+}
+const huntLevelExplanation = '本作參考等級用於排序，部分按怪物經驗值換算，其餘為本作設定。這不是原作怪物等級、單人戰力建議或入場條件；請另看巡獵門檻。'
 const survivalWaves = [
   {at: 0, label: '前哨', count: 3, interval: 2.6, cap: 28, health: 1, speed: 1, damage: 1, fronts: 2},
   {at: .12, label: '怪潮聚集', count: 5, interval: 2.35, cap: 38, health: 1.2, speed: 1.04, damage: 1, fronts: 2},
@@ -737,11 +760,11 @@ const troopAbilities = {
   ORDER_BUCKSHOT_BULLETS: {name: '散彈射擊', detail: '1.4 秒內連續轟擊目標範圍，有機會擊暈普通怪 3 秒', range: 240, cooldown: 6},
   ORDER_ANIMAL_RUSH: {name: '猛獸突進', detail: '五隻猛獸直線衝過目標範圍，2 秒內持續打擊', range: 256, cooldown: 8},
   ORDER_THROW_SWORD: {name: '投擲大劍', detail: '大劍由天落下，落地擊暈普通怪，再連續發出衝擊波 3 秒', range: 240, cooldown: 8.4},
-  ORDER_FROZEN_ORB: {name: '寒氣暴風', detail: '寒氣暴風持續 2.8 秒，攻擊 7 次，有機會冰凍普通怪', range: 288, cooldown: 7.6},
+  ORDER_FROZEN_ORB: {name: '寒氣暴風', detail: '寒氣暴風持續 2.8 秒，攻擊範圍內的地面敵人 7 次，並有機會冰凍普通敵人。', range: 288, cooldown: 7.6},
   ORDER_SNAKE_BARRIER: {name: '蛇壁術', detail: '目標前方召出一排蛇叢擋住敵人 10 秒，蛇每秒咬附近 2 格嘅敵人', range: 320, cooldown: 12},
   ORDER_MAJO_PALGWAJIN: {name: '八卦陣', detail: '將敵人困喺八卦陣入面 1.5 秒持續傷害，陣內普通怪無法移動', range: 352, cooldown: 9},
   ORDER_BOKUTEN_SWORD: {name: '神道流', detail: '超遠程喺地面掀起刀風，1.5 秒內打 3 次，可連續施放', range: 368, cooldown: 4.8},
-  ORDER_THUNDER_EXPLOSION: {name: '雷鳴爆炸', detail: '對空專屬：喺飛行怪身邊引爆雷鳴，1.5 秒內打 3 次', range: 368, cooldown: 5.4, airOnly: true},
+  ORDER_THUNDER_EXPLOSION: {name: '雷鳴爆炸', detail: '對空技能：在飛行目標附近引爆雷鳴，於 1.5 秒內攻擊 3 次。', range: 368, cooldown: 5.4, airOnly: true},
   ORDER_HIGH_TAEGEUK: {name: '太極陣', detail: '生成太極陣 2 秒，每 0.6 秒攻擊，有機會冰凍普通怪；施放快', range: 288, cooldown: 4.6},
   ORDER_GRIDING_WIND: {name: '風碎', detail: '風劍在固定範圍內旋轉 2 秒，每 0.5 秒攻擊地面敵人；不同施法者的效果可以重疊。', range: 288, cooldown: 5.2},
   ORDER_HONG_CYCLONE: {name: '召喚龍捲風', detail: '召出龍捲風持續 4 秒，打擊地面怪並減速 30%；唔打飛行怪。', range: 384, cooldown: 9},
@@ -1829,6 +1852,29 @@ coastStory.push({
   hearingTraffic:true,spawn:ryungsanRepairStoryField.spawn,palette:ryungsanRepairStoryField.palette,rocks:ryungsanRepairStoryField.rocks,
   reward:{silver:6200,hero:42000,troop:0,credit:8400}
 })
+// Verified native Map60 to Map61 adjacency. This specific cargo route is OpenRoad fiction.
+const northPassField=expeditionFields.find(f=>f.map===61&&!f.zone)
+const northPassTraffic={
+  close:{seal:[174,-220,'舊渡口封條'],ending:'舊渡口收條與原封一致。元泰：「西岸交收可以延續；東堤未獲復查通過，仍維持封閉。」'},
+  watch:{seal:[339,-205,'東堤通行票'],ending:'東堤通行票與巡堤簿相符。元泰：「本次僅准已核票的輕車通過，並未解除全線管制。」'}
+}
+const northPassPortal=[244,-332,'通往隆山四層']
+const northPassChecks=[[16,84,'車重簿'],[0,-35,'出入簿']]
+const northPassDesk=[20,-178,'山口貨棧']
+const northPassFloor={
+  map:61,name:fieldName(northPassField),title:'核驗貨單通山口',
+  spawn:northPassField.spawn,palette:northPassField.palette,rocks:northPassField.rocks,markers:[],monsters:[]
+}
+coastStory.push({
+  arc:'商路復通',map:60,name:fieldName(ryungsanRepairStoryField),sourceMap:true,originalCover:ryungsanRepairStoryField.originalCover,
+  title:'核驗貨單通山口',contact:2,wait:0,goal:0,markers:[],monsters:[],northPass:true,
+  story:'北站已接收上批貨物，這次須將原封送往山口備查。暫封路線採舊渡口封條，限行路線採東堤通行票。取件後，沿北站盡頭的通道步行至隆山四層；在山口核對車重簿及出入簿後，才能把貨物交給貨棧。兩本簿冊的查核順序不限。',
+  terrain:'原作地理：隆山三層與四層相連（Map 60 → 61），入四層須主角等級 50。北站、貨棧及地面出口位置為《萬里商途》改編，原有巡獵與怪物資料不受影響。',
+  ending:'山口貨棧已完成核驗，請回村向元泰覆命。',
+  objective:'領取對應憑證，步行至隆山四層，查核兩本簿冊後交貨',
+  spawn:[274,-157],palette:ryungsanRepairStoryField.palette,rocks:ryungsanRepairStoryField.rocks,
+  reward:{silver:7100,hero:47000,troop:0,credit:9200}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -1917,7 +1963,7 @@ const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
-const activeChapter = () => run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.coastMission ?? freeField ?? chapters[stageIndex]
+const activeChapter = () => run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const awakenedYamantakaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyV27-'+p)
 const fireDragonNativeBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT121-'+p)
 const hangsammBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT89-'+p)
@@ -2229,7 +2275,7 @@ function finishJourney(quest) {
 // Main-story guidance reads the same chapter objects and save flags as the battle and quest desks.
 const storyMobCodes = {raccoon:'M25',bandit:'M06',boar:'M41'}
 function storyMissionGuide(mission) {
-  if (mission.riftHearing || mission.hearingTraffic) return {mobs:'',objective:mission.objective}
+  if (mission.riftHearing || mission.hearingTraffic || mission.northPass) return {mobs:'',objective:mission.objective}
   if (mission.delivery) return {mobs:'', objective:'交路信畀元泰 → 攞收條 → 向韓逸覆命'}
   const mobs = (mission.monsters ?? mission.mobs.map(sprite=>storyMobCodes[sprite]))
     .map(code=>growth.units[code]?.name ?? growth.expeditionMonsterNames[code]).filter(Boolean)
@@ -2441,6 +2487,7 @@ function journeyDesk(station) {
 
 function hearingEnding(mission,state) {
   if(mission?.hearingTraffic)return hearingTraffic[trafficPolicy(state)].ending
+  if(mission?.northPass)return northPassTraffic[trafficPolicy(state)].ending
   if(!mission?.riftHearing)return mission?.ending ?? ''
   return mission.ending + (state.hearingPolicy==='watch' ? '\n\n「東堤只准輕車逐一通過，由玄旭點名。西埂只供巡堤人員通行，貨隊不得進入。」' :
     state.hearingPolicy==='close' ? '\n\n「請先繞行舊渡口。待元泰和玄旭再查驗東堤後，方可更換通行牌。」' : '')
@@ -2497,7 +2544,7 @@ function coastStoryDesk() {
       {label:'問玄旭 · 對巡堤簿',bit:2,i:1}
     ].map(s=>({label:s.label,detail:state.hearingChecks&s.bit?'已抄入驛簿 · 可回看':'未核對',click:()=>riftHearingContact(mission,state,s.i)})))
   } else if (state.accepted && mission.delivery) choices.unshift({label:'去搵商人・元泰', detail:'交路信 · 不用購買裝備', click:gearShop})
-  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
+  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
   else choices.unshift({label:'接受任務', click: () => {
     if (!profile.claimed[3] || coastStory[state.step] !== mission || state.accepted) return
     state.accepted = true
@@ -2510,8 +2557,8 @@ function coastStoryDesk() {
     '\n驛簿：封樣 '+(state.hearingChecks&1?'已核對':'未核對')+' · 巡堤 '+(state.hearingChecks&2?'已核對':'未核對'):''
   panel(mission.title, '原創主線 · ' + arc + ' · 第 ' + (chapters.length + state.step + 1) + ' 關 · ' + mission.name +
     '\n\n' + (state.cleared ? '下一步：向' + contact.label + '覆命。\n\n' + hearingEnding(mission,state) :
-      (mission.delivery || mission.hearingTraffic ? '任務目標：' + guide.objective : '戰鬥目標：' + guide.objective + '\n常見敵人：' + guide.mobs) + '\n\n' + mission.story + '\n\n' + mission.terrain + hearingMemo + trafficMemo) +
-    '\n\n一次性獎勵：銀兩 ' + reward.silver + (mission.delivery ? ' · 主角經驗 ' : ' · 主角／每位出戰傭兵經驗 ') + reward.hero +
+      (mission.delivery || mission.hearingTraffic || mission.northPass ? '任務目標：' + guide.objective : '戰鬥目標：' + guide.objective + '\n常見敵人：' + guide.mobs) + '\n\n' + mission.story + '\n\n' + mission.terrain + hearingMemo + trafficMemo) +
+    '\n\n一次性獎勵：銀兩 ' + reward.silver + (mission.delivery || mission.northPass ? ' · 主角經驗 ' : ' · 主角／每位出戰傭兵經驗 ') + reward.hero +
     ' · 信用經驗 ' + reward.credit + (reward.item ? ' · ' + growth.dropNames[reward.item] + ' ×1' : ''), choices, 'storyTab', contact.portrait)
 }
 
@@ -2958,7 +3005,7 @@ function bestiary(query = '', restore = null) {
   panel('狩獵圖鑑', '可查閱怪物、掉落道具及出沒地點。只列出已開放的巡獵地圖。', [
     {label: '返回傳送地圖', click: () => expeditionDesk()},
     ...entries.map(entry => ({label: entry.name,
-      detail: [entry.level !== null ? huntLevelLabel(entry.level, entry.level) : '', entry.flying ? '飛行' : '地面',
+      detail: [huntMonsterReferenceLabel(entry.code,entry.level), entry.flying ? '飛行' : '地面',
         entry.fields.length + ' 個地點', entry.drops.length + ' 種一般掉落'].filter(Boolean).join(' · '),
       click: () => bestiaryMonster(entry.code, search.value, {scrollTop:sheet.scrollTop, code:entry.code, altitude})}))
   ], 'travelTab', townStops[1].portrait)
@@ -3058,7 +3105,9 @@ function bestiaryMonster(code, query, back = null) {
   const entry = huntIndex().find(mob => mob.code === code)
   if (!entry) return bestiary(query, back)
   mode = 'expedition'
-  const facts = [entry.level !== null ? huntLevelLabel(entry.level, entry.level) : '', entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。'].filter(Boolean).join(' · ')
+  const resistanceText = typeof originalExpeditionResistanceText === 'function' ? originalExpeditionResistanceText(code) : ''
+  const facts = ['原作怪物等級：未核實', huntMonsterReferenceLabel(code,entry.level),
+    entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。', resistanceText].filter(Boolean).join('\n')
   panel(entry.name, facts + '\n\n一般擊殺掉落：' + (entry.drops.length ? entry.drops.join('、') : '沒有獨立掉落表。') +
     '\n以下為可前往的狩獵地點。\n' + huntLevelExplanation, [
     {label: '返回狩獵圖鑑', click: () => bestiary(query, back)},
@@ -3066,7 +3115,7 @@ function bestiaryMonster(code, query, back = null) {
       const [low, high] = fieldLevel(field)
       const bossCode = field.captain?.code ?? [...field.monsters].sort((a, b) => (monsterLevels[a] ?? 1) - (monsterLevels[b] ?? 1)).at(-1)
       const role = bossCode === code ? (field.monsters.includes(code) ? '普通敵群／最終首領' : '最終首領') : '普通敵群'
-      return {label: fieldName(field), field, detail: role + ' · ' + huntLevelLabel(low, high) +
+      return {label: fieldName(field), field, detail: role + ' · ' + huntLevelLabel(low, high) + ' · ' + huntEntryLevelLabel(field,true) +
         ' · ' + clockText(field.duration) + (field.adaptation ? ' · ' + field.adaptation : ''), click: () => fieldStart(field)}
     })
   ], 'travelTab', expeditionOriginalFaces[code] ? undefined : townStops[1].portrait)
@@ -3164,7 +3213,7 @@ function expeditionDesk(filterQuest, section, view = null) {
     const targets = fields.filter(fieldHasQuestTarget)
     panel('傳送地圖', '揀去邊度。', [
       {label: '城鎮', detail: '招募傭兵、合成、轉職', click: () => expeditionDesk(null, 'towns')},
-      {label: '狩獵地圖', detail: fields.length + ' 張地圖 · 按經驗參考等級排列', click: () => expeditionDesk(null, 'hunt')},
+      {label: '狩獵地圖', detail: fields.length + ' 張地圖 · 按本作參考等級排列', click: () => expeditionDesk(null, 'hunt')},
       {label: '狩獵圖鑑', detail: '查怪物、地點同未入手嘅掉落', click: () => bestiary()},
       {label: '任務目標', detail: targets.length ? targets.length + ' 張地圖有你接咗嘅任務目標' : '而家冇接住要殺怪嘅任務',
         disabled: !targets.length, click: () => expeditionDesk(null, 'quest')},
@@ -3201,7 +3250,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       codes.includes(mob.code) && (counts[mob.code] ?? 0) < mob.quantity))
     const [low, high] = fieldLevel(field)
     const levelText = huntLevelLabel(low, high)
-    return {label: fieldName(field), field, detail: levelText + ' · ' + codes.map(code => growth.expeditionMonsterNames[code]).join('、') +
+    return {label: fieldName(field), field, detail: levelText + ' · ' + huntEntryLevelLabel(field,true) + ' · ' + codes.map(code => growth.expeditionMonsterNames[code]).join('、') +
       ' · ' + clockText(field.duration) + ' · 精英／首領' + (relevant || sideRelevant || boardRelevant ? ' · 有任務目標' : '') +
       (field.adaptation ? ' · ' + field.adaptation : '') +
       (field.fires ? ' · 有火場' : '') +
@@ -3542,7 +3591,7 @@ function itemSources(id) {
 
 // 遊戲設定：指定巡獵貨品有獨立收購價；其餘用一般賣價。
 function itemPrice(id) {
-  if (id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === blackTortoiseRingId || id === vermilionBirdRingId || Object.hasOwn(abyssKingRings,id) || id === goldenHuntingSlingId || id === oldIltahongMirrorId || id === flyingSnowRodId || id === oldPrincessMirrorId || id === princessMirrorId || id === greatMoonAxeId || id === amaterasuGlovesId || id === greatPowerBowId || id === heavenlyBeadsId || id === emperorGlovesId || hwarangGearIds.has(id) || id === oldCatDollId || id === oldPunishmentAxeId || id === oldBaekjeBraceletId) return 5 // Retain existing loot buyback.
+  if (id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === blackTortoiseRingId || id === vermilionBirdRingId || id === azureDragonRingId || Object.hasOwn(abyssKingRings,id) || id === goldenHuntingSlingId || id === oldIltahongMirrorId || id === flyingSnowRodId || id === oldPrincessMirrorId || id === princessMirrorId || id === greatMoonAxeId || id === amaterasuGlovesId || id === greatPowerBowId || id === heavenlyBeadsId || id === emperorGlovesId || hwarangGearIds.has(id) || id === oldCatDollId || id === oldPunishmentAxeId || id === oldBaekjeBraceletId) return 5 // Retain existing loot buyback.
   if (Object.hasOwn(ridgeDropSale, id)) return ridgeDropSale[id]
   const gear = growth.equipment[id]
   return gear ? Math.max(10, (gear.level ?? 1) * 10) : 5
@@ -3709,6 +3758,9 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     '被蠶食的噩夢 · '+abyssKingRings[id][2]+'原作掉落 0.001%；現時商店冇得買，未開製造。')
   if (id === whiteTigerRingId) lines.push('Lv.215 傭兵可戴 · 力量 +125 · 體質 +25 · 智力 +25。',
     '被蠶食的桂林內城 · 猛虎原作掉落 0.001%，商店冇得買；未足 Lv.215 嘅已戴戒環唔加屬性。')
+  if (id === azureDragonRingId) lines.push(
+    '215 級傭兵可佩戴。力量 +25、體質 +50、智力 +80。低於等級要求時，戒指仍保留於裝備欄，但不提供屬性。',
+    '來源：被蠶食的野獸林幕舍 · 被蠶食的美室(雷)。單次掉落率為 0.001%，不設保底，商人不出售。巡獵入口要求主角達到 251 級。')
   if (id === vermilionBirdRingId) lines.push(
     '等級達到 220 的傭兵方可佩戴。低於等級要求時，戒指會保留在裝備欄，但不提供屬性加成。',
     '被蠶食的毒蛇之巢 · 被蠶食的本願寺(火)單次掉落率為 0.001%。此道具無保底，不由商人出售。巡獵入口要求主角達到 251 級。')
@@ -3772,6 +3824,8 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     return
   }
   const choices = []
+  if (id === azureDragonRingId && sources.some(source => source.code === 'P100')) choices.push({label:'查看美室掉落 · 野獸林幕舍',monster:'P100',
+    detail:'查看單次掉落率與巡獵入口',click:() => bestiaryMonster('P100','',() => itemDetail(id,back,{recipeMaterialName}))})
   if (id === vermilionBirdRingId && sources.some(source => source.code === 'P97')) choices.push({label:'查看本願寺掉落 · 毒蛇之巢',monster:'P97',
     detail:'查看單次掉落率與巡獵入口',click:() => bestiaryMonster('P97','',() => itemDetail(id,back,{recipeMaterialName}))})
   if (id === blackTortoiseRingId && sources.some(source => source.code === 'P98')) choices.push({label:'查看劉邦掉落 · 冰宮內城',monster:'P98',
@@ -5485,6 +5539,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     reactiveArmor: chapter.reactiveArmor ? {guard:null,lastKind:null,done:false} : null,
     lureSeal: chapter.lureSeal ? {guard:null,tracking:false,broken:false,done:false} : null,
     cargoSort: chapter.cargoSort ? {carry:-1,loaded:chapter.cargoSort.loads.map(()=>false),stamped:chapter.cargoSort.loads.map(()=>!chapter.cargoSort.inspect),inside:-1,done:false} : null,
+    northPass: chapter.northPass ? {policy:trafficPolicy(profile.coast),floor:60,seal:false,books:0,delivered:false} : null,
     hearingTraffic: chapter.hearingTraffic ? {policy:trafficPolicy(profile.coast),step:0,held:0} : null,
     riftCoil: chapter.riftCoil ? {sealed:[false,false],active:null,next:2.1} : null,
     riftSample: chapter.riftSample ? {stage:0,exposure:0,clean:0} : null,
@@ -5803,20 +5858,20 @@ function complete(won, withdrew = false) {
     return
   }
   if (run.coastMission) {
-    const state = profile.coast
-    const passed = won && (run.hearingTraffic ? run.hearingTraffic.step===3 : run.bossBeaten && objectiveMet(chapter)) &&
-      profile.claimed[3] && coastStory[state.step] === chapter && state.accepted
+    const state = profile.coast, mission=run.coastMission
+    const passed = won && (run.northPass ? run.northPass.delivered : run.hearingTraffic ? run.hearingTraffic.step===3 : run.bossBeaten && objectiveMet(chapter)) &&
+      profile.claimed[3] && coastStory[state.step] === mission && state.accepted
     if (passed) {
       state.cleared = true
-      state.deployed = run.hearingTraffic ? [] : [...run.deployedIds]
+      state.deployed = run.hearingTraffic || run.northPass ? [] : [...run.deployedIds]
       save()
     }
     get('hud').hidden = true
     get('hint').hidden = true
-    panel(passed ? '完成 · ' + chapter.title : '未完成 · ' + chapter.title,
-      passed ? (run.hearingTraffic?hearingEnding(chapter,state)+'\n\n回村覆命領取獎勵。':chapter.ending+'\n\n返村覆命領獎。') : run.escort?.hp <= 0 ? (run.escort.label + '俾敵人破壞咗。下次留近車身，優先清走攔車嘅敵人。') : (run.hearingTraffic?'尚未完成交收，本次未消耗道具。你可以重新出發。':'未完成目標，今局唔會消耗道具。可以再出發。'),
+    panel(passed ? '完成 · ' + mission.title : '未完成 · ' + mission.title,
+      passed ? (run.hearingTraffic||run.northPass?hearingEnding(mission,state)+'\n\n回村覆命領取獎勵。':chapter.ending+'\n\n返村覆命領獎。') : run.escort?.hp <= 0 ? (run.escort.label + '俾敵人破壞咗。下次留近車身，優先清走攔車嘅敵人。') : (run.hearingTraffic||run.northPass?'尚未完成交收，本次未消耗道具。你可以重新出發。':'未完成目標，今局唔會消耗道具。可以再出發。'),
       [passed ? {label:'返村覆命', click: () => {enterTown(); coastStoryDesk()}} :
-        {label:'再試一次', click: () => startCoastMission(chapter)}, {label:'返回村莊', click:enterTown}])
+        {label:'再試一次', click: () => startCoastMission(mission)}, {label:'返回村莊', click:enterTown}])
     return
   }
   // 遊戲設定：新手期銀兩唔夠用，過關獎勵同每隻怪銀兩都加多咗
@@ -6147,6 +6202,7 @@ function openUpgrade(backToPause = false) {
 
 function blocked(chapter, x, y, pad = 0) {
   if (chapter.town) return blockedInTown(x, y, pad)
+  if (chapter.northPass && run?.northPass?.floor===60 && (!run.northPass.seal || !northPassLevelReady()) && Math.abs(x-northPassPortal[0])<25+pad && Math.abs(y-northPassPortal[1])<7+pad) return true
   if (chapter.hearingTraffic && run?.hearingTraffic && trafficGateClosed(run.hearingTraffic) && x>=100-pad && Math.abs(y-24)<9+pad) return true
   if (chapter.realmPuzzle) {
     const task=chapter.realmPuzzle,side=run?.realmPuzzle?.side ?? 0
@@ -6348,8 +6404,28 @@ function chooseMonsterDrop(rates) {
   return null
 }
 
+// MonsterBook: exact native physical/magic columns for the eight verified Abyss opponents only.
+const abyssOriginalResistances = Object.freeze({
+  P97:Object.freeze({physical:445,magic:435}),
+  P98:Object.freeze({physical:450,magic:440}),
+  P99:Object.freeze({physical:445,magic:435}),
+  P100:Object.freeze({physical:425,magic:435}),
+  P101:Object.freeze({physical:470,magic:460}),
+  P102:Object.freeze({physical:470,magic:460}),
+  P103:Object.freeze({physical:460,magic:470}),
+  P104:Object.freeze({physical:470,magic:460})
+})
+function originalExpeditionResistance(code) {
+  return Object.hasOwn(abyssOriginalResistances,code) ? abyssOriginalResistances[code] : undefined
+}
+function originalExpeditionResistanceText(code) {
+  const stats=originalExpeditionResistance(code)
+  return stats ? '原作抗性：物理 '+stats.physical+'／法術 '+stats.magic+'。戰鬥會換算抗性與削減效果，不直接套用原作傷害公式。' : ''
+}
 function monsterDamageMultiplier(target, kind) {
-  const base = growth.monsterResists[target.monsterCode]?.[kind] ?? 0
+  const abyss=originalExpeditionResistance(target.monsterCode)
+  const usesAbyss=abyss&&Object.hasOwn(abyss,kind)
+  const base = usesAbyss ? abyss[kind] : (growth.monsterResists[target.monsterCode]?.[kind] ?? 0)
   let reduction = 0
   const effects = target.resistanceShreds?.[kind]
   if (effects) {
@@ -6357,7 +6433,9 @@ function monsterDamageMultiplier(target, kind) {
       if (effect.until > run.time) reduction += effect.points
     }
   }
-  const resistance = base - reduction
+  // Abyss raw points exceed the legacy cap. Scale net points only for the verified code set;
+  // subtracting shred before conversion keeps it useful without flattening or overshooting early enemies.
+  const resistance = (base - reduction) / (usesAbyss ? 8 : 1)
   // Normalize the original resistance curve against a zero-resistance target.
   // Battle damage already uses a smaller scale than the original attack power.
   return (215 - Math.min(260, resistance) * .8) / 215
@@ -6713,6 +6791,7 @@ function nativeGroundContactSkill(unit, order) {
     (order === 'ORDER_FLOWER_NEEDLE_RAIN' && unit.battleId === 'H44') ||
     (order === 'ORDER_STONE_MAGIC' && unit.battleId === 'U99') ||
     (order === 'ORDER_GRIDING_WIND' && unit.battleId === 'T67') ||
+    (order === 'ORDER_FROZEN_ORB' && unit.battleId === 'T30') ||
     (order === 'ORDER_BLUEDRAGON_CUT' && unit.battleId === 'T21') ||
     (order === 'ORDER_AROUSAL_BLUEDRAGON_CUT' && unit.battleId === 'T59')
 }
@@ -7962,7 +8041,7 @@ function castBatchThree(unit, ability, target, center, power, damageKind) {
     }
     case 'ORDER_THUNDER_EXPLOSION': {
       // 原作：判定只限空中；範圍 7、1.5 秒、每 0.5 秒
-      run.skillBursts.push({x: center.x, y: center.y - (target.airHeight ?? 0), kind: 'thunderExplosion', start: run.time, duration: 1.6})
+      run.skillBursts.push({x: center.x, y: center.y - (target.airHeight ?? 0), kind: 'thunderExplosion', targetAltitude: target.airHeight ?? 0, start: run.time, duration: 1.94})
       pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 224, airborne: true, kind: 'thunderExplosion',
         magicShred: unit.nativeTraits?.AT_MULAN_MAGIC_RESIST_DOWN})
       return true
@@ -10195,6 +10274,55 @@ function tickRockfallSurvey(chapter) {
   r.dodged++
   showBattleToast('成功避過落石',r.dodged>=task.required?'火羅漢現身':'已標記安全路段')
 }
+function northPassLevelReady() { return grade(growth.experience,profile.heroExperience)>=50 }
+function northPassTarget(p) {
+  if(p.floor===60) return p.seal?northPassPortal:northPassTraffic[p.policy].seal
+  if(p.books===3)return northPassDesk
+  const options=northPassChecks.filter((_,i)=>!(p.books&(1<<i)))
+  return options.reduce((a,b)=> Math.hypot(a[0]-run.player.x,a[1]-run.player.y)<=Math.hypot(b[0]-run.player.x,b[1]-run.player.y)?a:b)
+}
+function northPassHint() {
+  const p=run.northPass,target=northPassTarget(p)
+  const dx=target[0]-run.player.x,dy=target[1]-run.player.y
+  const arrow=Math.hypot(dx,dy)<=36?'':' · '+['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8]
+  const text=p.floor===60&&p.seal&&!northPassLevelReady()?'主角須達 Lv.50 才能通過':p.floor===61&&p.books!==3?'查核簿冊 '+(p.books?1:0)+'/2':''
+  return (p.floor===60?'隆山三層':'隆山四層')+' · '+target[2]+(text?' · '+text:'')+arrow
+}
+function tickNorthPass() {
+  const p=run.northPass,u=run.player
+  const near=site=>Math.hypot(u.x-site[0],u.y-site[1])<=35
+  if(p.floor===60){
+    const seal=northPassTraffic[p.policy].seal
+    if(!p.seal&&near(seal)){p.seal=true;showBattleToast('已領取'+seal[2],'前往北側通道')}
+    if(!p.seal||!northPassLevelReady()||!near(northPassPortal))return
+    p.floor=61
+    ;[u.x,u.y]=northPassFloor.spawn
+    run.allies.forEach((a,i)=>{a.x=u.x+((i%3)-1)*24;a.y=u.y+24+Math.floor(i/3)*17})
+    camera.x=u.x-canvas.width/2;camera.y=u.y-canvas.height/2
+    get('routeName').textContent=northPassFloor.name+' · '+northPassFloor.title
+    showBattleToast('已進入隆山四層','查核車重簿與出入簿')
+    return
+  }
+  northPassChecks.forEach((site,i)=>{
+    if(!(p.books&(1<<i))&&near(site)){p.books|=1<<i;showBattleToast('已查核'+site[2],p.books===3?'前往山口貨棧交貨':'查核另一本簿冊')}
+  })
+  if(p.books===3&&near(northPassDesk)){p.delivered=true;complete(true)}
+}
+function drawNorthPass() {
+  const p=run.northPass,target=northPassTarget(p)
+  const sites=p.floor===60?[northPassTraffic[p.policy].seal,northPassPortal]:[...northPassChecks,northPassDesk]
+  ctx.save()
+  sites.forEach((site,i)=>{
+    const [x,y]=[site[0]-camera.x,site[1]-camera.y]
+    const locked=site===northPassPortal&&(!p.seal||!northPassLevelReady())
+    const done=site!==northPassPortal&&site!==northPassDesk&&(p.floor===60?p.seal:Boolean(p.books&(1<<i)))
+    ctx.strokeStyle=ctx.fillStyle=done?'#a3bbb7':locked?'#e6a079':site===target?'#a5efad':'#ebcc8c'
+    ctx.lineWidth=site===target?4:2;ctx.beginPath();ctx.arc(x,y,35,0,Math.PI*2);ctx.stroke()
+    ctx.font='bold 15px sans-serif';ctx.textAlign='center'
+    ctx.fillText(site[2]+(done?' ✓':locked?'（未開放）':''),x,y-45)
+  })
+  ctx.restore()
+}
 function trafficGateClosed(route) { return route.policy==='close'||route.step<2 }
 function hearingTrafficHint() {
   const route=run.hearingTraffic,desc=hearingTraffic[route.policy],site=desc.stations[route.step]
@@ -11092,6 +11220,7 @@ function updateHud() {
     : run.twinGate && run.twinGate.defeated<2 ? (run.twinGate.defeated===1 ? '雙守衛 1 / 2 · 剩低嘅守衛已強化' : '雙守衛 0 / 2 · 先削弱兩隻再收尾')
     : run.reactiveArmor && !run.reactiveArmor.done ? (run.reactiveArmor.lastKind === 'physical' ? '轉甲守衛 · 而家抗物理，試用法術' : run.reactiveArmor.lastKind === 'magic' ? '轉甲守衛 · 而家抗法術，試用物理' : '擊倒轉甲守衛 · 交替用物理同法術')
     : run.lureSeal && !run.lureSeal.done ? (run.lureSeal.broken ? '熔殼已破 · 擊倒熔岩蟹' : run.lureSeal.tracking ? '熔岩蟹追緊你 · 引佢踩入鎮印' : '走近熔岩蟹 · 引佢追你')
+    : run.northPass ? northPassHint()
     : run.hearingTraffic ? hearingTrafficHint()
     : run.riftCoil ? riftCoilHint(chapter)
     : run.riftSample ? riftSampleHint(chapter)
@@ -11201,10 +11330,10 @@ function update(dt) {
   const [dx, dy] = movement()
   const step = run.speed * dt * (run.coldRescue?.warm <= 0 && !run.bossSpawned ? .72 : 1) * (muddy(chapter, player.x, player.y) ? .59 : 1) / Math.max(1, Math.hypot(dx, dy))
   if (pushCounterweight(chapter,dx*step,dy*step)) shift(player, dx * step, dy * step, chapter, !player.attack)
-  if(run.hearingTraffic){
+  if(run.hearingTraffic||run.northPass){
     camera.x += (player.x-canvas.width/2-camera.x)*Math.min(1,dt*7)
     camera.y += (player.y-canvas.height/2-camera.y)*Math.min(1,dt*7)
-    tickHearingTraffic(dt)
+    if(run.northPass)tickNorthPass();else tickHearingTraffic(dt)
     return
   }
   for (const fire of run.hostileFires) {
@@ -12026,7 +12155,7 @@ function drawHeroMarker(player) {
   ctx.restore()
 }
 
-const reducedBurstKeep = new Set(['sweep', 'extinguish', 'promotion'])
+const reducedBurstKeep = new Set(['sweep', 'extinguish', 'promotion', 'windBreakMain', 'frozenOrb', 'thunderExplosion'])
 function drawReducedGroundEffects() {
   // 指示友方技能位置，唔代表精確傷害範圍；冰牆照實際半徑畫。
   const seen = new Set()
@@ -12141,7 +12270,8 @@ const burstEffects = {
   throwSword: {scale: 1},
   throwSwordRing: {scale: 1},
   swordImpact: {scale: 1, loop: 1.2},
-  frozenOrb: {scale: 1},
+  // InfoSmoke: use the 22 configured frames, not the spare atlas entry.
+  frozenOrb: {scale: 1, frames: 22, loop: 1.581},
   snakeGrow: {scale: 1, frames: 11, sprite: 'snakeBush'},
   snakeBite: {scale: 1, loop: .8, frames: 8, offset: 11, sprite: 'snakeBush'},
   baguaGround: {scale: 1},
@@ -12149,7 +12279,7 @@ const burstEffects = {
   baguaUpper: {scale: 1},
   bokutenStart: {scale: 1},
   bokutenMain: {scale: 1, loop: .75},
-  thunderExplosion: {scale: 1},
+  thunderExplosion: {scale: 1, frames: 27},
   highTaegeuk: {scale: 1},
   windBreakMain: {scale: 1, frames: 30},
   windBreakSide: {scale: 1, frames: 15},
@@ -12647,6 +12777,15 @@ function drawSkillBurst(burst) {
     return
   }
   const effect = burstEffects[burst.kind]
+  if ((burst.kind === 'frozenOrb' || burst.kind === 'thunderExplosion') &&
+    (profile.reducedVfx || !art[burst.kind]?.bitmaps)) {
+    if (!profile.reducedVfx && art[burst.kind]) requestSkillArt(burst.kind)
+    const aerial=burst.kind==='thunderExplosion', r=aerial?224:160
+    ctx.save();ctx.globalAlpha=.76*fade;ctx.strokeStyle=aerial?'#e2c0ff':'#b9fbff';ctx.lineWidth=3
+    if(aerial)ctx.setLineDash([11,7])
+    ctx.beginPath();ctx.ellipse(x,y+(burst.targetAltitude??0),r,r,0,0,2*Math.PI);ctx.stroke();ctx.restore()
+    return
+  }
   if ((burst.kind === 'windBreakMain' || burst.kind === 'windBreakSide') &&
     (profile.reducedVfx || !art[burst.kind]?.bitmaps)) {
     if (!profile.reducedVfx && art[burst.kind]) requestSkillArt(burst.kind)
@@ -13167,6 +13306,7 @@ function drawScene() {
     ctx.fillText('落石 '+time.toFixed(1)+' 秒',x,y-task.radius-8)
     ctx.restore()
   }
+  if(run.northPass)drawNorthPass()
   if(run.hearingTraffic)drawHearingTraffic()
   if (run.signalCrossing && run.signalCrossing.step<chapter.signalCrossing.sites.length) {
     const task=chapter.signalCrossing,step=run.signalCrossing.step,green=signalCrossingGreen(task)

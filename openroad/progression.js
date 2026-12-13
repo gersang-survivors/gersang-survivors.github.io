@@ -665,6 +665,10 @@ growth.equipment[whiteTigerRingId] = {name:'白虎戒環',slot:'ring',level:215,
 const vermilionBirdRingId = '8833'
 growth.equipment[vermilionBirdRingId] = {name:'朱雀戒指',slot:'ring',level:220,
   stats:{strength:25,vitality:125,intelligence:50}}
+// Native Accessary 8836, whose original P100 source and private icon are already restored.
+const azureDragonRingId = '8836'
+growth.equipment[azureDragonRingId] = {name:'青龍戒指',slot:'ring',level:215,
+  stats:{strength:25,vitality:50,intelligence:80}}
 const blackTortoiseRingId = '8835'
 growth.equipment[blackTortoiseRingId] = {name:'玄武戒環',slot:'ring',level:220,
   stats:{strength:125,vitality:50,intelligence:50}}
@@ -873,7 +877,7 @@ function equipItem(profile, id, unitId) {
 function equipmentApplies(profile, item, id, unitId, battleId = unitId) {
   if (!item) return false
   if (!unitId) return heroGearFits(profile, item)
-  return gearFits(battleId, item) && !((Object.hasOwn(nativeEarlySupportBasics,id) || Object.hasOwn(advancedNativeWeaponBasics,id) || Object.hasOwn(blackLotusBasics,id) || Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === blackTortoiseRingId || id === vermilionBirdRingId || Object.hasOwn(abyssKingRings,id) || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === princessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
+  return gearFits(battleId, item) && !((Object.hasOwn(nativeEarlySupportBasics,id) || Object.hasOwn(advancedNativeWeaponBasics,id) || Object.hasOwn(blackLotusBasics,id) || Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === blackTortoiseRingId || id === vermilionBirdRingId || id === azureDragonRingId || Object.hasOwn(abyssKingRings,id) || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === princessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
 }
 
 function gearBonuses(profile, unitId, battleId = unitId) {
