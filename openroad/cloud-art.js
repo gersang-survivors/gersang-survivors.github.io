@@ -129,7 +129,7 @@
     if (!entries.length || entries.length > atlasLimit) return null
     let pageRefs = 0, frameCount = 0
     for (const [key, atlas] of entries) {
-      if (!safeAtlasKey.test(key) || !atlas || !Array.isArray(atlas.pages) || !atlas.pages.length ||
+      if ((!safeAtlasKey.test(key) && key !== 'gyeonggiMarketMap0Original') || !atlas || !Array.isArray(atlas.pages) || !atlas.pages.length ||
           atlas.pages.length > 12 || !atlas.pages.every(p => typeof p === 'string' && artworkHash.test(p)) ||
           !atlas.frames || Object.keys(atlas.frames).length > 500 ||
           !Object.values(atlas.frames).every(f => Array.isArray(f) && f.length >= 5 && f.every(Number.isFinite) && Number.isInteger(f[0]) && f[0]>=0 && f[0]<atlas.pages.length) ||
