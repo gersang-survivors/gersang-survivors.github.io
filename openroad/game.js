@@ -185,6 +185,7 @@ const expeditionMonsters = {
   E86: 'soulBeast', E88: 'blackTamer', E87: 'faceSpider', E49: 'madTiger', E92: 'iceHydra', E94: 'blackThrower',
   E82: 'madHyunmu', E96: 'nagaHunter', E97: 'blackLancer', E83: 'madDragon', E89: 'fireLizard', E91: 'fireWoman',
   E81: 'madRedBird', E99: 'treeMan', E100: 'blackAxer', E84: 'honma',
+  M90: 'ghostSkeleton', // generic skeleton only when the exact M90 pose bank is unavailable
   M29: 'jiangshi', M134: 'ghostSkeleton', M135: 'ghostWarrior', M136: 'ghostShaman',
   M130: 'hellPython', M127: 'hellKing', M128: 'hellMessenger',
   M66: 'scorpion', M85: 'willOWisp', M79: 'lavaMonster', M69: 'sorcerer', M68: 'tengu', M87: 'curseMage', M78: 'amakusa',
@@ -211,7 +212,7 @@ const creekSnakePortrait = 'creekSnakeFaceOriginal'
 const daidunHideoutCover='daidunHideoutOriginal'
 const daidunHideoutFaces='daidunHideoutFacesOriginal'
 const underworldSecondFaces='underworldSecondFacesOriginal'
-const expeditionOriginalBodies = {M89:ridgeMonsterArt,E56:creekSnakeBody,D65:'daidunBodyD65Original',D52:'daidunBodyD52Original',M131:'underworldBodyM131Original',M132:'underworldBodyM132Original',M47:'daeguanVillageBodyM47Original',M81:'ghostCastleThirdBodyM81Original',D176:'guilinInnerBodyD176Original',D178:'guilinInnerBodyD178Original',D18:'ryungsanThirdBodyD18Original',D19:'ryungsanThirdBodyD19Original',D61:'ghostHideoutBodyD61Original',G194:'ghostHideoutBodyG194Original',G42:'sumiMountainBodyG42Original',G77:'sumiMountainBodyG77Original',J138:'nightmareFirstBodyJ138Original',J139:'nightmareFirstBodyJ139Original',J129:'nightmareSecondBodyJ129Original',J134:'nightmareSecondBodyJ134Original',I09:'nightmareRoomBodyI09Original',I10:'nightmareRoomBodyI10Original',I45:'nightmareRootFirstBodyI45Original',I38:'nightmareRootFirstBodyI38Original',I35:'nightmareRootSecondBodyI35Original',I36:'nightmareRootSecondBodyI36Original',D14:'ryungsanSecondBodyD14Original',D15:'ryungsanSecondBodyD15Original',D09:'ryungsanFirstBodyD09Original',D10:'ryungsanFirstBodyD10Original',I99:'nightmareAltarBodyI99Original',I100:'nightmareAltarBodyI100Original',P97:'abyssOrochiBodyP97Original',P100:'abyssSavageforestBodyP100Original',P98:'abyssIceBodyP98Original',P99:'abyssGuilinBodyP99Original',P101:'abyssNightmareBodyP101Original',P102:'abyssNightmareBodyP102Original',P103:'abyssNightmareBodyP103Original',P104:'abyssNightmareBodyP104Original'}
+const expeditionOriginalBodies = {M90:'pirateCaveSkeletonM90Original',M89:ridgeMonsterArt,E56:creekSnakeBody,D65:'daidunBodyD65Original',D52:'daidunBodyD52Original',M131:'underworldBodyM131Original',M132:'underworldBodyM132Original',M47:'daeguanVillageBodyM47Original',M81:'ghostCastleThirdBodyM81Original',D176:'guilinInnerBodyD176Original',D178:'guilinInnerBodyD178Original',D18:'ryungsanThirdBodyD18Original',D19:'ryungsanThirdBodyD19Original',D61:'ghostHideoutBodyD61Original',G194:'ghostHideoutBodyG194Original',G42:'sumiMountainBodyG42Original',G77:'sumiMountainBodyG77Original',J138:'nightmareFirstBodyJ138Original',J139:'nightmareFirstBodyJ139Original',J129:'nightmareSecondBodyJ129Original',J134:'nightmareSecondBodyJ134Original',I09:'nightmareRoomBodyI09Original',I10:'nightmareRoomBodyI10Original',I45:'nightmareRootFirstBodyI45Original',I38:'nightmareRootFirstBodyI38Original',I35:'nightmareRootSecondBodyI35Original',I36:'nightmareRootSecondBodyI36Original',D14:'ryungsanSecondBodyD14Original',D15:'ryungsanSecondBodyD15Original',D09:'ryungsanFirstBodyD09Original',D10:'ryungsanFirstBodyD10Original',I99:'nightmareAltarBodyI99Original',I100:'nightmareAltarBodyI100Original',P97:'abyssOrochiBodyP97Original',P100:'abyssSavageforestBodyP100Original',P98:'abyssIceBodyP98Original',P99:'abyssGuilinBodyP99Original',P101:'abyssNightmareBodyP101Original',P102:'abyssNightmareBodyP102Original',P103:'abyssNightmareBodyP103Original',P104:'abyssNightmareBodyP104Original'}
 const expeditionOriginalFaces={E56:creekSnakePortrait,D65:daidunHideoutFaces,D52:daidunHideoutFaces,M131:underworldSecondFaces,M132:underworldSecondFaces,M47:'daeguanVillageFaceOriginal',M81:'ghostCastleThirdFaceOriginal',D176:'guilinInnerFacesOriginal',D178:'guilinInnerFacesOriginal',D18:'ryungsanThirdFacesOriginal',D19:'ryungsanThirdFacesOriginal',D61:'ghostHideoutFacesOriginal',G194:'ghostHideoutFacesOriginal',G42:'sumiMountainFacesOriginal',G77:'sumiMountainFacesOriginal',J138:'nightmareFirstFacesOriginal',J139:'nightmareFirstFacesOriginal',J129:'nightmareSecondFacesOriginal',J134:'nightmareSecondFacesOriginal',I09:'nightmareRoomFacesOriginal',I10:'nightmareRoomFacesOriginal',I45:'nightmareRootFirstFacesOriginal',I38:'nightmareRootFirstFacesOriginal',I35:'nightmareRootSecondFacesOriginal',I36:'nightmareRootSecondFacesOriginal',D14:'ryungsanSecondFacesOriginal',D15:'ryungsanSecondFacesOriginal',D09:'ryungsanFirstFacesOriginal',D10:'ryungsanFirstFacesOriginal',I99:'nightmareAltarFacesOriginal',I100:'nightmareAltarFacesOriginal',P97:'abyssOrochiFacesOriginal',P100:'abyssSavageforestFacesOriginal',P98:'abyssIceFacesOriginal',P99:'abyssGuilinFacesOriginal',P101:'abyssNightmareFacesOriginal',P102:'abyssNightmareFacesOriginal',P103:'abyssNightmareFacesOriginal',P104:'abyssNightmareFacesOriginal'}
 growth.expeditionRegions[399]='被蠶食的噩夢'
 growth.expeditionRegions[396]="被蠶食的冰宮內城"
@@ -452,7 +453,7 @@ const expeditionFields = [
     adaptation:'原作檔案：鬼曲城同虎鶴・改編戰場與首領',palette:['tombRough','tombFloor'],
     rocks:[[-188,0,62],[12,36,66],[143,-98,55],[216,86,44],[-116,-101,43]],
     fires:[[-64,82,41],[27,-133,52]]},
-  {map: 45, tier: 2, duration: 420, monsters: ['M57', 'M63'], spawn: [58, 243], nativePirateNotice:true,
+  {map: 45, tier: 2, duration: 420, monsters: ['M57', 'M63', 'M90'], spawn: [58, 243], nativePirateNotice:true,
     palette: ['seaCaveFloor', 'seaCaveRough'],
     rocks: [[-87, 138, 55], [107, 99, 65], [-224, -128, 77], [209, -213, 60], [24, -277, 62]],
     mud: [[-260, -80, 230, 35]]},
@@ -627,7 +628,7 @@ const expeditionFields = [
     palette: ['tombFloor', 'tombRough'], rocks: [[-123, 55, 51], [127, 55, 51], [-125, -150, 55], [125, -150, 55]]}
 ]
 // 推薦等級：按原作怪物經驗值，對照原版升級經驗表推算（遊戲設定）。同一地圖等差太大就拆開。
-const monsterLevels = {M25: 1, M07: 1, M26: 1, M27: 2, M18: 3, M08: 3, M02: 2, M01: 4, M57: 8, M63: 9, M20: 9, M13: 10,
+const monsterLevels = {M90:grade(growth.experience,280),M25: 1, M07: 1, M26: 1, M27: 2, M18: 3, M08: 3, M02: 2, M01: 4, M57: 8, M63: 9, M20: 9, M13: 10,
   N42: 6, N43: 10, E56: grade(growth.experience, 20000), D65: grade(growth.experience,18000), D52: grade(growth.experience,55000), M131: grade(growth.experience,2700), M132: grade(growth.experience,2600), M81: grade(growth.experience,3400), D176: grade(growth.experience,25000), D178: grade(growth.experience,90000), D09: grade(growth.experience,200), D10: grade(growth.experience,240), D14: grade(growth.experience,340), D15: grade(growth.experience,320), D18: grade(growth.experience,630), D19: grade(growth.experience,475), D61: grade(growth.experience,22000), G194: grade(growth.experience,225000), G42: grade(growth.experience,45000), G77: grade(growth.experience,60000), J138: grade(growth.experience,210000), J139: grade(growth.experience,210000), J129: grade(growth.experience,190000), J134: grade(growth.experience,330000), I09: grade(growth.experience,1700000), I10: grade(growth.experience,1700000), I35: grade(growth.experience,310000), I36: grade(growth.experience,190000), I99: grade(growth.experience,1700000), I100: grade(growth.experience,1700000), P97: grade(growth.experience,3300000), P100: grade(growth.experience,3300000), P98: grade(growth.experience,3300000), P99: grade(growth.experience,3300000), P101:grade(growth.experience,8700000), P102:grade(growth.experience,8700000), P103:grade(growth.experience,8700000), P104:grade(growth.experience,8700000), I45: grade(growth.experience,210000), I38: grade(growth.experience,150000), M47: grade(growth.experience,3700), M40: 47, D63: 118, D62: 124, D54: 150, M33: 11, M89: 14, M43: 17, M30: 18, M41: 29, E33: 78, E34: 100,
   M134: 36, M29: 38, M85: 23, M66: 25, M79: 30, M69: 30, M68: 30, M87: 35, M78: 72, D191: 49, D192: 57, D193: 64, D194: 71, M136: 43, M135: 44, M128: 73, M130: 76, M127: 93,
   ...Object.fromEntries(['E86', 'E88', 'E87', 'E49', 'E92', 'E94', 'E82', 'E96', 'E97', 'E83', 'E89', 'E91', 'E81', 'E99', 'E100', 'E84'].map(code => [code, 120]))}
@@ -637,7 +638,7 @@ function fieldLevel(field) {
 }
 const huntLevelLabel = (low, high) => '本作參考 Lv. ' + (low === high ? low : low + '–' + high)
 // Only explicit source rows belong here; a native entry requirement is never a monster level.
-const huntXPReferenceCodes = new Set(["E56","D65","D52","M131","M132","M81","D176","D178","D09","D10","D14","D15","D18","D19","D61","G194","G42","G77","J138","J139","J129","J134","I09","I10","I35","I36","I99","I100","P97","P100","P98","P99","P101","P102","P103","P104","I45","I38","M47"])
+const huntXPReferenceCodes = new Set(["M90","E56","D65","D52","M131","M132","M81","D176","D178","D09","D10","D14","D15","D18","D19","D61","G194","G42","G77","J138","J139","J129","J134","I09","I10","I35","I36","I99","I100","P97","P100","P98","P99","P101","P102","P103","P104","I45","I38","M47"])
 function huntMonsterReferenceLabel(code, level) {
   if(level === null) return ''
   return huntLevelLabel(level,level) + (huntXPReferenceCodes.has(code) ? '（經驗值換算）' : '（本作設定）')
@@ -2069,9 +2070,15 @@ function readCoastStory(saved, claimed) {
 
 // Source #71666/#71667, MapNPC201 at native (8,63), nine tiles south of #126 landing (8,54).
 const pirateNoticeSite = Object.freeze({x:58,y:387,radius:45})
+// M90 has a verified neutral element, raw book resistances and XP, but no verified native level or drop probabilities.
+growth.expeditionMonsterNames.M90 ??= '骷髏兵'
+growth.monsterResists.M90 ??= {physical:50,magic:50}
+growth.dropNames[4469] ??= '古銅錢（不可交易）'
+growth.dropNames[7728] ??= '勇氣的證明（不可交易）'
 const pirateNoticeQuests = [
   {id:71666,title:'[每日]探險海底洞窟(1)',cycle:'daily',level:1,nativePirate:true,monsters:[{code:'M57',name:'海賊',quantity:50}],rewards:{Credit:300,Exp:30000},items:{}},
-  {id:71667,title:'[每日]探險海底洞窟(2)',cycle:'daily',level:1,nativePirate:true,previous:71666,monsters:[{code:'M63',name:'鐵鉤海賊',quantity:30}],rewards:{Credit:500,Exp:50000},items:{}}
+  {id:71667,title:'[每日]探險海底洞窟(2)',cycle:'daily',level:1,nativePirate:true,previous:71666,monsters:[{code:'M63',name:'鐵鉤海賊',quantity:30}],rewards:{Credit:500,Exp:50000},items:{}},
+  {id:71668,title:'[每日]探險海底洞窟(3)',cycle:'daily',level:1,nativePirate:true,previous:71667,monsters:[{code:'M90',name:'骷髏兵',quantity:30}],rewards:{Credit:1000,Exp:70000},items:{4469:1,7728:1}}
 ]
 for(const q of pirateNoticeQuests){const old=boardQuest(q.id);if(old)Object.assign(old,q);else growth.boardQuests.push(q)}
 const profile = loadProfile()
@@ -3162,6 +3169,7 @@ function pirateNoticeAction(quest) {
     delete active[quest.id]
     done[quest.id]=day
     profile.heroExperience+=quest.rewards.Exp;profile.creditPoints+=quest.rewards.Credit
+    for(const [id,quantity] of Object.entries(quest.items))profile.loot[id]=(profile.loot[id]??0)+quantity
   }
   save();pirateNoticeDesk()
   return true
@@ -3174,11 +3182,12 @@ function pirateNoticeDesk(){
     const counts=active[q.id]?.day===day?active[q.id]:null
     const finished=done[q.id]===day,locked=q.previous&&done[q.previous]!==day
     const ready=counts&&boardQuestDone(q)
-    return {label:q.title+' · '+(finished?'今日已完成':locked?'先完成第一項':ready?'覆命':counts?'進行中':'接取'),
-      detail:huntSummary(q,counts??{})+' · 經驗 '+q.rewards.Exp+'／信用 '+q.rewards.Credit,
+    return {label:q.title+' · '+(finished?'今日已完成':locked?'先完成第'+(q.previous===71666?'一':'二')+'項':ready?'覆命':counts?'進行中':'接取'),
+      detail:huntSummary(q,counts??{})+' · 經驗 '+q.rewards.Exp+'／信用 '+q.rewards.Credit+
+        (q.id===71668?' · 古銅錢、勇氣的證明各一':'') ,
       disabled:finished||!!locked||!!(counts&&!ready),click:()=>pirateNoticeAction(q)}
   })
-  panel('海賊洞窟一層 · 告示板','此處是海賊洞窟的原作告示。先討伐海賊，再討伐鐵鉤海賊。須在本層擊退指定目標，再回告示板覆命。告示牌按原作相對位置配置，本作戰場為改編。',[
+  panel('海賊洞窟一層 · 告示板','此處是海賊洞窟的原作告示。依次討伐海賊、鐵鉤海賊和骷髏兵。須在本層擊退指定目標，再回告示板覆命。告示牌按原作相對位置配置，本作戰場為改編。',[
     ...rows,{label:'繼續探索',click:resume}
   ])
 }
@@ -3423,7 +3432,7 @@ function fieldStart(field, huntView = null) {
   start()
 }
 
-const originalMonsterElements = Object.freeze({"D09":0,"D10":0,"D14":0,"D15":0,"D176":0,"D178":0,"D18":0,"D19":0,"D191":0,"D192":0,"D193":0,"D194":0,"D52":0,"D54":0,"D61":0,"D62":0,"D63":0,"D65":0,"E100":0,"E33":0,"E34":0,"E49":0,"E56":0,"E81":0,"E82":0,"E83":0,"E84":0,"E86":0,"E87":0,"E88":0,"E89":0,"E91":0,"E92":0,"E94":0,"E96":0,"E97":0,"E99":0,"G194":4,"G42":0,"G77":0,"I09":1,"I10":4,"I100":3,"I35":2,"I36":2,"I38":2,"I45":1,"I99":2,"J129":1,"J134":4,"J138":2,"J139":3,"M01":0,"M02":0,"M06":0,"M07":0,"M08":0,"M127":0,"M128":0,"M13":0,"M130":0,"M131":0,"M132":0,"M134":0,"M135":0,"M136":0,"M18":0,"M20":0,"M25":0,"M26":0,"M27":0,"M29":0,"M30":0,"M33":0,"M40":0,"M41":0,"M43":0,"M47":0,"M57":0,"M63":0,"M66":0,"M68":0,"M69":0,"M78":0,"M79":0,"M81":0,"M85":0,"M87":0,"M89":0,"P100":4,"P101":1,"P102":2,"P103":3,"P104":4,"P97":1,"P98":2,"P99":3})
+const originalMonsterElements = Object.freeze({"M90":0,"D09":0,"D10":0,"D14":0,"D15":0,"D176":0,"D178":0,"D18":0,"D19":0,"D191":0,"D192":0,"D193":0,"D194":0,"D52":0,"D54":0,"D61":0,"D62":0,"D63":0,"D65":0,"E100":0,"E33":0,"E34":0,"E49":0,"E56":0,"E81":0,"E82":0,"E83":0,"E84":0,"E86":0,"E87":0,"E88":0,"E89":0,"E91":0,"E92":0,"E94":0,"E96":0,"E97":0,"E99":0,"G194":4,"G42":0,"G77":0,"I09":1,"I10":4,"I100":3,"I35":2,"I36":2,"I38":2,"I45":1,"I99":2,"J129":1,"J134":4,"J138":2,"J139":3,"M01":0,"M02":0,"M06":0,"M07":0,"M08":0,"M127":0,"M128":0,"M13":0,"M130":0,"M131":0,"M132":0,"M134":0,"M135":0,"M136":0,"M18":0,"M20":0,"M25":0,"M26":0,"M27":0,"M29":0,"M30":0,"M33":0,"M40":0,"M41":0,"M43":0,"M47":0,"M57":0,"M63":0,"M66":0,"M68":0,"M69":0,"M78":0,"M79":0,"M81":0,"M85":0,"M87":0,"M89":0,"P100":4,"P101":1,"P102":2,"P103":3,"P104":4,"P97":1,"P98":2,"P99":3})
 const monsterElementNames = Object.freeze(['無','火','水','風','雷','土'])
 function originalMonsterElement(code) {
   return Object.hasOwn(originalMonsterElements,code) ? monsterElementNames[originalMonsterElements[code]] : null
@@ -4756,6 +4765,9 @@ function equipmentChoices(unitId, refresh, slot) {
     return {label: item.name + ' · ' + action, item: item.id,
       detail: [requirement, summary, availability, equipped ? '' : unitId ? equipmentComparison(item,current) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
       disabled: !equipped && (locked || spare <= 0 && (!item.cost || profile.silver < item.cost)), click: () => {
+        // Retired menu choices cannot replace a newer loadout or switch between equipping and purchasing.
+        if (equippedLoadout(profile,unitId)?.[item.slot] !== currentId ||
+            !equipped && (spareGear(profile,item.id) > 0) !== (spare > 0)) return
         if (equipItem(profile, item.id, unitId)) { save(); refresh(item.id) }
       }}
   })
@@ -6975,6 +6987,7 @@ function closest(from, entities, radius, accepts) {
 // Both monsters carry ATB_ATTACKAIR. Their distinct scripted specials are not emulated here.
 // CharInfo A1 attack timing (seconds, hit frame, frames per direction). Attack-air verified separately.
 const originalFieldBasic = Object.freeze({
+  M90:[.720,5,8],
   D09:[.840,6,10],D10:[.720,6,8],M89:[.600,5,6],M47:[.960,6,8],
   D14:[.720,6,10],D15:[.960,6,12],D18:[.900,6,11],D19:[.900,6,11],
   J129:[1.620,5,12],J134:[.840,7,10],I38:[.840,6,10],I45:[.840,6,10],
@@ -7010,14 +7023,22 @@ function ghostHuntBasic(unit) { return freeField?.map === 122 && unit.enemy && O
 const daidun123Basic = Object.freeze({D52:[.960,7,12],D65:[.960,9,11]})
 function daidunHuntBasic(unit) { return freeField?.map === 123 && unit.enemy && Object.hasOwn(daidun123Basic,unit.monsterCode) ? daidun123Basic[unit.monsterCode] : null }
 function daidunGroundBasic(unit) { return unit.monsterCode === 'D65' && !!daidunHuntBasic(unit) }
+// Map56 Ghost Castle 3F and the Map7 creek-snake variant only. Both source A1s are ground-only.
+function forestGroundHuntBasic(unit) {
+  if (!unit.enemy) return null
+  if (freeField?.map === 56 && unit.monsterCode === 'M81') return [1.080,3,12]
+  if (freeField?.map === 7 && freeField.variant === 'creekSnake' && unit.monsterCode === 'E56') return [1.620,3,8]
+  return null
+}
 function nativeGroundOnlyBasic(unit) {
-  return daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
+  return !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
     unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
 }
 
 
 function canBasicAttack(unit, target) {
+  if (target.airHeight && forestGroundHuntBasic(unit)) return false
   if (target.airHeight && ghostHuntBasic(unit)) return true
   if (target.airHeight && daidunHuntBasic(unit)) return !daidunGroundBasic(unit) // D52 includes ATB_ATTACKAIR; D65 does not.
   if (target.airHeight && sumiHuntBasic(unit)) return true // Both CharInfo rows specify ATB_ATTACKAIR.
@@ -7423,10 +7444,12 @@ const guardianBodyTiming=Object.freeze({
  // Original Jiguk basic attack and 炎龍殺陣. Burn creation and refresh remain in celestialMoves.
  T49:{basic:[.960,4,7],ORDER_YEOMRYONG:[.540,1,7]},
  // Original Gwangmok basic attack and 風龍扇. Wind pulse timing and armor shred remain in celestialMoves.
- T52:{basic:[.840,3,7],ORDER_BREATH_OF_WIND_DRAGON:[.540,1,7]}
+ T52:{basic:[.840,3,7],ORDER_BREATH_OF_WIND_DRAGON:[.540,1,7]},
+ // Original Damun basic attack and 雪崩 and 召喚黑鬼 share the exact A2 bank.
+ T50:{basic:[1.100,6,8],ORDER_AVALANCHE:[.240,1,2],ORDER_RECALL_HEUKGWI:[.240,1,2]}
 })
 function startAttack(unit, target, skill = null) {
-  if (!skill && (unit.enemy && (unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
+  if (!skill && (unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
   const actions = unit.sprite === 'hero' ? null : art[unit.sprite].actions
@@ -7473,7 +7496,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? (ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? (forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -14934,18 +14957,25 @@ function drawScene() {
       x, y, hit.scale ?? .29)
   }
   if (run?.damageNumbers.length) {
-    ctx.save()
-    ctx.textAlign = 'center'
-    ctx.lineJoin = 'round'
-    ctx.lineWidth = 4
-    ctx.strokeStyle = '#181710'
+    let fontSize, fillColor
     const heroX = run.player.x - camera.x, heroY = run.player.y - camera.y
     for (const number of run.damageNumbers) {
-      ctx.font = '800 ' + (number.kind === 'critical' ? 28 : 22) + 'px system-ui, sans-serif'
-      ctx.fillStyle = number.kind === 'player' ? '#ff8b78' : number.kind === 'critical' || number.label ? '#ffca62' : '#fff1d8'
+
       const x = number.x - camera.x
       const y = number.y - camera.y - (damageNumberLifetime - number.time) * 44
       if (x < -120 || x > canvas.width + 120 || y < -32 || y > canvas.height + 32) continue
+      // Begin the text pass only for a drawable number. Reuse its paint state across adjacent numbers.
+      if (fontSize === undefined) {
+        ctx.save()
+        ctx.textAlign = 'center'
+        ctx.lineJoin = 'round'
+        ctx.lineWidth = 4
+        ctx.strokeStyle = '#181710'
+      }
+      const size = number.kind === 'critical' ? 28 : 22
+      const color = number.kind === 'player' ? '#ff8b78' : number.kind === 'critical' || number.label ? '#ffca62' : '#fff1d8'
+      if (fontSize !== size) { ctx.font = size === 28 ? '800 28px system-ui, sans-serif' : '800 22px system-ui, sans-serif'; fontSize = size }
+      if (fillColor !== color) { ctx.fillStyle = color; fillColor = color }
       // 喺主角身上嘅字變淡，唔好遮住主角
       const overHero = Math.abs(x - heroX) < 70 && y > heroY - 100 && y < heroY + 20
       ctx.globalAlpha = Math.min(1, number.time / .23) * (overHero && number.kind !== 'player' ? .3 : 1)
@@ -14953,7 +14983,7 @@ function drawScene() {
       ctx.strokeText(text, x, y)
       ctx.fillText(text, x, y)
     }
-    ctx.restore()
+    if (fontSize !== undefined) ctx.restore()
   }
 }
 
