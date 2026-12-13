@@ -59,7 +59,7 @@ function prepareSkillArt() {
   try { recent = JSON.parse(localStorage.getItem(skillArtUsageKey)) ?? [] } catch {}
   const wanted = new Set(recent.flat())
   if (profile.squad.includes('T62')) for (const key of ['kingBodyT62',...chaosThornKeys]) wanted.add(key)
-  if (profile.squad.includes('T86')) for (const key of ['kundariSpearRain','kundariShred','kingBodyT86-idle']) wanted.add(key)
+  if (profile.squad.includes('T86')) for (const key of ['kundariSpearRain','kundariShred',...baseKundariBodies]) wanted.add(key)
   if (profile.squad.includes('V29')) for (const key of [...awakenedKundariBodies,'kundariAwakenedFlash','kundariAwakenedSpark']) wanted.add(key)
   if (profile.squad.includes('V27')) for (const key of [...awakenedYamantakaBodies,'yamantakaAwakeWind','yamantakaAwakeExplode']) wanted.add(key)
   if (profile.squad.includes('T88')) for (const key of [...yamantakaBodies,'yamantakaTornado']) wanted.add(key)
@@ -1914,6 +1914,22 @@ coastStory.push({
   spawn:northPassField.spawn,palette:northPassField.palette,rocks:northPassField.rocks,
   reward:{silver:8200,hero:56000,troop:0,credit:10400}
 })
+const sumiWitnessMile=[-81,105,'山腳路碑：核對第七站']
+const sumiWitnessSign=[-6,-12,'掌管臺：核對分箱印']
+const sumiWitnessReconcile=[-19,-132,'北院書吏：核對過路簿']
+const sumiWitnessYardProof=[-79,164,'北院副冊：核對分箱印']
+const sumiWitnessDesk=[0,123,'北院登記臺：交核對結果']
+const sumiWitnessCabinet=[-9,44,'須彌山案臺：交核對結果']
+const sumiWitnessFloor={...sumiCrossFloor,title:'核清須彌山第七站'}
+coastStory.push({
+  ...coastStory.find(c=>c.sumiCross),
+  title:'核清須彌山第七站',sumiWitness:true,
+  story:'許州：「路簿寫六箱，清單寫七箱，唔好就咁答失貨。先喺北院封登記簿。到 150 級可以行原路上須彌山，對清路碑同分箱印；未夠等就喺北院對過路簿同副冊。核對齊先交結果。」',
+  terrain:'原作地理：隆山四層、須彌山（Map 61 → 202，傳送點 444，Lv.150）。北院同山上核對地點、故事同免收通行費係《萬里商途》改編；不設虛構回程傳送。',
+  ending:'元泰：「許州送嚟嘅副冊證實，第七站只係將一箱拆成兩箱，兩邊印一樣。收貨單寫明係分箱，唔係多收咗一箱。落筆之前走多兩步，仲快過賠一車貨。」',
+  objective:'步行核對兩份路證，再交回結果',
+  reward:{silver:8600,hero:58000,troop:0,credit:11000}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -2002,7 +2018,7 @@ const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
-const activeChapter = () => run?.coastMission?.sumiCross&&run.northPass?.floor===202 ? sumiCrossFloor : run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit && !run?.coastMission?.sumiCross ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
+const activeChapter = () => run?.coastMission?.sumiCross&&run.northPass?.floor===202 ? (run.coastMission.sumiWitness?sumiWitnessFloor:sumiCrossFloor) : run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit && !run?.coastMission?.sumiCross ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const awakenedYamantakaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyV27-'+p)
 const fireDragonNativeBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT121-'+p)
 const hangsammBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT89-'+p)
@@ -2010,6 +2026,7 @@ const hangsammSkillArt=['t89FireRing','t89Bead1','t89Bead2','t89Bead3','t89BeadM
 const yamantakaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT88-'+p)
 const dollWindArt=['dollWindBreath1','dollWindBreath2','dollWindBreath3','dollWindBreath4']
 const dollBreathArt=['dollDeathbreathFire','dollDeathbreathPoison','dollDeathbreathIce']
+const baseKundariBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT86-'+p)
 const awakenedKundariBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyV29-'+p)
 const awakenedYachaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyV28-'+p)
 const baseYachaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT87-'+p)
@@ -2585,7 +2602,7 @@ function coastStoryDesk() {
       {label:'問玄旭 · 對巡堤簿',bit:2,i:1}
     ].map(s=>({label:s.label,detail:state.hearingChecks&s.bit?'已抄入驛簿 · 可回看':'未核對',click:()=>riftHearingContact(mission,state,s.i)})))
   } else if (state.accepted && mission.delivery) choices.unshift({label:'去搵商人・元泰', detail:'交路信 · 不用購買裝備', click:gearShop})
-  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.yardAudit?yardAuditRoutes[trafficPolicy(state)].detail:mission.sumiCross?'從北棧裝封，循山徑交驗關牒':mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
+  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.yardAudit?yardAuditRoutes[trafficPolicy(state)].detail:mission.sumiWitness?'對過路簿同分箱印':mission.sumiCross?'從北棧裝封，循山徑交驗關牒':mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
   else choices.unshift({label:'接受任務', click: () => {
     if (!profile.claimed[3] || coastStory[state.step] !== mission || state.accepted) return
     state.accepted = true
@@ -3970,18 +3987,31 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       detail: equipped ? '' : [current ? '換走 ' + current.name : '空位', heroEquipmentComparison(gear, equipmentApplies(profile,current,current?.id) ? current : undefined)].join(' · '),
       click: () => { if (equipItem(profile, id)) { save(); itemDetail(id, back) } }})
   }
-  if (gear && !gear.heroJob && (spare > 0 || sharedHeroGearIds.has(id) && owned > 0)) {
-    const fits = [...profile.squad, ...Object.keys(profile.roster).filter(unit => !profile.squad.includes(unit))]
-      .filter(unit => gearFits(unit, gear) && (unitLevel(profile, unit) >= gear.level && spare > 0 ||
-        sharedHeroGearIds.has(id) && profile.troopGear[unit]?.[gear.slot] === id)).slice(0, 8)
+  if (gear && !gear.heroJob && owned > 0) {
+    const squadFirst = [...new Set([...profile.squad, ...Object.keys(profile.roster)])]
+      .filter(unit => Object.hasOwn(profile.roster,unit) && Object.hasOwn(growth.units,unit))
+    // Show every wearer before any potential replacement target, even if none remain spare.
+    // Listing an unequip must not depend on the equip level or current weapon classification.
+    const wearing = squadFirst.filter(unit => profile.troopGear[unit]?.[gear.slot] === id)
+    for (const unit of wearing) choices.push({
+      label: '從' + growth.units[unit].name + '卸下', unit, detail:'已裝備 · 卸下後可重新分配',
+      click: () => {
+        if (profile.troopGear[unit]?.[gear.slot] === id && equipItem(profile,id,unit)) { save();itemDetail(id,back) }
+      }})
+    const fits = spare > 0 ? squadFirst.filter(unit => !wearing.includes(unit) &&
+      gearFits(unit,gear) && unitLevel(profile,unit) >= gear.level).slice(0,8) : []
     for (const unit of fits) {
       const previous = profile.troopGear[unit]?.[gear.slot]
       const current = growth.equipment[previous]
-      choices.push({label: previous === id ? '從 ' + growth.units[unit].name + ' 卸下' : '裝備畀 ' + growth.units[unit].name,
-        unit, detail: previous === id ? '已裝備' : [current ? '換走 ' + current.name : '空位', equipmentComparison(gear, equipmentApplies(profile,current,previous,unit) ? current : undefined)].join(' · '),
-        click: () => { if (equipItem(profile, id, unit)) { save(); itemDetail(id, back) } }})
+      choices.push({label:'裝備至' + growth.units[unit].name, unit,
+        detail:[current ? '替換' + current.name : '空位',equipmentComparison(gear,equipmentApplies(profile,current,previous,unit) ? current : undefined)].join(' · '),
+        click: () => {
+          if (spareGear(profile,id) > 0 && profile.troopGear[unit]?.[gear.slot] !== id &&
+              equipItem(profile,id,unit)) { save();itemDetail(id,back) }
+        }})
     }
-    if (!fits.length) choices.push({label: '冇傭兵用得', detail: '要合武器類型同等級', disabled: true, click: () => {}})
+    if (spare > 0 && !fits.length && !wearing.length)
+      choices.push({label:'沒有符合條件的傭兵',detail:'裝備須符合武器類型及等級限制',disabled:true,click:() => {}})
   }
   if (sources.length) {
     const quest = {id: 'item-' + id, title: name, monsters: sources.map(source => ({...source, quantity: 1}))}
@@ -10400,6 +10430,10 @@ function drawYardAudit(p) {
 }
 function sumiLevelReady(){return grade(growth.experience,profile.heroExperience)>=150}
 function sumiCrossSites(p){
+  if(run.coastMission?.sumiWitness){
+    if(p.floor===202)return [sumiWitnessMile,sumiWitnessSign,sumiWitnessCabinet]
+    return sumiLevelReady()?[sumiCrossStart,sumiCrossPortal]:[sumiCrossStart,sumiWitnessReconcile,sumiWitnessYardProof,sumiWitnessDesk]
+  }
   if(p.floor===202)return [sumiCrossStamp,sumiCrossDesk]
   return sumiLevelReady()?[sumiCrossStart,sumiCrossPortal]:[sumiCrossStart,sumiCrossCarrier,sumiCrossPost]
 }
@@ -10413,13 +10447,17 @@ function tickSumiCross(p,u){
     ;[u.x,u.y]=sumiCrossFloor.spawn
     run.allies.forEach((a,i)=>{a.x=u.x+((i%3)-1)*24;a.y=u.y+24+Math.floor(i/3)*17})
     camera.x=u.x-canvas.width/2;camera.y=u.y-canvas.height/2
-    get('routeName').textContent=sumiCrossFloor.name+' · '+sumiCrossFloor.title
+    get('routeName').textContent=(run.coastMission.sumiWitness?sumiWitnessFloor.name:sumiCrossFloor.name)+' · '+(run.coastMission.sumiWitness?sumiWitnessFloor.title:sumiCrossFloor.title)
+    if(run.coastMission.sumiWitness){showBattleToast('已進入須彌山','先行到山腳路碑，再上掌管臺核對分箱印。');return}
     showBattleToast('已進入須彌山','在界碑校印後，將關牒交予接牒臺')
     return
   }
-  if(site===sumiCrossDesk||site===sumiCrossPost){p.delivered=true;complete(true);return}
+  if(site===sumiCrossDesk||site===sumiCrossPost||site===sumiWitnessDesk||site===sumiWitnessCabinet){p.delivered=true;complete(true);return}
   p.crossStep++
-  if(site===sumiCrossCarrier)showBattleToast('行腳使已接收副本','返回北棧，將收條記入收發簿')
+  if(site===sumiWitnessMile||site===sumiWitnessReconcile)showBattleToast('過路記錄：六箱','第七站之後先出現七條記錄，睇埋分箱印。')
+  else if(site===sumiWitnessSign||site===sumiWitnessYardProof)showBattleToast('同印分箱：六變七','唔係失貨，係一箱拆成兩箱；行去案臺交結果。')
+  else if(run.coastMission.sumiWitness)showBattleToast('登記簿已封存',sumiLevelReady()?'行原路上須彌山。':'先去北院書吏核對過路簿。')
+  else if(site===sumiCrossCarrier)showBattleToast('行腳使已接收副本','返回北棧，將收條記入收發簿')
   else if(site===sumiCrossStamp)showBattleToast('已校驗界碑印記','前往接牒臺交付關牒')
   else showBattleToast('關牒已裝封',sumiLevelReady()?'沿山徑進入須彌山':'未達 150 級，請將副本交予行腳使')
 }
@@ -12104,7 +12142,21 @@ function drawOriginalKingBody(unit, x, y) {
   const atlas = art[key], clip = atlas?.kingPoses[pose]
   if (!clip) return false
   skillArtUsed.add(key)
-  if (!atlas.bitmaps) { requestSkillArt(key); return false }
+  if (!atlas.bitmaps) {
+    requestSkillArt(key)
+    // Keep the already decoded exact body while one of this unit's other pose pages loads.
+    if (base === 'kingBodyT86' && pose !== 'idle') {
+      const idleKey = base + '-idle', idleAtlas = art[idleKey], idle = idleAtlas?.kingPoses?.idle
+      if (idle && idleAtlas.bitmaps) {
+        const [first, count, , length] = idle
+        const group = packedDirection[unit.direction]
+        const step = Math.floor((Math.max(0, unit.clock / length) % 1) * count)
+        frame(idleKey, first + group * count + step, x, y, idleAtlas.kingScale, unit.direction > 4)
+        return true
+      }
+    }
+    return false
+  }
   const [first, count, contact, length] = clip
   let progress
   if (pose === 'down') progress = clamp((run.time - unit.downedAt) / length, 0, .999)
@@ -13263,6 +13315,43 @@ function drawEscort(cart) {
   ctx.restore()
 }
 
+function drawBattleGems(camera) {
+  // Render the same pickups over ground effects; readability does not change pickup range.
+  if (!run?.gems.length) return
+  ctx.save()
+  for (const gem of run.gems) {
+    const x = gem.x - camera.x, y = gem.y - camera.y
+    if (x < -12 || y < -12 || x > canvas.width + 12 || y > canvas.height + 12) continue
+    if (gem.heal) {
+      ctx.fillStyle = '#17232d'
+      ctx.fillRect(x - 3, y - 9, 6, 18)
+      ctx.fillRect(x - 9, y - 3, 18, 6)
+      ctx.fillStyle = '#ffe3ae'
+      ctx.fillRect(x - 1, y - 7, 2, 14)
+      ctx.fillRect(x - 7, y - 1, 14, 2)
+      continue
+    }
+    const large = gem.amount >= 5
+    const halfW = large ? 8 : 6, halfH = large ? 10 : 8
+    ctx.beginPath()
+    ctx.moveTo(x, y - halfH)
+    ctx.lineTo(x + halfW, y)
+    ctx.lineTo(x, y + halfH)
+    ctx.lineTo(x - halfW, y)
+    ctx.closePath()
+    ctx.fillStyle = large ? '#83eeff' : '#74e5c3'
+    ctx.fill()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = '#17232d'
+    ctx.stroke()
+    if (large) {
+      ctx.fillStyle = '#edffff'
+      ctx.fillRect(x - 2, y - 2, 4, 4)
+    }
+  }
+  ctx.restore()
+}
+
 function draw() {
   if (!run) { drawTown(); return }
   const shaking = run.shake && run.time >= run.shake.at && run.time < run.shake.until
@@ -13942,15 +14031,6 @@ function drawScene() {
       ctx.restore()
     }
   }
-  for (const gem of run?.gems ?? []) {
-    const x = gem.x - camera.x, y = gem.y - camera.y
-    ctx.fillStyle = gem.heal ? '#f69c82' : '#8bdbce'
-    ctx.fillRect(x - 2, y - 2, 5, 5)
-    if (gem.heal) {
-      ctx.fillRect(x - 1, y - 6, 3, 13)
-      ctx.fillRect(x - 6, y - 1, 13, 3)
-    }
-  }
   for (const fire of run?.hostileFires ?? []) {
     if (fire.extinguished) continue
     const effect = art.purgatoryImpact
@@ -13966,6 +14046,7 @@ function drawScene() {
       else if (groundBursts.has(burst.kind) && burst.kind !== 'groundFire') drawSkillBurst(burst)
     }
   }
+  drawBattleGems(camera)
   const actors = run ? [run.player, ...run.allies, ...run.summons, ...run.fallen, ...run.enemies]
     : [makeActor('hero', 173, 38, {direction: 1})]
   for (const unit of [...objects, ...actors].sort((a, b) => a.y - b.y)) {
