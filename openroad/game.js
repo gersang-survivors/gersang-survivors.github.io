@@ -2246,6 +2246,7 @@ function panel(title, text, options = [], tab = null, speaker = null) {
 }
 
 function enterTown() {
+  town.questTravel = null
   guildLessonVisit = null
   rememberSkillArt()
   bgm('camp')
@@ -2332,6 +2333,7 @@ function syncTownRouteControl() {
 }
 
 function stopTownRoute() {
+  town.questTravel = null
   town.goal = null
   town.route = []
   syncTownRouteControl()
@@ -2348,14 +2350,17 @@ get('stopTownRoute')?.addEventListener('click', () => {
 
 function visitStation(station) {
   if (mode !== 'town') return
+  if(station!==townStops[1])town.questTravel=null
   if (distance(town.player, station) > 39) {
     town.route = findTownRoute(town.player, station)
     town.goal = town.route.length ? station : null
     syncTownRouteControl()
     return
   }
+  const quest=town.questTravel
   stopTownRoute()
-  station.open()
+  if(station===townStops[1]&&originalQuestHuntPending(quest))expeditionDesk({...quest,returnTo:questJournal,returnLabel:'返回任務簿'})
+  else station.open()
 }
 
 function chapterMenu() {
@@ -2553,7 +2558,7 @@ function questJournal() {
   const active = journalActiveRows()
   const ready = active.filter(row=>row.ready).length
   const rows = [
-    ...(current?[{label:'繼續原作主線 · '+current.title, detail:current.npc+' · '+originalQuestProgress(current), click:()=>walkToOriginalQuest(current)}]:[]),
+    ...(current?[{label:'繼續原作主線 · '+current.title, detail:originalQuestRouteHint(current), click:()=>walkToOriginalQuest(current)}]:[]),
     {label:'原作主線 · 新手軍營', detail:Math.min(profile.journeyStep,growth.quests.length)+'／'+growth.quests.length+' 項完成 · '+originalMainChapters.length+' 章',click:tutorialJournal},
     {label:'萬里商途 · 舊篇故事',detail:'本作原創關卡；原有進度和獎勵保留',click:campaignJournal},
     {label:'進行中／可覆命', detail:active.length+' 項跟進'+(ready?' · '+ready+' 項可覆命／確認':''),click:()=>journalPanel('進行中／可覆命',
@@ -2603,8 +2608,24 @@ function originalQuestProgress(quest) {
   return index<profile.journeyStep?'已完成':index>profile.journeyStep?'待前置任務完成':
     profile.acceptedQuest===quest.id?(questStatus(quest).done?'可覆命':'進行中'):'可接任務'
 }
+function originalQuestHuntPending(quest) {
+  return !!(quest && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id &&
+    quest.monsters.length && !questStatus(quest).done)
+}
+function originalQuestRouteHint(quest) {
+  if(originalQuestHuntPending(quest))return '待狩獵 · 先步行到傳送官'
+  if(quest.id===guildLessonId && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
+  return quest.npc+' · '+originalQuestProgress(quest)
+}
 function walkToOriginalQuest(quest) {
   if(growth.quests[profile.journeyStep]!==quest)return tutorialJournal()
+  if(originalQuestHuntPending(quest)){
+    enterTown()
+    town.questTravel=quest
+    visitStation(townStops[1])
+    if(mode==='town'&&!town.goal)town.questTravel=null
+    return
+  }
   const station=instructorIndex(quest)
   if(station>=0)goToStation(station)
 }
@@ -2613,7 +2634,7 @@ function originalMainChapter(index) {
   if(!chapter)return tutorialJournal()
   const quests=chapter.ids.map(id=>growth.quests.find(q=>q.id===id)).filter(Boolean)
   journalPanel('第 '+(index+1)+' 章 · '+chapter.title,chapter.summary,[
-    ...quests.map((quest,i)=>({label:(i+1)+'　'+quest.title,detail:quest.npc+' · '+originalQuestProgress(quest)+
+    ...quests.map((quest,i)=>({label:(i+1)+'　'+quest.title,detail:originalQuestRouteHint(quest)+
       (quest.id===50008?' · 目前以村內查價代替原作走訪五鎮':''),disabled:quest!==growth.quests[profile.journeyStep],
       click:()=>walkToOriginalQuest(quest)})),
     {label:'返回原作主線',click:tutorialJournal},
@@ -3554,7 +3575,7 @@ function expeditionDesk(filterQuest, section, view = null) {
     const side = filterQuest === growth.sideQuest
     const onBoard = Boolean(boardQuest(filterQuest.id))
     choices.push({label: '查看所有傳送地圖', click: expeditionDesk},
-      typeof filterQuest.returnTo === 'function' ? {label: '返回配方', click: filterQuest.returnTo} :
+      typeof filterQuest.returnTo === 'function' ? {label: filterQuest.returnLabel ?? '返回配方', click: filterQuest.returnTo} :
       String(filterQuest.id).startsWith('item-') ? {label: '返回背包', click: () => lootLedger()} :
         {label: '返回任務', click: side ? tombQuestDesk : onBoard ? () => boardQuestDesk(filterQuest.id) : () => journeyDesk()})
     panel(filterQuest.title + ' · 目標地點', (String(filterQuest.id).startsWith('item-')
@@ -4009,7 +4030,45 @@ function nativeHeavenlyRingRecipe(bookId, back) {
   ].join('\\n'),choices)
 }
 
-function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResult = false, gearPage = 0} = {}) {
+function gearTargetSearchControl({query, count, total, apply}) {
+  const row = document.createElement('li')
+  row.className = 'bestiary-search-row'
+  const label = document.createElement('label')
+  label.htmlFor = 'gearTargetSearch'
+  label.textContent = '搜尋可裝備的傭兵'
+  const form = document.createElement('form')
+  form.className = 'bestiary-search-controls gear-target-search'
+  const field = document.createElement('input')
+  field.type = 'search'
+  field.id = label.htmlFor
+  field.maxLength = 48
+  field.placeholder = '傭兵名稱或代號'
+  field.value = query
+  const search = document.createElement('button')
+  search.type = 'submit'; search.textContent = '搜尋'
+  const clear = document.createElement('button')
+  clear.type = 'button'; clear.textContent = '清除'
+  clear.setAttribute('aria-label', '清除可裝備傭兵搜尋')
+  clear.disabled = !query
+  field.addEventListener('input', () => { clear.disabled = !query && !field.value.trim() })
+  const summary = document.createElement('p')
+  summary.setAttribute('role', 'status')
+  summary.textContent = '符合 ' + count + ' / ' + total + ' 位可裝備的傭兵'
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    const refocus = document.activeElement === field
+    apply(field.value)
+    if (refocus) get('gearTargetSearch')?.focus({preventScroll: true})
+  })
+  clear.onclick = () => { apply(''); get('gearTargetSearch')?.focus({preventScroll: true}) }
+  form.append(field, search, clear)
+  row.append(label, form, summary)
+  const extra = get('panelExtra')
+  extra.append(row)
+  extra.hidden = false
+}
+
+function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResult = false, gearPage = 0, gearQuery = ""} = {}) {
   const names = {...growth.dropNames, ...fusionItems}
   const gear = growth.equipment[id]
   const name = names[id] ?? gear?.name ?? recipeMaterialName ?? id
@@ -4115,6 +4174,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     return
   }
   const choices = []
+  let targetSearch = null
   if (id === azureDragonRingId && sources.some(source => source.code === 'P100')) choices.push({label:'查看美室掉落 · 野獸林幕舍',monster:'P100',
     detail:'查看單次掉落率與巡獵入口',click:() => bestiaryMonster('P100','',() => itemDetail(id,back,{recipeMaterialName}))})
   if (id === vermilionBirdRingId && sources.some(source => source.code === 'P97')) choices.push({label:'查看本願寺掉落 · 毒蛇之巢',monster:'P97',
@@ -4231,15 +4291,24 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       click: () => {
         if (profile.troopGear[unit]?.[gear.slot] === id && equipItem(profile,id,unit)) { save();itemDetail(id,back) }
       }})
-    const fits = spare > 0 ? squadFirst.filter(unit => !wearing.includes(unit) &&
+    const eligible = spare > 0 ? squadFirst.filter(unit => !wearing.includes(unit) &&
       gearFits(unit,gear) && unitLevel(profile,unit) >= gear.level) : []
+    const normalise = value => value.normalize('NFKC').toLocaleLowerCase('zh-HK')
+    const query = (typeof gearQuery === 'string' ? gearQuery : '').trim().slice(0,48)
+    const terms = normalise(query).split(/\s+/).filter(Boolean)
+    const fits = terms.length ? eligible.filter(unit => {
+      const target = normalise(growth.units[unit].name + ' ' + unit)
+      return terms.every(term => target.includes(term))
+    }) : eligible
+    if (eligible.length > 8 || query) targetSearch = {query, count:fits.length, total:eligible.length,
+      apply: next => itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery:next})}
     const size = 8, lastPage = Math.max(0,Math.ceil(fits.length/size)-1)
     const page = Number.isSafeInteger(gearPage) ? Math.max(0,Math.min(gearPage,lastPage)) : 0
-    const browse = next => itemDetail(id,back,{recipeMaterialName,fromResult,gearPage:next})
+    const browse = next => itemDetail(id,back,{recipeMaterialName,fromResult,gearPage:next,gearQuery:query})
     for (const unit of fits.slice(page*size,(page+1)*size)) {
       const previous = profile.troopGear[unit]?.[gear.slot]
       const current = growth.equipment[previous]
-      choices.push({label:'裝備至' + growth.units[unit].name, unit,
+      choices.push({label:'裝備至' + growth.units[unit].name, unit, cardGroup:'gear-target',
         detail:[current ? '替換' + current.name : '空位',equipmentComparison(gear,equipmentApplies(profile,current,previous,unit) ? current : undefined)].join(' · '),
         click: () => {
           if (spareGear(profile,id) > 0 && profile.troopGear[unit]?.[gear.slot] !== id &&
@@ -4250,8 +4319,9 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       if (page>0) choices.push({label:'上一頁傭兵',detail:(page+1)+' / '+(lastPage+1),click:()=>browse(page-1)})
       if (page<lastPage) choices.push({label:'下一頁傭兵',detail:(page+1)+' / '+(lastPage+1),click:()=>browse(page+1)})
     }
-    if (spare > 0 && !fits.length && !wearing.length)
-      choices.push({label:'沒有符合條件的傭兵',detail:'裝備須符合武器類型及等級限制',disabled:true,click:() => {}})
+    if (spare > 0 && !fits.length && (!wearing.length || query))
+      choices.push({label:query ? '找不到符合搜尋的傭兵' : '沒有符合條件的傭兵',
+        detail:query ? '可清除搜尋，查看其他可裝備的傭兵' : '裝備須符合武器類型及等級限制',disabled:true,click:() => {}})
   }
   if (sources.length) {
     const quest = {id: 'item-' + id, title: name, monsters: sources.map(source => ({...source, quantity: 1}))}
@@ -4285,6 +4355,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
   if ([damunRingId,jungjangRingId,gwangmokRingId].includes(id) && owned === 0) choices.push({label:'去雲師・每日神獸訓練',click:divineDesk})
   choices.push({label: '返回背包', click: back})
   panel(name, lines.join('\n'), choices, 'bagTab')
+  if (targetSearch) gearTargetSearchControl(targetSearch)
   const icon = itemIcon(id)
   icon.className = 'item-hero'
   get('panelText').prepend(icon)
@@ -6705,7 +6776,9 @@ const originalFieldBasic = Object.freeze({
   J129:[1.620,5,12],J134:[.840,7,10],I38:[.840,6,10],I45:[.840,6,10],
   I35:[.960,6,12],I36:[.960,9,12],
   D176:[1.200,5,8],D178:[.840,5,10],
-  I99:[.780,8,9],I100:[.960,11,12]
+  I99:[.780,8,9],I100:[.960,11,12],
+  // Native Map49 A1 basic only; no change to the adapted captain, skills, resistance or loot.
+  M131:[2.160,8,9],M132:[1.860,11,14]
 })
 const originalFieldBasicAir = new Set(['J129','J134','I38','I36','I99','I100'])
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
@@ -6722,7 +6795,8 @@ function nativeAbyssSavageforest(unit) { return unit.enemy && unit.monsterCode =
 function nativeAbyssIce(unit) { return unit.enemy && unit.monsterCode === 'P98' }
 function nativeTauntImmune(unit) { return nativeAbyssTiger(unit) || nativeAbyssNightmare(unit) || nativeAbyssIce(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit) }
 function nativeGroundOnlyBasic(unit) {
-  return unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
+  return unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
+    unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
 }
 
@@ -7119,10 +7193,12 @@ const awakenedDevaTiming = {
 // Original CharInfo: [duration seconds, contact frame, directional frames].
 const guardianBodyTiming=Object.freeze({
  E42:{basic:[.620,4,8],ORDER_MONSTER_CHEONGDONGSAJA:[1.120,2,16]},
- E44:{basic:[.807,4,11],ORDER_MONSTER_NAHANDONGIN:[.682,2,9]}
+ E44:{basic:[.807,4,11],ORDER_MONSTER_NAHANDONGIN:[.682,2,9]},
+ // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
+ T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]}
 })
 function startAttack(unit, target, skill = null) {
-  if (!skill && (unit.enemy && (unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
+  if (!skill && (unit.enemy && (unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
   const actions = unit.sprite === 'hero' ? null : art[unit.sprite].actions
