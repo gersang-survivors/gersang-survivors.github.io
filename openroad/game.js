@@ -2172,7 +2172,24 @@ function setDock(tab) {
   for (const id of dockTabs) get(id)?.setAttribute('aria-pressed', String(id === tab))
 }
 
+let panelKeyboardNavigation = false
+let panelReturnFocus = null
+document.addEventListener('keydown', event => {
+  if (['Tab', 'Enter', ' ', 'Escape'].includes(event.key)) panelKeyboardNavigation = true
+}, true)
+document.addEventListener('pointerdown', () => { panelKeyboardNavigation = false }, true)
+document.addEventListener('click', event => {
+  if (event.target instanceof Element && event.target.closest('button')) panelKeyboardNavigation = event.detail === 0
+}, true)
+function focusPanelTitle() {
+  if (!panelKeyboardNavigation) return
+  const title = get('panelTitle')
+  title.tabIndex = -1
+  title.focus({preventScroll: true})
+}
+
 function panel(title, text, options = [], tab = null, speaker = null) {
+  if (get('scrim').hidden) panelReturnFocus = document.activeElement
   clearMovementInput()
   get('battleToast').hidden = true
   get('lootToast').hidden = true
@@ -2225,6 +2242,7 @@ function panel(title, text, options = [], tab = null, speaker = null) {
   get('scrim').hidden = false
   // Start each new panel at its title. List-return handlers can restore their own position afterwards.
   get('actions').closest('.sheet').scrollTop = 0
+  focusPanelTitle()
 }
 
 function enterTown() {
@@ -5974,6 +5992,9 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
 }
 
 function resume() {
+  const restoreKeyboardFocus = panelKeyboardNavigation && !get('scrim').hidden
+  const previousFocus = panelReturnFocus
+  panelReturnFocus = null
   mode = 'play'
   canvas.closest('main').dataset.mode = mode
   get('scrim').hidden = true
@@ -5984,6 +6005,11 @@ function resume() {
   get('hint').hidden = false
   loadHeroPortraits()
   updateHud()
+  if (restoreKeyboardFocus) {
+    const target = previousFocus instanceof HTMLButtonElement && !previousFocus.disabled && previousFocus.getClientRects().length
+      ? previousFocus : get('pause')
+    target.focus({preventScroll: true})
+  }
 }
 
 function reportChoices() {
@@ -6678,9 +6704,10 @@ const originalFieldBasic = Object.freeze({
   D14:[.720,6,10],D15:[.960,6,12],D18:[.900,6,11],D19:[.900,6,11],
   J129:[1.620,5,12],J134:[.840,7,10],I38:[.840,6,10],I45:[.840,6,10],
   I35:[.960,6,12],I36:[.960,9,12],
-  D176:[1.200,5,8],D178:[.840,5,10]
+  D176:[1.200,5,8],D178:[.840,5,10],
+  I99:[.780,8,9],I100:[.960,11,12]
 })
-const originalFieldBasicAir = new Set(['J129','J134','I38','I36'])
+const originalFieldBasicAir = new Set(['J129','J134','I38','I36','I99','I100'])
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
 // Original A1 sprites are already in the private pack; A2 and map skills are not simulated.
@@ -7131,10 +7158,13 @@ function startAttack(unit, target, skill = null) {
   // D55 CharInfo ANI_MAGIC1: 180ms, contact frame 1 of 2. Only the cast
   // precedes the existing three breath travel and impact packets.
   const nativeDollDeathbreath = unit.battleId==='D55' && skill?.order==='ORDER_DEATHBREATH'
+  // T66 CharInfo cast: 240ms; launch at frame 1 of 2. The three
+  // existing wind packets keep their own independent impact delays.
+  const nativeAwakenedDollBreath = unit.battleId==='T66' && skill?.order==='ORDER_WIND_DRAGON_BREATH'
   const awakeYamantaka=unit.battleId==='V27'
   const yamantaka = unit.battleId==='T88'
-  const duration = nativeWindBeeRain ? .620 : nativeDollDeathbreath ? .180 : nativeGuardianTiming ? nativeGuardianTiming[0]/attackRate : nativeAwakenedDeva ? nativeAwakenedDeva[0]/attackRate : nativeAwakenedKundari ? (skill ? .7 : .85/attackRate) : nativeAwakenedYacha ? (skill ? .8 : .8/attackRate) : nativeBaseYacha ? (skill ? 1.4 : .72/attackRate) : nativeIceGunggi ? (skill ? .66 : 1.2/attackRate) : nativeGunggi ? (skill ? .54 : 1.2/attackRate) : nativeTwinBlade ? (skill ? .62 : .62/attackRate) : nativeSnowSpirit ? (skill ? .87 : .87/attackRate) : nativeDokjo ? (skill ? 1.12 : 1.12/attackRate) : nativeWaterHunter ? (skill?.order==='ORDER_ICE_SPEAR'?.995:1.2/attackRate) : nativeHangsam ? (skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?.54:.8/attackRate) : unit.nativePrimalFire ? .682/attackRate : nativeFireLizard ? (skill?.order==='ORDER_FIRERAIN_OF_GOD'?.62:1.14 / attackRate) : awakenedDochul ? 1.02/attackRate : unit.dochulAvatar ? .96/attackRate : nativeDochul ? (skill?.order==='ORDER_GHOSTLANGE'?.77:1.02/attackRate) : nativeFireDragon ? (skill?(skill.order==='ORDER_MANAHEAL_DRAGON'?.807:.84):1.08/attackRate) : tauNative ? .745 / attackRate : gapmaNative ? .62 / attackRate : awakeYamantaka ? (skill ? 1.3/(1+(unit.nativeTraits?.AT_GS_DAEWHUI_CASTING_SPD??0)/100) : .8 / attackRate) : yamantaka ? (skill ? .6 : .85 / attackRate) : windBeeBasic ? 1.2 / attackRate : iceGolemBasic ? .620 / attackRate : dollNativeBasic ? 1.680 / attackRate : data ? data[3] / 1000 / attackRate : .54 / run.haste
-  const contact = nativeWindBeeRain ? duration/8 : nativeDollDeathbreath ? duration/2 : nativeGuardianTiming ? duration*nativeGuardianTiming[1]/nativeGuardianTiming[2] : nativeAwakenedDeva ? duration*nativeAwakenedDeva[1]/nativeAwakenedDeva[2] : nativeAwakenedKundari ? duration*(skill?3/10:4/13) : nativeAwakenedYacha ? duration*(skill?2/14:2/10) : nativeBaseYacha ? duration*(skill?6/12:6/8) : nativeIceGunggi ? duration*(skill?1:2)/8 : nativeGunggi ? duration*(skill?1:2)/8 : nativeTwinBlade ? duration*(skill?1:2)/8 : nativeSnowSpirit ? duration*(skill?2:4)/12 : nativeDokjo ? 0 : nativeWaterHunter ? duration*(skill?1/14:6/14) : nativeHangsam ? duration*(skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?3/10:4/10) : unit.nativePrimalFire ? duration*5/9 : nativeFireLizard ? duration*(skill?1/8:4/8) : awakenedDochul ? duration*(skill?2/12:9/12) : unit.dochulAvatar ? duration*.5 : nativeDochul ? duration*((skill?2:7)/12) : nativeFireDragon ? duration*((skill?.order==='ORDER_MANAHEAL_DRAGON'?6:7)/11) : tauNative ? duration*3/10 : gapmaNative ? duration*3/8 : awakeYamantaka ? duration*(skill?10/15:4/11) : yamantaka ? duration * (skill ? 1/9 : 8/10) : windBeeBasic ? duration * 3 / 8 : iceGolemBasic ? duration * 3 / 8 : dollNativeBasic ? duration * 2 / 12 : data ? duration * data[2] / data[1] : duration * .48
+  const duration = nativeAwakenedDollBreath ? .240 : nativeWindBeeRain ? .620 : nativeDollDeathbreath ? .180 : nativeGuardianTiming ? nativeGuardianTiming[0]/attackRate : nativeAwakenedDeva ? nativeAwakenedDeva[0]/attackRate : nativeAwakenedKundari ? (skill ? .7 : .85/attackRate) : nativeAwakenedYacha ? (skill ? .8 : .8/attackRate) : nativeBaseYacha ? (skill ? 1.4 : .72/attackRate) : nativeIceGunggi ? (skill ? .66 : 1.2/attackRate) : nativeGunggi ? (skill ? .54 : 1.2/attackRate) : nativeTwinBlade ? (skill ? .62 : .62/attackRate) : nativeSnowSpirit ? (skill ? .87 : .87/attackRate) : nativeDokjo ? (skill ? 1.12 : 1.12/attackRate) : nativeWaterHunter ? (skill?.order==='ORDER_ICE_SPEAR'?.995:1.2/attackRate) : nativeHangsam ? (skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?.54:.8/attackRate) : unit.nativePrimalFire ? .682/attackRate : nativeFireLizard ? (skill?.order==='ORDER_FIRERAIN_OF_GOD'?.62:1.14 / attackRate) : awakenedDochul ? 1.02/attackRate : unit.dochulAvatar ? .96/attackRate : nativeDochul ? (skill?.order==='ORDER_GHOSTLANGE'?.77:1.02/attackRate) : nativeFireDragon ? (skill?(skill.order==='ORDER_MANAHEAL_DRAGON'?.807:.84):1.08/attackRate) : tauNative ? .745 / attackRate : gapmaNative ? .62 / attackRate : awakeYamantaka ? (skill ? 1.3/(1+(unit.nativeTraits?.AT_GS_DAEWHUI_CASTING_SPD??0)/100) : .8 / attackRate) : yamantaka ? (skill ? .6 : .85 / attackRate) : windBeeBasic ? 1.2 / attackRate : iceGolemBasic ? .620 / attackRate : dollNativeBasic ? 1.680 / attackRate : data ? data[3] / 1000 / attackRate : .54 / run.haste
+  const contact = nativeAwakenedDollBreath ? duration/2 : nativeWindBeeRain ? duration/8 : nativeDollDeathbreath ? duration/2 : nativeGuardianTiming ? duration*nativeGuardianTiming[1]/nativeGuardianTiming[2] : nativeAwakenedDeva ? duration*nativeAwakenedDeva[1]/nativeAwakenedDeva[2] : nativeAwakenedKundari ? duration*(skill?3/10:4/13) : nativeAwakenedYacha ? duration*(skill?2/14:2/10) : nativeBaseYacha ? duration*(skill?6/12:6/8) : nativeIceGunggi ? duration*(skill?1:2)/8 : nativeGunggi ? duration*(skill?1:2)/8 : nativeTwinBlade ? duration*(skill?1:2)/8 : nativeSnowSpirit ? duration*(skill?2:4)/12 : nativeDokjo ? 0 : nativeWaterHunter ? duration*(skill?1/14:6/14) : nativeHangsam ? duration*(skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?3/10:4/10) : unit.nativePrimalFire ? duration*5/9 : nativeFireLizard ? duration*(skill?1/8:4/8) : awakenedDochul ? duration*(skill?2/12:9/12) : unit.dochulAvatar ? duration*.5 : nativeDochul ? duration*((skill?2:7)/12) : nativeFireDragon ? duration*((skill?.order==='ORDER_MANAHEAL_DRAGON'?6:7)/11) : tauNative ? duration*3/10 : gapmaNative ? duration*3/8 : awakeYamantaka ? duration*(skill?10/15:4/11) : yamantaka ? duration * (skill ? 1/9 : 8/10) : windBeeBasic ? duration * 3 / 8 : iceGolemBasic ? duration * 3 / 8 : dollNativeBasic ? duration * 2 / 12 : data ? duration * data[2] / data[1] : duration * .48
   // I09/I10 ANI_ATTACK1 is 8 frames over 1200ms; the decoded contact frames are 0 and 6.
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
