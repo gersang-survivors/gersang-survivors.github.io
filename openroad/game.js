@@ -1960,6 +1960,18 @@ coastStory.push({
   objective:'循燈線伴隨商隊，抵達終點後靠近交接',
   reward:{silver:9400,hero:62000,troop:0,credit:12000}
 })
+const sumiWindHigh=[[-81,105,'西側壓桿'],[-6,-12,'東側壓桿'],[-9,44,'橋面驗收點']]
+const sumiWindLow=[[-79,164,'西側壓桿'],[0,95,'東側壓桿'],[-48,142,'木臺驗收點']]
+const sumiWindFloor={...sumiCrossFloor,title:'協力穩固風口木橋'}
+coastStory.push({
+  ...coastStory.find(c=>c.sumiCross),
+  title:'協力穩固風口木橋',sumiWind:true,
+  story:'元泰：「第一隊商旅回報，木橋遇上陣風便會搖晃。請先到北院領取木楔，再找橋匠一同試壓。橋匠駐守西桿，你在東桿持續按壓兩秒；中途離開，壓力便會歸零。橋面平穩後，走到橋面驗收點。未達一百五十級，可在北院檢驗備用木臺。」',
+  terrain:'原作地理：隆山四層至須彌山（Map 61 → 202，傳送點 444，Lv.150）。木橋、橋匠及試壓為《萬里商途》改編；不增設回程傳送。',
+  ending:'元泰：「東西兩邊一同受力，木橋便不再偏斜。請把紀錄交給下一班橋匠，讓他們照此巡查。」',
+  objective:'安排橋匠守西桿、持續按東桿兩秒，再驗收',
+  reward:{silver:9800,hero:64000,troop:0,credit:12400}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -2048,7 +2060,7 @@ const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
-const activeChapter = () => run?.coastMission?.sumiCross&&run.northPass?.floor===202 ? (run.coastMission.sumiEscort?sumiEscortFloor:run.coastMission.sumiLamp?sumiLampFloor:run.coastMission.sumiWitness?sumiWitnessFloor:sumiCrossFloor) : run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit && !run?.coastMission?.sumiCross ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
+const activeChapter = () => run?.coastMission?.sumiCross&&run.northPass?.floor===202 ? (run.coastMission.sumiWind?sumiWindFloor:run.coastMission.sumiEscort?sumiEscortFloor:run.coastMission.sumiLamp?sumiLampFloor:run.coastMission.sumiWitness?sumiWitnessFloor:sumiCrossFloor) : run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit && !run?.coastMission?.sumiCross ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const awakenedYamantakaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyV27-'+p)
 const fireDragonNativeBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT121-'+p)
 const hangsammBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT89-'+p)
@@ -2632,7 +2644,7 @@ function coastStoryDesk() {
       {label:'問玄旭 · 對巡堤簿',bit:2,i:1}
     ].map(s=>({label:s.label,detail:state.hearingChecks&s.bit?'已抄入驛簿 · 可回看':'未核對',click:()=>riftHearingContact(mission,state,s.i)})))
   } else if (state.accepted && mission.delivery) choices.unshift({label:'去搵商人・元泰', detail:'交路信 · 不用購買裝備', click:gearShop})
-  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.yardAudit?yardAuditRoutes[trafficPolicy(state)].detail:mission.sumiEscort?'循燈線護送首隊行商':mission.sumiLamp?'點亮上下站，核驗燈號':mission.sumiWitness?'對過路簿同分箱印':mission.sumiCross?'從北棧裝封，循山徑交驗關牒':mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
+  else if (state.accepted) choices.unshift({label:(mission.hearingTraffic||mission.northPass?'前往':'出發去') + mission.name, detail:mission.hearingTraffic?hearingTraffic[trafficPolicy(state)].label:mission.yardAudit?yardAuditRoutes[trafficPolicy(state)].detail:mission.sumiWind?'與橋匠協力試壓':mission.sumiEscort?'循燈線護送首隊行商':mission.sumiLamp?'點亮上下站，核驗燈號':mission.sumiWitness?'對過路簿同分箱印':mission.sumiCross?'從北棧裝封，循山徑交驗關牒':mission.northPass?'從北站步行至隆山四層':undefined, field:mission.sourceMap ? expeditionFields.find(field => field.map === mission.map && !field.zone) : undefined, click: () => startCoastMission(mission)})
   else choices.unshift({label:'接受任務', click: () => {
     if (!profile.claimed[3] || coastStory[state.step] !== mission || state.accepted) return
     state.accepted = true
@@ -6482,6 +6494,9 @@ function closest(from, entities, radius, accepts) {
   return selected
 }
 
+// CharInfo: Nightmare 2F A1 duration, marked impact frame and direction frame count.
+// Both monsters carry ATB_ATTACKAIR. Their distinct scripted specials are not emulated here.
+const originalNightmareSecondBasic = Object.freeze({J129:[1.620,5,12],J134:[.840,7,10]})
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
 // Original A1 sprites are already in the private pack; A2 and map skills are not simulated.
@@ -6502,7 +6517,7 @@ function nativeGroundOnlyBasic(unit) {
 
 
 function canBasicAttack(unit, target) {
-  if (nativeGroundOnlyBasic(unit)) return !target.airHeight
+  if (unit.enemy && Object.hasOwn(originalNightmareSecondBasic,unit.monsterCode)) return true
   if (nativeAbyssIce(unit) || nativeAbyssNightmare(unit)) return true // P102 has ATB_ATTACKAIR.
   return !target.airHeight || (unit.enemy && unit.monsterCode==='I10') || unit.battleId==='T87' || unit.dochulAvatar || unit.nativePrimalFire || unit.frostTiger || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
 }
@@ -6926,9 +6941,9 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const abyssNightmareTiming = !skill ? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null) : null
-  const attackDuration = abyssNightmareTiming ? abyssNightmareTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
-  const attackContact = abyssNightmareTiming ? attackDuration * abyssNightmareTiming[1] / abyssNightmareTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
+  const nativeMonsterBasicTiming = !skill ? ((unit.enemy && Object.hasOwn(originalNightmareSecondBasic,unit.monsterCode) ? originalNightmareSecondBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
+  const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
   unit.attack = {target, angle, duration:attackDuration, contact:attackContact, elapsed: 0, hit: false, skill,
     projectile: ranged && (!ranged.attack2 || alternate) ? ranged : null}
@@ -10467,6 +10482,10 @@ function drawYardAudit(p) {
 }
 function sumiLevelReady(){return grade(growth.experience,profile.heroExperience)>=150}
 function sumiCrossSites(p){
+  if(run.coastMission?.sumiWind){
+    if(p.floor===202)return sumiWindHigh
+    return sumiLevelReady()?[sumiCrossStart,sumiCrossPortal]:[sumiCrossStart,...sumiWindLow]
+  }
   if(run.coastMission?.sumiLamp){
     if(p.floor===202)return sumiLampHigh
     return sumiLevelReady()?[sumiCrossStart,sumiCrossPortal]:[sumiCrossStart,...sumiLampLow]
@@ -10482,6 +10501,7 @@ function sumiCrossTarget(p){
   if(run.coastMission?.sumiEscort&&(p.floor===202||(!sumiLevelReady()&&p.crossStep>0)))return sumiEscortTarget(p)
 const sites=sumiCrossSites(p);return sites[Math.min(sites.length-1,p.crossStep)]}
 function tickSumiCross(p,u,dt){
+  if(run.coastMission?.sumiWind&&(p.floor===202||(!sumiLevelReady()&&p.crossStep>0)))return tickSumiWind(p,u,dt)
   if(run.coastMission?.sumiEscort&&(p.floor===202||(!sumiLevelReady()&&p.crossStep>0)))return tickSumiEscort(p,u,dt)
   if(run.coastMission?.sumiLamp&&(p.floor===202||(!sumiLevelReady()&&p.crossStep>0))){
     return tickSumiLamp(p,u,dt)
@@ -10494,7 +10514,8 @@ function tickSumiCross(p,u,dt){
     ;[u.x,u.y]=sumiCrossFloor.spawn
     run.allies.forEach((a,i)=>{a.x=u.x+((i%3)-1)*24;a.y=u.y+24+Math.floor(i/3)*17})
     camera.x=u.x-canvas.width/2;camera.y=u.y-canvas.height/2
-    get('routeName').textContent=(run.coastMission.sumiEscort?sumiEscortFloor.name:run.coastMission.sumiLamp?sumiLampFloor.name:run.coastMission.sumiWitness?sumiWitnessFloor.name:sumiCrossFloor.name)+' · '+(run.coastMission.sumiEscort?sumiEscortFloor.title:run.coastMission.sumiLamp?sumiLampFloor.title:run.coastMission.sumiWitness?sumiWitnessFloor.title:sumiCrossFloor.title)
+    get('routeName').textContent=(run.coastMission.sumiWind?sumiWindFloor.name:run.coastMission.sumiEscort?sumiEscortFloor.name:run.coastMission.sumiLamp?sumiLampFloor.name:run.coastMission.sumiWitness?sumiWitnessFloor.name:sumiCrossFloor.name)+' · '+(run.coastMission.sumiWind?sumiWindFloor.title:run.coastMission.sumiEscort?sumiEscortFloor.title:run.coastMission.sumiLamp?sumiLampFloor.title:run.coastMission.sumiWitness?sumiWitnessFloor.title:sumiCrossFloor.title)
+    if(run.coastMission.sumiWind){showBattleToast('已進入須彌山','請先安排橋匠駐守西桿。');return}
     if(run.coastMission.sumiEscort){showBattleToast('已進入須彌山','前往下站會合圈，伴隨商隊前進。');return}
     if(run.coastMission.sumiLamp){showBattleToast('已進入須彌山','先點亮下站燈盤。');return}
     if(run.coastMission.sumiWitness){showBattleToast('已進入須彌山','先行到山腳路碑，再上掌管臺核對分箱印。');return}
@@ -10505,6 +10526,7 @@ function tickSumiCross(p,u,dt){
   p.crossStep++
   if(site===sumiWitnessMile||site===sumiWitnessReconcile)showBattleToast('過路記錄：六箱','第七站之後先出現七條記錄，睇埋分箱印。')
   else if(site===sumiWitnessSign||site===sumiWitnessYardProof)showBattleToast('同印分箱：六變七','唔係失貨，係一箱拆成兩箱；行去案臺交結果。')
+  else if(run.coastMission.sumiWind)showBattleToast('已領取木楔',sumiLevelReady()?'循山徑前往風口木橋。':'請先安排橋匠駐守西桿。')
   else if(run.coastMission.sumiEscort)showBattleToast('已領取護送旗',sumiLevelReady()?'循山徑前往下站。':'前往北院會合圈。')
   else if(run.coastMission.sumiWitness)showBattleToast('登記簿已封存',sumiLevelReady()?'行原路上須彌山。':'先去北院書吏核對過路簿。')
   else if(site===sumiCrossCarrier)showBattleToast('行腳使已接收副本','返回北棧，將收條記入收發簿')
@@ -10552,6 +10574,19 @@ function drawSumiEscort(p){
   if(e){ctx.fillStyle='#e6bf83';ctx.fillRect(x-camera.x-7,y-camera.y-3,14,7)}
   ctx.fillStyle='#fff0c6';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText(e?'商隊':'會合圈',x-camera.x,y-camera.y-22);ctx.restore()
 }
+function tickSumiWind(p,u,dt){
+  const local=p.floor!==202, offset=local?1:0, sites=local?sumiWindLow:sumiWindHigh
+  const step=p.crossStep-offset, target=sites[Math.min(2,step)]
+  const near=Math.hypot(u.x-target[0],u.y-target[1])<=25
+  if(!near){if(step===1)p.windHold=0;return}
+  if(step===0){p.crossStep++;showBattleToast('橋匠已就位','前往東側壓桿，持續按壓兩秒。');return}
+  if(step===1){
+    p.windHold=(p.windHold??0)+dt
+    if(p.windHold>=2){p.crossStep++;showBattleToast('橋面已平穩','請走到驗收點。')}
+    return
+  }
+  p.delivered=true;complete(true)
+}
 function drawSumiCross(p){
   if(run.coastMission?.sumiEscort&&(p.floor===202||(!sumiLevelReady()&&p.crossStep>0)))return drawSumiEscort(p)
   const active=sumiCrossTarget(p)
@@ -10578,6 +10613,7 @@ function northPassHint() {
   const p=run.northPass,target=northPassTarget(p)
   const dx=target[0]-run.player.x,dy=target[1]-run.player.y
   const arrow=Math.hypot(dx,dy)<=36?'':' · '+['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8]
+  if(run.coastMission?.sumiWind&&p.crossStep===(p.floor===202?1:2)&& (p.floor===202||!sumiLevelReady()))return target[2]+' · '+Math.min(2,p.windHold??0).toFixed(1)+'/2 秒'+arrow
   if(run.coastMission?.sumiCross)return (p.floor===202?'須彌山':'隆山四層')+' · '+target[2]+arrow
   if(run.coastMission?.yardAudit){
     const hold=p.auditStep===1&&p.auditHold>0?' · 勘驗 '+Math.floor(p.auditHold/.9*100)+'%':''
@@ -11573,11 +11609,16 @@ function updateHud() {
   const state = run.bossSpawned ? (run.bossBeaten ? '首領已擊敗' : '首領已出場')
     : (run.coastMission || run.secondTrial) && !objectiveMet(chapter) ? (run.secondTrial ? '擊倒敵人引出狂虎' : cart ? (chapter.escortLabel ? '護送到路站引出首領' : '護送入倉引出頭目') : chapter.sourceMap ? '完成目標引出首領' : '完成目標引出船長')
       : '首領倒數 ' + Math.max(0, Math.ceil(chapter.wait - run.time)) + ' 秒'
-  const warning = run.enemies.some(enemy => enemy.rush?.phase === 'windup')
-  const sweepWarning = run.enemies.some(enemy => enemy.sweep?.phase === 'windup')
   const huntWave = freeField ? Math.max(0, run.survival.wave) : 0
-  const huntThreat = freeField && (run.finalBoss?.hp > 0 ? '首領在場'
-    : run.enemies.some(enemy => enemy.elite && enemy.hp > 0) ? '精英在場' : survivalWaves[huntWave].label)
+  const huntBoss = freeField && run.finalBoss?.hp > 0
+  let warning = false, sweepWarning = false, huntElite = false
+  // One pass: charge outranks sweep, and practice uses neither warning nor the elite status.
+  if (!run.practice) for (const enemy of run.enemies) {
+    if (enemy.rush?.phase === 'windup') { warning = true; break }
+    if (!sweepWarning && enemy.sweep?.phase === 'windup') sweepWarning = true
+    if (freeField && !huntBoss && !sweepWarning && !huntElite && enemy.elite && enemy.hp > 0) huntElite = true
+  }
+  const huntThreat = freeField && (huntBoss ? '首領在場' : huntElite ? '精英在場' : survivalWaves[huntWave].label)
   setHudText('hint', run.practice ? (run.practice.type==='air'?'對空靶':'地面靶') + ' · 累積傷害 ' + run.practice.damage.toLocaleString('zh-HK') : freeField
     ? (warning ? '頭目準備衝鋒' : sweepWarning ? '離開船長紅圈' :
       '第 ' + (huntWave + 1) + '/' + survivalWaves.length + ' 波 · ' + huntThreat + ' · 擊倒 ' + run.kills +
@@ -12249,7 +12290,7 @@ function drawOriginalKingBody(unit, x, y) {
   if (!atlas.bitmaps) {
     requestSkillArt(key)
     // Keep the already decoded exact body while one of this unit's other pose pages loads.
-    if ((base === 'kingBodyT86' || base === 'kingBodyT50' || base === 'kingBodyT52') && pose !== 'idle') {
+    if ((base === 'kingBodyT86' || base === 'kingBodyT50' || base === 'kingBodyT52' || base === 'kingBodyT88' || base === 'kingBodyV27') && pose !== 'idle') {
       const idleKey = base + '-idle', idleAtlas = art[idleKey], idle = idleAtlas?.kingPoses?.idle
       if (idle && idleAtlas.bitmaps) {
         const [first, count, , length] = idle
