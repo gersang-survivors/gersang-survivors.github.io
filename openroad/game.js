@@ -452,7 +452,7 @@ const expeditionFields = [
     adaptation:'原作檔案：鬼曲城同虎鶴・改編戰場與首領',palette:['tombRough','tombFloor'],
     rocks:[[-188,0,62],[12,36,66],[143,-98,55],[216,86,44],[-116,-101,43]],
     fires:[[-64,82,41],[27,-133,52]]},
-  {map: 45, tier: 2, duration: 420, monsters: ['M57', 'M63'], spawn: [58, 243],
+  {map: 45, tier: 2, duration: 420, monsters: ['M57', 'M63'], spawn: [58, 243], nativePirateNotice:true,
     palette: ['seaCaveFloor', 'seaCaveRough'],
     rocks: [[-87, 138, 55], [107, 99, 65], [-224, -128, 77], [209, -213, 60], [24, -277, 62]],
     mud: [[-260, -80, 230, 35]]},
@@ -2038,7 +2038,7 @@ function loadProfile() {
     ? Math.min(entry.max ?? 999, saved.mall[entry.key]) : 0
   return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall, board: readBoard(saved),
     deferUpgrades: saved?.deferUpgrades === true, autoPromote: saved?.autoPromote === true, seenPromoteTip: saved?.seenPromoteTip === true,
-    seenTutorial: saved?.seenTutorial === true, reducedVfx: saved?.reducedVfx === true,
+    seenTutorial: saved?.seenTutorial === true, reducedVfx: saved?.reducedVfx === true, compactSquadHud: saved?.compactSquadHud === true,
     coast: readCoastStory(saved, progress.claimed), seals: readSealContracts(saved?.seals, progress.roster), divine: readDivine(saved?.divine, progress.roster),
     heroJob: ['hunter', 'divineArcher'].includes(saved?.heroJob) ? saved.heroJob : 'starter',
     hunterTrialPassed: saved?.hunterTrialPassed === true || ['hunter', 'divineArcher'].includes(saved?.heroJob),
@@ -2067,6 +2067,13 @@ function readCoastStory(saved, claimed) {
   return result
 }
 
+// Source #71666/#71667, MapNPC201 at native (8,63), nine tiles south of #126 landing (8,54).
+const pirateNoticeSite = Object.freeze({x:58,y:387,radius:45})
+const pirateNoticeQuests = [
+  {id:71666,title:'[每日]探險海底洞窟(1)',cycle:'daily',level:1,nativePirate:true,monsters:[{code:'M57',name:'海賊',quantity:50}],rewards:{Credit:300,Exp:30000},items:{}},
+  {id:71667,title:'[每日]探險海底洞窟(2)',cycle:'daily',level:1,nativePirate:true,previous:71666,monsters:[{code:'M63',name:'鐵鉤海賊',quantity:30}],rewards:{Credit:500,Exp:50000},items:{}}
+]
+for(const q of pirateNoticeQuests){const old=boardQuest(q.id);if(old)Object.assign(old,q);else growth.boardQuests.push(q)}
 const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
@@ -2527,7 +2534,7 @@ function journalActiveRows() {
   if (profile.sideState==='accepted') rows.push({label:growth.sideQuest.title,
     detail:'白七嘅支線 · '+(tombQuestDone()?'可以覆命':huntSummary(growth.sideQuest,profile.sideCounts)),ready:tombQuestDone(),click:tombQuestDesk})
   for (const quest of growth.boardQuests) if (profile.board.active[quest.id]) rows.push({label:cleanBoardTitle(quest),
-    detail:questCycleNames[quest.cycle]+'告示板 · '+boardStatus(quest),ready:boardQuestDone(quest),click:()=>boardQuestDesk(quest.id,quest.cycle)})
+    detail:(quest.nativePirate?'海賊洞窟一層 · ':questCycleNames[quest.cycle]+'告示板 · ')+boardStatus(quest),ready:boardQuestDone(quest),click:()=>boardQuestDesk(quest.id,quest.cycle)})
   for (const c of sealContracts) if (Object.hasOwn(profile.seals,c.id)) rows.push({label:growth.units[c.id].name,
     detail:'收服委託 · '+sealStatus(c),ready:profile.seals[c.id]>=c.required&&fusionItemCount(profile,'3506')>=c.books,click:()=>sealDesk(c)})
   const day = currentDivine()
@@ -3036,9 +3043,10 @@ function readBoard(saved) {
   const active = {}
   for (const [id, counts] of Object.entries(saved?.board?.active ?? {})) {
     const quest = boardQuest(id)
-    if (!valid.has(id) || !quest) continue
+    if (!valid.has(id) || !quest || (quest.nativePirate && counts?.day!=null && counts.day!==boardPeriod('daily'))) continue
     active[id] = Object.fromEntries(quest.monsters.map(mob => [mob.code, Math.min(mob.quantity, count(counts?.[mob.code]))]))
   }
+  for(const [id,counts] of Object.entries(active))if(boardQuest(id)?.nativePirate)counts.day=boardPeriod('daily')
   const done = Object.fromEntries(Object.entries(saved?.board?.done ?? {})
     .filter(([id, key]) => valid.has(id) && typeof key === 'string'))
   return {active, done}
@@ -3139,9 +3147,45 @@ function recordDivineVictory(target) {
   save()
 }
 
+function atPirateNotice() {
+  return !!run&&freeField?.nativePirateNotice===true&&distance(run.player,pirateNoticeSite)<=pirateNoticeSite.radius
+}
+function pirateNoticeAction(quest) {
+  if(!atPirateNotice()||mode!=='paused')return false
+  const day=boardPeriod('daily'),{active,done}=profile.board
+  if(done[quest.id]===day||(quest.previous&&done[quest.previous]!==day))return false
+  const prog=active[quest.id]
+  if(prog?.day!==day){
+    active[quest.id]={day,[quest.monsters[0].code]:0}
+  }else{
+    if(!boardQuestDone(quest))return false
+    delete active[quest.id]
+    done[quest.id]=day
+    profile.heroExperience+=quest.rewards.Exp;profile.creditPoints+=quest.rewards.Credit
+  }
+  save();pirateNoticeDesk()
+  return true
+}
+function pirateNoticeDesk(){
+  if(!atPirateNotice()||!['play','paused'].includes(mode))return
+  mode='paused'
+  const day=boardPeriod('daily'),{active,done}=profile.board
+  const rows=pirateNoticeQuests.map(q=>{
+    const counts=active[q.id]?.day===day?active[q.id]:null
+    const finished=done[q.id]===day,locked=q.previous&&done[q.previous]!==day
+    const ready=counts&&boardQuestDone(q)
+    return {label:q.title+' · '+(finished?'今日已完成':locked?'先完成第一項':ready?'覆命':counts?'進行中':'接取'),
+      detail:huntSummary(q,counts??{})+' · 經驗 '+q.rewards.Exp+'／信用 '+q.rewards.Credit,
+      disabled:finished||!!locked||!!(counts&&!ready),click:()=>pirateNoticeAction(q)}
+  })
+  panel('海賊洞窟一層 · 告示板','此處是海賊洞窟的原作告示。先討伐海賊，再討伐鐵鉤海賊。須在本層擊退指定目標，再回告示板覆命。告示牌按原作相對位置配置，本作戰場為改編。',[
+    ...rows,{label:'繼續探索',click:resume}
+  ])
+}
+
 function boardQuestDone(quest) {
   const counts = profile.board.active[quest.id]
-  return Boolean(counts) && quest.monsters.every(mob => (counts[mob.code] ?? 0) >= mob.quantity)
+  return Boolean(counts) && (!quest.nativePirate||counts.day===boardPeriod('daily')) && quest.monsters.every(mob => (counts[mob.code] ?? 0) >= mob.quantity)
 }
 
 function boardStatus(quest) {
@@ -3172,7 +3216,7 @@ function boardDesk(cycle) {
   if (!kinds.includes(cycle)) {
     panel('玄旭嘅告示板','原作委託改編，按重置週期分類。可以同時接幾項。',[
       ...kinds.map(kind=>{
-        const quests = growth.boardQuests.filter(q=>q.cycle===kind)
+        const quests = growth.boardQuests.filter(q=>q.cycle===kind&&!q.nativePirate)
         const ready=quests.filter(boardQuestDone).length
         return {label:questCycleNames[kind]+'任務',detail:quests.length+' 項'+(ready?' · '+ready+' 項可覆命':''),click:()=>boardDesk(kind)}
       }),
@@ -3194,6 +3238,7 @@ function boardDesk(cycle) {
 
 function boardQuestDesk(id, cycle) {
   const quest = boardQuest(id)
+  if(quest?.nativePirate)return expeditionDesk(quest)
   const contact = townStops.find(stop => stop.id === 'MAPNPC1199')
   const status = boardStatus(quest)
   const choices = []
@@ -3234,6 +3279,7 @@ function countBoardKill(code) {
   let finished = false
   for (const [id, counts] of Object.entries(profile.board.active)) {
     const quest = boardQuest(id)
+    if(quest?.nativePirate&&(!run||freeField?.nativePirateNotice!==true||counts.day!==boardPeriod('daily')))continue
     const objective = quest?.monsters.find(mob => mob.code === code)
     if (!objective || (counts[code] ?? 0) >= objective.quantity) continue
     counts[code] = (counts[code] ?? 0) + 1
@@ -3344,7 +3390,7 @@ function fieldHasQuestTarget(field) {
   const open = (counts, mob, quantity = mob.quantity) => codes.includes(mob.code) && (counts[mob.code] ?? 0) < quantity
   return Boolean(quest && huntTargets(quest).some(mob => open(profile.huntCounts, mob))) ||
     (profile.sideState === 'accepted' && growth.sideQuest.monsters.some(mob => open(profile.sideCounts, mob))) ||
-    Object.entries(profile.board.active).some(([id, counts]) => boardQuest(id)?.monsters.some(mob => open(counts, mob)))
+    Object.entries(profile.board.active).some(([id, counts]) => {const q=boardQuest(id);return (!q?.nativePirate||field.nativePirateNotice&&counts.day===boardPeriod('daily'))&&q?.monsters.some(mob=>open(counts,mob))})
 }
 
 
@@ -3658,7 +3704,7 @@ function expeditionDesk(filterQuest, section, view = null) {
   const quest = activeHunt()
   const filtered = Boolean(filterQuest?.monsters)
   const available = availableHuntFields()
-  const fields = (filtered ? available.filter(field => huntTargets(filterQuest).some(target =>
+  const fields = (filtered ? available.filter(field => (!filterQuest.nativePirate||field.nativePirateNotice)&&huntTargets(filterQuest).some(target =>
     allFieldMonsters(field).includes(target.code))) : section === 'quest' ? available.filter(fieldHasQuestTarget)
     : section === 'coast' ? available.filter(field => field.coast) : [...available]).sort((a, b) => fieldLevel(a)[0] - fieldLevel(b)[0])
   const heroLevel = grade(growth.experience, profile.heroExperience)
@@ -3673,8 +3719,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       codes.includes(mob.code) && (profile.huntCounts[mob.code] ?? 0) < mob.quantity)
     const sideRelevant = profile.sideState === 'accepted' && growth.sideQuest.monsters.some(mob =>
       codes.includes(mob.code) && (profile.sideCounts[mob.code] ?? 0) < mob.quantity)
-    const boardRelevant = Object.entries(profile.board.active).some(([id, counts]) => boardQuest(id)?.monsters.some(mob =>
-      codes.includes(mob.code) && (counts[mob.code] ?? 0) < mob.quantity))
+    const boardRelevant = Object.entries(profile.board.active).some(([id,counts])=>{const q=boardQuest(id);return (!q?.nativePirate||field.nativePirateNotice&&counts.day===boardPeriod('daily'))&&q?.monsters.some(mob=>codes.includes(mob.code)&&(counts[mob.code]??0)<mob.quantity)})
     const [low, high] = fieldLevel(field)
     const levelText = huntLevelLabel(low, high)
     return {label: fieldName(field), field, detail: levelText + ' · ' + huntEntryLevelLabel(field,true) + ' · ' + codes.map(code => growth.expeditionMonsterNames[code]).join('、') +
@@ -4390,10 +4435,15 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     }})
   if ((gear?.heroJob || sharedHeroGearIds.has(id)) && owned > 0) {
     const current = heroGear.find(item => item.id === profile.equippedGear[gear.slot])
+    const renderedSlot = profile.equippedGear[gear.slot]
     const equipped = current?.id === id
     choices.push({label: equipped ? '卸下' + gear.name : '裝備畀主角', disabled: !equipped && (!heroGearFits(profile, gear) || spare <= 0),
       detail: equipped ? '' : [current ? '換走 ' + current.name : '空位', heroEquipmentComparison(gear, equipmentApplies(profile,current,current?.id) ? current : undefined)].join(' · '),
-      click: () => { if (equipItem(profile, id)) { save(); itemDetail(id, back) } }})
+      click: () => {
+        if (profile.equippedGear[gear.slot] !== renderedSlot ||
+            !equipped && (!heroGearFits(profile,gear) || spareGear(profile,id) <= 0)) return
+        if (equipItem(profile,id)) { save();itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery,gearPage}) }
+      }})
   }
   if (gear && !gear.heroJob && owned > 0) {
     const squadFirst = [...new Set([...profile.squad, ...Object.keys(profile.roster)])]
@@ -5878,7 +5928,18 @@ syncSoundToggle()
 
 function updateFieldSquad() {
   const strip = get('fieldSquad')
-  const hidden = mode !== 'play' || run.allies.length === 0
+  const control = get('squadHudToggle')
+  const available = mode === 'play' && run.allies.length > 0
+  const expanded = available && !profile.compactSquadHud
+  setHudHidden(control, !available)
+  const state = String(expanded)
+  if (control.getAttribute('aria-expanded') !== state) {
+    control.setAttribute('aria-expanded', state)
+    const action = expanded ? '收起出戰隊伍' : '展開出戰隊伍'
+    control.setAttribute('aria-label', action)
+    control.title = action
+  }
+  const hidden = !expanded
   if (strip.hidden !== hidden) strip.hidden = hidden
   if (strip.hidden) return
   const stamp = run.allies.map(ally => ally.battleId + ':' + ally.battleLevel).join(',')
@@ -6534,6 +6595,7 @@ function pause() {
   const practiceStatus = run.practice ? '輸出測試 · ' + (run.practice.type === 'air' ? '對空' : '地面') +
     ' · ' + Math.min(practiceSeconds, run.time).toFixed(1) + ' / ' + practiceSeconds + ' 秒\n' : ''
   panel('暫停', practiceStatus + '本局卡片：' + (active.length ? active.join('、') : '未揀卡'), [
+    ...(atPirateNotice()?[{label:'查看海賊洞窟告示板',click:pirateNoticeDesk}]:[]),
     {label: '繼續', click: resume},
     ...(run.practice ? [
       {label:'結束測試睇結果',click:()=>complete(false,true)},
@@ -6560,6 +6622,12 @@ function pause() {
   ])
 }
 get('pause').addEventListener('click', pause)
+get('squadHudToggle').addEventListener('click', () => {
+  if (mode !== 'play' || !run?.allies.length) return
+  profile.compactSquadHud = !profile.compactSquadHud
+  updateFieldSquad()
+  save()
+})
 get('upgradeNow').addEventListener('click', () => { if (mode === 'play') openUpgrade() })
 get('reportNow').addEventListener('click', () => { if (mode === 'play' && run?.questReady) complete(false, true) })
 
@@ -6936,6 +7004,9 @@ function nativeAbyssSavageforest(unit) { return unit.enemy && unit.monsterCode =
 function nativeAbyssIce(unit) { return unit.enemy && unit.monsterCode === 'P98' }
 function nativeTauntImmune(unit) { return nativeAbyssTiger(unit) || nativeAbyssNightmare(unit) || nativeAbyssIce(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit) }
 // Map123 hunting only; the original A1 bank does not change any scripted story encounter.
+// Map122 Ghost Hideout A1 timing: both CharInfo rows specify ATB_ATTACKAIR.
+const ghost122Basic = Object.freeze({D61:[1.200,2,8],G194:[.720,5,8]})
+function ghostHuntBasic(unit) { return freeField?.map === 122 && unit.enemy && Object.hasOwn(ghost122Basic,unit.monsterCode) ? ghost122Basic[unit.monsterCode] : null }
 const daidun123Basic = Object.freeze({D52:[.960,7,12],D65:[.960,9,11]})
 function daidunHuntBasic(unit) { return freeField?.map === 123 && unit.enemy && Object.hasOwn(daidun123Basic,unit.monsterCode) ? daidun123Basic[unit.monsterCode] : null }
 function daidunGroundBasic(unit) { return unit.monsterCode === 'D65' && !!daidunHuntBasic(unit) }
@@ -6947,6 +7018,7 @@ function nativeGroundOnlyBasic(unit) {
 
 
 function canBasicAttack(unit, target) {
+  if (target.airHeight && ghostHuntBasic(unit)) return true
   if (target.airHeight && daidunHuntBasic(unit)) return !daidunGroundBasic(unit) // D52 includes ATB_ATTACKAIR; D65 does not.
   if (target.airHeight && sumiHuntBasic(unit)) return true // Both CharInfo rows specify ATB_ATTACKAIR.
   if (unit.enemy && target.airHeight && Object.hasOwn(originalFieldBasic,unit.monsterCode)) return originalFieldBasicAir.has(unit.monsterCode)
@@ -7349,7 +7421,9 @@ const guardianBodyTiming=Object.freeze({
  // Original Jungjang basic attack and 雷龍擊. 閃電箭 remains a basic-attack passive.
  T51:{basic:[.840,4,7],ORDER_NOERYONG:[.540,1,7]},
  // Original Jiguk basic attack and 炎龍殺陣. Burn creation and refresh remain in celestialMoves.
- T49:{basic:[.960,4,7],ORDER_YEOMRYONG:[.540,1,7]}
+ T49:{basic:[.960,4,7],ORDER_YEOMRYONG:[.540,1,7]},
+ // Original Gwangmok basic attack and 風龍扇. Wind pulse timing and armor shred remain in celestialMoves.
+ T52:{basic:[.840,3,7],ORDER_BREATH_OF_WIND_DRAGON:[.540,1,7]}
 })
 function startAttack(unit, target, skill = null) {
   if (!skill && (unit.enemy && (unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
@@ -7399,7 +7473,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? (daidunHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? (ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -14059,6 +14133,9 @@ function staticBattleScenery(chapter) {
 function drawScene() {
   const chapter = activeChapter()
   drawGround(chapter)
+  if(freeField?.nativePirateNotice){
+    const {x,y,radius}=pirateNoticeSite;ctx.save();ctx.strokeStyle='#ffd487';ctx.fillStyle='#ffd487';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x-camera.x,y-camera.y,radius,0,Math.PI*2);ctx.stroke();ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText('洞窟告示板 · E／暫停',x-camera.x,y-camera.y-48);ctx.restore()
+  }
   // Mission markers and examiners are per-run; never append them to shared scenery.
   const objects = staticBattleScenery(chapter).slice()
   if (run.escort) drawEscort(run.escort)
@@ -14910,6 +14987,7 @@ function refitIfResized() {
 window.addEventListener('keydown', event => {
   const key = event.key.toLowerCase()
   if (controlKeys.has(key) && (mode === 'play' || mode === 'town')) { event.preventDefault(); keys.add(key) }
+  if(key==='e'&&!event.repeat&&mode==='play'&&atPirateNotice()){event.preventDefault();pirateNoticeDesk();return}
   if (key === 'escape' && !event.repeat) {
     if (mode === 'confirmAbandon') cancelAbandonBattle()
     else if (mode === 'confirmPracticeRestart') cancelPracticeRestart()
