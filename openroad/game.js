@@ -2837,8 +2837,9 @@ function guildLessonDesk(quest, contact, physical, choices) {
   panel(quest.title,text,choices,'storyTab',contact.portrait)
 }
 
-const restoredBeginnerZone = {50007:'北郊',50009:'倭寇地區（新手）',50010:'倭寇地區（新手）',50011:'西面路口',50012:'海賊地區（新手）',50013:'海賊地區（新手）'}
+const restoredBeginnerZone = {50002:'北郊',50007:'北郊',50009:'倭寇地區（新手）',50010:'倭寇地區（新手）',50011:'西面路口',50012:'海賊地區（新手）',50013:'海賊地區（新手）'}
 const restoredBeginnerText = {
+  50002:'走出軍營，到北邊討伐二十隻狸貓，再回來向韓逸覆命。覆命時，他會交給你下一課準備好的半雞湯。',
   50007:'既已招募傭兵，且到北郊一試身手。近來山賊屢擾行旅，請討伐二十名山賊，再回軍營向韓逸覆命。',
   50009:'韓逸已將你討伐山賊的經過告訴我。請往西北越過山地，討伐倭寇與鐵炮倭寇各二十名，再回來覆命。',
   50010:'倭寇雖有折損，隊伍仍未瓦解。沿山路往前，尋找並擊敗倭寇頭目；若讓他逃脫，餘眾仍可與其他匪徒會合。',
@@ -3444,11 +3445,18 @@ function linkedDaeguanHunts(field) {
 }
 
 // MapPortal 505/506 connects Nightmare 1F and 2F at Lv200. Arena positions are adapted.
-// The native 3M outbound fee is waived in this survival version, as in the existing hunt route.
+// Monster dungeon stair #505 is free; the 3M source value is a pass-shortcut price, not a field-walk charge.
 const nightmarePasses=Object.freeze({304:{to:305,id:505,x:175,y:-198},305:{to:304,id:506,x:-185,y:173}})
+// Native #516/517 connect the Root floors. Arrival near #517 matches the native
+// north-to-south floor transition and #526 also exits onto that southern landing.
+const rootFloorForward=Object.freeze([{to:312,id:516,x:234,y:-210,arrival:[188,229],
+ label:'石階 · 前往凶夢根源二層',minLevel:200}])
+const rootFloorBack=Object.freeze({to:311,id:517,x:169,y:220,arrival:[223,-195],
+ label:'石階 · 返回凶夢根源一層',minLevel:200})
 // Two original portals enter the same altar coordinate; its only return exits elsewhere on 2F.
 const altarPassRoutes=Object.freeze({
- 312:Object.freeze([{to:316,id:524,x:124,y:-217,arrival:[-180,173],label:'北門 · 前往噩夢祭壇'},
+ 311:rootFloorForward,
+ 312:Object.freeze([rootFloorBack,{to:316,id:524,x:124,y:-217,arrival:[-180,173],label:'北門 · 前往噩夢祭壇'},
                     {to:316,id:525,x:-240,y:-35,arrival:[-180,173],label:'西門 · 前往噩夢祭壇'}]),
  316:Object.freeze([{to:312,id:526,x:-167,y:157,arrival:[188,229],label:'祭壇出口 · 返回噩夢根源二層'}])
 })
@@ -3492,7 +3500,7 @@ function tickNightmarePass(dt) {
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
  panel((pass.ryungsan?'隆山石門 · ': '噩夢石門 · ')+fieldName(destination),
-   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.id===505?'原作 Lv.200、通行費 300 萬；本作免收。':pass.id===526?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':pass.id===526?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -4200,6 +4208,16 @@ function heroEquipmentComparison(item, current) {
   return '比較主角實效：' + (changes.length ? changes.join(' · ') : '冇變化')
 }
 
+function troopEquipmentComparison(item, current, unitId) {
+  const comparison=equipmentComparison(item,current)
+  const base=growth.units[unitId]?.damageKind
+  if(item?.slot!=='weapon'||!['physical','magic'].includes(base))return comparison
+  const before=current?.basicDamageKind??base, after=item.basicDamageKind??base
+  if(before===after||!['physical','magic'].includes(before)||!['physical','magic'].includes(after))return comparison
+  const channel=kind=>kind==='magic'?'法術':'物理'
+  return [comparison,'普攻傷害類型：'+channel(before)+' → '+channel(after)+'（技能不變）'].filter(Boolean).join(' · ')
+}
+
 function equipmentComparison(item, current) {
   if (item === current) return ''
   const labels = {...attributeNames, guard: '減傷', speed: '移動速度'}
@@ -4592,7 +4610,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       const previous = profile.troopGear[unit]?.[gear.slot]
       const current = growth.equipment[previous]
       choices.push({label:'裝備至' + growth.units[unit].name, unit, cardGroup:'gear-target',
-        detail:[current ? '替換' + current.name : '空位',equipmentComparison(gear,equipmentApplies(profile,current,previous,unit) ? current : undefined)].join(' · '),
+        detail:[current ? '替換' + current.name : '空位',troopEquipmentComparison(gear,equipmentApplies(profile,current,previous,unit) ? current : undefined,unit)].join(' · '),
         click: () => {
           if (spareGear(profile,id) > 0 && profile.troopGear[unit]?.[gear.slot] !== id &&
               equipItem(profile,id,unit)) { save();browse(page) }
@@ -4872,7 +4890,7 @@ function equipmentChoices(unitId, refresh, slot) {
     const worn = unitId ? growth.equipment[currentId] : heroGear.find(entry => entry.id === currentId)
     const current = equipmentApplies(profile,worn,currentId,unitId) ? worn : undefined
     return {label: item.name + ' · ' + action, item: item.id,
-      detail: [requirement, summary, availability, equipped ? '' : unitId ? equipmentComparison(item,current) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
+      detail: [requirement, summary, availability, equipped ? '' : unitId ? troopEquipmentComparison(item,current,unitId) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
       disabled: !equipped && (locked || spare <= 0 && (!item.cost || profile.silver < item.cost)), click: () => {
         // Retired menu choices cannot replace a newer loadout or switch between equipping and purchasing.
         if (equippedLoadout(profile,unitId)?.[item.slot] !== currentId ||
@@ -5093,7 +5111,7 @@ function recruitHall(group, nation) {
         recruitHall(group, nation)
       }}
   })
-  if (profile.acceptedQuest === 50002) choices.push({label: '返回任務', detail: '請完兵就出發', click: () => journeyDesk()})
+  if (profile.acceptedQuest === 50002) choices.push({label: '返回任務', detail: '募齊隊員後，前往北郊討伐狸貓。', click: () => journeyDesk()})
   choices.push({label: '出戰陣容', click: barracks}, {label: '返回訓練所', click: () => trainingHall()})
   panel(group === 'soldier' ? troopNations[nation] + ' · 招募傭兵' : '招募怪物',
     '銀兩 ' + profile.silver + ' · 出戰 ' + profile.squad.length + '/' + squadLimitFor(profile) +
@@ -7160,7 +7178,10 @@ function nativeGroundOnlyBasic(unit) {
 }
 
 
+// T37/T82 native DOUBLESHOT_CANNON does not include ATB_ATTACKAIR.
+function shukraGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82')}
 function canBasicAttack(unit, target) {
+  if(target.airHeight&&shukraGroundBasic(unit))return false
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
   if (target.airHeight && forestGroundHuntBasic(unit)) return false
   if (target.airHeight && ghostHuntBasic(unit)) return true
@@ -12047,6 +12068,8 @@ function tickBossRush(boss, player, chapter, dt) {
 }
 
 function launchRangedAttack(unit, swing) {
+  // The target may have left the ground since this wind-up selected it.
+  if(swing.target.airHeight&&shukraGroundBasic(unit))return
   const target = swing.target.hp > 0 ? swing.target : unit.enemy ? null :
     closest(unit, run.enemies, unit.reach, enemy => canBasicAttack(unit, enemy))
   if (!target) return

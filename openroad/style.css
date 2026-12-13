@@ -43,11 +43,11 @@ header p { color: var(--muted); margin: 5px 0 0; font-size: 12px; }
 .hud { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
 .hero-status {
   position: absolute; bottom: calc(env(safe-area-inset-bottom) + 8px); left: 50%;
-  transform: translateX(-50%); width: min(218px, calc(100% - 24px)); min-height: 53px;
-  display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 8px;
+  transform: translateX(-50%); width: min(236px, calc(100% - 24px)); min-height: 68px;
+  display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 8px;
   padding: 5px 8px; background: #141d17ee; border: 1px solid #907a51; border-radius: 9px;
 }
-#battlePortrait { width: 38px; height: 38px; border: 1px solid #88754f; border-radius: 5px; background: #27372a; }
+#battlePortrait { width: 56px; height: 56px; border: 1px solid #88754f; border-radius: 5px; background: #27372a; }
 .hero-meters { display: grid; gap: 3px; min-width: 0; }
 .hero-meters label { font: 700 12px/1.1 system-ui, sans-serif; color: var(--gold); }
 .hero-meters #health { height: 9px; }
@@ -104,7 +104,7 @@ progress { width: 100%; height: 8px; accent-color: #d8b068; }
 }
 .loot-toast canvas { width: 32px; height: 32px; flex: none; }
 .field-squad {
-  position: absolute; z-index: 1; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 70px);
+  position: absolute; z-index: 1; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 85px);
   transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;
   width: calc(var(--cols, 3) * 54px + (var(--cols, 3) - 1) * 5px);
 }

@@ -4,9 +4,9 @@ const growth = window.PROGRESSION_DATA
 // Source: Online/Quest/quest.txt #50014 and ChineseT.gts/QuestText.dat 24293–24306.
 const guildLessonId = 50014
 const terrainLessonId = 50015
-const restoredBeginnerHuntIds = new Set([50007,50009,50010,50011,50012,50013])
+const restoredBeginnerHuntIds = new Set([50002,50007,50009,50010,50011,50012,50013])
 function restoredBeginnerHunt(q){return restoredBeginnerHuntIds.has(q?.id)}
-for(const [id,item,coins=5] of [[50007,8777,2],[50009,7730],[50010,8759],[50011,8763],[50012,8775],[50013,8774]]){
+for(const [id,item,coins=5] of [[50002,8761,2],[50007,8777,2],[50009,7730],[50010,8759],[50011,8763],[50012,8775],[50013,8774]]){
   const quest=growth.quests.find(q=>q.id===id)
   if(quest)quest.rewards.Items={[item]:1,11385:coins}
 }
@@ -14,6 +14,7 @@ const guildLessonRewards = Object.freeze({8776:1,11385:5})
 const guildLessonItemNames = Object.freeze({
   7730:'訓練生的雷擊槍－15日（不可交易）',
   8759:'訓練生的日積月累5日（不可交易）',
+  8761:'訓練生的神仙丹藥－5日（不可交易）',
   8763:'訓練生的天使之翼5日（不可交易）',
   8774:'訓練生的屠羿盔甲（不可交易）',
   8775:'訓練生的屠羿頭盔（不可交易）',
