@@ -606,6 +606,10 @@ growth.equipment[oldPrincessMirrorId] = {name:'舊善化公主之鏡',slot:'weap
   units:['U109','U112','U98','U99','T47'],
   stats:{damage:11.5},summary:'原作武器傷害 9–14 · 本作取平均 +11.5'}
 // Native 957: C_Pole, physical basic attacks and no weapon skill.
+// Native Weapon_process row 158: 2496 -> 2497 is the normal output. OpenRoad uses fixed, non-breaking repair.
+const princessMirrorId = '2497', princessMirrorRepairCost = 120
+growth.equipment[princessMirrorId] = {name:'善化公主之鏡',slot:'weapon',weaponType:'mirror',basicDamageKind:'magic',level:43,
+  units:[...growth.equipment[oldPrincessMirrorId].units],stats:{damage:14},summary:'原作武器傷害 11–17 · 普攻平均 +14'}
 const flyingSnowRodId = '957'
 growth.equipment[flyingSnowRodId] = {name:'飛雪棒',slot:'weapon',weaponType:'stick',basicDamageKind:'physical',level:52,
   units:['U59','U62','U71','E40','T21','F36','F37','T45','T59','T96'],
@@ -861,7 +865,7 @@ function equipItem(profile, id, unitId) {
 function equipmentApplies(profile, item, id, unitId, battleId = unitId) {
   if (!item) return false
   if (!unitId) return heroGearFits(profile, item)
-  return gearFits(battleId, item) && !((Object.hasOwn(nativeEarlySupportBasics,id) || Object.hasOwn(advancedNativeWeaponBasics,id) || Object.hasOwn(blackLotusBasics,id) || Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === whiteTigerRingId || Object.hasOwn(abyssKingRings,id) || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
+  return gearFits(battleId, item) && !((Object.hasOwn(nativeEarlySupportBasics,id) || Object.hasOwn(advancedNativeWeaponBasics,id) || Object.hasOwn(blackLotusBasics,id) || Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === whiteTigerRingId || Object.hasOwn(abyssKingRings,id) || id === phoenixHelmId || id === diamondRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === princessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
 }
 
 function gearBonuses(profile, unitId, battleId = unitId) {
