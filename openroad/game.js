@@ -2837,8 +2837,10 @@ function guildLessonDesk(quest, contact, physical, choices) {
   panel(quest.title,text,choices,'storyTab',contact.portrait)
 }
 
-const restoredBeginnerZone = {50011:'西面路口',50012:'海賊地區（新手）',50013:'海賊地區（新手）'}
+const restoredBeginnerZone = {50009:'倭寇地區（新手）',50010:'倭寇地區（新手）',50011:'西面路口',50012:'海賊地區（新手）',50013:'海賊地區（新手）'}
 const restoredBeginnerText = {
+  50009:'韓逸已將你討伐山賊的經過告訴我。請往西北越過山地，討伐倭寇與鐵炮倭寇各二十名，再回來覆命。',
+  50010:'倭寇雖有折損，隊伍仍未瓦解。沿山路往前，尋找並擊敗倭寇頭目；若讓他逃脫，餘眾仍可與其他匪徒會合。',
   50011:'倭寇頭目雖然敗退，山賊仍聚集在軍營西面的路口，圖與海賊會合。請先攔截弓手山賊與鐵鎚山賊，再向盧恩覆命。',
   50013:'據報，海賊船長已從西岸登陸，正在清點前哨的損失。請前往新手軍營西岸的海賊地區，擊退船長，再向盧恩覆命。',
   50012:'山賊已潰，海賊正於西岸建立前哨。請向敬辰查問方向，趁其立足未穩，討伐海賊及鐵鉤海賊。'
@@ -4292,7 +4294,7 @@ function gearTargetSearchControl({query, count, total, apply}) {
   row.className = 'bestiary-search-row'
   const label = document.createElement('label')
   label.htmlFor = 'gearTargetSearch'
-  label.textContent = '搜尋可裝備的傭兵'
+  label.textContent = '搜尋相容傭兵'
   const form = document.createElement('form')
   form.className = 'bestiary-search-controls gear-target-search'
   const field = document.createElement('input')
@@ -4305,12 +4307,12 @@ function gearTargetSearchControl({query, count, total, apply}) {
   search.type = 'submit'; search.textContent = '搜尋'
   const clear = document.createElement('button')
   clear.type = 'button'; clear.textContent = '清除'
-  clear.setAttribute('aria-label', '清除可裝備傭兵搜尋')
+  clear.setAttribute('aria-label', '清除相容傭兵搜尋')
   clear.disabled = !query
   field.addEventListener('input', () => { clear.disabled = !query && !field.value.trim() })
   const summary = document.createElement('p')
   summary.setAttribute('role', 'status')
-  summary.textContent = '符合 ' + count + ' / ' + total + ' 位可裝備的傭兵'
+  summary.textContent = '符合 ' + count + ' / ' + total + ' 位相容傭兵（含未達等級）'
   form.addEventListener('submit', event => {
     event.preventDefault()
     const refocus = document.activeElement === field
@@ -4553,8 +4555,10 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       click: () => {
         if (profile.troopGear[unit]?.[gear.slot] === id && equipItem(profile,id,unit)) { save();itemDetail(id,back) }
       }})
-    const eligible = spare > 0 ? squadFirst.filter(unit => !wearing.includes(unit) &&
-      gearFits(unit,gear) && unitLevel(profile,unit) >= gear.level) : []
+    const compatible = spare > 0 ? squadFirst.filter(unit => !wearing.includes(unit) && gearFits(unit,gear)) : []
+    const ready = compatible.filter(unit => unitLevel(profile,unit) >= gear.level)
+    const locked = compatible.filter(unit => unitLevel(profile,unit) < gear.level)
+    const eligible = [...ready, ...locked]
     const normalise = value => value.normalize('NFKC').toLocaleLowerCase('zh-HK')
     const query = (typeof gearQuery === 'string' ? gearQuery : '').trim().slice(0,48)
     const terms = normalise(query).split(/\s+/).filter(Boolean)
@@ -4568,6 +4572,12 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     const page = Number.isSafeInteger(gearPage) ? Math.max(0,Math.min(gearPage,lastPage)) : 0
     const browse = next => itemDetail(id,back,{recipeMaterialName,fromResult,gearPage:next,gearQuery:query})
     for (const unit of fits.slice(page*size,(page+1)*size)) {
+      const level = unitLevel(profile,unit)
+      if (level < gear.level) {
+        choices.push({label:growth.units[unit].name + ' · 尚未達標',unit,cardGroup:'gear-target',
+          detail:'目前 Lv. ' + level + ' · 需要 Lv. ' + gear.level + '（尚差 ' + (gear.level - level) + ' 級）',disabled:true,click:() => {}})
+        continue
+      }
       const previous = profile.troopGear[unit]?.[gear.slot]
       const current = growth.equipment[previous]
       choices.push({label:'裝備至' + growth.units[unit].name, unit, cardGroup:'gear-target',
@@ -4583,7 +4593,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     }
     if (spare > 0 && !fits.length && (!wearing.length || query))
       choices.push({label:query ? '找不到符合搜尋的傭兵' : '沒有符合條件的傭兵',
-        detail:query ? '可清除搜尋，查看其他可裝備的傭兵' : '裝備須符合武器類型及等級限制',disabled:true,click:() => {}})
+        detail:query ? '可清除搜尋，查看其他相容的傭兵' : '已招募的傭兵中沒有相容的裝備對象',disabled:true,click:() => {}})
   }
   if (sources.length) {
     const quest = {id: 'item-' + id, title: name, monsters: sources.map(source => ({...source, quantity: 1}))}
@@ -6043,14 +6053,14 @@ function updateFieldSquad() {
   const hidden = !expanded
   if (strip.hidden !== hidden) strip.hidden = hidden
   if (strip.hidden) return
-  const stamp = run.allies.map(ally => ally.battleId + ':' + ally.battleLevel).join(',')
-  const rebuild = stamp !== run.squadHudStamp
+  let cards = run.squadHudCards
+  const rebuild = !cards || cards.length !== run.allies.length || run.allies.some((ally, i) =>
+    cards[i].ally !== ally || cards[i].battleId !== ally.battleId || cards[i].battleLevel !== ally.battleLevel)
   const refreshArt = rebuild || (run.squadArtPending && run.time >= run.squadArtRetry)
   if (rebuild) {
-    run.squadHudStamp = stamp
     strip.dataset.rows = run.allies.length > 6 ? '2' : '1'
     strip.style.setProperty('--cols', String(run.allies.length > 6 ? Math.ceil(run.allies.length / 2) : run.allies.length))
-    strip.replaceChildren(...run.allies.map(ally => {
+    cards = run.squadHudCards = run.allies.map(ally => {
       const route = trialPromotion(ally)
       const ready = Boolean(route && ally.battleLevel >= route.level)
       const button = document.createElement('button')
@@ -6063,7 +6073,8 @@ function updateFieldSquad() {
       level.textContent = ally.battleLevel
       const bar = document.createElement('i')
       bar.className = 'hp'
-      bar.append(document.createElement('i'))
+      const fill = document.createElement('i')
+      bar.append(fill)
       button.append(face, level, bar)
       if (ready) {
         const badge = document.createElement('em')
@@ -6071,16 +6082,16 @@ function updateFieldSquad() {
         button.append(badge)
       }
       button.addEventListener('click', () => openTroop(ally))
-      return button
-    }))
+      return {ally, battleId: ally.battleId, battleLevel: ally.battleLevel, button, face, fill}
+    })
+    strip.replaceChildren(...cards.map(card => card.button))
   }
 
   // Keep the touch/click target and keyboard focus while late portraits are retried.
   if (refreshArt) {
     run.squadArtPending = false
     run.squadArtRetry = run.time + 1
-    run.allies.forEach((ally, i) => {
-      const face = strip.children[i].firstElementChild
+    cards.forEach(({ally, face}) => {
       face.width = face.height = 80
       if (!drawUnitFace(face, ally.battleId)) {
         face.width = face.height = 96
@@ -6089,17 +6100,18 @@ function updateFieldSquad() {
       }
     })
   }
-  strip.querySelectorAll('button').forEach((button, i) => {
-    const ally = run.allies[i]
-    if (!ally) return
+  for (const card of cards) {
+    const {ally, button, fill} = card
+    const downed = ally.downedAt != null
+    if (card.downed !== downed) { card.downed = downed; button.dataset.down = String(downed) }
+    if (card.hp === ally.hp && card.maxHp === ally.maxHp) continue
+    card.hp = ally.hp; card.maxHp = ally.maxHp
     const ratio = clamp(ally.hp / ally.maxHp, 0, 1)
-    const fill = button.lastElementChild.tagName === 'EM' ? button.children[2].firstChild : button.lastElementChild.firstChild
     const width = (ratio * 100).toFixed(1) + '%'
-    const low = String(ratio < .35), down = String(ally.downedAt != null)
+    const low = String(ratio < .35)
     if (fill.style.width !== width) fill.style.width = width
     if (fill.dataset.low !== low) fill.dataset.low = low
-    if (button.dataset.down !== down) button.dataset.down = down
-  })
+  }
 }
 
 function practiceDesk() {
@@ -7125,8 +7137,13 @@ function northWildAirFlag(unit) {
  const source=huntResistanceSources[unit.monsterCode]
  return source?.wild===true?source.air:undefined
 }
+// CharInfo: all six native Ryungsan A1s are ground-only; free hunts only.
+const ryungsanGroundHuntMap = Object.freeze({D09:58,D10:58,D14:59,D15:59,D18:60,D19:60})
+function ryungsanGroundHuntBasic(unit) {
+  return unit.enemy && !!freeField && !freeField.variant && ryungsanGroundHuntMap[unit.monsterCode] === freeField.map
+}
 function nativeGroundOnlyBasic(unit) {
-  return northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
+  return ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
     unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
 }
