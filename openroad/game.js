@@ -550,7 +550,7 @@ const expeditionFields = [
   // Original map and P99; survival layout and captain are OpenRoad adaptations.
   {map:397,tier:3,duration:480,requireLevel:251,monsters:['P99'],
     captain:{code:'P99',at:[-76,-157]},spawn:[92,152],originalCover:'abyssGuilinMapOriginal',
-    adaptation:'原作地圖：被蠶食的桂林內城｜改編：八分鐘猛虎生存戰同首領。掉落用原作機率，特殊技能未套用。',palette:['tombRough','tombFloor'],
+    adaptation:'原作地圖：被蠶食的桂林內城｜改編：八分鐘猛虎生存戰同首領。普攻按原作法術判定、只打地面，免疫挑撥；掉落用原作機率，特殊技能未套用。',palette:['tombRough','tombFloor'],
     rocks:[[-198,-72,40],[-49,38,38],[84,-32,48],[177,63,42]],
     fires:[[-169,68,31],[26,-97,28],[137,15,27]]},
   {map: 93, tier: 3, duration: 450, monsters: ['E99', 'E100'], captain: {code: 'E84', at: [200, -150]}, spawn: [-150, 180],
@@ -848,8 +848,8 @@ Object.assign(troopAbilities, {
   ORDER_GS_HANGSAM_HWAMUSIN_RECALL: {name: '火武神降臨', detail: '火武神代主人承受 50% 傷害，自動放炎狼攻擊地面同飛行敵人，維持 20 秒。', range: 320, cooldown: 20, pick: 'spot'},
   ORDER_DARKKING_PROTECT: {name: '保佑', detail: '原作：範圍 3 暴雪，5% 冰結。遊戲設定：8 秒內自己受傷減半，暴雪每秒打身邊嘅怪', range: 140, cooldown: 14, pick: 'self'},
   ORDER_DARKKING_PROVOCATION: {name: '挑撥', detail: '原作：範圍 4 內嘅怪 10 秒只打自己', range: 200, cooldown: 12, taunt: {radius: 180, duration: 10}},
-  ORDER_GS_YACHA_PROVOCATION: {name: '挑撥', detail: '原作：10 秒內附近嘅怪（地面同空中）只打自己', range: 240, cooldown: 12, taunt: {radius: 220, duration: 10}},
-  ORDER_GS_YACHA_TRANSFER: {name: '電步', detail: '原作：閃去敵陣，範圍 3 雷擊，20% 冰結 1 秒', range: 320, cooldown: 10, pick: 'crowd'}
+  ORDER_GS_YACHA_PROVOCATION: {name: '挑撥', detail: '原作：10 秒內附近嘅怪（地面同空中）只打自己', range: 240, cooldown: 12, taunt: {radius: 220, duration: 10, airborne: true}},
+  ORDER_GS_YACHA_TRANSFER: {name: '電步', detail: '原作：閃去敵陣後挑撥同淨化自己；範圍 3 雷擊，20% 冰結 1 秒。本作自動施放，冷卻 10 秒。', range: 320, cooldown: 10, pick: 'crowd'}
 })
 Object.assign(passiveSkills, {
   ORDER_MAGIC_ICE_ARROW: '冰箭 · 本作每 6 秒將下一下對地普攻轉為冰箭法傷；對空保留普通物理箭。',
@@ -1667,6 +1667,19 @@ coastStory.push({
   spawn:abyssStoryField.spawn,palette:abyssStoryField.palette,rocks:abyssStoryField.rocks,fires:abyssStoryField.fires,
   reward:{silver:19000,hero:140000,troop:140000,credit:22000}
 })
+// Same original Map397 and P99; the breakwater encounter is unique to OpenRoad.
+coastStory.push({
+  arc:'蝕界守望',map:397,name:fieldName(abyssStoryField),sourceMap:true,originalCover:abyssStoryField.originalCover,
+  title:'借斷碑截住蝕流',contact:0,wait:0,goal:0,
+  story:'裂縫深處浮出兩塊殘碑。猛虎會先鎖死一條直線再噴蝕流。可以向兩邊閃；如果引佢射中斷碑，斷碑會截住蝕流保護後方，猛虎亦會硬直片刻。每塊碑只擋到一次。',
+  terrain:'原作地形及怪物：被蠶食的桂林內城 Map 397、被蠶食的猛虎（風）。斷碑、蝕流同主線戰場係萬里商途改編；巡獵入口維持 Lv.251。',
+  ending:'斷碑下露出一道舊刻痕，指向倒影中更深嘅裂口。返村將刻痕拓本交畀元泰。',
+  objective:'避開直線蝕流，或借斷碑截流，再擊敗猛虎',markers:[],monsters:['P99'],
+  riftBeam:{pillars:[[-143,-8],[14,38]],pillarRadius:32,halfWidth:30,length:490,lead:1.55,recover:1.5,repeat:5.8,damage:86},
+  bossCode:'P99',bossName:'蝕流猛虎',bossAt:abyssStoryField.captain.at,bossHealth:10650,bossDamage:57,
+  spawn:abyssStoryField.spawn,palette:abyssStoryField.palette,rocks:abyssStoryField.rocks,fires:abyssStoryField.fires,
+  reward:{silver:19500,hero:143000,troop:143000,credit:22400}
+})
 growth.dropNames['654'] ??= growth.equipment['654'].name
 growth.dropNames['3506'] ??= '封印書'
 
@@ -2061,7 +2074,7 @@ function storyMissionGuide(mission) {
   const mobs = (mission.monsters ?? mission.mobs.map(sprite=>storyMobCodes[sprite]))
     .map(code=>growth.units[code]?.name ?? growth.expeditionMonsterNames[code]).filter(Boolean)
   const tasks = []
-  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch || mission.contractLanterns || mission.supplyChoice || mission.signalCrossing || mission.rockfallSurvey || mission.treatyCharge || mission.riftPulse) tasks.push(mission.objective)
+  if (mission.escort) tasks.push(mission.escortLabel ? mission.objective : '護送鹽車入倉'); if (mission.cargo || mission.testimony || mission.gates || mission.wardLanterns || mission.coldRescue || mission.surgeEncounter || mission.ledgerDiversion || mission.ventControl || mission.watchfield || mission.counterweight || mission.bridgeRepair || mission.surveyRope || mission.studyDrill || mission.realmPuzzle || mission.echoSurvey || mission.sluiceGauge || mission.sealRelay || mission.compassPosts || mission.cargoSort || mission.lureSeal || mission.reactiveArmor || mission.twinGate || mission.dispatch || mission.contractLanterns || mission.supplyChoice || mission.signalCrossing || mission.rockfallSurvey || mission.treatyCharge || mission.riftPulse || mission.riftBeam) tasks.push(mission.objective)
   if (mission.markers.length) {
     const verb = mission.objective ?? (mission.river ? '點亮烽火' : '調查哨塔')
     tasks.push(verb + ' ×' + mission.markers.length)
@@ -2142,7 +2155,7 @@ function questJournal() {
   journalPanel('任務簿','主線講《萬里商途》自己嘅故事；教學、告示板同委託唔使混埋做。',rows)
 }
 
-function campaignJournal() {
+function campaignJournal(showAll = false) {
   const next = campaignPosition()
   const early = chapters.map((chapter,i)=>({label:(i+1)+'　'+chapter.title,
     detail:chapter.name+' · 原創戰場 · '+(profile.claimed[i]?'已完成／可重玩':i<=profile.unlocked?'可出發':'先完成上一關'),
@@ -2153,12 +2166,25 @@ function campaignJournal() {
       (profile.claimed[3]&&i<profile.coast.step?'已完成':current ? (profile.coast.cleared?'可以覆命':profile.coast.accepted?'可出發':'可接任務') :
         profile.claimed[3]?'先完成上一關':'先攻下白石關'),click:coastStoryDesk,disabled:!current}
   })
+  const all = [...early,...later]
+  const windowStart = Math.max(0, Math.min((next?.step ?? all.length) - 3, all.length - 5))
+  const nearby = all.slice(windowStart,windowStart+5)
+  const toggle = all.length>nearby.length ? [{
+    label: showAll ? '收起完整章節' : '顯示全部 '+all.length+' 關',
+    detail: showAll ? '只睇附近章節' : '目前顯示第 '+(windowStart+1)+' 至 '+(windowStart+nearby.length)+' 關',
+    cardGroup:'campaign-scope',click:()=>{
+      campaignJournal(!showAll)
+      get('actions').querySelector('[data-card-group="campaign-scope"]')?.focus({preventScroll:true})
+    }
+  }] : []
   journalPanel('原創主線 · 章節簿','按章查閱進度。劇情屬本作原創，戰場並非原作地圖復刻。',[
     ...(next?[{label:'繼續主線 · '+next.action, detail:next.mission.name+' · '+(next.action==='去覆命'?'搵'+next.contact:storyMissionGuide(next.mission).objective),click:next.click}]:[]),
     {label:'返回任務簿',click:questJournal},
-    ...early,...later,
+    ...toggle,
+    ...(showAll?all:nearby),
     ...(profile.coast.step>=coastHunts.length?[{label:'重返鹽風海路巡獵',detail:'普通狩獵 · 唔重領主線獎勵',click:()=>expeditionDesk(null,'coast')}]:[])
   ])
+  get('actions').querySelector('[data-card-group="campaign-scope"]')?.setAttribute('aria-expanded',String(showAll))
 }
 
 function tutorialJournal() {
@@ -3221,7 +3247,7 @@ function itemSources(id) {
 
 // 遊戲設定：指定巡獵貨品有獨立收購價；其餘用一般賣價。
 function itemPrice(id) {
-  if (id === altarGunId || id === altarSpearId || id === goldenHuntingSlingId || id === oldIltahongMirrorId || id === flyingSnowRodId || id === oldPrincessMirrorId || id === greatMoonAxeId || id === amaterasuGlovesId || id === greatPowerBowId || id === heavenlyBeadsId || id === emperorGlovesId || hwarangGearIds.has(id) || id === oldCatDollId || id === oldPunishmentAxeId || id === oldBaekjeBraceletId) return 5 // Retain existing loot buyback.
+  if (id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === goldenHuntingSlingId || id === oldIltahongMirrorId || id === flyingSnowRodId || id === oldPrincessMirrorId || id === greatMoonAxeId || id === amaterasuGlovesId || id === greatPowerBowId || id === heavenlyBeadsId || id === emperorGlovesId || hwarangGearIds.has(id) || id === oldCatDollId || id === oldPunishmentAxeId || id === oldBaekjeBraceletId) return 5 // Retain existing loot buyback.
   if (Object.hasOwn(ridgeDropSale, id)) return ridgeDropSale[id]
   const gear = growth.equipment[id]
   return gear ? Math.max(10, (gear.level ?? 1) * 10) : 5
@@ -3365,6 +3391,8 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null} = {}) {
   if (Object.hasOwn(blackLotusBasics,id)) lines.push('Lv.200 · '+(blackLotusBasics[id][0] === 'magic' ? '法術' : '物理')+'普攻；未改動武器技能。')
   if (Object.hasOwn(nativeSupportWeaponBasics,id)) lines.push((nativeSupportWeaponBasics[id] === 'magic' ? '法術' : '物理') + '普攻；唔會新增技能。')
   if (id === oldStoneRodId) lines.push('棒系傭兵可裝備 · 女鬼掉落，商店冇得買。')
+  if (id === whiteTigerRingId) lines.push('Lv.215 傭兵可戴 · 力量 +125 · 體質 +25 · 智力 +25。',
+    '被蠶食的桂林內城 · 猛虎原作掉落 0.001%，商店冇得買；未足 Lv.215 嘅已戴戒環唔加屬性。')
   if (id === diamondRingId) lines.push('主角同傭兵共用背包。主角體力 +5、攻速 +2.4%、基礎攻擊 +0.4（結算取整）；獵人／神弓陷阱同連射冷卻縮短 2.8%。呢啲係本作換算，轉職試煉唔計。')
   if (id === diamondRingId) lines.push('原作巡獵掉落：大觀嶺溪谷嘅紫紋蛇神 · 商店冇得買。未足 Lv.90 時，已戴嘅指環會保留，但唔加屬性。')
   if (id === darkCrystalRingId) lines.push('原作饕餮掉落 · 大屯山藏身處。Lv.150 主角同傭兵可用，共用背包件數。',
@@ -5117,6 +5145,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     reactiveArmor: chapter.reactiveArmor ? {guard:null,lastKind:null,done:false} : null,
     lureSeal: chapter.lureSeal ? {guard:null,tracking:false,broken:false,done:false} : null,
     cargoSort: chapter.cargoSort ? {carry:-1,loaded:chapter.cargoSort.loads.map(()=>false),stamped:chapter.cargoSort.loads.map(()=>!chapter.cargoSort.inspect),inside:-1,done:false} : null,
+    riftBeam: chapter.riftBeam ? {next:3.2,active:null,flash:null,used:new Set(),recoverUntil:0} : null,
     riftPulse: chapter.riftPulse ? {next:2.8,active:null} : null,
     treatyCharge: chapter.treatyCharge ? {next:2.2,active:null,recoverUntil:0} : null,
     rockfallSurvey: chapter.rockfallSurvey ? {dodged:0,next:2,warning:null} : null,
@@ -5893,7 +5922,10 @@ function closest(from, entities, radius, accepts) {
   return selected
 }
 
+function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
+
 function canBasicAttack(unit, target) {
+  if (nativeAbyssTiger(unit)) return !target.airHeight
   return !target.airHeight || (unit.enemy && unit.monsterCode==='I10') || unit.battleId==='T87' || unit.dochulAvatar || unit.nativePrimalFire || unit.frostTiger || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
 }
 
@@ -6254,8 +6286,10 @@ function startAttack(unit, target, skill = null) {
   const contact = nativeAwakenedDeva ? duration*nativeAwakenedDeva[1]/nativeAwakenedDeva[2] : nativeAwakenedKundari ? duration*(skill?3/10:4/13) : nativeAwakenedYacha ? duration*(skill?2/14:2/10) : nativeBaseYacha ? duration*(skill?6/12:6/8) : nativeIceGunggi ? duration*(skill?1:2)/8 : nativeGunggi ? duration*(skill?1:2)/8 : nativeTwinBlade ? duration*(skill?1:2)/8 : nativeSnowSpirit ? duration*(skill?2:4)/12 : nativeDokjo ? 0 : nativeWaterHunter ? duration*(skill?1/14:6/14) : nativeHangsam ? duration*(skill?.order==='ORDER_DARKKING_GOD_OF_FIRE_RECALL'?3/10:4/10) : unit.nativePrimalFire ? duration*5/9 : nativeFireLizard ? duration*(skill?1/8:4/8) : awakenedDochul ? duration*(skill?2/12:9/12) : unit.dochulAvatar ? duration*.5 : nativeDochul ? duration*((skill?2:7)/12) : nativeFireDragon ? duration*((skill?.order==='ORDER_MANAHEAL_DRAGON'?6:7)/11) : tauNative ? duration*3/10 : gapmaNative ? duration*3/8 : awakeYamantaka ? duration*(skill?10/15:4/11) : yamantaka ? duration * (skill ? 1/9 : 8/10) : windBeeBasic ? duration * 3 / 8 : iceGolemBasic ? duration * 3 / 8 : dollNativeBasic ? duration * 2 / 12 : data ? duration * data[2] / data[1] : duration * .48
   // I09/I10 ANI_ATTACK1 is 8 frames over 1200ms; the decoded contact frames are 0 and 6.
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
-  const attackDuration = nightmareBasic ? 1.2 / attackRate : duration
-  const attackContact = nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
+  // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
+  const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
+  const attackDuration = abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
+  const attackContact = abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
   unit.attack = {target, angle, duration:attackDuration, contact:attackContact, elapsed: 0, hit: false, skill,
     projectile: ranged && (!ranged.attack2 || alternate) ? ranged : null}
@@ -6267,6 +6301,9 @@ function chiyomeKaiRadius(unit) {
 }
 
 function troopSkillTarget(unit, ability) {
+  if (ability.taunt?.airborne) {
+    return closest(unit, run.enemies, ability.taunt.radius, enemy => !nativeAbyssTiger(enemy)) ? unit : null
+  }
   if (ability.order === 'ORDER_CHIYOME_KAI_MAGICRES_DOWN') {
     return closest(unit, run.enemies, chiyomeKaiRadius(unit)) ? unit : null
   }
@@ -6632,7 +6669,7 @@ function castTroopSkill(unit, target, ability) {
 
 function performTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (ability.order === 'ORDER_CHIYOME_KAI_MAGICRES_DOWN') target = troopSkillTarget(unit, ability)
+  if (ability.order === 'ORDER_CHIYOME_KAI_MAGICRES_DOWN' || ability.taunt?.airborne) target = troopSkillTarget(unit, ability)
   if (!target || target.hp <= 0 || (ability.order === 'ORDER_SAND_SOLDIER' && (target.airHeight || !run.enemies.includes(target))) || (ability.airOnly && (!target.airHeight || !run.enemies.includes(target))) || distance(unit, target) > ability.range || ((ability.order === awakenedJigukOrder || ability.order === awakenedGwangmokOrder || ability.order === awakenedDamunOrder || ability.order === frostTigerOrder || ability.order === 'ORDER_HIGH_THORNPAIN' || ability.order === 'ORDER_MONSTER_CHEONGDONGSAJA' || ability.order === 'ORDER_MONSTER_NAHANDONGIN' || ability.order === 'ORDER_SULTANA_RECALL' || ability.order === 'ORDER_DEATHBREATH') && target.airHeight) || ability.heal || ability.supply || ability.extinguish ||
       (ability.pick && ability.pick !== 'spot')) {
     target = troopSkillTarget(unit, ability)
@@ -7277,16 +7314,9 @@ function performTroopSkill(unit, target, ability) {
   if (castBatchFour(unit, ability, target, center, power, damageKind)) return
   if (castBatchFive(unit, ability, target, center, power, damageKind)) return
   if (ability.taunt) {
-    const {radius, duration} = ability.taunt
-    unit.tauntUntil = run.time + duration
-    for (const enemy of run.enemies) {
-      if (enemy.hp <= 0 || enemy.airHeight || distance(enemy, unit) > radius) continue
-      enemy.taunter = unit
-      enemy.tauntUntil = run.time + duration * (enemy.finalBoss ? .7 : 1)
-      enemy.tauntBasicUntil = 0
-    }
+    const {radius, duration, airborne} = ability.taunt
     run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'tauntShout', start: run.time, duration})
-    run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'tauntRing', radius, start: run.time, duration: .5})
+    tauntAround(unit, radius, duration, false, airborne)
     return
   }
   if (ability.order === 'ORDER_MAGIC5J') {
@@ -8173,10 +8203,10 @@ function chargeIceGhost(ghost,lost) {
   run.troopEffects.push({pulses:[center],next:0,at:run.time+.15,interval:0,radius:115,
     damage:ice.power,damageKind:'magic',element:'水',label:'黑鬼・冰爆'})
 }
-function tauntAround(unit, radius, duration, basicOnly = false) {
+function tauntAround(unit, radius, duration, basicOnly = false, airborne = false) {
   unit.tauntUntil = run.time + duration
   for (const enemy of run.enemies) {
-    if (enemy.hp <= 0 || enemy.airHeight || distance(enemy, unit) > radius) continue
+    if (enemy.hp <= 0 || (!airborne && enemy.airHeight) || nativeAbyssTiger(enemy) || distance(enemy, unit) > radius) continue
     enemy.taunter = unit
     enemy.tauntUntil = run.time + duration * (enemy.finalBoss ? .7 : 1)
     enemy.tauntBasicUntil = basicOnly ? enemy.tauntUntil : 0
@@ -8728,12 +8758,15 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_GS_YACHA_TRANSFER': {
-      // 電步：閃去怪群中間，範圍 3 雷擊，20% 冰結 1 秒
+      // Official 67992: arrival provokes and cleanses; decoded SkillInfo 9354: 3 tiles, 20% freeze, 1s.
+      const radius = 3 * 32
       run.skillBursts.push({x: unit.x, y: unit.y, kind: 'cloneVanish', start: run.time, duration: .48})
       if (!blocked(activeChapter(), center.x, center.y + 10, 8)) { unit.x = center.x; unit.y = center.y + 10 }
       unit.attack = null
+      cleanse(unit)
+      tauntAround(unit, radius, 10, false, true)
       run.skillBursts.push({x: unit.x, y: unit.y, kind: 'thunderExplosion', start: run.time, duration: .8})
-      pulse({pulses: [{x: unit.x, y: unit.y}], at: run.time + .1, radius: 110, kind: 'yachaStep', onHit: freezeChance(.2, 1)})
+      pulse({pulses: [{x: unit.x, y: unit.y}], at: run.time + .1, radius, kind: 'yachaStep', onHit: freezeChance(.2, 1)})
       return true
     }
   }
@@ -9301,7 +9334,7 @@ function tickAttack(unit, dt) {
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
       const before = swing.target.hp
       if(unit.frostTiger) frostTigerHit(unit,swing.target)
-      else damage(swing.target, attackPower(unit, true)*earthDomainDamage(earthDomainSource(unit),swing.target), false, '', 'hit', unit.basicDamageKind ?? unit.damageKind, attackElement(unit))
+      else damage(swing.target, attackPower(unit, true)*earthDomainDamage(earthDomainSource(unit),swing.target), false, '', 'hit', nativeAbyssTiger(unit) ? 'magic' : unit.basicDamageKind ?? unit.damageKind, attackElement(unit))
       // 冰娃娃：反彈近身傷害
       if (unit.enemy && swing.target.reflect && before > swing.target.hp) {
         damage(unit, (before - swing.target.hp) * swing.target.reflect, false, '反射', 'hit', 'magic')
@@ -9504,6 +9537,50 @@ function tickRiftPulse(chapter) {
     r.active=null;r.next=run.time+task.repeat
     setAction(boss,'idle')
   }
+}
+function riftBeamHint() {
+  const b=run.riftBeam
+  if (b.active) return '蝕流已鎖方向 · 側閃或走到斷碑後'
+  if (b.recoverUntil>run.time) return '斷碑截流 · 趁猛虎硬直進攻'
+  const left=activeChapter().riftBeam.pillars.length-b.used.size
+  return left ? '擊敗蝕流猛虎 · 尚有 '+left+' 塊斷碑可截流' : '斷碑已碎 · 側閃蝕流再進攻'
+}
+function riftBeamAxis(a,x,y) {
+  const dx=x-a.x,dy=y-a.y
+  return {along:dx*a.dx+dy*a.dy,side:Math.abs(dx*a.dy-dy*a.dx)}
+}
+function riftBeamStop(task,b,a) {
+  let stop={distance:task.length,index:-1}
+  task.pillars.forEach(([x,y],i)=>{
+    if (b.used.has(i)) return
+    const {along,side}=riftBeamAxis(a,x,y)
+    if (along>task.pillarRadius && side<=task.pillarRadius && along<stop.distance) stop={distance:along,index:i}
+  })
+  return stop
+}
+function tickRiftBeam(chapter) {
+  const b=run.riftBeam,task=chapter.riftBeam,boss=run.storyBoss
+  if (!b||!boss) return
+  if (boss.hp<=0) {b.active=null;b.flash=null;return}
+  if (b.flash&&run.time>=b.flash.until) b.flash=null
+  const a=b.active
+  if (!a) {
+    if (run.time>=b.next && !boss.attack && run.time>=(boss.stunnedUntil??0)) {
+      const dx=run.player.x-boss.x,dy=run.player.y-boss.y,length=Math.hypot(dx,dy)
+      b.active={x:boss.x,y:boss.y,dx:length?dx/length:1,dy:length?dy/length:0,at:run.time+task.lead}
+      setAction(boss,'cast')
+    }
+    return
+  }
+  if (run.time<a.at) return
+  const stop=riftBeamStop(task,b,a), p=riftBeamAxis(a,run.player.x,run.player.y)
+  b.active=null;b.next=run.time+task.repeat;b.flash={...a,length:stop.distance,until:run.time+.28}
+  if (p.along>=0 && p.along<=stop.distance && p.side<=task.halfWidth) damage(run.player,task.damage,false,'蝕流','hit','magic')
+  if (stop.index>=0) {
+    b.used.add(stop.index);b.recoverUntil=run.time+task.recover
+    showBattleToast('斷碑截流','猛虎硬直')
+  }
+  setAction(boss,'idle')
 }
 function treatyChargeHint(chapter) {
   const r=run.treatyCharge,boss=run.storyBoss
@@ -10414,6 +10491,7 @@ function updateHud() {
     : run.twinGate && run.twinGate.defeated<2 ? (run.twinGate.defeated===1 ? '雙守衛 1 / 2 · 剩低嘅守衛已強化' : '雙守衛 0 / 2 · 先削弱兩隻再收尾')
     : run.reactiveArmor && !run.reactiveArmor.done ? (run.reactiveArmor.lastKind === 'physical' ? '轉甲守衛 · 而家抗物理，試用法術' : run.reactiveArmor.lastKind === 'magic' ? '轉甲守衛 · 而家抗法術，試用物理' : '擊倒轉甲守衛 · 交替用物理同法術')
     : run.lureSeal && !run.lureSeal.done ? (run.lureSeal.broken ? '熔殼已破 · 擊倒熔岩蟹' : run.lureSeal.tracking ? '熔岩蟹追緊你 · 引佢踩入鎮印' : '走近熔岩蟹 · 引佢追你')
+    : run.riftBeam ? riftBeamHint()
     : run.riftPulse ? riftPulseHint()
     : run.treatyCharge ? treatyChargeHint(chapter)
     : run.rockfallSurvey ? rockfallSurveyHint(chapter)
@@ -10607,7 +10685,7 @@ function update(dt) {
       run.storyBoss = makeActor(sprite, ...chapter.bossAt, {enemy: true, boss: true, monsterCode: chapter.bossCode,
         name: chapter.bossName, airHeight: chapter.bossAirHeight ?? 0, hp: health, maxHp: health, damage: chapter.bossDamage,
         reach: 59, speed: 88, canRush: rushBoss, rushAt: run.time + 2,
-        sweepAt: rushBoss || chapter.surgeEncounter || chapter.treatyCharge || chapter.riftPulse || barricaded ? null : run.time + 1.5, scale: 1.3})
+        sweepAt: rushBoss || chapter.surgeEncounter || chapter.treatyCharge || chapter.riftPulse || chapter.riftBeam || barricaded ? null : run.time + 1.5, scale: 1.3})
       run.enemies.push(run.storyBoss)
       run.bossSpawned = true
       showBattleToast(run.secondTrial ? '試煉首領現身' : chapter.sourceMap ? '首領現身' : chapter.escort ? '倭寇頭目現身' : '船長現身', chapter.bossName)
@@ -10615,8 +10693,10 @@ function update(dt) {
   }
   tickTreatyCharge(chapter)
   tickRiftPulse(chapter)
+  tickRiftBeam(chapter)
   run.iceWalls = run.iceWalls.filter(wall => run.time < wall.until)
   for (const enemy of run.enemies) {
+    if (enemy===run.storyBoss && (run.riftBeam?.active || run.riftBeam?.recoverUntil>run.time)) continue
     if (enemy===run.storyBoss && run.riftPulse?.active) continue
     if (enemy===run.storyBoss && run.treatyCharge && (run.treatyCharge.active || run.treatyCharge.recoverUntil>run.time)) continue
     const basicOnly = enemy.taunter?.hp > 0 && run.time < enemy.tauntBasicUntil
@@ -10671,16 +10751,16 @@ function update(dt) {
     if (enemy.sentry && distance(enemy, player) > 255) { setAction(enemy, 'idle'); continue }
     // 近身嘅傭兵會被纏住；首領照追主角
     let prey = player
-    // The native I09 basic is ground only; I10 carries ATB_ATTACKAIR.
-    const nativeNightmareAir = enemy.monsterCode === 'I09'
-    const taunted = enemy.taunter && enemy.taunter.hp > 0 && run.time < enemy.tauntUntil && (!nativeNightmareAir || !enemy.taunter.airHeight)
+    // I09 and P99 basics are ground only; I10 retains ATB_ATTACKAIR.
+    const nativeGroundBasic = enemy.monsterCode === 'I09' || nativeAbyssTiger(enemy)
+    const taunted = enemy.taunter && enemy.taunter.hp > 0 && run.time < enemy.tauntUntil && (!nativeGroundBasic || !enemy.taunter.airHeight)
     if (taunted) prey = enemy.taunter
     else if (!enemy.boss) {
       const guard = closest(enemy, [...run.allies, ...run.summons], Math.min(distance(enemy, player), enemy.reach + 70),
-        ally => ally.hp > 0 && ally.downedAt == null && !(ally.stealthUntil > run.time) && (!nativeNightmareAir || !ally.airHeight))
+        ally => ally.hp > 0 && ally.downedAt == null && !(ally.stealthUntil > run.time) && (!nativeGroundBasic || !ally.airHeight))
       if (guard) prey = guard
     }
-    if ((nativeNightmareAir && prey.airHeight) || run.iceWalls.some(wall => distance(enemy, wall) <= wall.radius && distance(prey, wall) > wall.radius)) {
+    if ((nativeGroundBasic && prey.airHeight) || run.iceWalls.some(wall => distance(enemy, wall) <= wall.radius && distance(prey, wall) > wall.radius)) {
       setAction(enemy, 'idle')
     } else if (distance(enemy, prey) > enemy.reach) steer(enemy, prey, enemy.speed, dt, chapter)
     else if (enemy.cooldown <= 0 && !(enemy.silencedUntil > run.time)) startAttack(enemy, prey)
@@ -12305,6 +12385,26 @@ function drawScene() {
     ctx.fillText(r.broken?'鎮印・已破殼':'鎮印・引蟹入圈',x,y-task.radius-8)
     if (!r.broken) {
       ctx.fillStyle='#ffd487';ctx.fillText('熔殼・打唔穿',g.x-camera.x,g.y-camera.y-64)
+    }
+    ctx.restore()
+  }
+  if (run.riftBeam) {
+    const b=run.riftBeam,task=chapter.riftBeam
+    ctx.save()
+    for (const [i,[x,y]] of task.pillars.entries()) {
+      const px=x-camera.x,py=y-camera.y,used=b.used.has(i)
+      ctx.fillStyle=used?'#534d58':'#5d8293';ctx.strokeStyle=used?'#8b7d80':'#c1f4ff';ctx.lineWidth=2
+      ctx.beginPath();ctx.moveTo(px-16,py+13);ctx.lineTo(px-12,py-(used?6:25));ctx.lineTo(px+11,py-(used?4:25));ctx.lineTo(px+16,py+13);ctx.closePath();ctx.fill();ctx.stroke()
+      if (!used) { ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#dffaff';ctx.fillText('斷碑',px,py+29) }
+    }
+    const a=b.active??b.flash
+    if (a) {
+      const x=a.x-camera.x,y=a.y-camera.y,length=b.active?riftBeamStop(task,b,a).distance:a.length
+      ctx.translate(x,y);ctx.rotate(Math.atan2(a.dy,a.dx))
+      ctx.fillStyle=b.active?'rgba(255,98,88,.22)':'rgba(255,199,115,.68)'
+      ctx.strokeStyle=b.active?'#ff9a88':'#fff0ad';ctx.lineWidth=2
+      ctx.fillRect(0,-task.halfWidth,length,2*task.halfWidth);ctx.strokeRect(0,-task.halfWidth,length,2*task.halfWidth)
+      if (b.active) {ctx.beginPath();ctx.setLineDash([8,7]);ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.stroke()}
     }
     ctx.restore()
   }
