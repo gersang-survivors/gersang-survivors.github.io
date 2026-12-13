@@ -2466,8 +2466,10 @@ function canFinishGuildLesson(quest, visit) {
     mode==='journey' && distance(town.player,townStops[3])<=39)
 }
 
+const beginnerErrands=new Set([50001,50005])
+const physicalBeginnerContact=q=>restoredBeginnerHunt(q)||beginnerErrands.has(q?.id)
 function finishJourney(quest, visit=null) {
-  if(restoredBeginnerHunt(quest)&&(!atRestoredBeginnerContact(quest)||mode!=='journey'))return
+  if(physicalBeginnerContact(quest)&&(!atRestoredBeginnerContact(quest)||mode!=='journey'))return
   if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !(requiresInstructorVisit(quest) ? canFinishGuildLesson(quest,visit) : questStatus(quest).done)) return
   if (quest.id === 50001) profile.chicken -= quest.quantity
   if (quest.id === 50002) profile.soup += 10
@@ -2870,16 +2872,16 @@ function journeyDesk(station) {
     return
   }
   if(requiresInstructorVisit(quest))return guildLessonDesk(quest,contact,guildPhysical,choices)
-  if(restoredBeginnerHunt(quest)&&!atRestoredBeginnerContact()){
+  if(physicalBeginnerContact(quest)&&!atRestoredBeginnerContact()){
     const instructor=quest.npc.split('・').at(-1)
     choices.unshift({label:'步行前往'+instructor,click:()=>goToStation(index)})
-    return panel(quest.title,restoredBeginnerText[quest.id]+'\n須抵達'+instructor+'處，方可接取與覆命。',choices,'storyTab',contact.portrait)
+    return panel(quest.title,(restoredBeginnerText[quest.id]||questStatus(quest).text)+'\n須抵達'+instructor+'處，方可接取與覆命。',choices,'storyTab',contact.portrait)
   }
   const status = questStatus(quest)
   let action
   if (profile.acceptedQuest !== quest.id) {
     action = {label: '接受任務', click: () => {
-      if(restoredBeginnerHunt(quest)&&(growth.quests[profile.journeyStep]!==quest||profile.acceptedQuest||mode!=='journey'||!atRestoredBeginnerContact(quest)))return
+      if(physicalBeginnerContact(quest)&&(growth.quests[profile.journeyStep]!==quest||profile.acceptedQuest||mode!=='journey'||!atRestoredBeginnerContact(quest)))return
       profile.acceptedQuest = quest.id
       profile.huntCounts = {}
       save()
@@ -3322,7 +3324,9 @@ function boardProgressText() {
   return lines.length ? '\n' + lines.join('\n') : ''
 }
 
-const airborneHuntMonsters = new Set(['M20', 'G194', 'G77', 'J138', 'J134', 'I38', 'I36', 'I99', 'P98', 'P102'])
+// These two original flyers are free-hunt opponents only; preserve their scripted story versions.
+const nativeHuntFlyerMaps=Object.freeze({E83:96,E81:97})
+const airborneHuntMonsters = new Set(['E83', 'E81', 'M20', 'G194', 'G77', 'J138', 'J134', 'I38', 'I36', 'I99', 'P98', 'P102'])
 const huntAirSearchTerms = new Set(['飛行', '空中', 'airborne', 'flying'])
 // A complete flight keyword filters by combat altitude, even for ground monsters named 飛行刺蝟.
 function huntSearchWordMatches(word, text, flies) { return huntAirSearchTerms.has(word) ? flies : text.includes(word) }
@@ -6410,7 +6414,7 @@ function reportChoices() {
   if (run?.isolated) return choices
   const quest = activeHunt()
   if (quest && questStatus(quest).done) {
-    choices.push({label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => restoredBeginnerHunt(quest)?goToStation(instructorIndex(quest)):journeyDesk()})
+    choices.push({label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => physicalBeginnerContact(quest)?goToStation(instructorIndex(quest)):journeyDesk()})
   }
   if (profile.sideState === 'accepted' && tombQuestDone()) {
     choices.push({label: '向白七覆命', click: tombQuestDesk})
@@ -10786,11 +10790,13 @@ function spawn(chapter, boss = false, formation = null) {
     const hp = formation?.finalBoss ? formation.finalBoss.hp : Math.round(baseHp * (wave?.health ?? 1) * (elite ? 3 : 1) * strength)
     const trialMonster = {raccoon: 'M25', bandit: 'M06', boar: 'M41', chief: 'M18'}[sprite]
     const finalBoss = formation?.finalBoss
+    const nativeFlyerHere=!!freeField&&!freeField.variant&&Object.hasOwn(nativeHuntFlyerMaps,selected)&&nativeHuntFlyerMaps[selected]===freeField.map
     run.enemies.push(makeActor(sprite, x, y, {enemy: true, boss: boss || Boolean(finalBoss), finalBoss: Boolean(finalBoss), elite,
       monsterCode: chapter.monsters ? selected : trialMonster, hp, maxHp: hp,
       scale: finalBoss ? 1.9 : undefined, rushAt: finalBoss ? run.time + 3 : run.time + 1.9,
       damageKind: selected === 'D63' ? 'magic' : 'physical',
-      airHeight: huntMonsterFlies(selected) ? 52 : 0,
+      airHeight: huntMonsterFlies(selected) && (!Object.hasOwn(nativeHuntFlyerMaps,selected)||nativeFlyerHere) ? 52 : 0,
+      nativeBasicAir: nativeFlyerHere,
       canRush: (boss && !!chapter.wall) || Boolean(finalBoss),
       attackType: ({chief: 'arrow', gunPirate: 'shot'})[sprite],
       damage: finalBoss ? finalBoss.damage : (run.coastMission ? 8 + profile.coast.step * 2 : boss ? 14 : 7 + stageIndex) * (wave?.damage ?? 1) * (elite ? 1.4 : 1) * Math.sqrt(strength),
@@ -14235,15 +14241,16 @@ function drawEscort(cart) {
 function drawBattleGems(camera) {
   // Render the same pickups over ground effects; readability does not change pickup range.
   if (!run?.gems.length) return
-  ctx.save()
+  let saved = false, fillStyle = '', outlined = false
   for (const gem of run.gems) {
     const x = gem.x - camera.x, y = gem.y - camera.y
     if (x < -12 || y < -12 || x > canvas.width + 12 || y > canvas.height + 12) continue
+    if (!saved) { ctx.save(); saved = true }
     if (gem.heal) {
-      ctx.fillStyle = '#17232d'
+      if (fillStyle !== '#17232d') ctx.fillStyle = fillStyle = '#17232d'
       ctx.fillRect(x - 3, y - 9, 6, 18)
       ctx.fillRect(x - 9, y - 3, 18, 6)
-      ctx.fillStyle = '#ffe3ae'
+      if (fillStyle !== '#ffe3ae') ctx.fillStyle = fillStyle = '#ffe3ae'
       ctx.fillRect(x - 1, y - 7, 2, 14)
       ctx.fillRect(x - 7, y - 1, 14, 2)
       continue
@@ -14256,17 +14263,17 @@ function drawBattleGems(camera) {
     ctx.lineTo(x, y + halfH)
     ctx.lineTo(x - halfW, y)
     ctx.closePath()
-    ctx.fillStyle = large ? '#83eeff' : '#74e5c3'
+    const color = large ? '#83eeff' : '#74e5c3'
+    if (fillStyle !== color) ctx.fillStyle = fillStyle = color
     ctx.fill()
-    ctx.lineWidth = 2
-    ctx.strokeStyle = '#17232d'
+    if (!outlined) { ctx.lineWidth = 2; ctx.strokeStyle = '#17232d'; outlined = true }
     ctx.stroke()
     if (large) {
-      ctx.fillStyle = '#edffff'
+      ctx.fillStyle = fillStyle = '#edffff'
       ctx.fillRect(x - 2, y - 2, 4, 4)
     }
   }
-  ctx.restore()
+  if (saved) ctx.restore()
 }
 
 function draw() {
