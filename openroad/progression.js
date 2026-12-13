@@ -4,8 +4,16 @@ const growth = window.PROGRESSION_DATA
 // Source: Online/Quest/quest.txt #50014 and ChineseT.gts/QuestText.dat 24293–24306.
 const guildLessonId = 50014
 const terrainLessonId = 50015
+const restoredBeginnerHuntIds = new Set([50011,50012])
+function restoredBeginnerHunt(q){return restoredBeginnerHuntIds.has(q?.id)}
+for(const [id,item] of [[50011,8763],[50012,8775]]){
+  const quest=growth.quests.find(q=>q.id===id)
+  if(quest)quest.rewards.Items={[item]:1,11385:5}
+}
 const guildLessonRewards = Object.freeze({8776:1,11385:5})
 const guildLessonItemNames = Object.freeze({
+  8763:'訓練生的天使之翼5日（不可交易）',
+  8775:'訓練生的屠羿頭盔（不可交易）',
   8776:'訓練生的屠羿戒指（不可交易）',
   11385:'[新手] 兌換銅錢（不可交易）',
   11476:'傳送符（妙賢）・教學存錄'
@@ -138,6 +146,8 @@ growth.nativeTraits.T49 = {
 // 仙人萬善爺：舊客戶端嘅龍之鼓舞對應台版正式公告嘅雷主。
 // V15 CharInfo: ATB_ATTACKAIR; AttackAtbInfo explicitly marks the basic attack as magic.
 Object.assign(growth.units.V15,{damageKind:'magic',nativeBasicAir:true})
+// T115's ordinary ATTACKATB_THUNDERSHOT is magic; preserve existing ranged air targeting.
+growth.units.T115.damageKind = 'magic'
 growth.nativeTraits.V15 = {
   AT_MANSEONYA_DRAGON_RAGE_DAMAGE:{name:'憤怒',detail:'龍之憤怒傷害 +%d%%；命中飛行敵人降低魔抗 %d 點，維持 10 秒。',maxRank:10,
     effects:{AT_MANSEONYA_DRAGON_RAGE_DAMAGE:[10,20,30,40,50,60,75,90,120,150],AT_MANSEONYA_MAGICRES_DOWN:[1,2,3,4,5,6,8,10,12,15]}},
@@ -669,7 +679,7 @@ const advancedNativeWeaponBasics = Object.freeze({"2267":["magic",47,65],"3572":
 for (const [id,[basicDamageKind,low,high]] of Object.entries(advancedNativeWeaponBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均值 +${(low+high)/2}`})
 }
-const nativeEarlySupportBasics = Object.freeze({"5583":["physical",30,45],"5584":["physical",40,55],"5585":["physical",50,70],"5586":["physical",100,130],"5587":["physical",150,185],"411":["physical",59,89],"569":["magic",18,27],"2481":["physical",44,67],"2276":["physical",101,153],"557":["magic",6,8],"2476":["physical",32,47],"452":["physical",9,13],"395":["physical",10,14],"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
+const nativeEarlySupportBasics = Object.freeze({"4805":["magic",20,30],"4806":["magic",50,60],"4807":["magic",40,55],"4808":["magic",50,70],"4809":["magic",100,130],"5583":["physical",30,45],"5584":["physical",40,55],"5585":["physical",50,70],"5586":["physical",100,130],"5587":["physical",150,185],"411":["physical",59,89],"569":["magic",18,27],"2481":["physical",44,67],"2276":["physical",101,153],"557":["magic",6,8],"2476":["physical",32,47],"452":["physical",9,13],"395":["physical",10,14],"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
 for (const [id,[basicDamageKind,low,high]] of Object.entries(nativeEarlySupportBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均 +${(low+high)/2}`})
 }
@@ -1136,12 +1146,15 @@ function readJourney(saved) {
   const id = quest?.id
   const checkedOldMarket = Array.isArray(saved?.surveyedMarkets) && saved.surveyedMarkets.some(id => /^KY00000[1-5]$/.test(id))
   const acceptedQuest = id && saved?.acceptedQuest === id ? id : 0
+  // A completed old 15+15 contract does not lose its receipt; a partial old save keeps the real count.
+  const legacyBeginnerReady = restoredBeginnerHunt(quest)&&acceptedQuest&&saved?.nativeBeginnerHuntVersion!==2&&
+    quest.monsters.every(target=>count(saved?.huntCounts?.[target.code])>=15)
   const huntCounts = acceptedQuest ? Object.fromEntries(huntTargets(quest).map(target => [target.code,
-    saved.clearedQuest === id ? target.quantity : Math.min(target.quantity, count(saved.huntCounts?.[target.code]))])) : {}
+    saved.clearedQuest === id || legacyBeginnerReady ? target.quantity : Math.min(target.quantity, count(saved.huntCounts?.[target.code]))])) : {}
   const sideState = ['accepted', 'complete'].includes(saved?.sideState) ? saved.sideState : ''
   const sideCounts = sideState ? Object.fromEntries(growth.sideQuest.monsters.map(target => [target.code,
     Math.min(target.quantity, count(saved.sideCounts?.[target.code]))])) : {}
-  return {journeyStep, acceptedQuest, huntCounts, heroExperience: count(saved?.heroExperience),
+  return {journeyStep, acceptedQuest, huntCounts, nativeBeginnerHuntVersion:2, heroExperience: count(saved?.heroExperience),
     sideState, sideCounts,
     marketPriceChecked: saved?.marketPriceChecked === true || checkedOldMarket,
     chicken: count(saved?.chicken), bamboo: count(saved?.bamboo), soup: count(saved?.soup),
@@ -1150,7 +1163,7 @@ function readJourney(saved) {
 
 function huntTargets(quest) {
   return quest.monsters.map(target => ({...target,
-    quantity: (quest.id === 50011 || quest.id === 50012) ? 15 : target.quantity}))
+    quantity: target.quantity}))
 }
 
 function unitLevel(profile, id) {

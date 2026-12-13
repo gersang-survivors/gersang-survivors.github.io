@@ -2467,6 +2467,7 @@ function canFinishGuildLesson(quest, visit) {
 }
 
 function finishJourney(quest, visit=null) {
+  if(restoredBeginnerHunt(quest)&&(!atRestoredBeginnerContact()||mode!=='journey'))return
   if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !(requiresInstructorVisit(quest) ? canFinishGuildLesson(quest,visit) : questStatus(quest).done)) return
   if (quest.id === 50001) profile.chicken -= quest.quantity
   if (quest.id === 50002) profile.soup += 10
@@ -2836,6 +2837,13 @@ function guildLessonDesk(quest, contact, physical, choices) {
   panel(quest.title,text,choices,'storyTab',contact.portrait)
 }
 
+const restoredBeginnerZone = {50011:'西面路口',50012:'海賊地區（新手）'}
+const restoredBeginnerText = {
+  50011:'倭寇頭目雖然敗退，山賊仍聚集在軍營西面的路口，圖與海賊會合。請先攔截弓手山賊與鐵鎚山賊，再向盧恩覆命。',
+  50012:'山賊已潰，海賊正於西岸建立前哨。請向敬辰查問方向，趁其立足未穩，討伐海賊及鐵鉤海賊。'
+}
+function atRestoredBeginnerContact(){return !run&&distance(town.player,townStops[3])<=39}
+
 function journeyDesk(station) {
   const guildPhysical = mode==='town' && station===3 && distance(town.player,townStops[3])<=39
   guildLessonVisit = null
@@ -2857,6 +2865,10 @@ function journeyDesk(station) {
     return
   }
   if(requiresInstructorVisit(quest))return guildLessonDesk(quest,contact,guildPhysical,choices)
+  if(restoredBeginnerHunt(quest)&&!atRestoredBeginnerContact()){
+    choices.unshift({label:'步行前往盧恩',click:()=>goToStation(3)})
+    return panel(quest.title,restoredBeginnerText[quest.id]+'\n須抵達盧恩處，方可接取與覆命。',choices,'storyTab',contact.portrait)
+  }
   const status = questStatus(quest)
   let action
   if (profile.acceptedQuest !== quest.id) {
@@ -2890,7 +2902,7 @@ function journeyDesk(station) {
   if (action) choices.unshift(action)
   const chapterIndex=originalMainChapters.findIndex(ch=>ch.ids.includes(quest.id))
   const part=chapterIndex<0?'新手軍營':'第 '+(chapterIndex+1)+' 章 · '+originalMainChapters[chapterIndex].title
-  panel(quest.title, part + '\n' + status.text,
+  panel(quest.title, part + '\n' + (restoredBeginnerText[quest.id]?restoredBeginnerText[quest.id]+'\n':'') + status.text,
     choices, 'storyTab', contact.portrait)
 }
 
@@ -3428,8 +3440,25 @@ function linkedDaeguanHunts(field) {
 // MapPortal 505/506 connects Nightmare 1F and 2F at Lv200. Arena positions are adapted.
 // The native 3M outbound fee is waived in this survival version, as in the existing hunt route.
 const nightmarePasses=Object.freeze({304:{to:305,id:505,x:175,y:-198},305:{to:304,id:506,x:-185,y:173}})
+// Two original portals enter the same altar coordinate; its only return exits elsewhere on 2F.
+const altarPassRoutes=Object.freeze({
+ 312:Object.freeze([{to:316,id:524,x:124,y:-217,arrival:[-180,173],label:'北門 · 前往噩夢祭壇'},
+                    {to:316,id:525,x:-240,y:-35,arrival:[-180,173],label:'西門 · 前往噩夢祭壇'}]),
+ 316:Object.freeze([{to:312,id:526,x:-167,y:157,arrival:[188,229],label:'祭壇出口 · 返回噩夢根源二層'}])
+})
+const noNightmarePasses=Object.freeze([])
+function nightmarePassList() {
+ if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
+ return altarPassRoutes[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+}
 function nightmarePass() {
- return freeField && !freeField.coast && !freeField.variant && !run?.practice ? nightmarePasses[freeField.map] ?? null : null
+ const options=nightmarePassList()
+ let best=null,dist=Infinity
+ for(const p of options){
+  const range=(run.player.x-p.x)**2+(run.player.y-p.y)**2
+  if(range<dist){best=p;dist=range}
+ }
+ return best
 }
 function nightmarePassNear(radius=32) {
  const p=nightmarePass();return p&&Math.hypot(run.player.x-p.x,run.player.y-p.y)<=radius
@@ -3441,27 +3470,30 @@ function tickNightmarePass(dt) {
  if(!nightmarePassNear()||run.nightPassLatch){run.nightPassHold=0;return false}
  const destination=availableHuntFields().find(f=>f.map===pass.to&&!f.variant&&!f.coast)
  if(!destination)return false
+ if(run.nightPassId!==pass.id){run.nightPassId=pass.id;run.nightPassHold=0}
  run.nightPassHold=(run.nightPassHold??0)+dt
  if(run.nightPassHold<.82)return false
  const old=run,origin=freeField,entry=nightmarePasses[destination.map]
+ const arrival=pass.arrival??[entry.x,entry.y]
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
  panel('噩夢石門 · '+fieldName(destination),
-   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由對側入口開始。\n原作 Lv.200'+(pass.id===505?'、通行費 300 萬；本作免收。':'；返回不收費。'),
-   [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,[entry.x,entry.y])}},
+   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.id===505?'原作 Lv.200、通行費 300 萬；本作免收。':pass.id===526?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
 }
 function drawNightmarePass() {
- const p=nightmarePass();if(!p)return
- const x=p.x-camera.x,y=p.y-camera.y
- const ready=grade(growth.experience,profile.heroExperience)>=200
- ctx.save();ctx.strokeStyle=ready?'#e6bb75':'#a17e75';ctx.fillStyle='rgba(151,107,71,.24)';ctx.lineWidth=2
- ctx.beginPath();ctx.arc(x,y,32,0,Math.PI*2);ctx.fill();ctx.stroke()
- if(run.nightPassHold>0){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
- ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=ready?'#fff0c5':'#efb6aa'
- ctx.fillText(p.to===305?'石門 · 噩夢二層':'石門 · 噩夢一層',x,y-40)
- ctx.restore()
+ const gates=nightmarePassList();if(!gates.length)return
+ for(const p of gates){
+  const x=p.x-camera.x,y=p.y-camera.y,ready=p.id===526||grade(growth.experience,profile.heroExperience)>=200
+  ctx.save();ctx.strokeStyle=ready?'#e6bb75':'#a17e75';ctx.fillStyle='rgba(151,107,71,.24)';ctx.lineWidth=2
+  ctx.beginPath();ctx.arc(x,y,32,0,Math.PI*2);ctx.fill();ctx.stroke()
+  if(run.nightPassHold>0&&run.nightPassId===p.id){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
+  ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=ready?'#fff0c5':'#efb6aa'
+  ctx.fillText(p.label??(p.to===305?'石門 · 噩夢二層':'石門 · 噩夢一層'),x,y-40)
+  ctx.restore()
+ }
 }
 function fieldStart(field, huntView = null, arrival = null) {
   if (!availableHuntFields().includes(field)) return
@@ -3755,7 +3787,11 @@ function expeditionDesk(filterQuest, section, view = null) {
   const available = availableHuntFields()
   const fields = (filtered ? available.filter(field => (!filterQuest.nativePirate||field.nativePirateNotice)&&huntTargets(filterQuest).some(target =>
     allFieldMonsters(field).includes(target.code))) : section === 'quest' ? available.filter(fieldHasQuestTarget)
-    : section === 'coast' ? available.filter(field => field.coast) : [...available]).sort((a, b) => fieldLevel(a)[0] - fieldLevel(b)[0])
+    : section === 'coast' ? available.filter(field => field.coast) : [...available]).sort((a, b) => {
+      const preferred=restoredBeginnerZone[filterQuest?.id]
+      const priority=f=>preferred&&f.map===366&&f.zone===preferred?1:0
+      return priority(b)-priority(a)||fieldLevel(a)[0]-fieldLevel(b)[0]
+    })
   const heroLevel = grade(growth.experience, profile.heroExperience)
   const squadLevels = profile.squad.map(id => unitLevel(profile, id))
   const squadText = squadLevels.length
@@ -6321,7 +6357,7 @@ function reportChoices() {
   if (run?.isolated) return choices
   const quest = activeHunt()
   if (quest && questStatus(quest).done) {
-    choices.push({label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => journeyDesk()})
+    choices.push({label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => restoredBeginnerHunt(quest)?goToStation(3):journeyDesk()})
   }
   if (profile.sideState === 'accepted' && tombQuestDone()) {
     choices.push({label: '向白七覆命', click: tombQuestDesk})
@@ -13986,9 +14022,15 @@ function drawDragonDance(burst, behind) {
 function drawRushWarning(boss) {
   const rush = boss.rush
   if (rush?.phase !== 'windup') return
+  const x = boss.x - camera.x, y = boss.y - camera.y
+  const angle = Math.atan2(rush.dy, rush.dx)
+  const endX = x + Math.cos(angle) * rush.length, endY = y + Math.sin(angle) * rush.length
+  // Test the whole lane, not the attacker: the 40px pad includes width, outline and edge AA.
+  if (Math.max(x, endX) < -40 || Math.min(x, endX) > canvas.width + 40 ||
+      Math.max(y, endY) < -40 || Math.min(y, endY) > canvas.height + 40) return
   ctx.save()
-  ctx.translate(boss.x - camera.x, boss.y - camera.y)
-  ctx.rotate(Math.atan2(rush.dy, rush.dx))
+  ctx.translate(x, y)
+  ctx.rotate(angle)
   ctx.fillStyle = '#c9353d68'
   ctx.fillRect(0, -35, rush.length, 70)
   ctx.strokeStyle = '#fbc4a7'
@@ -14010,6 +14052,8 @@ function drawSweepWarning(boss) {
   const sweep = boss.sweep
   if (sweep?.phase !== 'windup') return
   const x = boss.x - camera.x, y = boss.y - camera.y
+  const pad = sweep.radius + 4
+  if (x < -pad || x > canvas.width + pad || y < -pad || y > canvas.height + pad) return
   const progress = clamp((run.time - sweep.started) / (sweep.until - sweep.started), 0, 1)
   ctx.save()
   ctx.fillStyle = 'rgba(162,49,35,.28)'
