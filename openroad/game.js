@@ -988,7 +988,7 @@ const celestialMoves = {
 }
 Object.assign(troopAbilities,celestialMoves)
 passiveSkills.ORDER_LIGHTNING_ARROW = '閃電箭 · 普攻改用雷屬性法術箭；普通怪有 15% 機會感電減速 3 秒。'
-function abilitiesFor(id, nativeTraits = nativeTraitEffects(profile,id)) {
+function abilitiesFor(id, nativeTraits = nativeTraitEffects(profile,id), level = unitLevel(profile,id)) {
   const orders = [...growth.units[id].skills, ...(tankUnits.has(id) ? ['ORDER_TAUNT_TANK'] : []),
     ...(growth.units[id].skills.some(order => /PROVOCATION/.test(order) && !troopAbilities[order]) ? ['ORDER_PROVOCATION'] : [])]
   return [...new Set(orders)].filter(order => troopAbilities[order])
@@ -1005,6 +1005,8 @@ function abilitiesFor(id, nativeTraits = nativeTraitEffects(profile,id)) {
         detail:'原作傭兵版本：對地，範圍 3，維持 1 秒，每 0.4 秒判定。傷害按攻擊力、敏捷同等級；普攻仍可對空。'}
       if (id==='T64' && order==='ORDER_RECALL_HWASIN') return {...ability,order,
         detail:'召喚一隻火焰饕餮 15 秒，可以挑撥同施放火旋風；強化特性提高召喚獸力量同體力。'}
+      // SkillInfo's Fire Wall ranks use 10 then 13 at level 100; preserve the existing skill-range mapping.
+      if (id==='E44' && order==='ORDER_MONSTER_NAHANDONGIN') return {...ability,order,range:(level>=100?13:10)*16}
       if (id==='E40' && order==='ORDER_MONSTER_TAU') return {...ability,order,
         detail:'只打地面。命中點與外圍分開判定，外圍傷害係中心兩倍；同一敵人只受一段。'}
       if (id==='D56' && order==='ORDER_GHOSTLANGE' && nativeTraits.AT_IMPACT) return {...ability,order,
@@ -2088,6 +2090,7 @@ let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -
 let freeField = null
 const town = {player: makeActor('hero', townSpawn.x, townSpawn.y), goal: null, route: [], time: 0}
 let guildLessonVisit = null
+let hanWelcomeVisit = null
 const activeChapter = () => run?.coastMission?.sumiCross&&run.northPass?.floor===202 ? (run.coastMission.sumiInk?sumiInkFloor:run.coastMission.sumiWind?sumiWindFloor:run.coastMission.sumiEscort?sumiEscortFloor:run.coastMission.sumiLamp?sumiLampFloor:run.coastMission.sumiWitness?sumiWitnessFloor:sumiCrossFloor) : run?.practice ? practiceGround : run?.secondTrial ? divineArcherGround : run?.hunterTrial ? hunterTrainingGround : run?.northPass?.floor===61 && !run?.coastMission?.yardAudit && !run?.coastMission?.sumiCross ? northPassFloor : run?.coastMission ?? freeField ?? chapters[stageIndex]
 const awakenedYamantakaBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyV27-'+p)
 const fireDragonNativeBodies=['idle','move','attack','cast','down'].map(p=>'kingBodyT121-'+p)
@@ -2281,6 +2284,7 @@ function panel(title, text, options = [], tab = null, speaker = null) {
 function enterTown() {
   town.questTravel = null
   guildLessonVisit = null
+  hanWelcomeVisit = null
   if (marketWalk) {
     marketWalk = null
     get('townSpots').replaceChildren()
@@ -2675,7 +2679,7 @@ function questStatus(quest) {
     done: targets.every(mob => (profile.huntCounts[mob.code] ?? 0) >= mob.quantity), station: 1}
   }
   switch (id) {
-    case 50000: return {text: profile.seenTutorial ? '講解已完畢。請在新手軍營再與韓逸交談並覆命。' : '請在新手軍營與韓逸交談，完成入門講解。', done: profile.seenTutorial}
+    case 50000: return {text:profile.acceptedQuest===50000?'已聽韓逸介紹軍營。可沿路看看元泰的店面，再親自回來交談；巡覽並非必須。':'循村路拜見教官韓逸，聽他介紹新手軍營。',done:profile.acceptedQuest===50000,station:0}
     case 50001: {
       const ready=profile.chicken>=quantity
       return {text:'韓逸：「先用前一課的銀兩買些糧食。向元泰買一份雞肉，帶回來讓我看看。」\n'+(ready
@@ -2737,8 +2741,10 @@ const beginnerErrands=new Set([50000,50001,50003,50004,50005,50006,50008])
 const physicalBeginnerContact=q=>restoredBeginnerHunt(q)||beginnerErrands.has(q?.id)
 function finishJourney(quest, visit=null) {
   if(marketWalk)return
+  if(quest.id===50000&&(!visit||hanWelcomeVisit!==visit||visit.quest!==quest||!visit.followUp||!hanWelcomeHere()))return
   if(physicalBeginnerContact(quest)&&(!atRestoredBeginnerContact(quest)||mode!=='journey'))return
   if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !(requiresInstructorVisit(quest) ? canFinishGuildLesson(quest,visit) : questStatus(quest).done)) return
+  if (quest.id === 50000) hanWelcomeVisit=null
   if (quest.id === 50001) profile.chicken -= quest.quantity
   // Native Quest row 50005: Item #391 ×1, collect/consume flag=1.
   if (quest.id === 50005) {profile.bamboo -= quest.quantity;profile.bambooMarketReturn=false}
@@ -2770,13 +2776,14 @@ function finishJourney(quest, visit=null) {
   if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
     ? {label: '同' + quest.npc.split('・').at(-1) + '再傾', click: () => journeyDesk()}
     : {label: '前往' + next.npc, click: () => goToStation(instructorIndex(next))})
+  const welcomeCapital=quest.id===50000?'韓逸：「朝廷設立這座軍營，正是為了扶助初入行的商人。這一千兩是你起步的本錢，請先核對手上的銀兩。」\n目前持有 '+profile.silver.toLocaleString('en-CA')+' 銀兩。下一課才需到元泰處購買雞肉。\n\n':''
   const bambooLesson = quest.id===50005
     ? '已交付竹槍 ×1。\n\n韓逸：「武器的重量、攻擊速度與距離各異。防具則有頭盔、盔甲、手套、腰帶、鞋子和戒環；挑選與戰法相稱的裝備，比只看攻擊力更重要。」\n\n'
     : ''
   const levelLesson=quest.id===50004?'韓逸：「力量有助負重與攻防；敏捷關乎命中與閃避。生命力提高體力，智力提高法力。原作每升一級可分配四點；本作不會在此扣點或更改能力。」\n\n':''
   const tradeLesson=quest.id===50001?'已交付雞肉 ×1。\n\n韓逸：「先看貨品的品質，再比較各地的數量與價格。低價買進、高價賣出之前，記得把路程也算進去。」\n\n':''
   const pirateSupplies=quest.id===50012?'盧恩：「海賊暫退，你可先整備。到浩俊處查看手上信物能兌換甚麼裝備；若已準備妥當，就直接接下討伐船長的差事。」\n\n':''
-  panel('已覆命 · ' + quest.title, bambooLesson + tradeLesson + levelLesson + pirateSupplies + rewards.join(' · '), actions, 'storyTab',
+  panel('已覆命 · ' + quest.title, welcomeCapital + bambooLesson + tradeLesson + levelLesson + pirateSupplies + rewards.join(' · '), actions, 'storyTab',
     townStops.find(stop => stop.label === quest.npc)?.portrait)
 }
 
@@ -3223,7 +3230,49 @@ function recruitLessonTravel(){
   ],'travelTab',townStops[1].portrait)
   return true
 }
+// #50000 uses two original NPC260 conversations. General gameplay help is independent.
+const hanWelcomeHere=()=>mode==='journey'&&!run&&distance(town.player,townStops[0])<=39&&get('panelTitle').textContent===growth.quests[0].title
+const hanWelcomePending=()=>growth.quests[profile.journeyStep]?.id===50000&&profile.acceptedQuest===50000
+const beginnerChickenPrice=350 // Existing adaptation, not a claim about the original market's selling price.
+function hanWelcomeDesk(quest,physical,choices){
+ const contact=townStops[0],followUp=hanWelcomePending()
+ const visit=physical?{quest,followUp}:null
+ hanWelcomeVisit=visit
+ if(!physical){
+   return panel(quest.title,questStatus(quest).text,[{label:'步行前往韓逸',click:()=>goToStation(0)},...choices],'storyTab',contact.portrait)
+ }
+ const current=()=>hanWelcomeVisit===visit&&hanWelcomeHere()&&growth.quests[profile.journeyStep]===quest
+ const guide={label:'查看操作說明',detail:'可略，不會啟動或結算原作任務。',click:()=>{if(current()){hanWelcomeVisit=null;showTutorial(0,enterTown)}}}
+ if(followUp)return panel(quest.title,'韓逸：「軍營的環境可還熟悉？接下來按部就班，便能學會商賈所需的本領。」\n只有與韓逸再次交談才會領到第一桶金；不必購買任何東西。',[
+   {label:'再與韓逸交談 · 領取第一桶金',click:()=>{if(current()&&hanWelcomePending())finishJourney(quest,visit)}},
+   {label:'先步行查看元泰店面（可略）',click:()=>{if(current())goToStation(2)}},
+   guide,...choices
+ ],'storyTab',contact.portrait)
+ return panel(quest.title,'韓逸：「我是指導見習商人的韓逸。朝廷為初入行的商人設立這座村莊。且先熟悉四周，待會兒再來找我。」',[
+   {label:'聽完韓逸介紹 · 回到軍營道路',click:()=>{
+     if(!current()||profile.acceptedQuest)return
+     profile.acceptedQuest=quest.id;profile.huntCounts={}
+     hanWelcomeVisit=null;save();enterTown()
+   }},
+   guide,...choices
+ ],'storyTab',contact.portrait)
+}
+function hanMarketPreview(){
+ const contact=townStops[2]
+ const atShop=()=>!run&&distance(town.player,contact)<=39
+ if(!hanWelcomePending()||mode!=='gear'||!atShop()||get('panelTitle').textContent!=='商人・元泰')return
+ mode='hanMarketPreview'
+ const price=beginnerChickenPrice,balance=profile.silver
+ panel('元泰 · 軍營店面預覽',
+  '我是軍營商人元泰。下一課會請你來買一份雞肉（原作物品 #140）；本作價格 '+price+' 銀兩。現在只是熟悉店面，尚不需買。\n'+
+  '目前持有 '+balance.toLocaleString('en-CA')+' 銀兩。韓逸的起步資金須由你回去與他交談領取。',[
+   {label:'步行返回韓逸',click:()=>{if(mode==='hanMarketPreview'&&hanWelcomePending()&&atShop())goToStation(0)}},
+   {label:'返回軍營道路',click:enterTown}
+ ],'storyTab',contact.portrait)
+}
 function journeyDesk(station) {
+  const hanPhysical = mode==='town' && station===0 && distance(town.player,townStops[0])<=39
+  hanWelcomeVisit = null
   const guildPhysical = mode==='town' && station===3 && distance(town.player,townStops[3])<=39
   guildLessonVisit = null
   mode = 'journey'
@@ -3243,6 +3292,7 @@ function journeyDesk(station) {
     panel('新手軍營任務已完成', '', choices, 'storyTab', contact.portrait)
     return
   }
+  if(quest.id===50000)return hanWelcomeDesk(quest,hanPhysical,choices)
   if(requiresInstructorVisit(quest))return guildLessonDesk(quest,contact,guildPhysical,choices)
   if(physicalBeginnerContact(quest)&&!atRestoredBeginnerContact()){
     const instructor=quest.npc.split('・').at(-1)
@@ -3258,16 +3308,12 @@ function journeyDesk(station) {
       profile.acceptedQuest = quest.id
       profile.huntCounts = {}
       save()
-      // 第一個任務「聽韓逸講解」：真係講解玩法
-      if (quest.id === 50000) showTutorial(0, enterTown)
       // 第一場戰鬥之前：隊伍未滿就先教請兵
-      else if (quest.id === 50002 && profile.squad.length < squadLimitFor(profile)) recruitTutorial()
+      if (quest.id === 50002 && profile.squad.length < squadLimitFor(profile)) recruitTutorial()
       else journeyDesk()
     }}
   } else if (status.done) {
     action = {label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => finishJourney(quest)}
-  } else if (quest.id === 50000) {
-    action = {label: '重聽入門講解', click: () => showTutorial(0, enterTown)}
   } else if (quest.monsters.length) {
     action = quest.id===50007 ? {label:'步行找敬辰 · 討伐北郊山賊',click:()=>{if(beginnerBanditPending())walkToOriginalQuest(quest)}}
       : isWokouLesson(quest)?{label:quest.id===50010?'步行找敬辰 · 追蹤倭寇頭目':'步行找敬辰 · 前往西北山地',click:()=>{if(wokouLessonPending())walkToOriginalQuest(quest)}}
@@ -5503,7 +5549,7 @@ function gearShop() {
         coastStoryDesk()
       }})
   }
-  const supplies = [{quest: 50001, field: 'chicken', cost: 350}, {quest: 50005, field: 'bamboo', cost: 500}]
+  const supplies = [{quest: 50001, field: 'chicken', cost: beginnerChickenPrice}, {quest: 50005, field: 'bamboo', cost: 500}]
   const questItems = foodLessonCounter(growth.quests[profile.journeyStep])
   for (const {quest, field, cost} of supplies) {
     if (profile.acceptedQuest !== quest) continue
@@ -5544,6 +5590,7 @@ function gearShop() {
   const spare = [...gearStock, ...heroGear].some(item => spareGear(profile, item.id) > 0)
   if (spare) choices.unshift({label: '全隊自動裝備', detail: '只用背包已有嘅裝備，唔會自動買',
     click: () => autoEquipAll([null, ...profile.squad, ...Object.keys(profile.roster).filter(id => !profile.squad.includes(id))], gearShop)})
+  if(hanWelcomePending()&&distance(town.player,townStops[2])<=39)questItems.unshift({label:'查看軍營店面 · 入門巡覽',detail:'只查看，不交易。',click:hanMarketPreview})
   choices.unshift(...questItems)
   panel('商人・元泰', equipmentSummary(), choices, 'gearTab', townStops[2].portrait)
 }
@@ -6281,7 +6328,7 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   unit.attackType = unit.battleId === 'V16' ? 'shot' : form.attack
   unit.damageKind = form.damageKind
   unit.basicDamageKind = gear.weaponBasicDamageKind ?? form.damageKind
-  unit.nativeDochulSpearContact = gear.weaponBasicDamageKind === "physical" && ["4127","397","403","409"].includes(profile.troopGear[unit.unitId ?? unit.battleId]?.weapon)
+  unit.nativeDochulSpearContact = gear.weaponBasicDamageKind === "physical" && ["4127","397","403","409","390","4033"].includes(profile.troopGear[unit.unitId ?? unit.battleId]?.weapon)
   unit.nativeBasicAir = form.nativeBasicAir === true
   unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + ((unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) + (unit.nativeTraits.AT_SULTANA_ATK_RANGE ?? 0)) * 32
   unit.scale = form.scale
@@ -6309,7 +6356,7 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   // 天賦鐵甲同升級卡鐵壁陣：傭兵自己承受傷害減少
   unit.talentGuard = (1 - .05 * (talents.armor ?? 0)) * .88 ** (upgrades.shield ?? 0)
   unit.experienceRate = (1 + .25 * (talents.insight ?? 0)) * (1 + .5 * (upgrades.tactics ?? 0))
-  unit.abilities = abilitiesFor(unit.battleId,unit.nativeTraits)
+  unit.abilities = abilitiesFor(unit.battleId,unit.nativeTraits,effectiveLevel)
   const fireGod = unit.abilities.find(ability => ability.order === 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL')
   if (fireGod) fireGod.range += (unit.nativeTraits.AT_GS_HANGSAM_RECALL_RANGE ?? 0) * 16
   const absorbWind=unit.abilities.find(a=>a.order==='ORDER_GS_DAEWHUI_ABSORBWIND')
@@ -11440,7 +11487,7 @@ function spawn(chapter, boss = false, formation = null) {
       scale: finalBoss ? 1.9 : undefined, rushAt: finalBoss ? run.time + 3 : run.time + 1.9,
       damageKind: selected === 'D63' ? 'magic' : 'physical',
       airHeight: huntMonsterFlies(selected) && (!Object.hasOwn(nativeHuntFlyerMaps,selected)||nativeFlyerHere) ? 52 : 0,
-      nativeBasicAir: nativeFlyerHere || (selected === 'M20' && freeField?.map === 1 && !freeField.variant) || (!freeField?.variant && ((selected === 'D54' && freeField?.map === 121) || (selected === 'D62' && freeField?.map === 23))),
+      nativeBasicAir: nativeFlyerHere || (selected === 'M20' && freeField?.map === 1 && !freeField.variant) || (!freeField?.variant && ((selected === 'D54' && freeField?.map === 121) || (selected === 'D62' && freeField?.map === 23))) || (!freeField?.variant && ((selected === 'D192' && freeField?.map === 170) || (selected === 'E96' && freeField?.map === 96))),
       canRush: (boss && !!chapter.wall) || Boolean(finalBoss),
       attackType: ({chief: 'arrow', gunPirate: 'shot'})[sprite],
       damage: finalBoss ? finalBoss.damage : (run.coastMission ? 8 + profile.coast.step * 2 : boss ? 14 : 7 + stageIndex) * (wave?.damage ?? 1) * (elite ? 1.4 : 1) * Math.sqrt(strength),
@@ -16015,6 +16062,9 @@ function refitIfResized() {
   if (parent.clientWidth + 'x' + parent.clientHeight !== fittedSize) fitViewport()
 }
 window.addEventListener('keydown', event => {
+  // Leave browser shortcuts and IME/text entry to the focused control; never arm movement from them.
+  if(event.ctrlKey||event.metaKey||event.altKey||event.isComposing||event.key==='Process') return
+  if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return
   const key = event.key.toLowerCase()
   if (controlKeys.has(key) && (mode === 'play' || mode === 'town')) {
     event.preventDefault()
