@@ -2436,7 +2436,8 @@ function visitStation(station) {
   }
   const quest=town.questTravel
   stopTownRoute()
-   if(station===townStops[1]&&beginnerBanditPending())beginnerBanditTravel()
+   if(station===townStops[1]&&raccoonLessonPending())raccoonLessonTravel()
+  else if(station===townStops[1]&&beginnerBanditPending())beginnerBanditTravel()
   else if(station===townStops[1]&&wokouLessonPending())wokouLessonTravel()
   else if(station===townStops[1]&&westRoadLessonPending())westRoadLessonTravel()
   else if(station===townStops[1]&&shoreLessonPending())shoreLessonTravel()
@@ -2649,7 +2650,13 @@ function questStatus(quest) {
   const {id, quantity, target} = quest
   if (quest.monsters.length) {
     const targets = huntTargets(quest)
-   if(id===50007){
+    if(id===50002){
+      const done=targets.every(mob=>(profile.huntCounts[mob.code]??0)>=mob.quantity)
+      return {text:(profile.acceptedQuest===id?huntSummary(quest):'北郊狸貓（M25）×20')+'。'+(done
+        ?'請沿軍營道路回到韓逸處。覆命後將領到下一課的半雞湯。'
+        :'由敬辰指引到北郊出戰，只計該地狸貓，無須先另行招募。此課不足 20 秒主動離場，本場不發戰鬥經驗；已記擊殺不撤回。'),done,station:done?0:1}
+    }
+    if(id===50007){
      const done=targets.every(mob=>(profile.huntCounts[mob.code]??0)>=mob.quantity)
      return {text:'目標：新手軍營北郊 · 山賊（M07）'+(profile.acceptedQuest===id?' '+huntSummary(quest):' ×20')+
        (done?'。已達標，請回軍營親自向韓逸覆命。':'。步行到敬辰處，前往北郊；狸貓及其他戰場不列入此項。'),done,station:done?0:1}
@@ -2776,6 +2783,7 @@ function finishJourney(quest, visit=null) {
   if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
     ? {label: '同' + quest.npc.split('・').at(-1) + '再傾', click: () => journeyDesk()}
     : {label: '前往' + next.npc, click: () => goToStation(instructorIndex(next))})
+  const combatLesson=quest.id===50002?'韓逸：「已見識過北郊的戰鬥。開戰後不要太早離場，免得白費這場的經驗。我已把你帶回的雞肉做成半雞湯；下一課再談如何補充飽度。」\n\n':''
   const welcomeCapital=quest.id===50000?'韓逸：「朝廷設立這座軍營，正是為了扶助初入行的商人。這一千兩是你起步的本錢，請先核對手上的銀兩。」\n目前持有 '+profile.silver.toLocaleString('en-CA')+' 銀兩。下一課才需到元泰處購買雞肉。\n\n':''
   const bambooLesson = quest.id===50005
     ? '已交付竹槍 ×1。\n\n韓逸：「武器的重量、攻擊速度與距離各異。防具則有頭盔、盔甲、手套、腰帶、鞋子和戒環；挑選與戰法相稱的裝備，比只看攻擊力更重要。」\n\n'
@@ -2783,7 +2791,7 @@ function finishJourney(quest, visit=null) {
   const levelLesson=quest.id===50004?'韓逸：「力量有助負重與攻防；敏捷關乎命中與閃避。生命力提高體力，智力提高法力。原作每升一級可分配四點；本作不會在此扣點或更改能力。」\n\n':''
   const tradeLesson=quest.id===50001?'已交付雞肉 ×1。\n\n韓逸：「先看貨品的品質，再比較各地的數量與價格。低價買進、高價賣出之前，記得把路程也算進去。」\n\n':''
   const pirateSupplies=quest.id===50012?'盧恩：「海賊暫退，你可先整備。到浩俊處查看手上信物能兌換甚麼裝備；若已準備妥當，就直接接下討伐船長的差事。」\n\n':''
-  panel('已覆命 · ' + quest.title, welcomeCapital + bambooLesson + tradeLesson + levelLesson + pirateSupplies + rewards.join(' · '), actions, 'storyTab',
+  panel('已覆命 · ' + quest.title, welcomeCapital + combatLesson + bambooLesson + tradeLesson + levelLesson + pirateSupplies + rewards.join(' · '), actions, 'storyTab',
     townStops.find(stop => stop.label === quest.npc)?.portrait)
 }
 
@@ -3308,14 +3316,13 @@ function journeyDesk(station) {
       profile.acceptedQuest = quest.id
       profile.huntCounts = {}
       save()
-      // 第一場戰鬥之前：隊伍未滿就先教請兵
-      if (quest.id === 50002 && profile.squad.length < squadLimitFor(profile)) recruitTutorial()
-      else journeyDesk()
+      journeyDesk()
     }}
   } else if (status.done) {
     action = {label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => finishJourney(quest)}
   } else if (quest.monsters.length) {
-    action = quest.id===50007 ? {label:'步行找敬辰 · 討伐北郊山賊',click:()=>{if(beginnerBanditPending())walkToOriginalQuest(quest)}}
+    action = quest.id===50002 ? {label:'步行找敬辰 · 前往北郊討伐狸貓',click:()=>{if(raccoonLessonPending())walkToOriginalQuest(quest)}}
+      : quest.id===50007 ? {label:'步行找敬辰 · 討伐北郊山賊',click:()=>{if(beginnerBanditPending())walkToOriginalQuest(quest)}}
       : isWokouLesson(quest)?{label:quest.id===50010?'步行找敬辰 · 追蹤倭寇頭目':'步行找敬辰 · 前往西北山地',click:()=>{if(wokouLessonPending())walkToOriginalQuest(quest)}}
       : quest.id===50011?{label:'步行找敬辰 · 走西段道路',click:()=>{if(westRoadLessonPending())walkToOriginalQuest(quest)}}
       : isShoreLesson(quest)?{label:quest.id===50013?'步行找敬辰 · 追查岸上船長':'步行找敬辰 · 前往西岸前哨',click:()=>{if(shoreLessonPending())walkToOriginalQuest(quest)}}
@@ -3835,7 +3842,24 @@ const wokouField=f=>f?.map===366&&f.zone==='倭寇地區（新手）'&&f.captain
 const westRoadField=f=>f?.map===366&&f.zone==='西面路口'&&!f.variant
 const isShoreLesson=q=>q?.id===50012||q?.id===50013
 const westShoreField=f=>f?.map===366&&f.zone==='海賊地區（新手）'&&f.captain?.code==='N43'&&!f.variant
-const huntFieldFits=(q,f)=>q?.id===50007?northBanditField(f):isWokouLesson(q)?wokouField(f):q?.id===50011?westRoadField(f):isShoreLesson(q)?westShoreField(f):true
+const huntFieldFits=(q,f)=>q?.id===50002||q?.id===50007?northBanditField(f):isWokouLesson(q)?wokouField(f):q?.id===50011?westRoadField(f):isShoreLesson(q)?westShoreField(f):true
+// QuestText 24145–24152: first actual fight north of camp; recruitment is a later lesson.
+const raccoonLessonPending=()=>activeHunt()?.id===50002&&!questStatus(activeHunt()).done
+const beginnerRetreatSeconds=20
+const isRaccoonTrainingRun=()=>run?.hunt?.id===50002&&northBanditField(freeField)&&!run.isolated
+function raccoonLessonTravel(){
+ const q=activeHunt(),near=()=>!run&&distance(town.player,townStops[1])<=39
+ if(!near()||!raccoonLessonPending())return
+ const f=availableHuntFields().find(x=>northBanditField(x)&&allFieldMonsters(x).includes('M25'))
+ if(!f)return
+ mode='raccoonLessonTravel'
+ panel('敬辰 · 北郊初戰','軍營以北有狸貓出沒。到北郊實際討伐，回營向韓逸覆命。\n'+huntSummary(q)+'。不足 20 秒主動撤退，依本作教學說明不發本場戰鬥經驗；戰前經驗與已記擊殺保留。',[
+  {label:'出發前往北郊',detail:'新手軍營 Map366 · 可依現有隊伍出戰',field:f,click:()=>{
+   if(mode==='raccoonLessonTravel'&&get('panelTitle').textContent==='敬辰 · 北郊初戰'&&near()&&activeHunt()===q&&raccoonLessonPending())fieldStart(f)
+  }},
+  {label:'返回軍營道路',click:enterTown}
+ ],'travelTab',townStops[1].portrait)
+}
 const shoreLessonPending=()=>isShoreLesson(activeHunt())&&!questStatus(activeHunt()).done
 function shoreLessonTravel(){
  const q=activeHunt(),near=()=>!run&&distance(town.player,townStops[1])<=39
@@ -4328,6 +4352,13 @@ function addHuntMapSearch(fields, choices, view = null) {
   search.addEventListener('compositionstart', () => { composing = true })
   search.addEventListener('compositionend', () => { composing = false; refresh() })
   search.addEventListener('input', e => { if (!composing && !e.isComposing) refresh() })
+  search.addEventListener('keydown', event => {
+    if(composing||event.isComposing||event.repeat||event.ctrlKey||event.metaKey||event.altKey) return
+    if(event.key==='Escape'&&search.value){event.preventDefault();search.value='';refresh();return}
+    if(event.key!=='Enter'&&event.key!=='ArrowDown') return
+    const card=cards.find(card=>card.style.display!=='none'&&!card.disabled)
+    if(card){event.preventDefault();card.focus()}
+  })
   clear.addEventListener('click', () => {
     search.value = ''
     refresh()
@@ -4948,6 +4979,10 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
   const lines = ['持有 ' + owned + ' 個' + (gear && spare < owned ? '（' + (owned - spare) + ' 個裝備緊）' : '')]
   if (gear) {
     lines.push(gearSlots[gear.slot] + ' · 需要 Lv. ' + gear.level + (gear.heroJob ? (hwarangGearIds.has(id) ? ' · 一轉獵人專用' : gear.heroJob === 'starter' ? ' · 未轉職主角專用' : gear.heroJob === 'divineArcher' ? ' · 神弓專用' : ' · 獵人／神弓可用') : gear.weaponType ? ' · 限' + gear.weaponType : ''))
+    if (Object.hasOwn(abyssKingRings,id)) {
+      const underLevel = Object.keys(profile.troopGear).filter(unitId => profile.troopGear[unitId]?.ring === id && !equipmentApplies(profile,gear,id,unitId)).length
+      if (underLevel) lines.push('未生效 '+underLevel+' 枚 · 已裝備，可卸下；達到要求等級後才生效。')
+    }
     const summary = gear.summary ?? Object.entries(gear.stats).filter(([stat]) => attributeNames[stat])
       .map(([stat, value]) => attributeNames[stat] + (value > 0 ? ' +' : ' ') + value).join(' · ')
     if (summary) lines.push(summary)
@@ -4976,7 +5011,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
   if (Object.hasOwn(blackLotusBasics,id)) lines.push('Lv.200 · '+(blackLotusBasics[id][0] === 'magic' ? '法術' : '物理')+'普攻；未改動武器技能。')
   if (Object.hasOwn(nativeSupportWeaponBasics,id)) lines.push((nativeSupportWeaponBasics[id] === 'magic' ? '法術' : '物理') + '普攻；唔會新增技能。')
   if (id === oldStoneRodId) lines.push('棒系傭兵可裝備 · 女鬼掉落，商店冇得買。')
-  if (Object.hasOwn(abyssKingRings,id)) lines.push('Lv.231 傭兵可戴 · 未足等級嘅已戴戒指會保留，但暫時唔加屬性。',
+  if (Object.hasOwn(abyssKingRings,id)) lines.push('Lv.'+gear.level+' 傭兵可戴 · 未足等級嘅已戴戒指會保留，但暫時唔加屬性。',
     '被蠶食的噩夢 · '+abyssKingRings[id][2]+'原作掉落 0.001%；現時商店冇得買，未開製造。')
   if (id === whiteTigerRingId) lines.push('Lv.215 傭兵可戴 · 力量 +125 · 體質 +25 · 智力 +25。',
     '被蠶食的桂林內城 · 猛虎原作掉落 0.001%，商店冇得買；未足 Lv.215 嘅已戴戒環唔加屬性。')
@@ -7240,7 +7275,8 @@ function complete(won, withdrew = false) {
   const loot = (won ? 150 + stageIndex * 60 : 0) + Math.floor(run.kills / 2)
   profile.silver += loot
   const expBoost = run.buffs?.exp || run.buffs?.drop ? 1.5 : 1
-  const combatExperience = Math.round(run.kills * 125 * expBoost)
+  const earlyRaccoonRetreat=withdrew&&!won&&isRaccoonTrainingRun()&&run.time<beginnerRetreatSeconds
+  const combatExperience = earlyRaccoonRetreat?0:Math.round(run.kills * 125 * expBoost)
   const heroLevel = grade(growth.experience, profile.heroExperience)
   const heroRank = Math.min(growth.experience.length, heroLevel + 4 + stageIndex * 2)
   const heroTraining = won && freeField ? growth.experience[heroRank - 1] - profile.heroExperience : 0
@@ -7284,11 +7320,11 @@ function complete(won, withdrew = false) {
        if (sealContracts.some(c => (profile.seals[c.id] ?? 0) >= c.required)) choices.push({label:'返回收服委託',click:()=>{enterTown();sealHall()}})
       if (currentDivine().cleared) choices.push({label: '向雲師覆命', click: () => { enterTown(); divineDesk() }})
       const remainingWokou=activeHunt()
-      if(isWokouLesson(remainingWokou)&&wokouLessonPending()||westRoadLessonPending()||shoreLessonPending())choices.unshift({label:'回軍營 · 步行找敬辰再出發',detail:huntSummary(remainingWokou),click:()=>{
+      if(isWokouLesson(remainingWokou)&&wokouLessonPending()||westRoadLessonPending()||shoreLessonPending()||raccoonLessonPending())choices.unshift({label:'回軍營 · 步行找敬辰再出發',detail:huntSummary(remainingWokou),click:()=>{
         if(mode==='result'&&run===finishedRun&&freeField===field&&wokouLessonPending())walkToOriginalQuest(remainingWokou)
       }})
       // 任務冇推進：俾個掣直接去有目標嘅地圖
-      for (const line of progress.filter(line => !line.gained && !line.done && line.quest && !isWokouLesson(line.quest) && line.quest.id!==50011 && !isShoreLesson(line.quest))) {
+      for (const line of progress.filter(line => !line.gained && !line.done && line.quest && !isWokouLesson(line.quest) && line.quest.id!==50011 && !isShoreLesson(line.quest) && line.quest.id!==50002)) {
         choices.push({label: '去' + line.quest.title + '嘅目標地圖', detail: line.text, click: () => { enterTown(); expeditionDesk(line.quest) }})
       }
       choices.push({label: '傭兵升級明細（' + trained.length + ' 位）', click: () =>
@@ -7315,7 +7351,8 @@ function complete(won, withdrew = false) {
       }})
       choices.push({label: '揀其他地圖', click: () => { enterTown(); expeditionDesk() }})
       choices.push({label: '返回新手村', click: enterTown})
-      panel(won ? '生存成功' : withdrew ? '已撤退' : '戰鬥結束', field.name, choices)
+      const earlyNote=earlyRaccoonRetreat?'\n不足 20 秒主動撤退 · 不發本場戰鬥經驗；戰前經驗及已記狸貓擊殺保留。':''
+      panel(won ? '生存成功' : withdrew ? '已撤退' : '戰鬥結束', field.name+earlyNote, choices)
       const board = resultBoard({won, loot, credit, heroGain, trained, progress, showResult, view})
       const actions = get('actions')
       actions.prepend(board)
@@ -7414,7 +7451,8 @@ function pause() {
         if (profile.autoPromote) for (const ally of run.allies) { ally.promoteNotified = false; notifyPromotion(ally) }
         pause()
       }},
-    freeField || canReport ? {label: canReport ? '結算並覆命' : '撤退並結算', click: () => complete(false, true)}
+    freeField || canReport ? {label: canReport ? '結算並覆命' : '撤退並結算',
+      detail:isRaccoonTrainingRun()&&run.time<beginnerRetreatSeconds?'不足 20 秒離場不發本場經驗；擊殺記錄保留':undefined,click: () => complete(false, true)}
       : {label: '放棄本局並回城', click: confirmAbandonBattle}
   ])
 }
@@ -7831,7 +7869,7 @@ function ryungsanGroundHuntBasic(unit) {
   return unit.enemy && !!freeField && !freeField.variant && ryungsanGroundHuntMap[unit.monsterCode] === freeField.map
 }
 // The original smallpox spirit and lava crab target only ground during these free hunts.
-const villageRootGroundHuntMaps=Object.freeze({M47:55,I45:311,M89:6})
+const villageRootGroundHuntMaps=Object.freeze({M47:55,I45:311,M89:6,M33:6})
 function villageRootGroundHuntBasic(unit) {
   return !!(unit.enemy&&freeField&&!freeField.coast&&!freeField.variant&&villageRootGroundHuntMaps[unit.monsterCode]===freeField.map)
 }
@@ -8601,7 +8639,9 @@ function battleSkillDamage(unit, order, extra = {}, phase = 'damage') {
   if (!growth.damageFormulas[order]?.damage) return raw * domain
   const timing = growth.skillTimings[order]
   const timedHits = timing?.durationMs && timing.intervalMs ? Math.ceil(timing.durationMs / timing.intervalMs) : 1
-  const spread = Math.sqrt(skillOverlap[order] ?? timedHits)
+  // Player Water Hunter: three contacts at 0/.4/.8, not the six of the monster Ice Spear.
+  const overlap = order === 'ORDER_ICE_SPEAR' && unit.battleId === 'H46' ? 3 : skillOverlap[order] ?? timedHits
+  const spread = Math.sqrt(overlap)
   const rawPrimary = phase === 'damage' ? raw : skillDamage(unit, order, extra)
   const converted = rawPrimary / (12 * spread)
   const normal = Math.max(1, attackPower(unit))
