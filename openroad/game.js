@@ -621,7 +621,7 @@ const expeditionFields = [
   // Original Map399 cover and four Abyss monsters; run geometry and waves are adapted.
   {map:399,tier:3,duration:570,requireLevel:150,monsters:['P101','P102','P103','P104'],
     captain:{code:'P104',at:[145,-165]},spawn:[-97,167],originalCover:'abyssNightmareMapOriginal',
-    adaptation:'原作地圖：被蠶食的噩夢同四種兇獸。本作改編：巡獵 Lv.150 門檻；原作步行無額外等級及費用，3,000,000 為通行證捷徑費，本作不走捷徑，九分半生存戰；四獸普攻按原作第一段接觸時點，只有窮奇可對空，四獸免疫挑撥。掉落用原作機率，特殊技能未實裝。',palette:['tombRough','tombFloor'],
+    adaptation:'原作地圖：被蠶食的噩夢及四種兇獸。本作改編：巡獵 Lv.150 門檻；原作步行無額外等級及費用，3,000,000 為通行證捷徑費，本作不走捷徑，九分半生存戰；四獸普攻按原作第一段接觸時點，只有窮奇可對空，四獸免疫挑撥。掉落用原作機率，特殊技能未實裝。',palette:['tombRough','tombFloor'],
     rocks:[[-181,-78,39],[-50,40,33],[81,-59,39],[195,77,43]],
     fires:[[-162,82,27],[24,-126,28],[138,19,26]]},
   {map: 93, tier: 3, duration: 450, monsters: ['E99', 'E100'], captain: {code: 'E84', at: [200, -150]}, spawn: [-150, 180],
@@ -2433,8 +2433,12 @@ function questStatus(quest) {
   }
   switch (id) {
     case 50000: return {text: profile.seenTutorial ? '講解已完畢。請在新手軍營再與韓逸交談並覆命。' : '請在新手軍營與韓逸交談，完成入門講解。', done: profile.seenTutorial}
-    case 50001: return {text: '步行前往元泰處購買 ' + quantity + ' 份' + target + '，再返回韓逸處交付。',
-      done: profile.chicken >= quantity, station: 2}
+    case 50001: {
+      const ready=profile.chicken>=quantity
+      return {text:'韓逸：「先用前一課的銀兩買些糧食。向元泰買一份雞肉，帶回來讓我看看。」\n'+(ready
+        ? '已備雞肉，請步行回韓逸處交付一份。'
+        : '步行前往軍營內的元泰，買一份雞肉（原作物品 #140）。'+(profile.silver<350?' 目前銀兩不足。':'')),done:ready,station:2}
+    }
     case 50003: return {text: '飲半雞湯，將飽度補到 ' + quantity + '。目前飽度 ' + profile.satiety + '。',
       done: profile.satiety >= quantity}
     case 50004: return {text: '曹鐵西升到 Lv. 5。目前 Lv. ' + grade(growth.experience, profile.heroExperience) + '。',
@@ -2512,7 +2516,8 @@ function finishJourney(quest, visit=null) {
   const bambooLesson = quest.id===50005
     ? '已交付竹槍 ×1。\n\n韓逸：「武器的重量、攻擊速度與距離各異。防具則有頭盔、盔甲、手套、腰帶、鞋子和戒環；挑選與戰法相稱的裝備，比只看攻擊力更重要。」\n\n'
     : ''
-  panel('已覆命 · ' + quest.title, bambooLesson + rewards.join(' · '), actions, 'storyTab',
+  const tradeLesson=quest.id===50001?'已交付雞肉 ×1。\n\n韓逸：「先看貨品的品質，再比較各地的數量與價格。低價買進、高價賣出之前，記得把路程也算進去。」\n\n':''
+  panel('已覆命 · ' + quest.title, bambooLesson + tradeLesson + rewards.join(' · '), actions, 'storyTab',
     townStops.find(stop => stop.label === quest.npc)?.portrait)
 }
 
@@ -2758,17 +2763,17 @@ function originalQuestHuntPending(quest) {
   return !!(quest && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id &&
     quest.monsters.length && !questStatus(quest).done)
 }
-const pendingBambooErrand = quest => quest?.id===50005 && growth.quests[profile.journeyStep]===quest &&
+const pendingBeginnerSupply = quest => (quest?.id===50001 || quest?.id===50005) && growth.quests[profile.journeyStep]===quest &&
   profile.acceptedQuest===quest.id && !questStatus(quest).done
 function originalQuestRouteHint(quest) {
-  if(pendingBambooErrand(quest))return '購買竹槍 · 步行往軍營商人（代售）'
+  if(pendingBeginnerSupply(quest))return quest.id===50001?'購買雞肉 · 步行往元泰':'購買竹槍 · 步行往軍營商人（代售）'
   if(originalQuestHuntPending(quest))return '待狩獵 · 先步行到傳送官'
   if(requiresInstructorVisit(quest) && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
   return quest.npc+' · '+originalQuestProgress(quest)
 }
 function walkToOriginalQuest(quest) {
   if(growth.quests[profile.journeyStep]!==quest)return tutorialJournal()
-  if(pendingBambooErrand(quest))return goToStation(2)
+  if(pendingBeginnerSupply(quest))return goToStation(2)
   if(originalQuestHuntPending(quest)){
     enterTown()
     town.questTravel=quest
@@ -3509,7 +3514,7 @@ const nightmareRoomWalkPasses=Object.freeze({
 const sumiBranchWalkPasses=Object.freeze({
  202:Object.freeze([{to:304,id:503,x:-268,y:-192,arrival:[-278,177],label:'西北山門 · 惡夢裂縫',minLevel:200,hubOut:true},
                     {to:311,id:514,x:264,y:214,arrival:[-252,207],label:'東南山門 · 凶夢根源',minLevel:200,hubOut:true},
-                    {to:399,id:710,x:-12,y:-224,arrival:[-242,170],label:'北嶺山門 · 前往侵蝕噉夢',minLevel:150,erosionNightmare:true}]),
+                    {to:399,id:710,x:-12,y:-224,arrival:[-242,170],label:'北嶺山門 · 前往被蠶食的噩夢',minLevel:150,erosionNightmare:true}]),
  399:Object.freeze([{to:202,id:715,x:-226,y:157,arrival:[-2,-207],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}]),
  304:Object.freeze([nightmarePasses[304],{to:202,id:504,x:-267,y:169,arrival:[-258,-184],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}]),
  311:Object.freeze([...rootFloorForward,{to:202,id:515,x:-233,y:199,arrival:[274,224],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}])
@@ -5036,8 +5041,8 @@ function gearShop() {
     const {target, quantity} = current
     const bamboo = quest===50005
     const atMerchant = () => distance(town.player,townStops[2])<=39
-    if(bamboo && profile[field]<quantity && !atMerchant()){
-      questItems.push({label:'步行前往軍營商人',cardGroup:'quest',detail:'原作竹槍 #391 · 本作軍營代售',click:()=>goToStation(2)})
+    if(profile[field]<quantity && !atMerchant()){
+      questItems.push({label:bamboo?'步行前往軍營商人':'步行前往元泰',cardGroup:'quest',detail:bamboo?'原作竹槍 #391 · 本作軍營代售':'原作雞肉 #140 · 軍營商人元泰',click:()=>goToStation(2)})
       continue
     }
     if (profile[field] >= quantity) questItems.push({label:'步行返回韓逸覆命',cardGroup:'quest',click:()=>goToStation(0)})
@@ -5045,7 +5050,7 @@ function gearShop() {
       detail: profile[field] >= quantity ? '已買齊' : cost + ' 銀兩' + (bamboo?' · 軍營代售（改編）':'') + (profile.silver<cost?' · 銀兩不足':''),
       disabled: profile.silver < cost || profile[field] >= quantity, click: () => {
         if (mode!=='gear' || growth.quests[profile.journeyStep]!==current || profile.acceptedQuest!==quest ||
-            (bamboo&&!atMerchant()) || profile.silver < cost || profile[field] >= quantity) return
+            !atMerchant() || profile.silver < cost || profile[field] >= quantity) return
         profile.silver -= cost
         profile[field] += 1
         save()
@@ -7258,7 +7263,8 @@ function canBasicAttack(unit, target) {
   if (target.airHeight && daidunHuntBasic(unit)) return !daidunGroundBasic(unit) // D52 includes ATB_ATTACKAIR; D65 does not.
   if (target.airHeight && sumiHuntBasic(unit)) return true // Both CharInfo rows specify ATB_ATTACKAIR.
   if (unit.enemy && target.airHeight && Object.hasOwn(originalFieldBasic,unit.monsterCode)) return originalFieldBasicAir.has(unit.monsterCode)
-  if (nativeAbyssIce(unit) || nativeAbyssNightmare(unit)) return true // P102 has ATB_ATTACKAIR.
+  if (nativeAbyssNightmare(unit)) return !target.airHeight || unit.monsterCode === 'P102' // Only the native Goongi A1 includes ATB_ATTACKAIR.
+  if (nativeAbyssIce(unit)) return true
   return !target.airHeight || (unit.enemy && unit.monsterCode==='I10') || unit.battleId==='T87' || unit.nativeBasicAir || unit.dochulAvatar || unit.nativePrimalFire || unit.frostTiger || unit.sprite === 'hero' || normalProjectiles[unit.attackType]?.air
 }
 
@@ -7647,6 +7653,8 @@ const awakenedDevaTiming = {
 }
 // Original CharInfo: [duration seconds, contact frame, directional frames].
 const guardianBodyTiming=Object.freeze({
+ // Akbar uses distinct native A2 launch timing for the sand soldier; its ten pulses are independent.
+ T123:{ORDER_SAND_SOLDIER:[.780,2,11]},
  // Lasya MAGIC1 casts hit on marker 1; basic attacks retain their original A1 bank and timing.
  T27:{ORDER_NOVA_BULLET:[.557,1,7],ORDER_SHIELD_RANGE:[.557,1,7]},
  T99:{ORDER_NOVA_BULLET:[.745,1,10],ORDER_PROTECTIVE_MEMBRANE:[.745,1,10]},
@@ -10810,7 +10818,7 @@ function tickAttack(unit, dt) {
       }
     } else if (swing.projectile) {
       // D65 can lose its ground target between windup and the arrow launch.
-      if (!daidunGroundBasic(unit) || !swing.target.airHeight) launchRangedAttack(unit, swing)
+      if ((!daidunGroundBasic(unit) && !nativeAbyssNightmare(unit)) || canBasicAttack(unit,swing.target)) launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
       const before = swing.target.hp
       if(unit.frostTiger) frostTigerHit(unit,swing.target)
@@ -14421,6 +14429,28 @@ function staticBattleScenery(chapter) {
   return objects
 }
 
+function drawBattleLoot(camera) {
+  const items = run?.lootVisuals, atlas = art.lootArt
+  if (!items?.length || !atlas?.bitmaps) return
+  const [ax, ay] = atlas.anchor, scale = 1.25, W = canvas.width, H = canvas.height
+  let saved = false, prevAlpha = -1
+  // The non-flipped loot atlas blit only changes alpha. Keep source order, fade and crop.
+  for (const item of items) {
+    const crop = atlas.frames['ground-' + item.id]
+    if (!crop) continue
+    const [page, sx, sy, w, h, fx, fy] = crop, image = atlas.bitmaps[page]
+    if (!w || !h || !image) continue
+    const x = item.x - camera.x, y = item.y - camera.y - 10
+    const left = x + (fx - ax) * scale, top = y + (fy - ay) * scale
+    if ((x || y) && (left > W + 40 || top > H + 40 || left + w * scale < -40 || top + h * scale < -40)) continue
+    if (!saved) { ctx.save(); saved = true }
+    const alpha = clamp((item.until - run.time) / .3, 0, 1)
+    if (alpha !== prevAlpha) { ctx.globalAlpha = alpha; prevAlpha = alpha }
+    ctx.drawImage(image, sx, sy, w, h, left, top, w * scale, h * scale)
+  }
+  if (saved) ctx.restore()
+}
+
 function drawScene() {
   const chapter = activeChapter()
   drawGround(chapter)
@@ -15102,12 +15132,7 @@ function drawScene() {
     drawActor(unit)
     ctx.restore()
   }
-  for (const item of run?.lootVisuals ?? []) {
-    ctx.save()
-    ctx.globalAlpha = clamp((item.until - run.time) / .3, 0, 1)
-    frame('lootArt', 'ground-' + item.id, item.x - camera.x, item.y - camera.y - 10, 1.25)
-    ctx.restore()
-  }
+  drawBattleLoot(camera)
   for (const burst of run.skillBursts) {
     if (profile.reducedVfx) {
       if (reducedBurstKeep.has(burst.kind)) drawSkillBurst(burst)
