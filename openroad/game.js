@@ -3528,6 +3528,8 @@ function journeyDesk(station) {
   } else if (status.station !== undefined) {
     action = {label: '步行前往' + townStops[status.station].label, click: () => goToStation(status.station)}
   }
+  if(quest.id===50008&&marketQuestActive())choices.unshift({label:'步行找元泰 · 查巡獵收購價（可略）',
+    click:()=>{if(mode==='journey'&&get('panelTitle').textContent===quest.title&&atRestoredBeginnerContact(quest)&&marketQuestActive())goToStation(2)}})
   if(rationPracticeActive(quest))choices.unshift({label:'步行找敬辰 · 體驗戰後飽度（可略）',detail:'北郊一場，可直接略過。',click:()=>{
     if(mode!=='journey'||get('panelTitle').textContent!==quest.title||!atRestoredBeginnerContact(quest)||!rationPracticeActive(quest))return
     enterTown();town.questTravel=quest;visitStation(townStops[1])
@@ -4233,7 +4235,11 @@ const sumiBranchWalkPasses=Object.freeze({
 })
 // Native #708 (Lv251) / #713 connect Guilin Inner Castle to its Erosion field. Walking is free.
 const guilinAbyssWalkPasses=Object.freeze({
- 171:Object.freeze([{to:397,id:708,x:-275,y:-211,arrival:[-244,150],label:'北門 · 前往侵蝕桂林',minLevel:251,guilinAbyss:true}]),
+ // Native #408/#409 link the garden and inner castle without a walking toll or gate.
+ // The playable survival layouts use their own physical door and landing positions.
+ 170:Object.freeze([{to:171,id:408,x:244,y:-193,arrival:[-192,212],label:'桂林城門 · 前往內城',minLevel:0,guilinCity:true}]),
+ 171:Object.freeze([{to:170,id:409,x:-246,y:212,arrival:[210,-234],label:'桂林城門 · 返回外苑',minLevel:0,guilinCity:true},
+                    {to:397,id:708,x:-275,y:-211,arrival:[-244,150],label:'北門 · 前往侵蝕桂林',minLevel:251,guilinAbyss:true}]),
  397:Object.freeze([{to:171,id:713,x:-228,y:151,arrival:[-263,-194],label:'石門 · 返回桂林內城',minLevel:0,hubReturn:true}])
 })
 // Native #232 is the ungated return only. #231 needs original team battle power.
@@ -4269,8 +4275,8 @@ function tickNightmarePass(dt) {
  const arrival=pass.arrival??[entry.x,entry.y]
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
- panel((pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ': '噩夢石門 · ')+fieldName(destination),
-   (pass.villageReturn?'沿原作山徑通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+ panel((pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':'噩夢石門 · ')+fieldName(destination),
+   (pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -4767,12 +4773,25 @@ function itemIcon(id) {
     ink.clearRect(0,0,64,64); ink.imageSmoothingEnabled = false
     ink.drawImage(source,x,y,w,h,(64-w*scale)/2,(64-h*scale)/2,w*scale,h*scale)
     canvas.dataset.originalItem = id
+    delete canvas.dataset.itemArtFallback
     return true
   }
   if (drawOriginalItem()) return canvas
   if (originalAtlas) requestSkillArt(originalItemKey)?.then(drawOriginalItem)
-  if (art.lootArt?.frames[name]) frame('lootArt', name, 32, 32, 1, false, canvas.getContext('2d'))
-  else if (id === hunterBowId || id === divineBowId) {
+  const lootFrame = art.lootArt?.frames[name]
+  if (lootFrame && art.lootArt.bitmaps?.[lootFrame[0]]) {
+    frame('lootArt', name, 32, 32, 1, false, canvas.getContext('2d'))
+  } else if (lootFrame) {
+    // The manifest may exist even when the phone could not obtain its image page.
+    const ink = canvas.getContext('2d')
+    const itemName = growth.equipment[id]?.name || growth.dropNames[id] || fusionItems[id] || '物品'
+    ink.fillStyle = '#3d534f'; ink.fillRect(9,9,46,46)
+    ink.strokeStyle = '#a89160'; ink.lineWidth = 2; ink.strokeRect(9,9,46,46)
+    ink.fillStyle = '#e0ca96'; ink.font = 'bold 27px sans-serif'
+    ink.textAlign = 'center'; ink.textBaseline = 'middle'
+    ink.fillText(Array.from(itemName)[0],32,33)
+    canvas.dataset.itemArtFallback = 'true'
+  } else if (id === hunterBowId || id === divineBowId) {
     // 自畫符號；唔會未獲授權就將原作素材上 GitHub。
     const ink = canvas.getContext('2d')
     ink.lineCap = 'round'; ink.strokeStyle = '#6ad8cb'; ink.lineWidth = 4
@@ -5214,6 +5233,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     '噩夢之房 · 太初之混沌掉落，商店冇得買。')
   if (id === altarGunId || id === altarSpearId) lines.push('Lv.61 原作指定傭兵可用 · 物理普攻；未加武器技能。',
     '噩夢祭壇 · '+(id === altarGunId ? '太初窮奇' : '太初檮杌')+'掉落，商店冇得買。')
+  if (id === '6131') lines.push('原作武器技能：降低物理抗性。此版尚未實裝；普通砲擊不會降低抗性。')
   if (Object.hasOwn(nativeEarlySupportBasics,id)) lines.push('Lv.'+growth.equipment[id].level+' · '+(nativeEarlySupportBasics[id][0] === 'magic' ? '法術' : '物理')+'普攻；不新增主動武器技能。')
   if (Object.hasOwn(advancedNativeWeaponBasics,id)) lines.push('Lv.'+growth.equipment[id].level+' · '+(advancedNativeWeaponBasics[id][0] === 'magic' ? '法術' : '物理')+'普攻；未改動武器技能。')
   if (Object.hasOwn(blackLotusBasics,id)) lines.push('Lv.200 · '+(blackLotusBasics[id][0] === 'magic' ? '法術' : '物理')+'普攻；未改動武器技能。')
@@ -5774,6 +5794,38 @@ function autoEquipAll(ids, back) {
   panel('自動裝備', lines.length ? lines.join('\n') : '背包入面冇更好又合用嘅裝備。', [{label: '返回', click: back}], 'squadTab')
 }
 
+// #50008 QuestText 24218–20: check the merchant's actual buyback offer, not the shelf price.
+const marketAppraisalTitle='元泰 · 巡獵貨物估價'
+let marketAppraisalEpoch=0
+const marketAppraisalNear=()=>marketQuestActive()&&!marketWalk&&!run&&distance(town.player,townStops[2])<=39
+function marketAppraisalGoods(){
+ const drops=new Set(['M25','M07'].flatMap(m=>(growth.monsterDrops[m]??[]).map(String)))
+ return Object.keys(profile.loot).filter(id=>drops.has(id)&&profile.loot[id]>0&&growth.dropNames[id]&&
+   !Object.hasOwn(growth.equipment,id)&&!Object.hasOwn(guildLessonItemNames,id)&&itemUses(id).length===0)
+}
+function marketAppraisalDesk(id=null, receipt=''){
+ if(!marketAppraisalNear()||
+   !((mode==='gear'&&get('panelTitle').textContent==='商人・元泰')||(mode==='marketAppraisal'&&get('panelTitle').textContent===marketAppraisalTitle)))return
+ const ids=marketAppraisalGoods(), chosen=ids.includes(id), epoch=++marketAppraisalEpoch
+ const here=()=>marketAppraisalEpoch===epoch&&mode==='marketAppraisal'&&get('panelTitle').textContent===marketAppraisalTitle&&marketAppraisalNear()
+ mode='marketAppraisal'
+ const rows=chosen?[]:ids.map(code=>({label:'查價 · '+growth.dropNames[code],item:code,
+   detail:'每個 '+itemPrice(code)+' 銀兩 · 持有 '+profile.loot[code],click:()=>{if(here())marketAppraisalDesk(code)}}))
+ if(chosen){
+   const qty=profile.loot[id],offer=itemPrice(id)
+   rows.push({label:'確認售出一件',detail:'收取 '+offer+' 銀兩；只出售本項一件。',click:()=>{
+     if(!here()||!marketAppraisalGoods().includes(id)||profile.loot[id]!==qty||itemPrice(id)!==offer)return
+     profile.loot[id]--
+     if(!profile.loot[id])delete profile.loot[id]
+     profile.silver+=offer;save()
+     marketAppraisalDesk(null,'已售出 '+growth.dropNames[id]+' 一件，收入 '+offer+' 銀兩。')
+   }},{label:'取消出售',click:()=>{if(here())marketAppraisalDesk()}})
+ }
+ rows.push({label:'返回元泰店面',click:()=>{if(here())gearShop()}})
+ const notes=[receipt,chosen?'本作收購價：'+growth.dropNames[id]+'，每個 '+itemPrice(id)+' 銀兩。':'只估價，不必出售。'+(!ids.length?'目前沒有可供本課估價的普通巡獵掉落品。':''),
+   '此處採用本作既有收購價，不是店面售價。原作曾以水原不處理玉米、只能以三分之一價格賣出為例；本作不套用該折價。五鎮任務仍須步行查冊，與交易無關。']
+ panel(marketAppraisalTitle,notes.filter(Boolean).join('\n'),rows,'gearTab',townStops[2].portrait)
+}
 function gearShop() {
   mode = 'gear'
   const choices = equipmentChoices(null, gearShop)
@@ -5794,6 +5846,7 @@ function gearShop() {
   }
   const supplies = [{quest: 50001, field: 'chicken', cost: beginnerChickenPrice}, {quest: 50005, field: 'bamboo', cost: 500}]
   const questItems = foodLessonCounter(growth.quests[profile.journeyStep])
+  if(marketAppraisalNear())questItems.push({label:'巡獵貨物估價（可略）',detail:'實際收購價；確認以前不會出售。',click:()=>marketAppraisalDesk()})
   for (const {quest, field, cost} of supplies) {
     if (profile.acceptedQuest !== quest) continue
     const current = growth.quests[profile.journeyStep]
@@ -8590,6 +8643,7 @@ const guardianBodyTiming=Object.freeze({
  E44:{basic:[.807,4,11],ORDER_MONSTER_NAHANDONGIN:[.682,2,9]},
   // T30 CharInfo ANI_MAGIC1 launches Frozen Orb at frame 1 of 12 over 870ms.
  T30:{ORDER_FROZEN_ORB:[.870,1,12]},
+ T115:{ORDER_THUNDER_EXPLOSION:[.660,7,12]}, // Native MULAN MAGIC1.
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
  T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
  // Original Kundari-family animation markers, independent of private bitmap availability.
@@ -16529,7 +16583,7 @@ function promotionStorage(action, value) {
 // 手機版：原圖由私人雲端讀取；本機版直接用相對路徑
 const artUrl = path => window.CloudArt?.enabled ? window.CloudArt.url(path) : Promise.resolve(path)
 
-async function loadAtlas(atlas, loaded) {
+async function loadAtlas(atlas, loaded, allowMissingPages = false) {
   atlas.bitmaps = await Promise.all(atlas.pages.map(src => {
     if (!loaded.has(src)) loaded.set(src, artUrl(src).then(url => new Promise((resolve, reject) => {
       const img = new Image()
@@ -16537,7 +16591,8 @@ async function loadAtlas(atlas, loaded) {
       img.onerror = reject
       img.src = url
     })))
-    return loaded.get(src)
+    const page = loaded.get(src)
+    return allowMissingPages ? page.catch(() => null) : page
   }))
   atlas.frameCount = Object.keys(atlas.frames).length
 }
@@ -16804,7 +16859,8 @@ async function ready() {
       panel.append(label,sample); document.body.append(panel); return
     }
     const loaded = new Map()
-    await Promise.all(Object.values(art).filter(atlas => !atlas.lazy && !atlas.skillLazy).map(atlas => loadAtlas(atlas, loaded)))
+    await Promise.all(Object.values(art).filter(atlas => !atlas.lazy && !atlas.skillLazy).map(atlas =>
+      loadAtlas(atlas, loaded, atlas === art.lootArt)))
     if (faceSheet && window.CloudArt?.enabled) artUrl(faceSheet.src).then(url => { faceSheet.image.src = url }).catch(() => {})
     window.CloudArt?.hide()
     if (needsPromotionArt()) {
