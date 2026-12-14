@@ -2433,6 +2433,7 @@ function visitStation(station) {
   const quest=town.questTravel
   stopTownRoute()
    if(station===townStops[1]&&beginnerBanditPending())beginnerBanditTravel()
+  else if(station===townStops[1]&&wokouLessonPending())wokouLessonTravel()
   else if(station===townStops[1]&&originalQuestHuntPending(quest))expeditionDesk({...quest,returnTo:questJournal,returnLabel:'返回任務簿'})
   else station.open()
 }
@@ -2647,7 +2648,14 @@ function questStatus(quest) {
      return {text:'目標：新手軍營北郊 · 山賊（M07）'+(profile.acceptedQuest===id?' '+huntSummary(quest):' ×20')+
        (done?'。已達標，請回軍營親自向韓逸覆命。':'。步行到敬辰處，前往北郊；狸貓及其他戰場不列入此項。'),done,station:done?0:1}
    }
-     return {text: (profile.acceptedQuest === id ? huntSummary(quest) : targets.map(mob => mob.name + ' ×' + mob.quantity).join('、')) +
+     if(isWokouLesson(quest)){
+      const done=targets.every(mob=>(profile.huntCounts[mob.code]??0)>=mob.quantity)
+      return {text:(profile.acceptedQuest===id?huntSummary(quest):targets.map(mob=>mob.name+' ×'+mob.quantity).join('、'))+'。'+(done
+        ?'請步行回軍營，親自向盧恩覆命。'
+        :id===50010?'請步行找敬辰，進入同一倭寇地區後循山路前行。到達望哨才會遇見頭目。'
+        :'請步行找敬辰，前往軍營西北的倭寇地區。兩種倭寇各二十名，不限一局。'),done,station:done?3:1}
+    }
+    return {text: (profile.acceptedQuest === id ? huntSummary(quest) : targets.map(mob => mob.name + ' ×' + mob.quantity).join('、')) +
       '\n揀有目標嘅地點出戰。擊殺即時計入，打夠就可以返村覆命。',
     done: targets.every(mob => (profile.huntCounts[mob.code] ?? 0) >= mob.quantity), station: 1}
   }
@@ -3244,6 +3252,7 @@ function journeyDesk(station) {
     action = {label: '重聽入門講解', click: () => showTutorial(0, enterTown)}
   } else if (quest.monsters.length) {
     action = quest.id===50007 ? {label:'步行找敬辰 · 討伐北郊山賊',click:()=>{if(beginnerBanditPending())walkToOriginalQuest(quest)}}
+      : isWokouLesson(quest)?{label:quest.id===50010?'步行找敬辰 · 追蹤倭寇頭目':'步行找敬辰 · 前往西北山地',click:()=>{if(wokouLessonPending())walkToOriginalQuest(quest)}}
       : {label: '查看任務目標地點', click: () => expeditionDesk(quest)}
   } else if (quest.id === 50003) {
     choices.unshift(...lessonFoodActions(quest,'journey',()=>journeyDesk()),{label:'步行往元泰的糧食櫃',detail:'米店食糧是原作的替代路線；本作由軍營元泰代售。',click:()=>goToStation(2)})
@@ -3754,7 +3763,24 @@ function expeditionCover(field) {
 
 // #50007 QuestText 24206–24216: the M07 bandits are north of the training camp.
 const northBanditField=f=>f?.map===366&&f.zone==='北郊'&&!f.variant
-const huntFieldFits=(q,f)=>q?.id!==50007||northBanditField(f)
+const isWokouLesson=q=>q?.id===50009||q?.id===50010
+const wokouField=f=>f?.map===366&&f.zone==='倭寇地區（新手）'&&f.captain?.code==='N42'&&!f.variant
+const huntFieldFits=(q,f)=>q?.id===50007?northBanditField(f):isWokouLesson(q)?wokouField(f):true
+const wokouLessonPending=()=>isWokouLesson(activeHunt())&&!questStatus(activeHunt()).done
+function wokouLessonTravel(){
+  const q=activeHunt(), near=()=>!run&&distance(town.player,townStops[1])<=39
+  if(!near()||!wokouLessonPending())return
+  const map=availableHuntFields().find(wokouField)
+  if(!map)return
+  const leader=q.id===50010
+  mode='wokouLessonTravel'
+  panel('敬辰 · 西北山地',leader?'盧恩要你繼續向前追蹤。進入同一倭寇地區後，沿西岸山徑步行，到達望哨才會遭遇頭目。望哨位於本作現有戰場，並非原作已核實的敵人座標。':'盧恩派你往軍營西北的山地。兩種倭寇分開記數，途中回營不會失去已記進度。\n'+huntSummary(q),[
+    {label:leader?'進入山地 · 步行追蹤頭目':'前往西北山地討伐倭寇',field:map,click:()=>{
+      if(mode==='wokouLessonTravel'&&get('panelTitle').textContent==='敬辰 · 西北山地'&&near()&&activeHunt()===q&&wokouLessonPending())fieldStart(map)
+    }},
+    {label:'返回軍營道路',click:enterTown}
+  ],'travelTab',townStops[1].portrait)
+}
 const banditQuest=()=>growth.quests.find(q=>q.id===50007)
 const beginnerBanditPending=()=>activeHunt()?.id===50007&&!questStatus(activeHunt()).done
 const banditCharmLifetime=3*24*60*60*1000
@@ -6179,7 +6205,7 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   unit.attackType = unit.battleId === 'V16' ? 'shot' : form.attack
   unit.damageKind = form.damageKind
   unit.basicDamageKind = gear.weaponBasicDamageKind ?? form.damageKind
-  unit.nativeDochulSpearContact = gear.weaponBasicDamageKind === "physical" && profile.troopGear[unit.unitId ?? unit.battleId]?.weapon === "4127"
+  unit.nativeDochulSpearContact = gear.weaponBasicDamageKind === "physical" && ["4127","397","403","409"].includes(profile.troopGear[unit.unitId ?? unit.battleId]?.weapon)
   unit.nativeBasicAir = form.nativeBasicAir === true
   unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + ((unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) + (unit.nativeTraits.AT_SULTANA_ATK_RANGE ?? 0)) * 32
   unit.scale = form.scale
@@ -6728,7 +6754,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     practice: practiceType ? {type:practiceType, damage:0, hits:new Map()} : null,
     time: 0, nextWave: practiceType || chapter.studyDrill ? Infinity : .5, bossSpawned: false, bossBeaten: false, kills: 0,
     hunt: isolated || !huntFieldFits(activeHunt(),freeField) ? null : activeHunt(),
-    banditCharmPack:!isolated&&northBanditField(freeField)&&banditCharmIsOn(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
+    banditCharmPack:!isolated&&northBanditField(freeField)&&banditCharmIsOn(),
+    wokouTrail:!isolated&&wokouField(freeField)&&activeHunt()?.id===50010&&!questStatus(activeHunt()).done ? {step:0} : null, survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
     sideHunt: !isolated && profile.sideState === 'accepted',
     trainingOrder: freeField ? profile.trainingOrder : null,
     level: 1, xp: 0, nextLevel: 8, haste: 1 + (hwarang.dexterity ?? 0) * .004 + ring.haste, gather: 92,
@@ -7132,8 +7159,12 @@ function complete(won, withdrew = false) {
        }
        if (sealContracts.some(c => (profile.seals[c.id] ?? 0) >= c.required)) choices.push({label:'返回收服委託',click:()=>{enterTown();sealHall()}})
       if (currentDivine().cleared) choices.push({label: '向雲師覆命', click: () => { enterTown(); divineDesk() }})
+      const remainingWokou=activeHunt()
+      if(isWokouLesson(remainingWokou)&&wokouLessonPending())choices.unshift({label:'回軍營 · 步行找敬辰再出發',detail:huntSummary(remainingWokou),click:()=>{
+        if(mode==='result'&&run===finishedRun&&freeField===field&&wokouLessonPending())walkToOriginalQuest(remainingWokou)
+      }})
       // 任務冇推進：俾個掣直接去有目標嘅地圖
-      for (const line of progress.filter(line => !line.gained && !line.done && line.quest)) {
+      for (const line of progress.filter(line => !line.gained && !line.done && line.quest && !isWokouLesson(line.quest))) {
         choices.push({label: '去' + line.quest.title + '嘅目標地圖', detail: line.text, click: () => { enterTown(); expeditionDesk(line.quest) }})
       }
       choices.push({label: '傭兵升級明細（' + trained.length + ' 位）', click: () =>
@@ -7994,7 +8025,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (run.hunt && profile.acceptedQuest === run.hunt.id && huntFieldFits(run.hunt,freeField)) {
       const objective = huntTargets(run.hunt).find(mob => mob.code === target.monsterCode)
       const done = profile.huntCounts[target.monsterCode] ?? 0
-      if (objective && done < objective.quantity) {
+      if (objective && done < objective.quantity && (run.hunt.id!==50010||run.wokouTrail?.step===2&&target===run.finalBoss)) {
         profile.huntCounts[target.monsterCode] = done + 1
         save()
         if (huntTargets(run.hunt).every(mob => (profile.huntCounts[mob.code] ?? 0) >= mob.quantity)) {
@@ -10317,7 +10348,7 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
       unit.stealthUntil = run.time + 6
       for (const enemy of run.enemies) {
         if (enemy.taunter === unit) enemy.taunter = null
-        if (enemy.attack?.target === unit) { enemy.attack = null; setAction(enemy, 'idle') }
+        if (enemy.attack?.target === unit && !enemy.attack.skill) { enemy.attack = null; setAction(enemy, 'idle') }
       }
       run.skillBursts.push({x: unit.x, y: unit.y, kind: 'cloneVanish', start: run.time, duration: .48})
       return true
@@ -11248,6 +11279,8 @@ function tickAttack(unit, dt) {
         for (let i = shotStart; i < run.shots.length; i++) run.shots[i].element ??= element
         for (let i = summonStart; i < run.summons.length; i++) run.summons[i].element ??= element
       }
+    } else if (unit.enemy && swing.target.stealthUntil > run.time) {
+      // This is an ordinary attack. Keep its recovery, but do not hit a unit now hidden.
     } else if (unit.attackType === 'stab' && !unit.nativeDochulSpearContact) {
       const target = swing.target.hp > 0 && !swing.target.airHeight && distance(unit, swing.target) <= unit.reach + 13
         ? swing.target : closest(unit, run.enemies, unit.reach, enemy => !enemy.airHeight)
@@ -11300,9 +11333,13 @@ function spawn(chapter, boss = false, formation = null) {
   for (let attempts = 0; attempts < 16; attempts++) {
     const angle = formation && attempts < 8 ? formation.heading + (Math.random() - .5) * 1.05 : Math.random() * Math.PI * 2
     const radius = 265 + Math.random() * 125
-    const x = clamp(center.x + Math.cos(angle) * radius, -bounds.x + 12, bounds.x - 12)
-    const y = clamp(center.y + Math.sin(angle) * radius, -bounds.y + 12, bounds.y - 12)
-    if (blocked(chapter, x, y, 12) || Math.hypot(x - center.x, y - center.y) < 210) continue
+    const at=formation?.wokouAt
+    const x = at?.[0]??clamp(center.x + Math.cos(angle) * radius, -bounds.x + 12, bounds.x - 12)
+    const y = at?.[1]??clamp(center.y + Math.sin(angle) * radius, -bounds.y + 12, bounds.y - 12)
+    if (blocked(chapter, x, y, 12) || (!at&&Math.hypot(x - center.x, y - center.y) < 210)) {
+      if(at)return false
+      continue
+    }
     const candidates = chapter.monsters ?? chapter.mobs
     const selected = formation?.code ?? (freeField && run.survival ? weightedFieldMonster(chapter) :
       candidates[run.survival ? run.survival.spawnCursor++ % candidates.length : Math.floor(Math.random() * candidates.length)])
@@ -11343,7 +11380,7 @@ function fieldStrengthOrder(chapter) {
 }
 
 function weightedFieldMonster(chapter) {
-  const order = fieldStrengthOrder(chapter)
+  const order = run.wokouTrail?fieldStrengthOrder(chapter).filter(code=>code!=='N42'):fieldStrengthOrder(chapter)
   const captain = chapter.captain?.code
   const progress = clamp(run.time / chapter.duration, 0, 1)
   const weights = order.map((code, i) => {
@@ -11361,7 +11398,7 @@ function weightedFieldMonster(chapter) {
 
 // 最後首領：用地圖最強嗰隻怪做原形，放大、長血條、更硬更痛
 // 遊戲設定：首領體力 = 隊伍最高每秒輸出 × 5（最高每秒輸出包埋範圍技能打中一大堆怪，實際落到首領身上大約十分之一），大約要打半分鐘
-function spawnFinalBoss(chapter, wave) {
+function spawnFinalBoss(chapter, wave, wokouAt = null) {
   const order = fieldStrengthOrder(chapter)
   const code = chapter.captain?.code ?? order.at(-1)
   // 隊伍輸出用最近 70 秒入面最高嗰 5 秒嘅平均（小怪唔夠打時實際輸出會被低估）
@@ -11371,7 +11408,7 @@ function spawnFinalBoss(chapter, wave) {
   const hp = Math.round(Math.max(floor, peak * 5))
   const damage = (12 + stageIndex * 4) * (wave?.damage ?? 1) * 1.3
   for (let tries = 0; tries < 4 && !run.finalBoss; tries++) {
-    spawn(chapter, false, {heading: Math.random() * Math.PI * 2, wave, code, finalBoss: {hp, damage}})
+    spawn(chapter, false, {heading: Math.random() * Math.PI * 2, wave, code, finalBoss: {hp, damage},wokouAt})
   }
   if (!run.finalBoss) return
   run.finalBoss.name = growth.expeditionMonsterNames[code] ?? '首領'
@@ -11384,6 +11421,33 @@ function spawnFinalBoss(chapter, wave) {
   run.shake = {at: run.time, until: run.time + .6, power: 6}
 }
 
+// The hills and lookout staging are this game's existing Map366 battlefield coordinates.
+const wokouApproach={x:-214,y:65,r:26}
+const wokouLookout={x:-188,y:-4,r:30}
+function tickWokouTrail(chapter,wave){
+ const route=run.wokouTrail
+ if(!route||route.step>=2||!wokouField(freeField)||chapter.captain?.code!=='N42')return
+ const next=route.step===0?wokouApproach:wokouLookout
+ if(distance(run.player,next)>next.r)return
+ if(route.step===0){route.step=1;showBattleToast('辨認山徑','沿西岸繼續走向望哨');return}
+ if(distance(run.player,{x:chapter.captain.at[0],y:chapter.captain.at[1]})<38)return
+ spawnFinalBoss(chapter,wave,chapter.captain.at)
+ if(run.finalBoss?.monsterCode==='N42')route.step=2
+}
+function wokouTrailHint(){
+ const n=run.wokouTrail.step
+ if(n===2)return run.finalBoss?.hp>0?'望哨 · 擊退倭寇頭目':'倭寇頭目已敗 · 回軍營向盧恩覆命'
+ const q=n===0?wokouApproach:wokouLookout
+ const dx=q.x-run.player.x,dy=q.y-run.player.y
+ const dir=(Math.abs(dy)>24?(dy<0?'北':'南'):'')+(Math.abs(dx)>24?(dx<0?'西':'東'):'')
+ return (n===0?'循西岸山徑':'山徑已確認 · 前往望哨')+(dir?' · 向'+dir:' · 繼續靠近')
+}
+function drawWokouTrail(){
+ if(!run.wokouTrail||run.wokouTrail.step>=2)return
+ const q=run.wokouTrail.step===0?wokouApproach:wokouLookout,x=q.x-camera.x,y=q.y-camera.y
+ ctx.save();ctx.strokeStyle='#ffe5a0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,q.r,0,Math.PI*2);ctx.stroke()
+ ctx.fillStyle='#ffe5a0';ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(run.wokouTrail.step===0?'西岸山徑':'望哨',x,y-q.r-7);ctx.restore()
+}
 function updateSurvivalWaves(chapter) {
   const pressure = run.survival
   const phase = survivalWaves.findLastIndex(wave => run.time >= chapter.duration * wave.at)
@@ -11392,7 +11456,8 @@ function updateSurvivalWaves(chapter) {
     pressure.wave = phase
     if (phase > 0) showBattleToast(wave.label, '第 ' + (phase + 1) + ' 波')
   }
-  if (freeField && !run.finalBoss && run.time >= chapter.duration * .85) spawnFinalBoss(chapter, wave)
+  if(run.wokouTrail)tickWokouTrail(chapter,wave)
+  else if (freeField && !run.finalBoss && run.time >= chapter.duration * .85) spawnFinalBoss(chapter, wave)
   if (run.time < run.nextWave) return
   const rotation = Math.random() * Math.PI * 2
   let eliteDue = wave.eliteEvery && run.time >= pressure.nextElite && !run.enemies.some(enemy => enemy.elite)
@@ -12662,7 +12727,7 @@ function launchRangedAttack(unit, swing) {
   const aimX = target.x - x, aimY = aimHeight(target) - y
   const angle = Math.atan2(aimY, aimX)
   const sprite = basic.sprite ?? 'arrow'
-  const shot = {sprite, basic, x, y, target, angle, damage: attackPower(unit, true), damageKind: unit.basicDamageKind ?? unit.damageKind,
+  const shot = {sprite, basic, enemyBasic: unit.enemy === true, x, y, target, angle, damage: attackPower(unit, true), damageKind: unit.basicDamageKind ?? unit.damageKind,
     element: attackElement(unit), earthDomainSource:earthDomainSource(unit), life: Math.max(.6, Math.hypot(aimX, aimY) / (basic.speed ?? 505) + .25), born: run.time, onHit: unit.onShotHit}
   if (unit.battleId==='H46' && !target.airHeight && (unit.waterHunterArrowAt??0)<=run.time) {
     unit.waterHunterArrowAt=run.time+6
@@ -12801,6 +12866,8 @@ function updateHeroVitals() {
     const text = Math.ceil(hp) + ' / ' + Math.ceil(maxHp)
     const low = String(maxHp > 0 && hp / maxHp <= .3)
     if (h.readout.textContent !== text) h.readout.textContent = text
+    const spoken = text + (hp <= 0 ? ' · 已倒下' : low === 'true' ? ' · 體力偏低' : '')
+    if (h.health.getAttribute('aria-description') !== spoken) h.health.setAttribute('aria-description', spoken)
     if (h.health.dataset.low !== low) h.health.dataset.low = low
     if (h.heading.dataset.low !== low) h.heading.dataset.low = low
   }
@@ -12808,6 +12875,8 @@ function updateHeroVitals() {
   if (h.xp !== xp || h.next !== next) {
     h.xp = xp; h.next = next
     setHudProgress(h.experience, next, xp)
+    const spoken = Math.floor(xp) + ' / ' + Math.ceil(next) + ' · ' + (next > 0 ? Math.floor(100 * xp / next) : 0) + '%'
+    if (h.experience.getAttribute('aria-description') !== spoken) h.experience.setAttribute('aria-description', spoken)
   }
   const level = run.level, career = run.player.divineArcher ? 2 : run.player.hunter ? 1 : 0
   if (h.level !== level || h.career !== career) {
@@ -12883,6 +12952,7 @@ function updateHud() {
     : run.twinGate && run.twinGate.defeated<2 ? (run.twinGate.defeated===1 ? '雙守衛 1 / 2 · 剩低嘅守衛已強化' : '雙守衛 0 / 2 · 先削弱兩隻再收尾')
     : run.reactiveArmor && !run.reactiveArmor.done ? (run.reactiveArmor.lastKind === 'physical' ? '轉甲守衛 · 而家抗物理，試用法術' : run.reactiveArmor.lastKind === 'magic' ? '轉甲守衛 · 而家抗法術，試用物理' : '擊倒轉甲守衛 · 交替用物理同法術')
     : run.lureSeal && !run.lureSeal.done ? (run.lureSeal.broken ? '熔殼已破 · 擊倒熔岩蟹' : run.lureSeal.tracking ? '熔岩蟹追緊你 · 引佢踩入鎮印' : '走近熔岩蟹 · 引佢追你')
+    : run.wokouTrail ? wokouTrailHint()
     : run.northPass ? northPassHint()
     : run.hearingTraffic ? hearingTrafficHint()
     : run.riftCoil ? riftCoilHint(chapter)
@@ -13210,6 +13280,7 @@ function update(dt) {
     const length = distance(shot, aim), step = speed * dt
     if (length > .01) shot.angle = Math.atan2(aim.y - shot.y, aim.x - shot.x)
     if (length < step) {
+      if (shot.enemyBasic && shot.target.stealthUntil > run.time) { shot.life = 0; continue }
       const critical = shot.sprite === 'stone' && run.critChance > 0 && Math.random() < run.critChance
       const stab = shot.sprite === 'stabFlight', flame = shot.sprite === 'flameSting'
       if (shot.sprite === 'thunderMissile' && !shot.basic) landThunderArrow(shot)
@@ -14942,6 +15013,7 @@ function drawScene() {
   const chapter = activeChapter()
   drawGround(chapter)
   drawNightmarePass()
+  drawWokouTrail()
   if(freeField?.nativePirateNotice){
     const {x,y,radius}=pirateNoticeSite;ctx.save();ctx.strokeStyle='#ffd487';ctx.fillStyle='#ffd487';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x-camera.x,y-camera.y,radius,0,Math.PI*2);ctx.stroke();ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText('洞窟告示板 · E／暫停',x-camera.x,y-camera.y-48);ctx.restore()
   }
