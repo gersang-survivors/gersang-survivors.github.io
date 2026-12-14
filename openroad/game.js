@@ -4154,6 +4154,8 @@ function raccoonLessonTravel(){
   {label:'返回軍營道路',click:enterTown}
  ],'travelTab',townStops[1].portrait)
 }
+// Native quest.txt rows #50012 -> #50013: M57 and M63 (30 each), then N43 (1).
+const shoreCrewPhase=()=>run?.hunt?.id===50012&&!run.isolated&&westShoreField(freeField)
 const shoreLessonPending=()=>isShoreLesson(activeHunt())&&!questStatus(activeHunt()).done
 function shoreLessonTravel(){
  const q=activeHunt(),near=()=>!run&&distance(town.player,townStops[1])<=39
@@ -4164,7 +4166,7 @@ function shoreLessonTravel(){
  mode='westShoreLesson'
  panel('敬辰 · 西岸海賊前哨',captain
    ?'船長登岸查點戰損。沿岸走近岩灘，和候在那裡的船長交戰，不必等待巡獵時計。本作使用既有戰場的岩灘位置，非原作精確座標。'
-   :'原作指示可由移動管理員前往西岸前哨。抵達後分別討伐海賊與鐵鉤海賊；其他海賊地點不計。\n'+huntSummary(q),[
+   :'原作指示可由移動管理員前往西岸前哨。抵達後分別討伐海賊與鐵鉤海賊；其他海賊地點不計。\n'+'　兩類船員皆須達標後，才向盧恩領取下一課。'+huntSummary(q),[
    {label:captain?'前往西岸 · 尋找船長':'由敬辰前往西岸前哨',field:map,click:()=>{
      if(mode==='westShoreLesson'&&get('panelTitle').textContent==='敬辰 · 西岸海賊前哨'&&near()&&activeHunt()===q&&shoreLessonPending())fieldStart(map)
    }},
@@ -4370,11 +4372,16 @@ const underworldWalkPasses=Object.freeze({
  49:Object.freeze([{to:47,id:458,x:-224,y:220,arrival:[-100,197],label:'幽冥界石階 · 返回一層',minLevel:0,underworld:true},{to:52,id:459,x:100,y:218,arrival:[-171,216],label:'幽冥界石門 · 前往三層',minLevel:70,underworld:true}]),
  52:Object.freeze([{to:49,id:460,x:-230,y:216,arrival:[52,213],label:'幽冥界石門 · 返回二層',minLevel:0,underworld:true}])
 })
+// Native #79 and #121 are zero-fee, ungated return stairs; coordinates fit OpenRoad arenas.
+const originalFreeReturnPasses=Object.freeze({
+ 31:Object.freeze([{to:30,id:79,x:-196,y:212,arrival:[-75,191],label:"大屯山石階 · 返回一層",minLevel:0,returnPower:8000},...hideoutWalkPasses[31]]),
+ 42:Object.freeze([{to:32,id:121,x:-216,y:211,arrival:[-92,194],label:"鬼哭城石階 · 返回一層",minLevel:0,returnPower:10000},...hideoutWalkPasses[42]])
+})
 const fieldWalkLevelLocked=pass=>(pass.ryungsan||pass.underworld)&&pass.minLevel>grade(growth.experience,profile.heroExperience)
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? originalFreeReturnPasses[freeField.map] ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -4402,8 +4409,8 @@ function tickNightmarePass(dt) {
  const arrival=pass.arrival??[entry.x,entry.y]
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
- panel((pass.underworld?'幽冥界石門 · ':pass.ghostCastleReturn?'鬼曲城石門 · ':pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
-   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+ panel((pass.returnPower?pass.label+' · ':pass.underworld?'幽冥界石門 · ':pass.ghostCastleReturn?'鬼曲城石門 · ':pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
+   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作未換算此門檻，暫未開放反向步道。':pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&!fieldWalkLevelLocked(pass)&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -5347,7 +5354,7 @@ function nativeEvilSpiritRecipe(id,back){
    click:()=>itemDetail(item,()=>nativeEvilSpiritRecipe(id,back),{recipeMaterialName:name})}));
   choices.push({label:'返回'+recipe.name,click:back});
   panel('原作配方 · '+recipe.name,[
-   '裝備需求 Lv.160；製作用具為鐵砧 #172、鐵鎚 #171。',
+   '裝備需求 Lv.'+(recipe.lv??160)+'；製作用具為'+(recipe.tools??'鐵砧 #172、鐵鎚 #171')+'。',
    '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
    ...materials.map(({item,name,need,held})=>name+' #'+item+' · '+held+' / '+need)
   ].join('\n'),choices,'bagTab');
@@ -5374,6 +5381,8 @@ const nativeArmorRecipeIndex = [
   {id:'866',name:'海王盔甲',open:nativeSeaKingArmorRecipe,materials:[['642','靈魂之鋼',100],['195','黃龍鱗片',5],['206','火龍之火',3],['147','銅',100],['154','金',100]]},
   {id:'2269',name:'惡靈面具',open:back=>nativeEvilSpiritRecipe('2269',back),materials:[['1006','幽靈海底王鱗片',30],['1118','龍形玉',20],['2279','破碎的頭盔',20],['2286','華麗的絲綢碎片',20],['1009','骷髏骨片（2）',100]]},
   {id:'2270',name:'惡靈盔甲',open:back=>nativeEvilSpiritRecipe('2270',back),materials:[['1000','螭龍鱗片',20],['890','紫雲飛玉',20],['2280','損壞的鱗甲',20],['2287','黑鐵塊',40],['1008','骷髏骨片（1）',100]]},
+  {id:'2273',name:'惡靈腰帶',lv:140,open:back=>nativeEvilSpiritRecipe('2273',back),materials:[['1003','綠柱石',50],['1002','翡翠',10],['2283','碎裂的腰帶',20],['2290','黃玉吊飾',20],['1115','八卦紋布',100]]},
+  {id:'2274',name:'惡靈靴',lv:150,tools:'剪刀 #179、雕刻刀 #165',open:back=>nativeEvilSpiritRecipe('2274',back),materials:[['195','黃龍鱗片',10],['1010','骷髏骨片（3）',30],['2284','破損的長靴',30],['2294','毒蜘蛛腳',50],['1110','匈奴的染料',100]]},
   {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
   {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
@@ -5630,7 +5639,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
-  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId)){
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId)){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
      click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -8531,6 +8540,7 @@ function nativeAbyssIce(unit) { return unit.enemy && unit.monsterCode === 'P98' 
 // Native CharInfo Map202 G42/G77 also resist forced pull; do not alter storm damage or authored encounters.
 function nativeWindPullImmune(unit) {
   return !!(unit.enemy && ((unit.monsterCode==='I38'||unit.monsterCode==='I45') ||
+    (freeField?.map===306 && !freeField.variant && !freeField.coast && (unit.monsterCode==='I09'||unit.monsterCode==='I10')) ||
     (freeField?.map===312 && !freeField.variant && !freeField.coast && (unit.monsterCode==='I35'||unit.monsterCode==='I36')) ||
     (freeField?.map===202 && !freeField.variant && !freeField.coast && (unit.monsterCode==='G42'||unit.monsterCode==='G77'))))
 }
@@ -12271,7 +12281,7 @@ function fieldStrengthOrder(chapter) {
 }
 
 function weightedFieldMonster(chapter) {
-  const exclude=run.wokouTrail?'N42':run.shoreCaptain?'N43':null
+  const exclude=run.wokouTrail?'N42':(run.shoreCaptain||shoreCrewPhase())?'N43':null
   const order = exclude?fieldStrengthOrder(chapter).filter(code=>code!==exclude):fieldStrengthOrder(chapter)
   const captain = chapter.captain?.code
   const progress = clamp(run.time / chapter.duration, 0, 1)
@@ -12403,7 +12413,7 @@ function updateSurvivalWaves(chapter) {
   }
   if(run.wokouTrail)tickWokouTrail(chapter,wave)
   else if(run.shoreCaptain)tickShoreCaptain(chapter,wave)
-  else if (freeField && !run.finalBoss && run.time >= chapter.duration * .85) spawnFinalBoss(chapter, wave)
+  else if (freeField && !run.finalBoss && !shoreCrewPhase() && run.time >= chapter.duration * .85) spawnFinalBoss(chapter, wave)
   tickValleyNativeResident(chapter, wave)
   if (run.time < run.nextWave) return
   const rotation = Math.random() * Math.PI * 2
@@ -13916,6 +13926,7 @@ function updateHud() {
     : run.twinGate && run.twinGate.defeated<2 ? (run.twinGate.defeated===1 ? '雙守衛 1 / 2 · 剩低嘅守衛已強化' : '雙守衛 0 / 2 · 先削弱兩隻再收尾')
     : run.reactiveArmor && !run.reactiveArmor.done ? (run.reactiveArmor.lastKind === 'physical' ? '轉甲守衛 · 而家抗物理，試用法術' : run.reactiveArmor.lastKind === 'magic' ? '轉甲守衛 · 而家抗法術，試用物理' : '擊倒轉甲守衛 · 交替用物理同法術')
     : run.lureSeal && !run.lureSeal.done ? (run.lureSeal.broken ? '熔殼已破 · 擊倒熔岩蟹' : run.lureSeal.tracking ? '熔岩蟹追緊你 · 引佢踩入鎮印' : '走近熔岩蟹 · 引佢追你')
+    : shoreCrewPhase() ? (questStatus(run.hunt).done?'船員討伐已達標 · 回營向盧恩覆命':'西海岸 · '+huntSummary(run.hunt)+' · 船長屬下一課')
     : run.shoreCaptain ? shoreCaptainHint()
     : run.wokouTrail ? wokouTrailHint()
     : run.northPass ? northPassHint()
@@ -13975,7 +13986,7 @@ function updateHud() {
     (run.nightPassLatch ? '石門 · 先走出圓圈再返回' : '石門 · 踏入標記片刻，再確認是否換層') : ''
   setHudText('hint', doorHint || (run.practice ? (run.practice.type==='air'?'對空靶':'地面靶') + ' · 累積傷害 ' + run.practice.damage.toLocaleString('zh-HK') : freeField
     ? (warning ? '頭目準備衝鋒' : sweepWarning ? '離開船長紅圈' :
-      (run.wokouTrail||run.shoreCaptain ? objective : '第 ' + (huntWave + 1) + '/' + survivalWaves.length + ' 波 · ' + huntThreat + ' · 擊倒 ' + run.kills) +
+      (run.wokouTrail||run.shoreCaptain||shoreCrewPhase() ? objective : '第 ' + (huntWave + 1) + '/' + survivalWaves.length + ' 波 · ' + huntThreat + ' · 擊倒 ' + run.kills) +
       (run.sideHunt ? ' · ' + huntSummary(growth.sideQuest, profile.sideCounts) :
         run.hunt ? ' · ' + huntSummary(run.hunt) : ''))
     : warning ? '督守準備衝鋒 · ' + objective : sweepWarning ? '離開船長紅圈 · ' + objective : objective + ' · ' + state))
@@ -16919,7 +16930,7 @@ window.addEventListener('keydown', event => {
     const station=nearbyCampStation()
     if(station){event.preventDefault();panelKeyboardNavigation=true;visitStation(station);return}
   }
-  if(key==='e'&&!event.repeat&&mode==='play'&&atPirateNotice()){event.preventDefault();pirateNoticeDesk();return}
+  if(key==='e'&&!event.repeat&&!event.shiftKey&&mode==='play'&&atPirateNotice()){event.preventDefault();panelKeyboardNavigation=true;pirateNoticeDesk();return}
   if (key === 'escape' && !event.repeat) {
     if (mode === 'confirmFieldReport') cancelFieldReport()
     else if (mode === 'confirmAbandon') cancelAbandonBattle()
