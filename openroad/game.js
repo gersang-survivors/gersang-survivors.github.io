@@ -2435,6 +2435,7 @@ function visitStation(station) {
    if(station===townStops[1]&&beginnerBanditPending())beginnerBanditTravel()
   else if(station===townStops[1]&&wokouLessonPending())wokouLessonTravel()
   else if(station===townStops[1]&&westRoadLessonPending())westRoadLessonTravel()
+  else if(station===townStops[1]&&shoreLessonPending())shoreLessonTravel()
   else if(station===townStops[1]&&originalQuestHuntPending(quest))expeditionDesk({...quest,returnTo:questJournal,returnLabel:'返回任務簿'})
   else station.open()
 }
@@ -2649,7 +2650,14 @@ function questStatus(quest) {
      return {text:'目標：新手軍營北郊 · 山賊（M07）'+(profile.acceptedQuest===id?' '+huntSummary(quest):' ×20')+
        (done?'。已達標，請回軍營親自向韓逸覆命。':'。步行到敬辰處，前往北郊；狸貓及其他戰場不列入此項。'),done,station:done?0:1}
    }
-     if(quest.id===50011){
+     if(isShoreLesson(quest)){
+      const done=targets.every(mob=>(profile.huntCounts[mob.code]??0)>=mob.quantity)
+      return {text:(profile.acceptedQuest===id?huntSummary(quest):targets.map(mob=>mob.name+' ×'+mob.quantity).join('、'))+'。'+(done
+        ?'請沿軍營道路，親自向盧恩覆命。'
+        :id===50013?'先到敬辰處，進入軍營西岸；沿堅實岸邊走近船長查閱戰損的岩灘。'
+        :'步行往敬辰，由移動管理員前往軍營西岸前哨。只計西岸的海賊與鐵鉤海賊；海賊洞窟不列入此課。'),done,station:done?3:1}
+    }
+    if(quest.id===50011){
       const done=targets.every(mob=>(profile.huntCounts[mob.code]??0)>=mob.quantity)
       return {text:(profile.acceptedQuest===id?huntSummary(quest):'弓手山賊 ×30、鐵鎚山賊 ×30')+'。'+(done
         ?'已截斷西面路口的兩支隊伍。回軍營親自向盧恩覆命，再商議西岸海賊。'
@@ -3264,6 +3272,7 @@ function journeyDesk(station) {
     action = quest.id===50007 ? {label:'步行找敬辰 · 討伐北郊山賊',click:()=>{if(beginnerBanditPending())walkToOriginalQuest(quest)}}
       : isWokouLesson(quest)?{label:quest.id===50010?'步行找敬辰 · 追蹤倭寇頭目':'步行找敬辰 · 前往西北山地',click:()=>{if(wokouLessonPending())walkToOriginalQuest(quest)}}
       : quest.id===50011?{label:'步行找敬辰 · 走西段道路',click:()=>{if(westRoadLessonPending())walkToOriginalQuest(quest)}}
+      : isShoreLesson(quest)?{label:quest.id===50013?'步行找敬辰 · 追查岸上船長':'步行找敬辰 · 前往西岸前哨',click:()=>{if(shoreLessonPending())walkToOriginalQuest(quest)}}
       : {label: '查看任務目標地點', click: () => expeditionDesk(quest)}
   } else if (quest.id === 50003) {
     choices.unshift(...lessonFoodActions(quest,'journey',()=>journeyDesk()),{label:'步行往元泰的糧食櫃',detail:'米店食糧是原作的替代路線；本作由軍營元泰代售。',click:()=>goToStation(2)})
@@ -3778,7 +3787,26 @@ const isWokouLesson=q=>q?.id===50009||q?.id===50010
 const wokouField=f=>f?.map===366&&f.zone==='倭寇地區（新手）'&&f.captain?.code==='N42'&&!f.variant
 // #50011 QuestText 24257–24268: West Crossroads, not the North bandit territory.
 const westRoadField=f=>f?.map===366&&f.zone==='西面路口'&&!f.variant
-const huntFieldFits=(q,f)=>q?.id===50007?northBanditField(f):isWokouLesson(q)?wokouField(f):q?.id===50011?westRoadField(f):true
+const isShoreLesson=q=>q?.id===50012||q?.id===50013
+const westShoreField=f=>f?.map===366&&f.zone==='海賊地區（新手）'&&f.captain?.code==='N43'&&!f.variant
+const huntFieldFits=(q,f)=>q?.id===50007?northBanditField(f):isWokouLesson(q)?wokouField(f):q?.id===50011?westRoadField(f):isShoreLesson(q)?westShoreField(f):true
+const shoreLessonPending=()=>isShoreLesson(activeHunt())&&!questStatus(activeHunt()).done
+function shoreLessonTravel(){
+ const q=activeHunt(),near=()=>!run&&distance(town.player,townStops[1])<=39
+ if(!near()||!shoreLessonPending())return
+ const map=availableHuntFields().find(f=>westShoreField(f)&&['M57','M63'].every(k=>allFieldMonsters(f).includes(k)))
+ if(!map)return
+ const captain=q.id===50013
+ mode='westShoreLesson'
+ panel('敬辰 · 西岸海賊前哨',captain
+   ?'船長登岸查點戰損。沿岸走近岩灘，和候在那裡的船長交戰，不必等待巡獵時計。本作使用既有戰場的岩灘位置，非原作精確座標。'
+   :'原作指示可由移動管理員前往西岸前哨。抵達後分別討伐海賊與鐵鉤海賊；其他海賊地點不計。\n'+huntSummary(q),[
+   {label:captain?'前往西岸 · 尋找船長':'由敬辰前往西岸前哨',field:map,click:()=>{
+     if(mode==='westShoreLesson'&&get('panelTitle').textContent==='敬辰 · 西岸海賊前哨'&&near()&&activeHunt()===q&&shoreLessonPending())fieldStart(map)
+   }},
+   {label:'返回軍營道路',click:enterTown}
+ ],'travelTab',townStops[1].portrait)
+}
 const westRoadLessonPending=()=>activeHunt()?.id===50011&&!questStatus(activeHunt()).done
 function westRoadLessonTravel(){
  const q=activeHunt(),near=()=>!run&&distance(town.player,townStops[1])<=39
@@ -6803,7 +6831,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     time: 0, nextWave: practiceType || chapter.studyDrill ? Infinity : .5, bossSpawned: false, bossBeaten: false, kills: 0,
     hunt: isolated || !huntFieldFits(activeHunt(),freeField) ? null : activeHunt(),
     banditCharmPack:!isolated&&northBanditField(freeField)&&banditCharmIsOn(),
-    wokouTrail:!isolated&&wokouField(freeField)&&activeHunt()?.id===50010&&!questStatus(activeHunt()).done ? {step:0} : null, survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
+    wokouTrail:!isolated&&wokouField(freeField)&&activeHunt()?.id===50010&&!questStatus(activeHunt()).done ? {step:0} : null,
+    shoreCaptain:!isolated&&westShoreField(freeField)&&activeHunt()?.id===50013&&!questStatus(activeHunt()).done ? {engaged:false} : null, survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
     sideHunt: !isolated && profile.sideState === 'accepted',
     trainingOrder: freeField ? profile.trainingOrder : null,
     level: 1, xp: 0, nextLevel: 8, haste: 1 + (hwarang.dexterity ?? 0) * .004 + ring.haste, gather: 92,
@@ -7208,11 +7237,11 @@ function complete(won, withdrew = false) {
        if (sealContracts.some(c => (profile.seals[c.id] ?? 0) >= c.required)) choices.push({label:'返回收服委託',click:()=>{enterTown();sealHall()}})
       if (currentDivine().cleared) choices.push({label: '向雲師覆命', click: () => { enterTown(); divineDesk() }})
       const remainingWokou=activeHunt()
-      if(isWokouLesson(remainingWokou)&&wokouLessonPending()||westRoadLessonPending())choices.unshift({label:'回軍營 · 步行找敬辰再出發',detail:huntSummary(remainingWokou),click:()=>{
+      if(isWokouLesson(remainingWokou)&&wokouLessonPending()||westRoadLessonPending()||shoreLessonPending())choices.unshift({label:'回軍營 · 步行找敬辰再出發',detail:huntSummary(remainingWokou),click:()=>{
         if(mode==='result'&&run===finishedRun&&freeField===field&&wokouLessonPending())walkToOriginalQuest(remainingWokou)
       }})
       // 任務冇推進：俾個掣直接去有目標嘅地圖
-      for (const line of progress.filter(line => !line.gained && !line.done && line.quest && !isWokouLesson(line.quest) && line.quest.id!==50011)) {
+      for (const line of progress.filter(line => !line.gained && !line.done && line.quest && !isWokouLesson(line.quest) && line.quest.id!==50011 && !isShoreLesson(line.quest))) {
         choices.push({label: '去' + line.quest.title + '嘅目標地圖', detail: line.text, click: () => { enterTown(); expeditionDesk(line.quest) }})
       }
       choices.push({label: '傭兵升級明細（' + trained.length + ' 位）', click: () =>
@@ -7714,6 +7743,8 @@ const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
 function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
+const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10]});
+function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&row[0]===freeField.map?[row[1],row[2],row[3]]:null;}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
 // Original A1 sprites are already in the private pack; A2 and map skills are not simulated.
@@ -7758,7 +7789,7 @@ function villageRootGroundHuntBasic(unit) {
   return !!(unit.enemy&&freeField&&!freeField.coast&&!freeField.variant&&villageRootGroundHuntMaps[unit.monsterCode]===freeField.map)
 }
 function nativeGroundOnlyBasic(unit) {
-  return !!swordSoulHuntBasic(unit) || villageRootGroundHuntBasic(unit) || ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
+  return !!earlyCoastHuntBasic(unit) || !!swordSoulHuntBasic(unit) || villageRootGroundHuntBasic(unit) || ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
     unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
 }
@@ -7770,7 +7801,7 @@ function canBasicAttack(unit, target) {
   if (target.airHeight && unit.nativeDochulSpearContact) return false
   if(target.airHeight&&shukraGroundBasic(unit))return false
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
-  if (target.airHeight && (swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
+  if (target.airHeight && (earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
   if (target.airHeight && ghostHuntBasic(unit)) return true
   if (target.airHeight && daidunHuntBasic(unit)) return !daidunGroundBasic(unit) // D52 includes ATB_ATTACKAIR; D65 does not.
   if (target.airHeight && sumiHuntBasic(unit)) return true // Both CharInfo rows specify ATB_ATTACKAIR.
@@ -8075,7 +8106,8 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
     if (run.hunt && profile.acceptedQuest === run.hunt.id && huntFieldFits(run.hunt,freeField)) {
       const objective = huntTargets(run.hunt).find(mob => mob.code === target.monsterCode)
       const done = profile.huntCounts[target.monsterCode] ?? 0
-      if (objective && done < objective.quantity && (run.hunt.id!==50010||run.wokouTrail?.step===2&&target===run.finalBoss)) {
+      if (objective && done < objective.quantity && (run.hunt.id!==50010||run.wokouTrail?.step===2&&target===run.finalBoss) &&
+          (run.hunt.id!==50013||run.shoreCaptain?.engaged===true&&target===run.finalBoss)) {
         profile.huntCounts[target.monsterCode] = done + 1
         save()
         if (huntTargets(run.hunt).every(mob => (profile.huntCounts[mob.code] ?? 0) >= mob.quantity)) {
@@ -8190,7 +8222,7 @@ const guardianBodyTiming=Object.freeze({
  T50:{basic:[1.100,6,8],ORDER_AVALANCHE:[.240,1,2],ORDER_RECALL_HEUKGWI:[.240,1,2]}
 })
 function startAttack(unit, target, skill = null) {
-  if (!skill && (swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
+  if (!skill && (earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
   const actions = unit.sprite === 'hero' ? null : art[unit.sprite].actions
@@ -8238,7 +8270,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? (swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? (earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -8435,6 +8467,7 @@ function skillDamage(unit, order, extra = {}, phase = 'damage') {
 // A hit budget changes the damage scale and leaves each hit and collision intact.
 Object.assign(growth.skillDamageKinds,{ORDER_MONSTER_SEOLRYEONG:'magic',ORDER_MONSTER_DOKJO:'magic',ORDER_MAGIC_ICE_ARROW:'magic',ORDER_DARKNESSDOG:'physical',ORDER_GHOSTLANGE:'physical',ORDER_FIREDRAGON_CALL:'magic',ORDER_MONSTER_TAU:'physical',ORDER_GOD_SPEAR:'physical',ORDER_GS_DAEWHUI_ABSORBWIND:'physical',ORDER_DARKKING_WINDSTORM:'physical',ORDER_WIND_DRAGON_BREATH:'physical',ORDER_DEATHBREATH:'magic',ORDER_MONSTER_NAHANDONGIN:'magic',ORDER_MONSTER_CHEONGDONGSAJA:'magic',ORDER_GS_GUNDARI_THOUSAND_FLASH:'magic',ORDER_DARKKING_SPEAR_RAIN:'magic',ORDER_HIGH_THORNPAIN:'magic',[awakenedJungjangOrder]:'magic',[awakenedDamunOrder]:'magic',[awakenedGwangmokOrder]:'physical',[awakenedJigukOrder]:'magic',ORDER_PHOENIXMETEOR:'magic',ORDER_WHIRLPOOL:'magic',ORDER_YEOMRYONG:'magic',ORDER_AVALANCHE:'magic',ORDER_ICEABSORPTION:'magic',ORDER_WRATH:'magic',ORDER_NOERYONG:'magic',ORDER_LIGHTNING_ARROW:'magic',ORDER_WINDKICK:'physical',ORDER_BREATH_OF_WIND_DRAGON:'physical'})
 Object.assign(growth.damageFormulas,{
+  ORDER_PERFECT_DEFENSE:{damage:['*','AttackPower',['*',['+',['/','Level',40],1],1.25]],implemented:true},
   ORDER_DARKKING_PROTECT:{damage:['+',['*','AttackPower',20],['*','Intelligence',20]],implemented:true},
   ORDER_FREEZE_RAIN:{damage:['+',['+',['*','AttackPower',10],['*','Intelligence',18]],['*','Level',15]],implemented:true},
   ORDER_FEATHERSRAIN_SKILL:{damage:['*',['+',['+',['*','AttackPower',5],['*','Intelligence',5]],['*','Level',5]],2.8],implemented:true},
@@ -10383,7 +10416,9 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
     case 'ORDER_PERFECT_DEFENSE': {
       unit.invulnerableUntil = run.time + 4
       run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'shieldBubble', gold: true, start: run.time, duration: 4})
-      const blast = Math.round(normal * (level * 2 + 80) / 65 * .5)
+      // Native counter raw: AttackPower * (Level/40 + 1) * 1.25. Keep this pulse's
+      // existing OpenRoad calibration: (Level*2+80)/130 = (Level/40+1)*1.25*(32/65).
+      const blast = Math.round(skillDamage(unit, 'ORDER_PERFECT_DEFENSE') * 32 / 65)
       run.troopEffects.push({pulses: Array(8).fill(unit), attach: unit, next: 0, at: run.time + .2, interval: .5,
         radius: 96, damage: blast, damageKind: 'physical', label, kind: 'perfectDefense', onPulse: () => {
           for (let i = 0; i < 5; i++) {
@@ -11377,7 +11412,7 @@ function spawn(chapter, boss = false, formation = null) {
   for (let attempts = 0; attempts < 16; attempts++) {
     const angle = formation && attempts < 8 ? formation.heading + (Math.random() - .5) * 1.05 : Math.random() * Math.PI * 2
     const radius = 265 + Math.random() * 125
-    const at=formation?.wokouAt
+    const at=formation?.questCaptainAt
     const x = at?.[0]??clamp(center.x + Math.cos(angle) * radius, -bounds.x + 12, bounds.x - 12)
     const y = at?.[1]??clamp(center.y + Math.sin(angle) * radius, -bounds.y + 12, bounds.y - 12)
     if (blocked(chapter, x, y, 12) || (!at&&Math.hypot(x - center.x, y - center.y) < 210)) {
@@ -11424,7 +11459,8 @@ function fieldStrengthOrder(chapter) {
 }
 
 function weightedFieldMonster(chapter) {
-  const order = run.wokouTrail?fieldStrengthOrder(chapter).filter(code=>code!=='N42'):fieldStrengthOrder(chapter)
+  const exclude=run.wokouTrail?'N42':run.shoreCaptain?'N43':null
+  const order = exclude?fieldStrengthOrder(chapter).filter(code=>code!==exclude):fieldStrengthOrder(chapter)
   const captain = chapter.captain?.code
   const progress = clamp(run.time / chapter.duration, 0, 1)
   const weights = order.map((code, i) => {
@@ -11442,7 +11478,7 @@ function weightedFieldMonster(chapter) {
 
 // 最後首領：用地圖最強嗰隻怪做原形，放大、長血條、更硬更痛
 // 遊戲設定：首領體力 = 隊伍最高每秒輸出 × 5（最高每秒輸出包埋範圍技能打中一大堆怪，實際落到首領身上大約十分之一），大約要打半分鐘
-function spawnFinalBoss(chapter, wave, wokouAt = null) {
+function spawnFinalBoss(chapter, wave, questCaptainAt = null) {
   const order = fieldStrengthOrder(chapter)
   const code = chapter.captain?.code ?? order.at(-1)
   // 隊伍輸出用最近 70 秒入面最高嗰 5 秒嘅平均（小怪唔夠打時實際輸出會被低估）
@@ -11452,7 +11488,7 @@ function spawnFinalBoss(chapter, wave, wokouAt = null) {
   const hp = Math.round(Math.max(floor, peak * 5))
   const damage = (12 + stageIndex * 4) * (wave?.damage ?? 1) * 1.3
   for (let tries = 0; tries < 4 && !run.finalBoss; tries++) {
-    spawn(chapter, false, {heading: Math.random() * Math.PI * 2, wave, code, finalBoss: {hp, damage},wokouAt})
+    spawn(chapter, false, {heading: Math.random() * Math.PI * 2, wave, code, finalBoss: {hp, damage},questCaptainAt})
   }
   if (!run.finalBoss) return
   run.finalBoss.name = growth.expeditionMonsterNames[code] ?? '首領'
@@ -11492,6 +11528,27 @@ function drawWokouTrail(){
  ctx.save();ctx.strokeStyle='#ffe5a0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,q.r,0,Math.PI*2);ctx.stroke()
  ctx.fillStyle='#ffe5a0';ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(run.wokouTrail.step===0?'西岸山徑':'望哨',x,y-q.r-7);ctx.restore()
 }
+// #50013: captain surveying losses on shore, not an elapsed-time encounter.
+const captainBeach=Object.freeze({x:273,y:-14,r:66}) // Clear beach beside this battlefield's original integration marker.
+function tickShoreCaptain(chapter,wave){
+ const task=run.shoreCaptain
+ if(!task||task.engaged||!westShoreField(freeField)||distance(run.player,captainBeach)>captainBeach.r)return
+ spawnFinalBoss(chapter,wave,[captainBeach.x,captainBeach.y])
+ if(run.finalBoss?.monsterCode==='N43')task.engaged=true
+}
+function shoreCaptainHint(){
+ if(run.shoreCaptain.engaged)return run.finalBoss?.hp>0?'岩灘 · 擊退海賊船長':'海賊船長已敗 · 回軍營找盧恩'
+ const dx=captainBeach.x-run.player.x,dy=captainBeach.y-run.player.y
+ const dir=(Math.abs(dy)>42?(dy<0?'北':'南'):'')+(Math.abs(dx)>42?(dx<0?'西':'東'):'')
+ return '沿西岸走向岩灘'+(dir?' · 向'+dir:' · 靠近查點戰損的船長')
+}
+function drawShoreCaptain(){
+ if(!run.shoreCaptain||run.shoreCaptain.engaged)return
+ const x=captainBeach.x-camera.x,y=captainBeach.y-camera.y
+ ctx.save();ctx.strokeStyle='#aef2df';ctx.fillStyle='#aef2df';ctx.lineWidth=3;ctx.beginPath()
+ ctx.arc(x,y,captainBeach.r,0,Math.PI*2);ctx.stroke();ctx.font='bold 14px sans-serif';ctx.textAlign='center'
+ ctx.fillText('岩灘 · 船長在岸上',x,y-captainBeach.r-6);ctx.restore()
+}
 function updateSurvivalWaves(chapter) {
   const pressure = run.survival
   const phase = survivalWaves.findLastIndex(wave => run.time >= chapter.duration * wave.at)
@@ -11501,6 +11558,7 @@ function updateSurvivalWaves(chapter) {
     if (phase > 0) showBattleToast(wave.label, '第 ' + (phase + 1) + ' 波')
   }
   if(run.wokouTrail)tickWokouTrail(chapter,wave)
+  else if(run.shoreCaptain)tickShoreCaptain(chapter,wave)
   else if (freeField && !run.finalBoss && run.time >= chapter.duration * .85) spawnFinalBoss(chapter, wave)
   if (run.time < run.nextWave) return
   const rotation = Math.random() * Math.PI * 2
@@ -13000,6 +13058,7 @@ function updateHud() {
     : run.twinGate && run.twinGate.defeated<2 ? (run.twinGate.defeated===1 ? '雙守衛 1 / 2 · 剩低嘅守衛已強化' : '雙守衛 0 / 2 · 先削弱兩隻再收尾')
     : run.reactiveArmor && !run.reactiveArmor.done ? (run.reactiveArmor.lastKind === 'physical' ? '轉甲守衛 · 而家抗物理，試用法術' : run.reactiveArmor.lastKind === 'magic' ? '轉甲守衛 · 而家抗法術，試用物理' : '擊倒轉甲守衛 · 交替用物理同法術')
     : run.lureSeal && !run.lureSeal.done ? (run.lureSeal.broken ? '熔殼已破 · 擊倒熔岩蟹' : run.lureSeal.tracking ? '熔岩蟹追緊你 · 引佢踩入鎮印' : '走近熔岩蟹 · 引佢追你')
+    : run.shoreCaptain ? shoreCaptainHint()
     : run.wokouTrail ? wokouTrailHint()
     : run.northPass ? northPassHint()
     : run.hearingTraffic ? hearingTrafficHint()
@@ -15085,6 +15144,7 @@ function drawScene() {
   drawGround(chapter)
   drawNightmarePass()
   drawWokouTrail()
+  drawShoreCaptain()
   if(freeField?.nativePirateNotice){
     const {x,y,radius}=pirateNoticeSite;ctx.save();ctx.strokeStyle='#ffd487';ctx.fillStyle='#ffd487';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x-camera.x,y-camera.y,radius,0,Math.PI*2);ctx.stroke();ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText('洞窟告示板 · E／暫停',x-camera.x,y-camera.y-48);ctx.restore()
   }
@@ -15956,7 +16016,11 @@ function refitIfResized() {
 }
 window.addEventListener('keydown', event => {
   const key = event.key.toLowerCase()
-  if (controlKeys.has(key) && (mode === 'play' || mode === 'town')) { event.preventDefault(); keys.add(key) }
+  if (controlKeys.has(key) && (mode === 'play' || mode === 'town')) {
+    event.preventDefault()
+    // A modal, focus loss or rotation may clear a held key. Require a fresh press to move again.
+    if (!event.repeat) keys.add(key)
+  }
   if(key==='e'&&!event.repeat&&mode==='play'&&atPirateNotice()){event.preventDefault();pirateNoticeDesk();return}
   if (key === 'escape' && !event.repeat) {
     if (mode === 'confirmAbandon') cancelAbandonBattle()
