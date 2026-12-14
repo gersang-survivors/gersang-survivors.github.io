@@ -2856,7 +2856,11 @@ function finishJourney(quest, visit=null) {
   if(quest.id===50012)actions.unshift({label:'步行找浩俊 · 查看銅錢價目',detail:'原作備戰建議 · 可略，不會消耗任何資源。',click:()=>goToStation(5)})
   if(quest.id===50007)actions.unshift({label:'查看訓練生的挑釁符',click:()=>banditCharmDesk(enterTown)})
   if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
-    ? {label: '同' + quest.npc.split('・').at(-1) + '再傾', click: () => journeyDesk()}
+    ? (quest.id===50011&&next.id===50012
+      ? {label:'向盧恩聽取西岸作戰計畫',detail:'先聽取簡報；不會自動接令或出戰。',click:()=>{
+          if(mode==='journey'&&get('panelTitle').textContent==='已覆命 · '+quest.title&&growth.quests[profile.journeyStep]===next&&atRestoredBeginnerContact(next))journeyDesk()
+        }}
+      : {label:'同'+quest.npc.split('・').at(-1)+'再傾',click:()=>journeyDesk()})
     : {label: '前往' + next.npc, click: () => goToStation(instructorIndex(next))})
   const combatLesson=quest.id===50002?'韓逸：「已見識過北郊的戰鬥。開戰後不要太早離場，免得白費這場的經驗。我已把你帶回的雞肉做成半雞湯；下一課再談如何補充飽度。」\n\n':''
   const welcomeCapital=quest.id===50000?'韓逸：「朝廷設立這座軍營，正是為了扶助初入行的商人。這一千兩是你起步的本錢，請先核對手上的銀兩。」\n目前持有 '+profile.silver.toLocaleString('en-CA')+' 銀兩。下一課才需到元泰處購買雞肉。\n\n':''
@@ -2865,9 +2869,11 @@ function finishJourney(quest, visit=null) {
     : ''
   const levelLesson=quest.id===50004?'韓逸：「力量有助負重與攻防；敏捷關乎命中與閃避。生命力提高體力，智力提高法力。原作每升一級可分配四點；本作不會在此扣點或更改能力。」\n\n':''
   const tradeLesson=quest.id===50001?'已交付雞肉 ×1。\n\n韓逸：「先看貨品的品質，再比較各地的數量與價格。低價買進、高價賣出之前，記得把路程也算進去。」\n\n':''
+  // #50011 QuestText 24264–66: report to the same instructor before the new west-coast plan.
+  const westRoadReport=quest.id===50011?'盧恩：「兩支山賊都已擊退。沒想到他們換上弓箭和鐵鎚，仍這麼快被你打散。接下來要對付的是渡海而來的海賊。我已擬好作戰計畫，你歇一歇，再來聽令。」\n\n':''
   const pirateSupplies=quest.id===50012?'盧恩：「海賊暫退，你可先整備。到浩俊處查看手上信物能兌換甚麼裝備；若已準備妥當，就直接接下討伐船長的差事。」\n\n':''
   const marketHandoff=quest.id===50008?'韓逸：「我能教你的商路入門已告一段落。往軍營下方找盧恩吧，他會接著教你如何處理營外的差事。」\n\n':''
-  panel('已覆命 · ' + quest.title, welcomeCapital + combatLesson + bambooLesson + tradeLesson + levelLesson + pirateSupplies + marketHandoff + rewards.join(' · '), actions, 'storyTab',
+  panel('已覆命 · ' + quest.title, welcomeCapital + combatLesson + bambooLesson + tradeLesson + levelLesson + westRoadReport + pirateSupplies + marketHandoff + rewards.join(' · '), actions, 'storyTab',
     townStops.find(stop => stop.label === quest.npc)?.portrait)
 }
 
@@ -3265,9 +3271,9 @@ const restoredBeginnerText = {
   50007:'既已招募傭兵，且到北郊一試身手。近來山賊屢擾行旅，請討伐二十名山賊，再回軍營向韓逸覆命。',
   50009:'韓逸已將你討伐山賊的經過告訴我。請往西北越過山地，討伐倭寇與鐵炮倭寇各二十名，再回來覆命。',
   50010:'倭寇雖有折損，隊伍仍未瓦解。沿山路往前，尋找並擊敗倭寇頭目；若讓他逃脫，餘眾仍可與其他匪徒會合。',
-  50011:'倭寇頭目雖然敗退，山賊仍聚集在軍營西面的路口，圖與海賊會合。請先攔截弓手山賊與鐵鎚山賊，再向盧恩覆命。',
+  50011:'倭寇頭目敗退後，山賊改在軍營西面的路口聚集。盧恩懷疑他們想和西岸登陸的海賊聯手，命你先討伐弓手山賊與鐵鎚山賊各三十名，再回營覆命。',
   50013:'據報，海賊船長已從西岸登陸，正在清點前哨的損失。請前往新手軍營西岸的海賊地區，擊退船長，再向盧恩覆命。',
-  50012:'山賊已潰，海賊正於西岸建立前哨。請向敬辰查問方向，趁其立足未穩，討伐海賊及鐵鉤海賊。'
+  50012:'盧恩：「海賊已在西岸築起前哨。他們比山賊與倭寇難對付，但渡海未久，尚不能發揮全部實力。現在正是出兵的時候。接令後可找敬辰，由他指引前往西岸。」'
 }
 function atRestoredBeginnerContact(quest=growth.quests[profile.journeyStep]){return !run&&distance(town.player,townStops[instructorIndex(quest)])<=39}
 
@@ -4526,7 +4532,7 @@ function bestiaryMonster(code, query, back = null) {
   const entry = huntIndex().find(mob => mob.code === code)
   if (!entry) return bestiary(query, back)
   mode = 'expedition'
-  const erosionKind = entry.fields.map(field=>erosionHuntBasicKind(code,field)).find(Boolean)
+  const erosionKind = entry.fields.map(field=>huntNativeBasicKind(code,field)).find(Boolean)
   const erosionFact = erosionKind ? '原作普通攻擊：'+(erosionKind==='magic'?'法術':'物理')+'（適用於對應侵蝕巡獵；不代表特殊技能）。' : ''
   const imjinFact = code==='D192'&&entry.fields.some(field=>field.map===170&&!field.variant&&!field.coast)
     ? '原作普攻為物理箭矢，可對空；本作巡獵採用共用遠程射程。' : ''
@@ -5238,6 +5244,24 @@ function nativeSeaKingArmorRecipe(back) {
     ...rows.map(({id,name,need,owned})=>name+' #'+id+' · '+owned+' / '+need)
   ].join('\n'),choices,'bagTab');
 }
+// Original Armor #5298, five material rows and two tools. Owning the ingredients does not enable crafting.
+function nativeEmperorGlovesRecipe(back) {
+  const rows=[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
+    ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]].map(([id,name,need])=>{
+    const gear=growth.equipment[id];
+    return {id,name,need,held:gear?ownedEquipmentCount(id):fusionItemCount(profile,id),
+      equipped:gear?Math.max(0,ownedEquipmentCount(id)-spareGear(profile,id)):0};
+  });
+  const choices=rows.map(({id,name,need,held,equipped})=>({label:'查看 · '+name,item:id,
+    detail:(held>=need?'持有量已齊':'按持有量尚欠 '+(need-held)+' 個')+(equipped?' · 有 '+equipped+' 個已裝備':''),
+    click:()=>itemDetail(id,()=>nativeEmperorGlovesRecipe(back),{recipeMaterialName:name})}));
+  choices.push({label:'返回黃帝的手套',click:back});
+  panel('原作配方 · 黃帝的手套',[
+    '原作裝備需求 Lv.225；製作用具為鐵砧 #172、鐵鎚 #171。',
+    '下列為持有量，已裝備的數量另列。此處只供查閱，不能製造，亦不會扣除材料。',
+    ...rows.map(({id,name,need,held,equipped})=>name+' #'+id+' · '+held+' / '+need+(equipped?'（已裝備 '+equipped+'）':''))
+  ].join('\n'),choices,'bagTab');
+}
 function gearTargetSearchControl({query, count, total, apply}) {
   const row = document.createElement('li')
   row.className = 'bestiary-search-row'
@@ -5451,6 +5475,8 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
         save(); itemDetail(id, back)
       }})
   }
+  if (id === emperorGlovesId && !recipeMaterialName) choices.push({label:'查看黃帝的手套原作配方',
+    detail:'核對五項原作材料與持有量 · 不影響掉落',click:()=>nativeEmperorGlovesRecipe(()=>itemDetail(id,back,{gearPage,gearQuery}))});
   if (id === soulGlovesId && !recipeMaterialName) choices.push({label:'查看魂之手套原作配方',
     detail:'核對原作四項材料與持有量 · 只供查閱',click:()=>nativeSoulGlovesRecipe(()=>itemDetail(id,back,{gearPage,gearQuery}))});
   if (id === soulGlovesId) choices.push({label:'買入魂之手套',item:id,
@@ -8308,11 +8334,13 @@ function imjinHuntBasic(unit) {
   return unit.enemy&&!unit.boss&&freeField?.map===170&&!freeField.variant&&!freeField.coast&&
     Object.hasOwn(imjin170Basic,unit.monsterCode) ? imjin170Basic[unit.monsterCode] : null
 }
-// Native attack attribute rows for the eight original erosion-hunt enemies.
-const nativeErosionBasic = Object.freeze({"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
-function erosionHuntBasicKind(code,field) {
-  if (!field || field.coast || field.variant || !Object.hasOwn(nativeErosionBasic,code)) return undefined
-  const [map,kind]=nativeErosionBasic[code]
+// Source basic attack damage channels for ordinary Map171 and existing erosion hunts.
+// D178: CharInfo ATTACKATB_POISON uses magic; no duration/debuff is inferred.
+const nativeHuntBasicDamage = Object.freeze({"D178":[171,"magic"],"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
+function huntNativeBasicKind(code,field,ordinary=true) {
+  if (code==='D178'&&!ordinary) return undefined
+  if (!field || field.coast || field.variant || !Object.hasOwn(nativeHuntBasicDamage,code)) return undefined
+  const [map,kind]=nativeHuntBasicDamage[code]
   return field.map===map ? kind : undefined
 }
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
@@ -8803,6 +8831,7 @@ const guardianBodyTiming=Object.freeze({
  T56:{ORDER_AROUSAL_OHENGI_EAGLE_ANGER:[1.620,2,8]}, // Awakened OHAENGGI MAGIC1; MAGIC2 link and basics unchanged.
  T2:{ORDER_IMAGINATION:[1.120,3,8]}, // Native SIHO MAGIC2 mana drain; Many Arrow keeps MAGIC1 marker 2.
  T54:{ORDER_RECALL_AROUSAL_ARCHER:[1.120,2,8]}, // Native GAKSIHO A3 summon; lightning remains on A2.
+ T60:{ORDER_HIGH_TAEGEUK:[.557,4,7]}, // Native EUNA_UP skill bank 25; the existing basic bank is independent.
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
  T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
  // Original Kundari-family animation markers, independent of private bitmap availability.
@@ -12046,7 +12075,7 @@ function spawn(chapter, boss = false, formation = null) {
       monsterCode: chapter.monsters ? selected : trialMonster, hp, maxHp: hp,
       scale: finalBoss ? 1.9 : undefined, rushAt: finalBoss ? run.time + 3 : run.time + 1.9,
       damageKind: selected === 'D63' ? 'magic' : 'physical',
-      basicDamageKind: erosionHuntBasicKind(selected,freeField),
+      basicDamageKind: huntNativeBasicKind(selected,freeField,!boss&&!finalBoss),
       airHeight: huntMonsterFlies(selected) && (!Object.hasOwn(nativeHuntFlyerMaps,selected)||nativeFlyerHere) ? 52 : 0,
       nativeBasicAir: nativeFlyerHere || (selected === 'M20' && freeField?.map === 1 && !freeField.variant) || (!freeField?.variant && ((selected === 'D54' && freeField?.map === 121) || (selected === 'D62' && freeField?.map === 23))) || (!freeField?.variant && ((selected === 'D192' && freeField?.map === 170) || (selected === 'E96' && freeField?.map === 96))),
       canRush: (boss && !!chapter.wall) || Boolean(finalBoss),
@@ -13748,7 +13777,7 @@ function updateHud() {
       '第 ' + (huntWave + 1) + '/' + survivalWaves.length + ' 波 · ' + huntThreat + ' · 擊倒 ' + run.kills +
       (run.sideHunt ? ' · ' + huntSummary(growth.sideQuest, profile.sideCounts) :
         run.hunt ? ' · ' + huntSummary(run.hunt) : ''))
-    : objective + ' · ' + (warning ? '督守準備衝鋒' : sweepWarning ? '離開船長紅圈' : state)))
+    : warning ? '督守準備衝鋒 · ' + objective : sweepWarning ? '離開船長紅圈 · ' + objective : objective + ' · ' + state))
   const toast = get('battleToast')
   setHudHidden(toast, mode !== 'play' || !run.toast || run.time >= run.toast.until)
   if (!toast.hidden && toast.textContent !== run.toast.line) toast.textContent = run.toast.line
