@@ -2451,12 +2451,22 @@ get('townGuide').addEventListener('click', () => {
   mode = 'townGuide'
   const next = townMainStation()
   panel("城內指引", (next ? "第一項是當前主線的下一站。到達後才能與對方交談。\n" : "") +
-    "選擇地點後沿城內道路步行；亦可拖曳畫面自行移動。", [
+    "選擇地點後沿城內道路步行；亦可拖曳畫面自行移動。步行到設施旁，可按 E 互動。", [
     ...(next ? [{label: "主線下一步 · " + next.label, detail: "步行前往", click: () => closeTownGuide(next)}] : []),
     ...townStops.filter(station => station !== next).map(station => ({label: station.label, detail: "步行前往", click: () => closeTownGuide(station)})),
     {label: "返回城內", click: () => closeTownGuide()}
   ])
 })
+
+function nearbyCampStation() {
+  if (mode !== 'town' || marketWalk || town.goal) return null
+  let closest = null, best = Infinity
+  for (const station of townStops) {
+    const gap = distance(town.player, station)
+    if (gap <= 39 && gap < best) { closest = station; best = gap }
+  }
+  return closest
+}
 
 function visitStation(station) {
   if (mode !== 'town') return
@@ -2871,10 +2881,11 @@ function finishJourney(quest, visit=null) {
   const levelLesson=quest.id===50004?'韓逸：「力量有助負重與攻防；敏捷關乎命中與閃避。生命力提高體力，智力提高法力。原作每升一級可分配四點；本作不會在此扣點或更改能力。」\n\n':''
   const tradeLesson=quest.id===50001?'已交付雞肉 ×1。\n\n韓逸：「先看貨品的品質，再比較各地的數量與價格。低價買進、高價賣出之前，記得把路程也算進去。」\n\n':''
   // #50011 QuestText 24264–66: report to the same instructor before the new west-coast plan.
+  const wokouReport=quest.id===50010?'盧恩：「倭寇已撤，但他們似乎引來了山賊與渡海的海賊。頭目既已敗，餘眾暫不能合勢。接下來須趁他們尚未會合，各個擊破。」\n\n':''
   const westRoadReport=quest.id===50011?'盧恩：「兩支山賊都已擊退。沒想到他們換上弓箭和鐵鎚，仍這麼快被你打散。接下來要對付的是渡海而來的海賊。我已擬好作戰計畫，你歇一歇，再來聽令。」\n\n':''
   const pirateSupplies=quest.id===50012?'盧恩：「海賊暫退，你可先整備。到浩俊處查看手上信物能兌換甚麼裝備；若已準備妥當，就直接接下討伐船長的差事。」\n\n':''
   const marketHandoff=quest.id===50008?'韓逸：「我能教你的商路入門已告一段落。往軍營下方找盧恩吧，他會接著教你如何處理營外的差事。」\n\n':''
-  panel('已覆命 · ' + quest.title, welcomeCapital + combatLesson + bambooLesson + tradeLesson + levelLesson + westRoadReport + pirateSupplies + marketHandoff + rewards.join(' · '), actions, 'storyTab',
+  panel('已覆命 · ' + quest.title, welcomeCapital + combatLesson + bambooLesson + tradeLesson + levelLesson + wokouReport + westRoadReport + pirateSupplies + marketHandoff + rewards.join(' · '), actions, 'storyTab',
     townStops.find(stop => stop.label === quest.npc)?.portrait)
 }
 
@@ -3286,7 +3297,7 @@ const restoredBeginnerText = {
   50002:'走出軍營，到北邊討伐二十隻狸貓，再回來向韓逸覆命。覆命時，他會交給你下一課準備好的半雞湯。',
   50007:'既已招募傭兵，且到北郊一試身手。近來山賊屢擾行旅，請討伐二十名山賊，再回軍營向韓逸覆命。',
   50009:'韓逸已將你討伐山賊的經過告訴我。請往西北越過山地，討伐倭寇與鐵炮倭寇各二十名，再回來覆命。',
-  50010:'倭寇雖有折損，隊伍仍未瓦解。沿山路往前，尋找並擊敗倭寇頭目；若讓他逃脫，餘眾仍可與其他匪徒會合。',
+  50010:'盧恩：「倭寇雖受挫，仍像受過操練的隊伍。若有人在後方整頓他們，光擊退先頭的人也不夠。請繼續沿山路，尋找帶隊的倭寇頭目。」',
   50011:'倭寇頭目敗退後，山賊改在軍營西面的路口聚集。盧恩懷疑他們想和西岸登陸的海賊聯手，命你先討伐弓手山賊與鐵鎚山賊各三十名，再回營覆命。',
   50013:'據報，海賊船長已從西岸登陸，正在清點前哨的損失。請前往新手軍營西岸的海賊地區，擊退船長，再向盧恩覆命。',
   50012:'盧恩：「海賊已在西岸築起前哨。他們比山賊與倭寇難對付，但渡海未久，尚不能發揮全部實力。現在正是出兵的時候。接令後可找敬辰，由他指引前往西岸。」'
@@ -6604,6 +6615,41 @@ function confirmNativeTraitReset(id, returnToRoster = barracks) {
     ], 'squadTab')
 }
 
+function inactiveTroopSlots(id) {
+  if(!Object.hasOwn(profile.roster,id))return [];
+  const loadout=equippedLoadout(profile,id);
+  return Object.keys(gearSlots).flatMap(slot=>{
+    const itemId=loadout?.[slot],item=growth.equipment[itemId];
+    return item&&item.slot===slot&&!equipmentApplies(profile,item,itemId,id)?[[slot,itemId,item.name]]:[];
+  });
+}
+function releaseInactiveTroopGear(id, expected) {
+  if(JSON.stringify(inactiveTroopSlots(id))!==JSON.stringify(expected)||!expected.length)return false;
+  const before=profile.troopGear[id],after={...before};
+  for(const [slot] of expected)delete after[slot];
+  try {
+    if(localStorage.getItem(profileKey)!==nativeResetSaveBase)return false;
+    profile.troopGear[id]=after;
+    const raw=JSON.stringify(profile);
+    localStorage.setItem(profileKey,raw);
+    nativeResetSaveBase=raw;
+  } catch {profile.troopGear[id]=before;return false}
+  try{localStorage.setItem(saveTimeKey,String(Date.now()))}catch{}
+  if(window.CloudArt?.enabled&&!cloudPushTimer)cloudPushTimer=setTimeout(pushCloudSave,4000);
+  return true;
+}
+function inactiveTroopGearDesk(id, back){
+  const expected=inactiveTroopSlots(id);
+  if(!expected.length)return back();
+  const title='卸下未生效裝備';
+  panel(title,expected.map(([slot,,name])=>gearSlots[slot]+' · '+name).join('\n')+
+    '\n只卸下呢啲未生效嘅裝備，放返做可用存貨；唔會出售，亦唔會改動其他裝備。',
+    [{label:'先保留裝備',click:back},{label:'確認卸下 '+expected.length+' 件',click:()=>{
+      if(mode!=='roster'||get('panelTitle').textContent!==title)return;
+      if(releaseInactiveTroopGear(id,expected)){back();return}
+      panel('未有卸下裝備','裝備或本機存檔已更新。請先核對目前狀態。',[{label:'返回裝備欄',click:back}],'squadTab');
+    }}],'squadTab');
+}
 function troopEquipment(id, slot, returnToRoster = barracks, restore = null) {
   mode = 'roster'
   if (slot) {
@@ -6637,12 +6683,16 @@ function troopEquipment(id, slot, returnToRoster = barracks, restore = null) {
     return
   }
   const loadout = equippedLoadout(profile, id)
+  const inactive=inactiveTroopSlots(id);
   const slots = Object.entries(gearSlots).map(([key, label]) => ({
-    label, item: loadout?.[key], detail: growth.equipment[loadout?.[key]]?.name ?? '空位',
+    label, item: loadout?.[key], detail: (growth.equipment[loadout?.[key]]?.name ?? '空位')+
+      (inactive.some(([slot])=>slot===key)?'（未生效）':''),
     click: () => troopEquipment(id, key, returnToRoster)
   }))
   panel(growth.units[id].name + ' · 裝備', '銀兩 ' + profile.silver,
     [{label: '自動裝備', detail: '用背包入面最好又合用嘅裝備', click: () => autoEquipAll([id], () => troopEquipment(id, null, returnToRoster))},
+      ...(inactive.length?[{label:'卸下未生效裝備',detail:inactive.length+' 件 · 可先查閱，唔會自動卸下',
+        click:()=>inactiveTroopGearDesk(id,()=>troopEquipment(id,null,returnToRoster))}]:[]),
       ...slots, {label: '返回傭兵資料', click: () => unitDetail(id, returnToRoster)}], 'squadTab')
 }
 
@@ -8374,11 +8424,11 @@ function imjinHuntBasic(unit) {
   return unit.enemy&&!unit.boss&&freeField?.map===170&&!freeField.variant&&!freeField.coast&&
     Object.hasOwn(imjin170Basic,unit.monsterCode) ? imjin170Basic[unit.monsterCode] : null
 }
-// Source basic attack damage channels for ordinary Map171 and existing erosion hunts.
+// Source basic attack damage channels for ordinary Map171/306 and existing erosion hunts.
 // D178: CharInfo ATTACKATB_POISON uses magic; no duration/debuff is inferred.
-const nativeHuntBasicDamage = Object.freeze({"D178":[171,"magic"],"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
+const nativeHuntBasicDamage = Object.freeze({"D178":[171,"magic"],"I10":[306,"magic"],"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
 function huntNativeBasicKind(code,field,ordinary=true) {
-  if (code==='D178'&&!ordinary) return undefined
+  if (!ordinary&&(code==='D178'||code==='I10')) return undefined
   if (!field || field.coast || field.variant || !Object.hasOwn(nativeHuntBasicDamage,code)) return undefined
   const [map,kind]=nativeHuntBasicDamage[code]
   return field.map===map ? kind : undefined
@@ -8873,6 +8923,7 @@ const guardianBodyTiming=Object.freeze({
  T54:{ORDER_RECALL_AROUSAL_ARCHER:[1.120,2,8]}, // Native GAKSIHO A3 summon; lightning remains on A2.
  T60:{ORDER_HIGH_TAEGEUK:[.557,4,7]}, // Native EUNA_UP skill bank 25; the existing basic bank is independent.
  T68:{ORDER_THUNDER_BALL:[.870,1,12]}, // Native GENERAL3T skill bank 25; the A1 basic stays independent.
+ T78:{ORDER_BULLS_RUSH:[.620,1,8]}, // Native NARAYANA_UP rush uses the same marker before and after transformation.
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
  T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
  // Original Kundari-family animation markers, independent of private bitmap availability.
@@ -12186,11 +12237,22 @@ function tickWokouTrail(chapter,wave){
  const route=run.wokouTrail
  if(!route||route.step>=2||!wokouField(freeField)||chapter.captain?.code!=='N42')return
  const next=route.step===0?wokouApproach:wokouLookout
- if(distance(run.player,next)>next.r)return
+ const gap=distance(run.player,next)
+ if(route.step===1&&!route.scouted){
+   const [mx,my]=movement()
+   if(gap>=35&&gap<=54&&Math.hypot(mx,my)<.08){
+     route.watchAt??=run.time
+     if(run.time-route.watchAt>=.75){
+       route.scouted=true
+       showBattleToast('望哨外 · 看清位置','已標出頭目所在。仍須親自走入望哨，才會交戰。')
+     }
+   }else route.watchAt=null
+ }
+ if(gap>next.r)return
  if(route.step===0){
    route.step=1
    if(activeHunt()?.id===50010&&!profile.wokouTrailSeen){profile.wokouTrailSeen=true;save()}
-   showBattleToast('辨認山徑','已抄記路線；即使回軍營，仍可沿路再往望哨。')
+   showBattleToast('辨認山徑','可直往望哨；或在外圈站定片刻，先看清頭目所在。即使回營，山徑記錄仍保留。')
    return
  }
  if(distance(run.player,{x:chapter.captain.at[0],y:chapter.captain.at[1]})<38)return
@@ -12203,13 +12265,19 @@ function wokouTrailHint(){
  const q=n===0?wokouApproach:wokouLookout
  const dx=q.x-run.player.x,dy=q.y-run.player.y
  const dir=(Math.abs(dy)>24?(dy<0?'北':'南'):'')+(Math.abs(dx)>24?(dx<0?'西':'東'):'')
- return (n===0?'循西岸山徑':'山徑已確認 · 前往望哨')+(dir?' · 向'+dir:' · 繼續靠近')
+ const trail=run.wokouTrail,gap=distance(run.player,q)
+ return (n===0?'循西岸山徑':trail.scouted?'已看清頭目所在 · 步入望哨':gap>=35&&gap<=54?'望哨外 · 可停步觀察，或繼續前進':'山徑已確認 · 前往望哨')+(dir?' · 向'+dir:' · 繼續靠近')
 }
 function drawWokouTrail(){
  if(!run.wokouTrail||run.wokouTrail.step>=2)return
  const q=run.wokouTrail.step===0?wokouApproach:wokouLookout,x=q.x-camera.x,y=q.y-camera.y
  ctx.save();ctx.strokeStyle='#ffe5a0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,q.r,0,Math.PI*2);ctx.stroke()
- ctx.fillStyle='#ffe5a0';ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(run.wokouTrail.step===0?'西岸山徑':'望哨',x,y-q.r-7);ctx.restore()
+ ctx.fillStyle='#ffe5a0';ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(run.wokouTrail.step===0?'西岸山徑':'望哨',x,y-q.r-7);
+ if(run.wokouTrail.step===1){
+   if(!run.wokouTrail.scouted){ctx.setLineDash([5,8]);ctx.lineWidth=1.7;ctx.globalAlpha=.6;ctx.beginPath();ctx.arc(x,y,49,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1}
+   else if(freeField?.captain?.code==='N42'){const [bx,by]=freeField.captain.at;ctx.strokeStyle='#ffd18f';ctx.beginPath();ctx.arc(bx-camera.x,by-camera.y,14,0,Math.PI*2);ctx.stroke();ctx.fillText('頭目所在',bx-camera.x,by-camera.y-21)}
+ }
+ ctx.restore()
 }
 // #50013: captain surveying losses on shore, not an elapsed-time encounter.
 const captainBeach=Object.freeze({x:273,y:-14,r:66}) // Clear beach beside this battlefield's original integration marker.
@@ -13824,7 +13892,7 @@ function updateHud() {
     (run.nightPassLatch ? '石門 · 先走出圓圈再返回' : '石門 · 踏入標記片刻，再確認是否換層') : ''
   setHudText('hint', doorHint || (run.practice ? (run.practice.type==='air'?'對空靶':'地面靶') + ' · 累積傷害 ' + run.practice.damage.toLocaleString('zh-HK') : freeField
     ? (warning ? '頭目準備衝鋒' : sweepWarning ? '離開船長紅圈' :
-      '第 ' + (huntWave + 1) + '/' + survivalWaves.length + ' 波 · ' + huntThreat + ' · 擊倒 ' + run.kills +
+      (run.wokouTrail||run.shoreCaptain ? objective : '第 ' + (huntWave + 1) + '/' + survivalWaves.length + ' 波 · ' + huntThreat + ' · 擊倒 ' + run.kills) +
       (run.sideHunt ? ' · ' + huntSummary(growth.sideQuest, profile.sideCounts) :
         run.hunt ? ' · ' + huntSummary(run.hunt) : ''))
     : warning ? '督守準備衝鋒 · ' + objective : sweepWarning ? '離開船長紅圈 · ' + objective : objective + ' · ' + state))
@@ -15701,6 +15769,7 @@ function drawTown() {
   drawTownRoute()
   const scenery = townProps.filter(object => art[object.sprite]).map(object => ({...object, static: true}))
   const labels = mode === 'town' ? get('townSpots').children : null
+  const nearby = labels ? nearbyCampStation() : null
   const facilities = townStops.map((station, index) => {
     const label = labels?.[index]
     if (label) {
@@ -15709,6 +15778,12 @@ function drawTown() {
       const top = (station.y - camera.y - lift) / canvas.height * 100
       const hidden = left < 6 || left > 94 || top < 16 || top > 91
       if (label.hidden !== hidden) label.hidden = hidden
+      const canInteract = !hidden && nearby === station
+      if (canInteract && !label.hasAttribute('aria-keyshortcuts')) {
+        label.setAttribute('aria-keyshortcuts', 'E');label.title = station.label + ' · 按 E 互動'
+      } else if (!canInteract && label.hasAttribute('aria-keyshortcuts')) {
+        label.removeAttribute('aria-keyshortcuts');label.removeAttribute('title')
+      }
       if (!hidden) {
         const last = townLabelPosition.get(label)
         if (!last || last.left !== left) label.style.left = left + '%'
@@ -16756,6 +16831,10 @@ window.addEventListener('keydown', event => {
     event.preventDefault()
     // A modal, focus loss or rotation may clear a held key. Require a fresh press to move again.
     if (!event.repeat) keys.add(key)
+  }
+  if(key==='e'&&!event.repeat&&!event.defaultPrevented&&!event.shiftKey&&mode==='town'){
+    const station=nearbyCampStation()
+    if(station){event.preventDefault();panelKeyboardNavigation=true;visitStation(station);return}
   }
   if(key==='e'&&!event.repeat&&mode==='play'&&atPirateNotice()){event.preventDefault();pirateNoticeDesk();return}
   if (key === 'escape' && !event.repeat) {
