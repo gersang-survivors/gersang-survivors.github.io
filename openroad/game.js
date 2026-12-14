@@ -2805,6 +2805,7 @@ function finishJourney(quest, visit=null) {
   if (quest.id === 50005) {profile.bamboo -= quest.quantity;profile.bambooMarketReturn=false}
   if (quest.id === 50002) profile.soup += 10
   if (quest.id === 50003) profile.foodLessonRelief=false
+  if (quest.id === 50010) profile.wokouTrailSeen=false
   profile.silver += quest.rewards.Money ?? 0
   profile.heroExperience += quest.rewards.Exp ?? 0
   profile.creditPoints += quest.rewards.Credit ?? 0
@@ -3098,7 +3099,7 @@ function originalQuestRouteHint(quest) {
   if(pendingMarketSurvey(quest))return marketAllVisited()?'五冊已齊 · 回漢陽會合處':'京畿查冊 '+profile.marketVisits.length+'/5 · 步行至轉送管理員'
   if(quest.id===50005&&bambooMarketReturn())return '已保存水原位置 · 找敬辰續行，從漢陽返回'
   if(pendingBeginnerSupply(quest))return quest.id===50001?'購買雞肉 · 步行往元泰':'購買竹槍 · 步行找敬辰，再前往水原（軍營仍可代購）'
-  if(originalQuestHuntPending(quest))return '待狩獵 · 先步行到傳送官'
+  if(originalQuestHuntPending(quest))return quest.id===50010&&profile.wokouTrailSeen?'山徑已記 · 由敬辰出發，徒步往望哨':'待狩獵 · 先步行到傳送官'
   if(requiresInstructorVisit(quest) && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
   return quest.npc+' · '+originalQuestProgress(quest)
 }
@@ -4096,7 +4097,7 @@ function wokouLessonTravel(){
   if(!map)return
   const leader=q.id===50010
   mode='wokouLessonTravel'
-  panel('敬辰 · 西北山地',leader?'盧恩要你繼續向前追蹤。進入同一倭寇地區後，沿西岸山徑步行，到達望哨才會遭遇頭目。望哨位於本作現有戰場，並非原作已核實的敵人座標。':'盧恩派你往軍營西北的山地。兩種倭寇分開記數，途中回營不會失去已記進度。\n'+huntSummary(q),[
+  panel('敬辰 · 西北山地',leader?(profile.wokouTrailSeen?'你的山徑記錄還在。由原入口進山，這次可直接沿步道尋望哨；並不傳送，也不保留先前的戰鬥。':'盧恩要你繼續向前追蹤。進入同一倭寇地區後，沿西岸山徑步行，到達望哨才會遭遇頭目。')+'望哨位於本作現有戰場，並非原作已核實的敵人座標。':'盧恩派你往軍營西北的山地。兩種倭寇分開記數，途中回營不會失去已記進度。\n'+huntSummary(q),[
     {label:leader?'進入山地 · 步行追蹤頭目':'前往西北山地討伐倭寇',field:map,click:()=>{
       if(mode==='wokouLessonTravel'&&get('panelTitle').textContent==='敬辰 · 西北山地'&&near()&&activeHunt()===q&&wokouLessonPending())fieldStart(map)
     }},
@@ -6979,13 +6980,19 @@ function updateFieldSquad() {
     control.title = action
   }
   const hidden = !expanded
+  const restoreCollapse = hidden && !strip.hidden && mode === 'play' && strip.contains(document.activeElement)
   if (strip.hidden !== hidden) strip.hidden = hidden
-  if (strip.hidden) return
+  if (strip.hidden) {
+    if (restoreCollapse) (available ? control : get('pause')).focus({preventScroll: true})
+    return
+  }
   let cards = run.squadHudCards
   const rebuild = !cards || cards.length !== run.allies.length || run.allies.some((ally, i) =>
     cards[i].ally !== ally || cards[i].battleId !== ally.battleId || cards[i].battleLevel !== ally.battleLevel)
   const refreshArt = rebuild || (run.squadArtPending && run.time >= run.squadArtRetry)
   if (rebuild) {
+    const focusedAlly = strip.contains(document.activeElement)
+      ? cards?.find(card => card.button === document.activeElement)?.ally : null
     strip.dataset.rows = run.allies.length > 6 ? '2' : '1'
     strip.style.setProperty('--cols', String(run.allies.length > 6 ? Math.ceil(run.allies.length / 2) : run.allies.length))
     cards = run.squadHudCards = run.allies.map(ally => {
@@ -7013,6 +7020,7 @@ function updateFieldSquad() {
       return {ally, battleId: ally.battleId, battleLevel: ally.battleLevel, button, face, fill}
     })
     strip.replaceChildren(...cards.map(card => card.button))
+    if (focusedAlly) (cards.find(card => card.ally === focusedAlly)?.button ?? control).focus({preventScroll: true})
   }
 
   // Keep the touch/click target and keyboard focus while late portraits are retried.
@@ -7147,7 +7155,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     time: 0, nextWave: practiceType || chapter.studyDrill ? Infinity : .5, bossSpawned: false, bossBeaten: false, kills: 0,
     hunt: isolated || !huntFieldFits(activeHunt(),freeField) ? null : activeHunt(),
     banditCharmPack:!isolated&&northBanditField(freeField)&&banditCharmIsOn(),
-    wokouTrail:!isolated&&wokouField(freeField)&&activeHunt()?.id===50010&&!questStatus(activeHunt()).done ? {step:0} : null,
+    wokouTrail:!isolated&&wokouField(freeField)&&activeHunt()?.id===50010&&!questStatus(activeHunt()).done ? {step:profile.wokouTrailSeen?1:0} : null,
     shoreCaptain:!isolated&&westShoreField(freeField)&&activeHunt()?.id===50013&&!questStatus(activeHunt()).done ? {engaged:false} : null, survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
     sideHunt: !isolated && profile.sideState === 'accepted',
     trainingOrder: freeField ? profile.trainingOrder : null,
@@ -8104,6 +8112,12 @@ const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
 const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10],M66:[30,.720,6,8],M87:[42,1.080,7,10],M57:[45,.720,4,8],M63:[45,.960,11,12],M26:[366,.720,4,8],M08:[366,.960,7,12]});
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&row[0]===freeField.map?[row[1],row[2],row[3]]:null;}
+// CharInfo Map170 ordinary hunt A1 only: duration, contact frame, frame count, attack-air.
+const imjin170Basic=Object.freeze({D191:[.960,5,12,false],D192:[1.080,7,12,true],D193:[1.080,8,12,false]})
+function imjinHuntBasic(unit) {
+  return unit.enemy&&!unit.boss&&freeField?.map===170&&!freeField.variant&&!freeField.coast&&
+    Object.hasOwn(imjin170Basic,unit.monsterCode) ? imjin170Basic[unit.monsterCode] : null
+}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
 // Original A1 sprites are already in the private pack; A2 and map skills are not simulated.
@@ -8148,7 +8162,7 @@ function villageRootGroundHuntBasic(unit) {
   return !!(unit.enemy&&freeField&&!freeField.coast&&!freeField.variant&&villageRootGroundHuntMaps[unit.monsterCode]===freeField.map)
 }
 function nativeGroundOnlyBasic(unit) {
-  return !!earlyCoastHuntBasic(unit) || !!swordSoulHuntBasic(unit) || villageRootGroundHuntBasic(unit) || ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
+  return imjinHuntBasic(unit)?.[3]===false || !!earlyCoastHuntBasic(unit) || !!swordSoulHuntBasic(unit) || villageRootGroundHuntBasic(unit) || ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
     unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
 }
@@ -8156,12 +8170,16 @@ function nativeGroundOnlyBasic(unit) {
 
 // T37/T82 native DOUBLESHOT_CANNON does not include ATB_ATTACKAIR.
 // Playable H47 CharInfo A1 also lacks ATB_ATTACKAIR; skill checks remain separate.
-function nativeMercGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82'||unit.battleId==='H47')}
+function nativeMercGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82'||unit.battleId==='H47'||unit.battleId==='H45')}
 function canBasicAttack(unit, target) {
   if (target.airHeight && unit.nativeDochulSpearContact) return false
   if(target.airHeight&&nativeMercGroundBasic(unit))return false
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
   if (target.airHeight && (earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
+  if (target.airHeight) {
+    const imjin = imjinHuntBasic(unit)
+    if (imjin) return imjin[3]
+  }
   if (target.airHeight && ghostHuntBasic(unit)) return true
   if (target.airHeight && daidunHuntBasic(unit)) return !daidunGroundBasic(unit) // D52 includes ATB_ATTACKAIR; D65 does not.
   if (target.airHeight && sumiHuntBasic(unit)) return true // Both CharInfo rows specify ATB_ATTACKAIR.
@@ -8635,7 +8653,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? (earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? (earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -11883,7 +11901,12 @@ function tickWokouTrail(chapter,wave){
  if(!route||route.step>=2||!wokouField(freeField)||chapter.captain?.code!=='N42')return
  const next=route.step===0?wokouApproach:wokouLookout
  if(distance(run.player,next)>next.r)return
- if(route.step===0){route.step=1;showBattleToast('辨認山徑','沿西岸繼續走向望哨');return}
+ if(route.step===0){
+   route.step=1
+   if(activeHunt()?.id===50010&&!profile.wokouTrailSeen){profile.wokouTrailSeen=true;save()}
+   showBattleToast('辨認山徑','已抄記路線；即使回軍營，仍可沿路再往望哨。')
+   return
+ }
  if(distance(run.player,{x:chapter.captain.at[0],y:chapter.captain.at[1]})<38)return
  spawnFinalBoss(chapter,wave,chapter.captain.at)
  if(run.finalBoss?.monsterCode==='N42')route.step=2
