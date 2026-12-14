@@ -2411,6 +2411,7 @@ function syncTownRouteControl() {
 }
 
 function stopTownRoute() {
+  town.nativePeaceTravel = null
   town.questTravel = null
   town.goal = null
   town.route = []
@@ -2471,6 +2472,7 @@ function nearbyCampStation() {
 function visitStation(station) {
   if (mode !== 'town') return
   if(station!==townStops[1])town.questTravel=null
+  if(station!==townStops[4])town.nativePeaceTravel=null
   if (distance(town.player, station) > 39) {
     town.route = findTownRoute(town.player, station)
     town.goal = town.route.length ? station : null
@@ -2478,7 +2480,9 @@ function visitStation(station) {
     return
   }
   const quest=town.questTravel
+  const peace=town.nativePeaceTravel
   stopTownRoute()
+  if(station===townStops[4]&&peace){nativePeaceDesk(peace.page);return}
    if(station===townStops[1]&&raccoonLessonPending())raccoonLessonTravel()
   else if(station===townStops[1]&&beginnerBanditPending())beginnerBanditTravel()
   else if(station===townStops[1]&&wokouLessonPending())wokouLessonTravel()
@@ -3074,7 +3078,9 @@ function thousandLakeFieldNotes(back = questJournal, page = 'index') {
       {label:'傳送符的原作用途',detail:'獎勵 #11476 可將玩家送至入口外（1119, 858），原作使用一次即消失。本作只保留物品，不會扣除。',disabled:true},returnRow])
   if(page==='daily')return journalPanel('玄旭 · 每日村莊的和平',
     '這是軍營教官玄旭負責的兩項原作每日委託，不是妙賢的後續。請到軍營向他查問兩份委託口述。原作的狩獵點尚未在萬里商途開放。',[
-      {label:'步行前往教官玄旭',detail:'抵達後在告示板選「向玄旭查問原作每日委託」。不接取任務。',click:()=>goToStation(4)},returnRow])
+      {label:'步行前往教官玄旭',detail:'抵達後可直接向玄旭查閱原作每日委託，不會接取任務。',click:()=>walkToNativePeace()},
+      {label:'前往查閱 #50016',detail:'抵達營地後，直接向教官查閱第一項；不會接受任務。',click:()=>walkToNativePeace('first')},
+      {label:'前往查閱 #50017',detail:'抵達營地後，直接向教官查閱第二項；原作須先完成 #50016。',click:()=>walkToNativePeace('second')},returnRow])
   return journalPanel('探查特殊地形 · 入口指引',
     '盧恩的地形課在軍營完成。千年湖見妙賢與玄旭每日委託是兩條不同路線；此處只供查閱。',[
       {label:'千年湖入口 · 妙賢',detail:'原作入口、傳送符目的地與後續 #53000',click:()=>thousandLakeFieldNotes(back,'lake')},
@@ -3931,6 +3937,12 @@ const nativePeaceTitle='玄旭 · 原作每日委託'
 const nativePeaceContact=()=>townStops[4]
 const nativePeaceNearby=()=>!run&&!marketWalk&&distance(town.player,nativePeaceContact())<=39
 let nativePeaceView=0
+function walkToNativePeace(page=null){
+ enterTown()
+ town.nativePeaceTravel={page}
+ visitStation(nativePeaceContact())
+ if(!town.goal)town.nativePeaceTravel=null
+}
 function nativePeaceDesk(page=null){
  if(!nativePeaceNearby())return
  const version=++nativePeaceView,near=()=>nativePeaceView===version&&nativePeaceNearby()&&mode==='nativePeace'&&get('panelTitle').textContent===nativePeaceTitle
@@ -3957,7 +3969,7 @@ function boardDesk(cycle) {
   const kinds = Object.keys(questCycleNames)
   if (!kinds.includes(cycle)) {
     panel('玄旭嘅告示板','「改編委託」可接取；「原作每日委託」只供查問。兩者的首領與任務進度不相通。',[
-      {label:nativePeaceNearby()?'向玄旭查問原作每日委託':'步行向玄旭查問原作每日委託',detail:'村莊的和平 #50016、#50017 · 原作 Lv.150 · 不接取',click:()=>{if(mode==='journey'&&get('panelTitle').textContent==='玄旭嘅告示板'){if(nativePeaceNearby())nativePeaceDesk();else goToStation(4)}}},
+      {label:nativePeaceNearby()?'向玄旭查問原作每日委託':'步行向玄旭查問原作每日委託',detail:'村莊的和平 #50016、#50017 · 原作 Lv.150 · 不接取',click:()=>{if(mode==='journey'&&get('panelTitle').textContent==='玄旭嘅告示板'){if(nativePeaceNearby())nativePeaceDesk();else walkToNativePeace()}}},
       ...kinds.map(kind=>{
         const quests = growth.boardQuests.filter(q=>q.cycle===kind&&!q.nativePirate)
         const ready=quests.filter(boardQuestDone).length
@@ -4355,7 +4367,7 @@ const hideoutWalkPasses=Object.freeze({
 // Native MapPortal #459/#460: free physical stair, with Lv.70 only from 2F to 3F.
 // Source floor linkage is exact; positions are adapted to the current survival arenas.
 const underworldWalkPasses=Object.freeze({
- 49:Object.freeze([{to:52,id:459,x:100,y:218,arrival:[-171,216],label:'幽冥界石門 · 前往三層',minLevel:70,underworld:true}]),
+ 49:Object.freeze([{to:47,id:458,x:-224,y:220,arrival:[-100,197],label:'幽冥界石階 · 返回一層',minLevel:0,underworld:true},{to:52,id:459,x:100,y:218,arrival:[-171,216],label:'幽冥界石門 · 前往三層',minLevel:70,underworld:true}]),
  52:Object.freeze([{to:49,id:460,x:-230,y:216,arrival:[52,213],label:'幽冥界石門 · 返回二層',minLevel:0,underworld:true}])
 })
 const fieldWalkLevelLocked=pass=>(pass.ryungsan||pass.underworld)&&pass.minLevel>grade(growth.experience,profile.heroExperience)
@@ -4391,7 +4403,7 @@ function tickNightmarePass(dt) {
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
  panel((pass.underworld?'幽冥界石門 · ':pass.ghostCastleReturn?'鬼曲城石門 · ':pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
-   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.underworld?(pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&!fieldWalkLevelLocked(pass)&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -5327,8 +5339,21 @@ function nativeSeaKingHelmRecipe(back){
    ...rows.map(({id,name,need,held})=>name+' #'+id+' · '+held+' / '+need)
   ].join('\n'),choices,'bagTab');
 }
+function nativeEvilSpiritRecipe(id,back){
+  const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
+  const materials=recipe.materials.map(([item,name,need])=>({item,name,need,held:fusionItemCount(profile,item)}));
+  const choices=materials.map(({item,name,need,held})=>({label:'查看 · '+name,item,
+   detail:held>=need?'材料數量已足':'尚缺 '+(need-held)+' 個',
+   click:()=>itemDetail(item,()=>nativeEvilSpiritRecipe(id,back),{recipeMaterialName:name})}));
+  choices.push({label:'返回'+recipe.name,click:back});
+  panel('原作配方 · '+recipe.name,[
+   '裝備需求 Lv.160；製作用具為鐵砧 #172、鐵鎚 #171。',
+   '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
+   ...materials.map(({item,name,need,held})=>name+' #'+item+' · '+held+' / '+need)
+  ].join('\n'),choices,'bagTab');
+}
 function nativeEmperorGlovesRecipe(back) {
-  const rows=nativeArmorRecipeIndex[2].materials.map(([id,name,need])=>{
+  const rows=nativeArmorRecipeIndex.find(entry=>entry.id==='5298').materials.map(([id,name,need])=>{
     const gear=growth.equipment[id];
     return {id,name,need,held:gear?ownedEquipmentCount(id):fusionItemCount(profile,id),
       equipped:gear?Math.max(0,ownedEquipmentCount(id)-spareGear(profile,id)):0};
@@ -5347,6 +5372,8 @@ function nativeEmperorGlovesRecipe(back) {
 const nativeArmorRecipeIndex = [
   {id:'657',name:'魂之手套',open:nativeSoulGlovesRecipe,materials:[['196','白色寶珠',1],['642','靈魂之鋼',50],['63','絲綢',100],['152','玉',300]]},
   {id:'866',name:'海王盔甲',open:nativeSeaKingArmorRecipe,materials:[['642','靈魂之鋼',100],['195','黃龍鱗片',5],['206','火龍之火',3],['147','銅',100],['154','金',100]]},
+  {id:'2269',name:'惡靈面具',open:back=>nativeEvilSpiritRecipe('2269',back),materials:[['1006','幽靈海底王鱗片',30],['1118','龍形玉',20],['2279','破碎的頭盔',20],['2286','華麗的絲綢碎片',20],['1009','骷髏骨片（2）',100]]},
+  {id:'2270',name:'惡靈盔甲',open:back=>nativeEvilSpiritRecipe('2270',back),materials:[['1000','螭龍鱗片',20],['890','紫雲飛玉',20],['2280','損壞的鱗甲',20],['2287','黑鐵塊',40],['1008','骷髏骨片（1）',100]]},
   {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
   {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
@@ -5603,6 +5630,11 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId)){
+    const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
+    choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
+     click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
+  }
   if (id === seaKingHelmId && !recipeMaterialName) choices.push({label:'查看海王頭盔原作配方',
     detail:'核對同名銅料編號、持有量同欠缺數量 · 只供查閱',click:()=>nativeSeaKingHelmRecipe(()=>itemDetail(id,back,{gearPage,gearQuery}))});
   if (id === seaKingHelmId) choices.push({label:'買入海王頭盔',item:id,
@@ -8499,6 +8531,7 @@ function nativeAbyssIce(unit) { return unit.enemy && unit.monsterCode === 'P98' 
 // Native CharInfo Map202 G42/G77 also resist forced pull; do not alter storm damage or authored encounters.
 function nativeWindPullImmune(unit) {
   return !!(unit.enemy && ((unit.monsterCode==='I38'||unit.monsterCode==='I45') ||
+    (freeField?.map===312 && !freeField.variant && !freeField.coast && (unit.monsterCode==='I35'||unit.monsterCode==='I36')) ||
     (freeField?.map===202 && !freeField.variant && !freeField.coast && (unit.monsterCode==='G42'||unit.monsterCode==='G77'))))
 }
 function nativeTauntImmune(unit) { return nativeAbyssTiger(unit) || nativeAbyssNightmare(unit) || nativeAbyssIce(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit) }
@@ -16871,7 +16904,7 @@ function refitIfResized() {
 }
 window.addEventListener('keydown', event => {
   // Leave browser shortcuts and IME/text entry to the focused control; never arm movement from them.
-  if(event.ctrlKey||event.metaKey||event.altKey||event.isComposing||event.key==='Process') return
+  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.isComposing||event.key==='Process') return
   if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return
   const key = event.key.toLowerCase()
   if(key==='x' && !event.repeat && !event.defaultPrevented && !event.shiftKey && mode==='town' && (marketWalk ? marketWalk.goal : town.goal)){
