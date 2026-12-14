@@ -2520,8 +2520,6 @@ function marketHeader(){
 }
 function marketTownGuide(){
  if(!marketWalk||!marketWalkQuestValid())return
- marketWalk.goal=null
- syncTownRouteControl()
  mode='marketGuide'
  const bamboo=marketWalk.errand==='bamboo'
  const choices=(bamboo?[suwonArmsMarket,marketArrival]:marketStations).map(q=>({label:q.label,detail:bamboo?
@@ -2531,6 +2529,29 @@ function marketTownGuide(){
    click:()=>{resumeMarketWalk();marketInteract(q)}}))
  choices.push({label:'返回商路',click:resumeMarketWalk})
  panel('京畿商路 · 步行導覽',bamboo?'這裡只標記步行目的地。須到水原才能購買竹槍；接應人在漢陽等候。':'這裡只標記步行目的地。人物抵達後才能查閱貨簿或與接應人會合。',choices,'storyTab')
+}
+// Native Map0 KY000002 stock + weapon.txt #391/#76/#312: Min.Dam, Max.Dam, Weight, Req.Lv., AttackRange.
+const suwonSpearRows=[
+  {id:391,low:1,high:2,weight:10,level:2,range:1},
+  {id:76,low:6,high:8,weight:18,level:8,range:1},
+  {id:312,low:12,high:17,weight:24,level:16,range:1}
+]
+function compareSuwonSpears(walk,station,order){
+  const near=()=>marketWalk===walk&&station===suwonArmsMarket&&bambooMarketQuest()&&distance(town.player,station)<=36&&!get('scrim').hidden
+  if(!near())return
+  const title='水原兵器店 · 比較三種槍'
+  const current=()=>near()&&get('panelTitle').textContent===title
+  const rows=[...suwonSpearRows].sort((a,b)=>order==='damage'?b.high-a.high:a.weight-b.weight)
+  const heroLevel=grade(growth.experience,profile.heroExperience)
+  const text=['按'+(order==='damage'?'原作攻擊上限（由高至低）':'原作重量（由輕至重）')+'排列。曹鐵西目前 Lv. '+heroLevel+'。',
+    ...rows.map(o=>marketGoods[o.id]+' #'+o.id+'：攻擊 '+o.low+'–'+o.high+'，重量 '+o.weight+'，需求 Lv. '+o.level+
+      '（'+(heroLevel>=o.level?'已達等級':'等級未達')+'），原作距離欄 '+o.range+'。'),
+    '三槍的原作距離欄相同；「長槍」不代表此欄的數值更高。此處只比較原作物品資料，不會購買、裝備或改變本作戰鬥數值。韓逸只收竹槍。']
+  panel(title,text.join('\n'),[
+    {label:'按重量比較',disabled:order==='weight',click:()=>{if(current())compareSuwonSpears(walk,station,'weight')}},
+    {label:'按攻擊上限比較',disabled:order==='damage',click:()=>{if(current())compareSuwonSpears(walk,station,'damage')}},
+    {label:'返回水原貨架',click:()=>{if(current()){resumeMarketWalk();marketInteract(station)}}}
+  ],'storyTab')
 }
 function marketInteract(station){
  if(!marketWalk||!marketWalkQuestValid()||!marketStations.includes(station)||!get('scrim').hidden)return
@@ -2561,6 +2582,7 @@ function marketInteract(station){
        profile.bambooMarketReturn=true
        save();resumeMarketWalk()
      }}]:[]),
+     {label:'比較三種槍（可略）',detail:'查原作攻擊、重量、距離和所需等級；不會交易。',click:()=>{if(current())compareSuwonSpears(walk,station,'weight')}},
      {label:'返回商路',click:resumeMarketWalk}
    ],'storyTab')
  }
@@ -7979,7 +8001,7 @@ const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
 function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
-const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10]});
+const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10]});
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&row[0]===freeField.map?[row[1],row[2],row[3]]:null;}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
@@ -8432,7 +8454,10 @@ const awakenedDevaTiming = {
   V09:[[.80,7,8],[.62,1,8]]
 }
 // Original CharInfo: [duration seconds, contact frame, directional frames].
+// E39 uses the dedicated native ANI_HEAL bank, not its coincident A1 / MAGIC1 bank.
+const tribalElderHealClip=Object.freeze([40,10,3,.745])
 const guardianBodyTiming=Object.freeze({
+ E39:{ORDER_HEAL:[tribalElderHealClip[3],tribalElderHealClip[2],tribalElderHealClip[1]]},
  // Akbar uses distinct native A2 launch timing for the sand soldier; its ten pulses are independent.
  T123:{ORDER_SAND_SOLDIER:[.780,2,11]},
  // Lasya MAGIC1 casts hit on marker 1; basic attacks retain their original A1 bank and timing.
@@ -14046,7 +14071,8 @@ function drawOriginalKingBody(unit, x, y) {
   const pose = unit.downedAt != null ? 'down' : swing?.skill ? 'cast' : swing ? 'attack' : unit.action === 'move' ? 'move' : 'idle'
   const base = 'kingBody' + (unit.originalBody ?? unit.battleId)
   const key = art[base + '-' + pose] ? base + '-' + pose : base
-  const atlas = art[key], clip = atlas?.kingPoses[pose]
+  const atlas = art[key], clip = base === 'kingBodyE39' && swing?.skill?.order === 'ORDER_HEAL' && pose === 'cast' && atlas?.frames[40]
+    ? tribalElderHealClip : atlas?.kingPoses[pose]
   if (!clip) return false
   skillArtUsed.add(key)
   if (!atlas.bitmaps) {
@@ -16275,6 +16301,10 @@ window.addEventListener('keydown', event => {
     else if (mode === 'confirmPracticeRestart') cancelPracticeRestart()
     else if (mode === 'troop') closeTroop()
     else if (mode === 'townGuide') closeTownGuide()
+    else if (mode === 'marketGuide') {
+      event.preventDefault();resumeMarketWalk()
+      get('townGuide').focus({preventScroll:true})
+    }
     else if (mode === 'upgrade') deferUpgrade()
     else if (mode === 'paused') resume()
     else if (mode === 'play') pause()
