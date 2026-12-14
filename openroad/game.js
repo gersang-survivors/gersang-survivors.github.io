@@ -3350,6 +3350,36 @@ function hanTradeReview(quest) {
     {label:'稍後交付 · 返回村莊',click:()=>{if(canFinishTradeLesson(quest,visit)){hanTradeVisit=null;enterTown()}}}
   ],'storyTab',townStops[0].portrait)
 }
+// #50004 QuestText 24174–24179: try allocating the four points from one sample level.
+const levelPracticeTitle='韓逸 · 能力值分配演練'
+function levelPointPractice(quest){
+  if(mode!=='journey'||get('panelTitle').textContent!==quest.title||quest.id!==50004||!atRestoredBeginnerContact(quest)||
+    growth.quests[profile.journeyStep]!==quest||profile.acceptedQuest!==quest.id||!questStatus(quest).done)return
+  const stats=['力量','敏捷','生命力','智力'], points=[0,0,0,0]
+  mode='levelPointPractice'
+  let revision=0
+  function render(){
+    const frame=++revision
+    const current=()=>frame===revision&&mode==='levelPointPractice'&&get('panelTitle').textContent===levelPracticeTitle&&
+      growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id&&atRestoredBeginnerContact(quest)
+    const remaining=4-points.reduce((a,b)=>a+b,0)
+    const controls=stats.flatMap((name,i)=>[
+      {label:name+' +1',detail:'目前分配 '+points[i],disabled:!remaining,click:()=>{if(current()&&remaining){points[i]++;render()}}},
+      ...(points[i]?[{label:name+' −1',click:()=>{if(current()){points[i]--;render()}}}]:[])
+    ])
+    controls.push({label:'重置四點',disabled:remaining===4,click:()=>{if(current()){points.fill(0);render()}}},
+      {label:'結束演練 · 返回韓逸課程',click:()=>{if(current())journeyDesk()}})
+    const text=[
+      '模擬原作升一級所得的四點。只供比較，不更改實際能力、裝備或特性點。',
+      '尚可分配 '+remaining+'／4 點。',
+      '生命力每點增加 4 最大體力；智力每點增加 4 最大法力。',
+      '本次原作換算：體力上限 +'+points[2]*4+'；法力上限 +'+points[3]*4+'。',
+      '力量關乎負重與攻防，敏捷關乎命中與閃避；本演練不假定這兩項的精確戰鬥公式。'
+    ]
+    panel(levelPracticeTitle,text.join('\n'),controls,'storyTab',townStops[0].portrait)
+  }
+  render()
+}
 function journeyDesk(station) {
   hanTradeVisit=null
   const hanPhysical = mode==='town' && station===0 && distance(town.player,townStops[0])<=39
@@ -3419,6 +3449,9 @@ function journeyDesk(station) {
     if(mode!=='journey'||get('panelTitle').textContent!==quest.title||!atRestoredBeginnerContact(quest)||!rationPracticeActive(quest))return
     enterTown();town.questTravel=quest;visitStation(townStops[1])
   }})
+  if(quest.id===50004&&profile.acceptedQuest===quest.id&&status.done)choices.unshift({
+    label:'試分配能力值（可略）',detail:'只演練一級的四點，不改動存檔。',click:()=>levelPointPractice(quest)
+  })
   if (action) choices.unshift(action)
   const chapterIndex=originalMainChapters.findIndex(ch=>ch.ids.includes(quest.id))
   const part=chapterIndex<0?'新手軍營':'第 '+(chapterIndex+1)+' 章 · '+originalMainChapters[chapterIndex].title
@@ -7946,7 +7979,7 @@ const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
 function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
-const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8]});
+const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10]});
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&row[0]===freeField.map?[row[1],row[2],row[3]]:null;}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
@@ -16263,7 +16296,11 @@ function clearMovementInput() {
   keys.clear()
   clearPointerInput()
 }
-window.addEventListener('blur', clearMovementInput)
+window.addEventListener('blur', () => {
+  clearMovementInput()
+  // A visible game can still lose focus (e.g. app switching or a second window).
+  if (mode === 'play') pause()
+})
 canvas.addEventListener('pointerdown', event => {
   if ((mode !== 'play' && mode !== 'town') || pointer || event.button !== 0) return
   // A deliberate touch on the town field takes over even before the thumb moves.
