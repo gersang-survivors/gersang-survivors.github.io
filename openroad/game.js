@@ -3124,6 +3124,30 @@ function advancedJournal() {
   ])
 }
 
+// #50014 QuestText 24301–24304: a lesson, not an actual application or investment.
+function guildRoleCheck(quest,contact,choice,choices) {
+  if(quest.id!==guildLessonId||growth.quests[profile.journeyStep]!==quest||profile.acceptedQuest!==quest.id||
+    run||distance(town.player,contact)>39)return
+  mode='guildRoleCheck'
+  const lv=grade(growth.experience,profile.heroExperience), credit=creditLevel(profile)
+  const roles={
+    member:['團員','須先確認沒有加入其他商團，再到擬加入的商團所在村莊提出申請，由大房審核。各商團的收錄條件可以不同。'],
+    investor:['行首','在商團內成為至少一座村莊的最高投資者，方可成為行首。只看角色等級或信用，不能判定是否具備這個資格。'],
+    founder:['大房','創立商團者才是大房。須達角色三十級、信用二十級，並為至少一座村莊的最高投資者。']
+  }
+  const current=()=>mode==='guildRoleCheck'&&get('panelTitle').textContent==='盧恩 · 商團身分查閱'&&
+    !run&&distance(town.player,contact)<=39&&growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id
+  const found=roles[choice]
+  const actual=choice==='founder'
+    ? '\n\n本存檔可核對的條件：\n角色等級 '+lv+'／30 · '+(lv>=30?'已達標':'未達標')+'\n信用等級 '+credit+'／20 · '+(credit>=20?'已達標':'未達標')
+    : ''
+  panel('盧恩 · 商團身分查閱',(found?found[0]+'：'+found[1]+actual:'可選擇一種身分，查閱原作條件。')+
+    '\n\n只供學習。此處不核實商團會籍或村莊投資，也不會提交申請或成立商團。',[
+      ...Object.entries(roles).map(([key,[name]])=>({label:'查閱'+name,disabled:choice===key,click:()=>{if(current())guildRoleCheck(quest,contact,key,choices)}})),
+      {label:'返回盧恩課程',click:()=>{if(current()){mode='journey';guildLessonDesk(quest,contact,true,[...choices])}}},
+      {label:'離開課程 · 返回村莊',click:()=>{if(current())enterTown()}}
+    ],'storyTab',contact.portrait)
+}
 function guildLessonDesk(quest, contact, physical, choices) {
   const terrain=quest.id===terrainLessonId
   const followUp = profile.acceptedQuest === quest.id
@@ -3140,6 +3164,14 @@ function guildLessonDesk(quest, contact, physical, choices) {
   const text = terrain ? terrainText : followUp
     ? '盧恩：「若未加入任何商團，可到該團所在的村莊提出申請，由大房審核。入團後先當團員；若是至少一座村莊的最高投資者，便可成為行首。」\n\n盧恩：「創團另有條件：角色三十級、信用二十級，也要是至少一座村莊的最高投資者。那是創團的條件，今日只是講解，不必現在加入或創立。」'
     : '盧恩：「討伐海賊的消息已傳到朝廷，也有商團想招攬你。所謂商團，就是志同道合的商人結伴，在交易、作戰和狩獵時互相扶持。入團另有團員優惠與技能。」\n\n盧恩：「若想知道團員、行首和大房有何分別，請一會兒再來找我。」'
+  if(followUp&&!terrain){
+    const lessonChoices=[...choices]
+    choices.unshift({label:'查閱商團身分與條件（可略）',click:()=>{
+      if(guildLessonVisit!==visit||mode!=='journey'||get('panelTitle').textContent!==quest.title)return
+      guildLessonVisit=null
+      guildRoleCheck(quest,contact,null,lessonChoices)
+    }})
+  }
   if(followUp)choices.unshift({label:terrain?'聽畢並結束地形課程':'聽畢並交回商團課程',click:()=>finishJourney(quest,visit)})
   else choices.unshift({label:terrain?'聽完千年湖來信':'聽完商團簡介',click:()=>{
     if(growth.quests[profile.journeyStep]!==quest || profile.acceptedQuest ||
@@ -7462,7 +7494,8 @@ function pause() {
   const ready = run.allies.filter(ally => { const route = trialPromotion(ally); return route && ally.battleLevel >= route.level })
   const practiceStatus = run.practice ? '輸出測試 · ' + (run.practice.type === 'air' ? '對空' : '地面') +
     ' · ' + Math.min(practiceSeconds, run.time).toFixed(1) + ' / ' + practiceSeconds + ' 秒\n' : ''
-  panel('暫停', practiceStatus + '本局卡片：' + (active.length ? active.join('、') : '未揀卡'), [
+  const recap = run.recentBattleNotices?.length ? '\n\n本場最近提示\n' + run.recentBattleNotices.join('\n') : ''
+  panel('暫停', practiceStatus + '本局卡片：' + (active.length ? active.join('、') : '未揀卡') + recap, [
     ...(atPirateNotice()?[{label:'查看海賊洞窟告示板',click:pirateNoticeDesk}]:[]),
     {label: '繼續', click: resume},
     ...(run.practice ? [
@@ -7536,7 +7569,15 @@ const upgradeCards = [
 ]
 
 function showBattleToast(label, detail) {
-  run.toast = {line: label + ' · ' + detail, until: run.time + 2.5}
+  const line = label + ' · ' + detail
+  const notices = run.recentBattleNotices ??= []
+  if (notices[0] !== line) {
+    const previous = notices.indexOf(line)
+    if (previous !== -1) notices.splice(previous, 1)
+    notices.unshift(line)
+    if (notices.length > 3) notices.pop()
+  }
+  run.toast = {line, until: run.time + 2.5}
 }
 
 function upgradeValue(card) {
@@ -7862,7 +7903,7 @@ const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
 function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
-const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8]});
+const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10]});
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&row[0]===freeField.map?[row[1],row[2],row[3]]:null;}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
@@ -10335,7 +10376,11 @@ function frostTigerHit(unit,target) {
   }
   const center={x:target.x,y:target.y}
   run.skillBursts.push({...center,kind:'damunFrostShock',radius:80,color:'#bde7ff',start:run.time,duration:2.156})
-  run.troopEffects.push({pulses:[center],next:0,at:run.time+.18,interval:0,radius:80,damage:unit.shockDamage,
+  // SkillInfo specifies a centered 11x11 grid, not a circular blast.
+  // Keep the existing five-cell axial span; the enclosing circle only serves the prefilter.
+  const half=80
+  run.troopEffects.push({kind:'damunFrostShock',pulses:[center],next:0,at:run.time+.18,interval:0,
+    radius:Math.hypot(half,half),halfWidth:half,halfDepth:half,damage:unit.shockDamage,
     damageKind:'magic',label:'寒霜衝擊',element:'水',airborne:'both',freezePercent:30,freezeDuration:.85,
     afterHit:enemy=>{
       const current=enemy.frostExposure
@@ -11234,7 +11279,7 @@ function tickTroopEffects() {
       if (enemy.hp <= 0 || pulseRadius === undefined || effect.hit?.has(enemy) ||
         (effect.airborne !== 'both' && Boolean(enemy.airHeight) !== (effect.airborne === true || effect.kind === 'airBullet')) ||
         distance(enemy, center) > pulseRadius ||
-        (effect.kind==='nahanFirewall' && (Math.abs(enemy.x-center.x)>effect.halfWidth ||
+        ((effect.kind==='nahanFirewall'||effect.kind==='damunFrostShock') && (Math.abs(enemy.x-center.x)>effect.halfWidth ||
           Math.abs(enemy.y-center.y)>effect.halfDepth))) continue
       effect.hit?.add(enemy)
       effect.onHit?.(enemy)
