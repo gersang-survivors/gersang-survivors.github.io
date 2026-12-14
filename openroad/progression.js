@@ -6,7 +6,7 @@ const guildLessonId = 50014
 const terrainLessonId = 50015
 const restoredBeginnerHuntIds = new Set([50002,50007,50009,50010,50011,50012,50013])
 function restoredBeginnerHunt(q){return restoredBeginnerHuntIds.has(q?.id)}
-for(const [id,item,coins=5] of [[50003,8758,2],[50004,8727,2],[50001,8762,2],[50005,8728,2],[50006,8729,2],[50002,8761,2],[50007,8777,2],[50009,7730],[50010,8759],[50011,8763],[50012,8775],[50013,8774]]){
+for(const [id,item,coins=5] of [[50000,4905,2],[50003,8758,2],[50004,8727,2],[50001,8762,2],[50005,8728,2],[50006,8729,2],[50002,8761,2],[50007,8777,2],[50009,7730],[50010,8759],[50011,8763],[50012,8775],[50013,8774]]){
   const quest=growth.quests.find(q=>q.id===id)
   if(quest)quest.rewards.Items={[item]:1,11385:coins}
 }
@@ -14,6 +14,7 @@ const guildLessonRewards = Object.freeze({8776:1,11385:5})
 const guildLessonItemNames = Object.freeze({
   7730:'訓練生的雷擊槍－15日（不可交易）',
   8759:'訓練生的日積月累5日（不可交易）',
+  4905:'縮地法－1日（不可交易；本作僅登記原作獎勵）',
   8758:'訓練生的日就月將－5日（不可交易）',
   8729:'訓練生的鬥耳戰靴（不可交易）',
   8727:'訓練生的斗耳手套（不可交易）',
@@ -701,7 +702,7 @@ const advancedNativeWeaponBasics = Object.freeze({"2267":["magic",47,65],"3572":
 for (const [id,[basicDamageKind,low,high]] of Object.entries(advancedNativeWeaponBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均值 +${(low+high)/2}`})
 }
-const nativeEarlySupportBasics = Object.freeze({"468":["physical",52,79],"1042":["physical",64,100],"3573":["physical",84,120],"4805":["magic",20,30],"4806":["magic",50,60],"4807":["magic",40,55],"4808":["magic",50,70],"4809":["magic",100,130],"5583":["physical",30,45],"5584":["physical",40,55],"5585":["physical",50,70],"5586":["physical",100,130],"5587":["physical",150,185],"411":["physical",59,89],"569":["magic",18,27],"2481":["physical",44,67],"2276":["physical",101,153],"557":["magic",6,8],"2476":["physical",32,47],"452":["physical",9,13],"395":["physical",10,14],"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
+const nativeEarlySupportBasics = Object.freeze({"1096":["magic",30,50],"468":["physical",52,79],"1042":["physical",64,100],"3573":["physical",84,120],"4805":["magic",20,30],"4806":["magic",50,60],"4807":["magic",40,55],"4808":["magic",50,70],"4809":["magic",100,130],"5583":["physical",30,45],"5584":["physical",40,55],"5585":["physical",50,70],"5586":["physical",100,130],"5587":["physical",150,185],"411":["physical",59,89],"569":["magic",18,27],"2481":["physical",44,67],"2276":["physical",101,153],"557":["magic",6,8],"2476":["physical",32,47],"452":["physical",9,13],"395":["physical",10,14],"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
 for (const [id,[basicDamageKind,low,high]] of Object.entries(nativeEarlySupportBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均 +${(low+high)/2}`})
 }

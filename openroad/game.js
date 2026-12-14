@@ -2427,7 +2427,7 @@ function questStatus(quest) {
     done: targets.every(mob => (profile.huntCounts[mob.code] ?? 0) >= mob.quantity), station: 1}
   }
   switch (id) {
-    case 50000: return {text: '聽韓逸講解，然後再次與他對話。', done: true}
+    case 50000: return {text: profile.seenTutorial ? '講解已完畢。請在新手軍營再與韓逸交談並覆命。' : '請在新手軍營與韓逸交談，完成入門講解。', done: profile.seenTutorial}
     case 50001: return {text: '步行前往元泰處購買 ' + quantity + ' 份' + target + '，再返回韓逸處交付。',
       done: profile.chicken >= quantity, station: 2}
     case 50003: return {text: '飲半雞湯，將飽度補到 ' + quantity + '。目前飽度 ' + profile.satiety + '。',
@@ -2468,7 +2468,7 @@ function canFinishGuildLesson(quest, visit) {
     mode==='journey' && distance(town.player,townStops[3])<=39)
 }
 
-const beginnerErrands=new Set([50001,50003,50004,50005,50006])
+const beginnerErrands=new Set([50000,50001,50003,50004,50005,50006])
 const physicalBeginnerContact=q=>restoredBeginnerHunt(q)||beginnerErrands.has(q?.id)
 function finishJourney(quest, visit=null) {
   if(physicalBeginnerContact(quest)&&(!atRestoredBeginnerContact(quest)||mode!=='journey'))return
@@ -2888,13 +2888,15 @@ function journeyDesk(station) {
       profile.huntCounts = {}
       save()
       // 第一個任務「聽韓逸講解」：真係講解玩法
-      if (quest.id === 50000) showTutorial()
+      if (quest.id === 50000) showTutorial(0, enterTown)
       // 第一場戰鬥之前：隊伍未滿就先教請兵
       else if (quest.id === 50002 && profile.squad.length < squadLimitFor(profile)) recruitTutorial()
       else journeyDesk()
     }}
   } else if (status.done) {
     action = {label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => finishJourney(quest)}
+  } else if (quest.id === 50000) {
+    action = {label: '重聽入門講解', click: () => showTutorial(0, enterTown)}
   } else if (quest.monsters.length) {
     action = {label: '查看任務目標地點', click: () => expeditionDesk(quest)}
   } else if (quest.id === 50003 && profile.soup) {
@@ -3489,10 +3491,15 @@ const sumiBranchWalkPasses=Object.freeze({
  304:Object.freeze([nightmarePasses[304],{to:202,id:504,x:-267,y:169,arrival:[-258,-184],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}]),
  311:Object.freeze([...rootFloorForward,{to:202,id:515,x:-233,y:199,arrival:[274,224],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}])
 })
+// Native #708 (Lv251) / #713 connect Guilin Inner Castle to its Erosion field. Walking is free.
+const guilinAbyssWalkPasses=Object.freeze({
+ 171:Object.freeze([{to:397,id:708,x:-275,y:-211,arrival:[-244,150],label:'北門 · 前往侵蝕桂林',minLevel:251,guilinAbyss:true}]),
+ 397:Object.freeze([{to:171,id:713,x:-228,y:151,arrival:[-263,-194],label:'石門 · 返回桂林內城',minLevel:0,hubReturn:true}])
+})
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -3521,7 +3528,7 @@ function tickNightmarePass(dt) {
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
  panel((pass.ryungsan?'隆山石門 · ': '噩夢石門 · ')+fieldName(destination),
-   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -3535,7 +3542,7 @@ function drawNightmarePass() {
   if(run.nightPassHold>0&&run.nightPassId===p.id){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
   ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=ready?'#fff0c5':'#efb6aa'
   const label = p.label??(p.to===305?'石門 · 噩夢二層':'石門 · 噩夢一層')
-  ctx.fillText(label+(!ready&&p.hubOut?' · 需 Lv.200':''),x,y-40)
+  ctx.fillText(label+(!ready&&(p.hubOut||p.guilinAbyss)?' · 需 Lv.'+(p.minLevel??200):''),x,y-40)
   ctx.restore()
  }
 }
@@ -6155,14 +6162,22 @@ function updateFieldSquad() {
   for (const card of cards) {
     const {ally, button, fill} = card
     const downed = ally.downedAt != null
-    if (card.downed !== downed) { card.downed = downed; button.dataset.down = String(downed) }
-    if (card.hp === ally.hp && card.maxHp === ally.maxHp) continue
+    const downChanged = card.downed !== downed
+    if (downChanged) { card.downed = downed; button.dataset.down = String(downed) }
+    if (!downChanged && card.hp === ally.hp && card.maxHp === ally.maxHp) continue
     card.hp = ally.hp; card.maxHp = ally.maxHp
     const ratio = clamp(ally.hp / ally.maxHp, 0, 1)
     const width = (ratio * 100).toFixed(1) + '%'
     const low = String(ratio < .35)
     if (fill.style.width !== width) fill.style.width = width
     if (fill.dataset.low !== low) fill.dataset.low = low
+    // Read on focus, not as a noisy live announcement on every battle frame.
+    const hpText = Math.ceil(clamp(ally.hp, 0, ally.maxHp)) + '／' + Math.ceil(ally.maxHp)
+    const description = '體力 ' + hpText + (downed ? ' · 已倒下' : low === 'true' ? ' · 體力不足' : '')
+    if (card.description !== description) {
+      card.description = description
+      button.setAttribute('aria-description', description)
+    }
   }
 }
 
@@ -7600,6 +7615,9 @@ const awakenedDevaTiming = {
 }
 // Original CharInfo: [duration seconds, contact frame, directional frames].
 const guardianBodyTiming=Object.freeze({
+ // Arjuna shares the A1 artwork for MAGIC1, but the native summon deploys at frame 1, not 3.
+ T38:{ORDER_CATAPULT_RECALL:[.745,1,10]},
+ T76:{ORDER_STRONGER_CATAPULT_RECALL:[.870,1,12]},
  E42:{basic:[.620,4,8],ORDER_MONSTER_CHEONGDONGSAJA:[1.120,2,16]},
  E44:{basic:[.807,4,11],ORDER_MONSTER_NAHANDONGIN:[.682,2,9]},
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
