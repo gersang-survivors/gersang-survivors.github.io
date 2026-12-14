@@ -917,7 +917,7 @@ Object.assign(troopAbilities, {
   ORDER_REMOVE_MEESIL: {name: '淨化', detail: '解除範圍內隊友嘅暈眩同緩速，並回復等同美室智力嘅體力（每位最多 35% 體力上限）。優先救低血量隊友，滿血受控亦會觸發。', range: 320, cooldown: 20, pick: 'healCleanse'},
   ORDER_SILENCE: {name: '沉默', detail: '原作：敵人無法使用法術。遊戲設定：目標同附近怪 4 秒唔可以攻擊（首領 2 秒），仍然識行', range: 288, cooldown: 18, pick: 'strong'},
   ORDER_PEACE: {name: '休戰符', detail: '遊戲設定：範圍內所有怪 3 秒唔可以攻擊（首領 1.5 秒）', range: 240, cooldown: 20, pick: 'crowd'},
-  ORDER_FASTEN: {name: '誘惑', detail: '原作：敵人無法動彈，自己亦不能行動，被定住嘅敵人無敵。遊戲設定：優先定首領 3 秒，普通怪 5 秒', range: 300, cooldown: 30, pick: 'strong'},
+  ORDER_FASTEN: {name: '誘惑', detail: '施法 2 秒後生效；若目標離開範圍或倒下，則無法定身。原作：敵人無法動彈，自己亦不能行動，被定住嘅敵人無敵。遊戲設定：優先定首領 3 秒，普通怪 5 秒', range: 300, cooldown: 30, pick: 'strong'},
   ORDER_DAMAGE_PUBLIC: {name: '生死界', detail: '原作：生死決，同一範圍嘅怪共享體力。遊戲設定：連住目標附近最多 6 隻怪 8 秒，打其中一隻，其他會一齊受 35% 傷害', range: 256, cooldown: 16, pick: 'crowd'},
   ORDER_TEMPTATION_MEESIL: {name: '魅惑', detail: '原作：操縱怪物，同一時間只可以操縱 1 隻，無法控制首領。遊戲設定：被操縱嘅怪會一直幫手打到死為止，體力加埋美室體力，攻擊跟美室；佢死咗 20 秒後可以再魅惑過', range: 260, cooldown: 20, pick: 'charm'},
   ORDER_SOUL_CHANGE: {name: '憑依術', detail: '原作：一定機率控制敵人。遊戲設定：50% 機率控制一隻普通怪 10 秒，之後消失', range: 240, cooldown: 15, pick: 'charm'},
@@ -2434,6 +2434,7 @@ function visitStation(station) {
   stopTownRoute()
    if(station===townStops[1]&&beginnerBanditPending())beginnerBanditTravel()
   else if(station===townStops[1]&&wokouLessonPending())wokouLessonTravel()
+  else if(station===townStops[1]&&westRoadLessonPending())westRoadLessonTravel()
   else if(station===townStops[1]&&originalQuestHuntPending(quest))expeditionDesk({...quest,returnTo:questJournal,returnLabel:'返回任務簿'})
   else station.open()
 }
@@ -2648,7 +2649,13 @@ function questStatus(quest) {
      return {text:'目標：新手軍營北郊 · 山賊（M07）'+(profile.acceptedQuest===id?' '+huntSummary(quest):' ×20')+
        (done?'。已達標，請回軍營親自向韓逸覆命。':'。步行到敬辰處，前往北郊；狸貓及其他戰場不列入此項。'),done,station:done?0:1}
    }
-     if(isWokouLesson(quest)){
+     if(quest.id===50011){
+      const done=targets.every(mob=>(profile.huntCounts[mob.code]??0)>=mob.quantity)
+      return {text:(profile.acceptedQuest===id?huntSummary(quest):'弓手山賊 ×30、鐵鎚山賊 ×30')+'。'+(done
+        ?'已截斷西面路口的兩支隊伍。回軍營親自向盧恩覆命，再商議西岸海賊。'
+        :'步行到敬辰，循西段道路出營。只計西面路口的兩種武裝山賊，不必一局打完。'),done,station:done?3:1}
+    }
+    if(isWokouLesson(quest)){
       const done=targets.every(mob=>(profile.huntCounts[mob.code]??0)>=mob.quantity)
       return {text:(profile.acceptedQuest===id?huntSummary(quest):targets.map(mob=>mob.name+' ×'+mob.quantity).join('、'))+'。'+(done
         ?'請步行回軍營，親自向盧恩覆命。'
@@ -2750,6 +2757,7 @@ function finishJourney(quest, visit=null) {
   for (const [id,quantity] of Object.entries(quest.rewards.Items ?? {})) rewards.push(growth.dropNames[id]+' ×'+quantity)
   const next = growth.quests[profile.journeyStep]
   const actions = [{label: '返回村莊', click: enterTown}]
+  if(quest.id===50012)actions.unshift({label:'步行找浩俊 · 查看銅錢價目',detail:'原作備戰建議 · 可略，不會消耗任何資源。',click:()=>goToStation(5)})
   if(quest.id===50007)actions.unshift({label:'查看訓練生的挑釁符',click:()=>banditCharmDesk(enterTown)})
   if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
     ? {label: '同' + quest.npc.split('・').at(-1) + '再傾', click: () => journeyDesk()}
@@ -2759,7 +2767,8 @@ function finishJourney(quest, visit=null) {
     : ''
   const levelLesson=quest.id===50004?'韓逸：「力量有助負重與攻防；敏捷關乎命中與閃避。生命力提高體力，智力提高法力。原作每升一級可分配四點；本作不會在此扣點或更改能力。」\n\n':''
   const tradeLesson=quest.id===50001?'已交付雞肉 ×1。\n\n韓逸：「先看貨品的品質，再比較各地的數量與價格。低價買進、高價賣出之前，記得把路程也算進去。」\n\n':''
-  panel('已覆命 · ' + quest.title, bambooLesson + tradeLesson + levelLesson + rewards.join(' · '), actions, 'storyTab',
+  const pirateSupplies=quest.id===50012?'盧恩：「海賊暫退，你可先整備。到浩俊處查看手上信物能兌換甚麼裝備；若已準備妥當，就直接接下討伐船長的差事。」\n\n':''
+  panel('已覆命 · ' + quest.title, bambooLesson + tradeLesson + levelLesson + pirateSupplies + rewards.join(' · '), actions, 'storyTab',
     townStops.find(stop => stop.label === quest.npc)?.portrait)
 }
 
@@ -3233,6 +3242,7 @@ function journeyDesk(station) {
     return panel(quest.title,(restoredBeginnerText[quest.id]||questStatus(quest).text)+'\n須抵達'+instructor+'處，方可接取與覆命。',choices,'storyTab',contact.portrait)
   }
   const status = questStatus(quest)
+  if(quest.id===50013&&beginnerCurrencyGuideOpen())choices.unshift({label:'步行找浩俊 · 查閱備戰價目（可略）',detail:'不影響船長任務。',click:()=>goToStation(5)})
   let action
   if (profile.acceptedQuest !== quest.id) {
     action = {label: '接受任務', click: () => {
@@ -3253,6 +3263,7 @@ function journeyDesk(station) {
   } else if (quest.monsters.length) {
     action = quest.id===50007 ? {label:'步行找敬辰 · 討伐北郊山賊',click:()=>{if(beginnerBanditPending())walkToOriginalQuest(quest)}}
       : isWokouLesson(quest)?{label:quest.id===50010?'步行找敬辰 · 追蹤倭寇頭目':'步行找敬辰 · 前往西北山地',click:()=>{if(wokouLessonPending())walkToOriginalQuest(quest)}}
+      : quest.id===50011?{label:'步行找敬辰 · 走西段道路',click:()=>{if(westRoadLessonPending())walkToOriginalQuest(quest)}}
       : {label: '查看任務目標地點', click: () => expeditionDesk(quest)}
   } else if (quest.id === 50003) {
     choices.unshift(...lessonFoodActions(quest,'journey',()=>journeyDesk()),{label:'步行往元泰的糧食櫃',detail:'米店食糧是原作的替代路線；本作由軍營元泰代售。',click:()=>goToStation(2)})
@@ -3765,7 +3776,23 @@ function expeditionCover(field) {
 const northBanditField=f=>f?.map===366&&f.zone==='北郊'&&!f.variant
 const isWokouLesson=q=>q?.id===50009||q?.id===50010
 const wokouField=f=>f?.map===366&&f.zone==='倭寇地區（新手）'&&f.captain?.code==='N42'&&!f.variant
-const huntFieldFits=(q,f)=>q?.id===50007?northBanditField(f):isWokouLesson(q)?wokouField(f):true
+// #50011 QuestText 24257–24268: West Crossroads, not the North bandit territory.
+const westRoadField=f=>f?.map===366&&f.zone==='西面路口'&&!f.variant
+const huntFieldFits=(q,f)=>q?.id===50007?northBanditField(f):isWokouLesson(q)?wokouField(f):q?.id===50011?westRoadField(f):true
+const westRoadLessonPending=()=>activeHunt()?.id===50011&&!questStatus(activeHunt()).done
+function westRoadLessonTravel(){
+ const q=activeHunt(),near=()=>!run&&distance(town.player,townStops[1])<=39
+ if(!near()||!westRoadLessonPending())return
+ const map=availableHuntFields().find(f=>westRoadField(f)&&['M18','M08'].every(k=>allFieldMonsters(f).includes(k)))
+ if(!map)return
+ mode='westRoadLesson'
+ panel('敬辰 · 軍營西面路口','兩支武裝山賊意圖與西岸海賊會合。沿西段道路出營截擊，再回軍營找盧恩。\n'+huntSummary(q),[
+  {label:'沿西段道路出營',detail:'載入現有的新手軍營西面路口（Map366）',field:map,click:()=>{
+   if(mode==='westRoadLesson'&&get('panelTitle').textContent==='敬辰 · 軍營西面路口'&&near()&&activeHunt()===q&&westRoadLessonPending())fieldStart(map)
+  }},
+  {label:'返回軍營道路',click:enterTown}
+ ],'travelTab',townStops[1].portrait)
+}
 const wokouLessonPending=()=>isWokouLesson(activeHunt())&&!questStatus(activeHunt()).done
 function wokouLessonTravel(){
   const q=activeHunt(), near=()=>!run&&distance(town.player,townStops[1])<=39
@@ -4331,6 +4358,24 @@ function npcAssignments(npc) {
   panel(npc.name, '以下委託稍後開放。\n\n' + quests, [{label: '返回村莊', click: enterTown}], 'storyTab', npc.portrait)
 }
 
+// QuestText 24277–24279 leads from the coast to the real beginner exchange NPC.
+const beginnerCurrencyGuideOpen=()=>profile.journeyStep>growth.quests.findIndex(q=>q.id===50012)
+const beginnerCurrencyGuideNear=()=>!run&&distance(town.player,townStops[5])<=39
+const beginnerQuoteRows=Object.freeze(['太皇手套','太皇腰帶','太皇戰鬥靴'])
+function beginnerCurrencyGuide(){
+ if(!beginnerCurrencyGuideOpen()||!beginnerCurrencyGuideNear())return
+ const coins=fusionItemCount(profile,'11385'), silver=profile.silver
+ const missingCoins=Math.max(0,10-coins), missingSilver=Math.max(0,1000000-silver)
+ mode='hojunPriceGuide'
+ const now='身上有 '+coins+' 枚銅錢及 '+silver.toLocaleString('en-CA')+' 銀兩。'
+ const entryCost=missingCoins||missingSilver?'如要換取其中一件，尚差 '+missingCoins+' 枚銅錢及 '+missingSilver.toLocaleString('en-CA')+' 銀兩。':'手上資源已達其中一件的原作標價。'
+ panel('浩俊 · 新手銅錢價目',
+  '以下為原作浩俊店內的部分價目。此頁只供對照，三件裝備尚未在本作開放兌換。\n'+now+'\n'+
+  beginnerQuoteRows.map(name=>name+'：10 枚銅錢 ＋ 1,000,000 銀兩。').join('\n')+'\n'+entryCost,[
+   {label:'返回浩俊店面',click:()=>{if(mode==='hojunPriceGuide'&&beginnerCurrencyGuideNear())exchangeDesk()}},
+   {label:'步行回盧恩處',detail:'可直接接續主線。',click:()=>{if(mode==='hojunPriceGuide'&&beginnerCurrencyGuideNear())goToStation(3)}}
+  ],'gearTab',townStops[5].portrait)
+}
 function exchangeDesk(returnTo = null, onlyItem = null) {
   mode = 'gear'
   const name = growth.beginnerNpcs.MAPNPC1201.name
@@ -4352,6 +4397,9 @@ function exchangeDesk(returnTo = null, onlyItem = null) {
         exchangeDesk(returnTo, onlyItem)
       }}
   })
+  if(onlyItem===null&&beginnerCurrencyGuideOpen())choices.unshift(beginnerCurrencyGuideNear()
+    ?{label:'查閱新手銅錢價目',detail:'原作部分費用 · 只查閱，不扣銅錢或銀兩。',click:()=>{if(mode==='gear'&&get('panelTitle').textContent===name&&beginnerCurrencyGuideNear())beginnerCurrencyGuide()}}
+    :{label:'步行往浩俊 · 查閱銅錢價目',click:()=>goToStation(5)})
   if (typeof returnTo === 'function') choices.push({label: '返回配方', click: returnTo})
   else choices.push({label: '查看背包', click: lootLedger}, {label: '返回村莊', click: enterTown})
   panel(name, '銀兩 ' + profile.silver + ' · 出戰上限 ' + squadLimitFor(profile) + ' 位\n原作商城道具兌換。限時道具以出征場數計算。', choices, null,
@@ -7160,11 +7208,11 @@ function complete(won, withdrew = false) {
        if (sealContracts.some(c => (profile.seals[c.id] ?? 0) >= c.required)) choices.push({label:'返回收服委託',click:()=>{enterTown();sealHall()}})
       if (currentDivine().cleared) choices.push({label: '向雲師覆命', click: () => { enterTown(); divineDesk() }})
       const remainingWokou=activeHunt()
-      if(isWokouLesson(remainingWokou)&&wokouLessonPending())choices.unshift({label:'回軍營 · 步行找敬辰再出發',detail:huntSummary(remainingWokou),click:()=>{
+      if(isWokouLesson(remainingWokou)&&wokouLessonPending()||westRoadLessonPending())choices.unshift({label:'回軍營 · 步行找敬辰再出發',detail:huntSummary(remainingWokou),click:()=>{
         if(mode==='result'&&run===finishedRun&&freeField===field&&wokouLessonPending())walkToOriginalQuest(remainingWokou)
       }})
       // 任務冇推進：俾個掣直接去有目標嘅地圖
-      for (const line of progress.filter(line => !line.gained && !line.done && line.quest && !isWokouLesson(line.quest))) {
+      for (const line of progress.filter(line => !line.gained && !line.done && line.quest && !isWokouLesson(line.quest) && line.quest.id!==50011)) {
         choices.push({label: '去' + line.quest.title + '嘅目標地圖', detail: line.text, click: () => { enterTown(); expeditionDesk(line.quest) }})
       }
       choices.push({label: '傭兵升級明細（' + trained.length + ' 位）', click: () =>
@@ -7664,6 +7712,8 @@ const originalFieldBasicAir = new Set(['J129','J134','I38','I36','I99','I100','J
 // Native Map202 hunts only: the story examiner and demonstration retain their scripted timing.
 const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
 function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
+const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
+function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
 // Original A1 sprites are already in the private pack; A2 and map skills are not simulated.
@@ -7708,7 +7758,7 @@ function villageRootGroundHuntBasic(unit) {
   return !!(unit.enemy&&freeField&&!freeField.coast&&!freeField.variant&&villageRootGroundHuntMaps[unit.monsterCode]===freeField.map)
 }
 function nativeGroundOnlyBasic(unit) {
-  return villageRootGroundHuntBasic(unit) || ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
+  return !!swordSoulHuntBasic(unit) || villageRootGroundHuntBasic(unit) || ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
     unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
 }
@@ -7720,7 +7770,7 @@ function canBasicAttack(unit, target) {
   if (target.airHeight && unit.nativeDochulSpearContact) return false
   if(target.airHeight&&shukraGroundBasic(unit))return false
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
-  if (target.airHeight && forestGroundHuntBasic(unit)) return false
+  if (target.airHeight && (swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
   if (target.airHeight && ghostHuntBasic(unit)) return true
   if (target.airHeight && daidunHuntBasic(unit)) return !daidunGroundBasic(unit) // D52 includes ATB_ATTACKAIR; D65 does not.
   if (target.airHeight && sumiHuntBasic(unit)) return true // Both CharInfo rows specify ATB_ATTACKAIR.
@@ -8140,7 +8190,7 @@ const guardianBodyTiming=Object.freeze({
  T50:{basic:[1.100,6,8],ORDER_AVALANCHE:[.240,1,2],ORDER_RECALL_HEUKGWI:[.240,1,2]}
 })
 function startAttack(unit, target, skill = null) {
-  if (!skill && (unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
+  if (!skill && (swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
   const actions = unit.sprite === 'hero' ? null : art[unit.sprite].actions
@@ -8188,7 +8238,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? (forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? (swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -10430,14 +10480,8 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_FASTEN': {
-      const duration = target.boss ? 3 : 5
-      stopEnemy(target, duration)
-      target.invulnerableUntil = run.time + duration
-      unit.lockedUntil = run.time + duration
-      unit.lockAction = 'idle'
-      unit.attack = null
-      run.skillBursts.push({x: target.x, y: target.y, attach: target, kind: 'statusRing', color: '#ff9ad5', radius: 34, start: run.time, duration})
-      run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'statusRing', color: '#ff9ad5', radius: 26, start: run.time, duration})
+      // Decoded lua_SPECIAL_FASTEN returns 2000 ms before the target effect.
+      unit.fastenPending = {target, at: run.time + 2, range: ability.range}
       return true
     }
     case 'ORDER_DAMAGE_PUBLIC': {
@@ -12896,6 +12940,7 @@ function offscreenBossArrow(boss) {
 }
 
 const bossHudParts = new WeakMap()
+const bossDirectionWords = {'↖':'左上','↑':'上','↗':'右上','←':'左','→':'右','↙':'左下','↓':'下','↘':'右下'}
 let battleClockSecond, battleClockCaption
 function battleClockText(second) {
   if (second !== battleClockSecond) {battleClockSecond = second; battleClockCaption = clockText(second)}
@@ -12920,7 +12965,10 @@ function updateHud() {
     const {caption, meter, fill} = parts
     const name = '首領 · ' + boss.name
     const arrow = offscreenBossArrow(boss)
-    const text = name + ' · ' + percent + '%' + (arrow ? ' · 畫面外 ' + arrow : '')
+    const direction = bossDirectionWords[arrow] || ''
+    const description = direction ? '首領在畫面外，方向：' + direction : ''
+    if (meter.getAttribute('aria-description') !== description) meter.setAttribute('aria-description', description)
+    const text = name + ' · ' + percent + '%' + (arrow ? ' · 畫面外 ' + arrow + ' ' + direction : '')
     if (caption.textContent !== text) caption.textContent = text
     if (meter.getAttribute('aria-label') !== name) {
       meter.setAttribute('role', 'progressbar')
@@ -13039,12 +13087,35 @@ function stepBattleFrame(elapsed) {
   if (mode === 'play' && run) updateHud()
 }
 
+function tickFasten(unit) {
+  const cast = unit.fastenPending
+  if (!cast) return
+  const {target} = cast
+  if (unit.hp <= 0 || unit.downedAt != null || !run.enemies.includes(target) ||
+      target.hp <= 0 || target.airHeight || distance(unit,target) > cast.range) {
+    delete unit.fastenPending
+    return
+  }
+  if (run.time < cast.at) return
+  delete unit.fastenPending
+  if (target.invulnerableUntil > run.time) return
+  const duration = target.boss ? 3 : 5
+  stopEnemy(target, duration)
+  target.invulnerableUntil = run.time + duration
+  unit.lockedUntil = run.time + duration
+  unit.lockAction = 'idle'
+  unit.attack = null
+  run.skillBursts.push({x: target.x, y: target.y, attach: target, kind: 'statusRing', color: '#ff9ad5', radius: 34, start: run.time, duration})
+  run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'statusRing', color: '#ff9ad5', radius: 26, start: run.time, duration})
+}
+
 function update(dt) {
   if (run.practice) dt = Math.min(dt, Math.max(0,practiceSeconds - run.time))
   const chapter = activeChapter()
   const {player, allies} = run
   run.time += dt
   tickMyeongwangShares()
+  for (const ally of allies) if (ally.fastenPending) tickFasten(ally)
   for (const ally of allies) if (ally.talentRegen && ally.hp > 0 && ally.hp < ally.maxHp) {
     ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * ally.talentRegen * dt)
   }
