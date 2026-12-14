@@ -5224,6 +5224,20 @@ function nativeSoulGlovesRecipe(back) {
     ...state.map(({name,need,owned})=>name+' · '+owned+' / '+need)
   ].join('\n'),choices,'bagTab');
 }
+// Original Armor #866. Use IDs for counting and links to distinguish similarly named ores.
+function nativeSeaKingArmorRecipe(back) {
+  const rows = [['642','靈魂之鋼',100],['195','黃龍鱗片',5],['206','火龍之火',3],['147','銅',100],['154','金',100]]
+    .map(([id,name,need])=>({id,name,need,owned:fusionItemCount(profile,id)}));
+  const choices=rows.map(({id,name,need,owned})=>({label:'查看 · '+name,item:id,
+    detail:owned>=need?'數量已齊':'尚欠 '+(need-owned)+' 個'+(itemSources(id).length?' · 有巡獵資料':' · 本作掉落尚未確認'),
+    click:()=>itemDetail(id,()=>nativeSeaKingArmorRecipe(back),{recipeMaterialName:name})}));
+  choices.push({label:'返回海王盔甲',click:back});
+  panel('原作配方 · 海王盔甲',[
+    '原作裝備需求 Lv.140；製作用具為火爐 #162、鐵鎚 #171。',
+    '此處只供查閱，不會扣材料。萬里商途店面代售與原作製造分開計算。',
+    ...rows.map(({id,name,need,owned})=>name+' #'+id+' · '+owned+' / '+need)
+  ].join('\n'),choices,'bagTab');
+}
 function gearTargetSearchControl({query, count, total, apply}) {
   const row = document.createElement('li')
   row.className = 'bestiary-search-row'
@@ -5475,6 +5489,8 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
+  if (id === seaKingArmorId && !recipeMaterialName) choices.push({label:'查看海王盔甲原作配方',
+    detail:'核對五項原作材料、冶具及持有量 · 只供查閱',click:()=>nativeSeaKingArmorRecipe(()=>itemDetail(id,back,{gearPage,gearQuery}))});
   if (id === seaKingArmorId) choices.push({label:'買入海王盔甲',item:id,
     detail:profile.claimed[3] && profile.coast.step >= seaKingArmorGateStep ? seaKingArmorCost + ' 銀兩 · 放入背包' : '完成第 9 關「追查假航燈嘅貨單」後進貨',
     disabled:!profile.claimed[3] || profile.coast.step < seaKingArmorGateStep || profile.silver < seaKingArmorCost,
@@ -6130,13 +6146,16 @@ function addRosterSearch(rows, query) {
     if (status.textContent !== summary) status.textContent = summary
     clear.disabled = !search.value
   }
-  search.addEventListener('input', filter)
+  // Preserve the last committed results while a Chinese input method assembles its text.
+  let composing = false
+  search.addEventListener('input', event => { if (!composing && !event.isComposing) filter() })
   search.setAttribute('aria-keyshortcuts', 'Enter Escape')
   let rosterEnter = false
   search.addEventListener('blur', () => { rosterEnter = false })
-  search.addEventListener('compositionstart', () => { rosterEnter = false })
+  search.addEventListener('compositionstart', () => { composing = true; rosterEnter = false })
+  search.addEventListener('compositionend', () => { composing = false; filter() })
   search.addEventListener('keydown', event => {
-    if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+    if (composing || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
     if (event.key === 'Enter') {
       event.preventDefault();event.stopPropagation()
       if (!event.repeat) rosterEnter = true
@@ -8309,7 +8328,11 @@ function nativeAbyssOrochi(unit) { return unit.enemy && unit.monsterCode === 'P9
 function nativeAbyssSavageforest(unit) { return unit.enemy && unit.monsterCode === 'P100' }
 function nativeAbyssIce(unit) { return unit.enemy && unit.monsterCode === 'P98' }
 // Map311 CharInfo I38/I45: ATB_INEFFECTIVELY_PULL; ordinary movement and pulse damage remain.
-function nativeRootWindPullImmune(unit) { return unit.enemy && (unit.monsterCode==='I38'||unit.monsterCode==='I45') }
+// Native CharInfo Map202 G42/G77 also resist forced pull; do not alter storm damage or authored encounters.
+function nativeWindPullImmune(unit) {
+  return !!(unit.enemy && ((unit.monsterCode==='I38'||unit.monsterCode==='I45') ||
+    (freeField?.map===202 && !freeField.variant && !freeField.coast && (unit.monsterCode==='G42'||unit.monsterCode==='G77'))))
+}
 function nativeTauntImmune(unit) { return nativeAbyssTiger(unit) || nativeAbyssNightmare(unit) || nativeAbyssIce(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit) }
 // Map123 hunting only; the original A1 bank does not change any scripted story encounter.
 // Map122 Ghost Hideout A1 timing: both CharInfo rows specify ATB_ATTACKAIR.
@@ -8779,6 +8802,7 @@ const guardianBodyTiming=Object.freeze({
  T6:{ORDER_EAGLE_ANGER:[2.620,2,8]}, // Native OHAENGGI MAGIC1; separate from A1 and the MAGIC2 link.
  T56:{ORDER_AROUSAL_OHENGI_EAGLE_ANGER:[1.620,2,8]}, // Awakened OHAENGGI MAGIC1; MAGIC2 link and basics unchanged.
  T2:{ORDER_IMAGINATION:[1.120,3,8]}, // Native SIHO MAGIC2 mana drain; Many Arrow keeps MAGIC1 marker 2.
+ T54:{ORDER_RECALL_AROUSAL_ARCHER:[1.120,2,8]}, // Native GAKSIHO A3 summon; lightning remains on A2.
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
  T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
  // Original Kundari-family animation markers, independent of private bitmap availability.
@@ -9622,7 +9646,7 @@ function performTroopSkill(unit, target, ability) {
         // Alternating pull/release windows mimic native grouping. Preserve boss and terrain safety.
         if (effect.next%3===2) return
         for (const foe of run.enemies) {
-          if (foe.hp<=0 || foe.boss || foe.finalBoss || foe.practiceDummy || nativeRootWindPullImmune(foe)) continue
+          if (foe.hp<=0 || foe.boss || foe.finalBoss || foe.practiceDummy || nativeWindPullImmune(foe)) continue
           const d=distance(foe,center)
           if (d<=8 || d>radius) continue
           const q=Math.min(24,d-8)/d, x=foe.x+(center.x-foe.x)*q, y=foe.y+(center.y-foe.y)*q
@@ -9663,7 +9687,7 @@ function performTroopSkill(unit, target, ability) {
       damageKind,element:'風',label:ability.name,
       onPulse:()=>{
         for (const foe of run.enemies) {
-          if (foe.hp<=0 || foe.boss || foe.finalBoss || foe.practiceDummy || nativeRootWindPullImmune(foe)) continue
+          if (foe.hp<=0 || foe.boss || foe.finalBoss || foe.practiceDummy || nativeWindPullImmune(foe)) continue
           const d=distance(foe,center)
           if (d<=8 || d>dragRadius) continue
           const t=Math.min(18,d-8)/d, x=foe.x+(center.x-foe.x)*t, y=foe.y+(center.y-foe.y)*t
