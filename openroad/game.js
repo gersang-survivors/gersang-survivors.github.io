@@ -4517,7 +4517,9 @@ function bestiaryMonster(code, query, back = null) {
   mode = 'expedition'
   const erosionKind = entry.fields.map(field=>erosionHuntBasicKind(code,field)).find(Boolean)
   const erosionFact = erosionKind ? '原作普通攻擊：'+(erosionKind==='magic'?'法術':'物理')+'（適用於對應侵蝕巡獵；不代表特殊技能）。' : ''
-  const resistanceText = [originalExpeditionResistanceText(code),huntResistanceProvenance(code),erosionFact].filter(Boolean).join('\n')
+  const imjinFact = code==='D192'&&entry.fields.some(field=>field.map===170&&!field.variant&&!field.coast)
+    ? '原作普攻為物理箭矢，可對空；本作巡獵採用共用遠程射程。' : ''
+  const resistanceText = [originalExpeditionResistanceText(code),huntResistanceProvenance(code),erosionFact,imjinFact].filter(Boolean).join('\n')
   const facts = ['原作怪物等級：未核實', huntMonsterReferenceLabel(code,entry.level),
     Object.hasOwn(huntNativeExperience,code) ? '原作基礎經驗值：' + huntNativeExperience[code].toLocaleString('zh-HK') + '（資料參考，並非本作擊殺獎勵）。' : '',
     entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。', '原作元素：' + (entry.element ?? '未核實') + '（圖鑑資料，不代表戰鬥換算）。', resistanceText].filter(Boolean).join('\n')
@@ -5549,7 +5551,20 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       left > 0 ? itemDetail(id, back) : back()
     }
     choices.push({label: '賣 1 個', detail: '+' + price + ' 銀兩' + (uses.length ? ' · 留意：合成要用' : ''), click: () => sell(1)})
-    if (spare > 1) choices.push({label: '賣晒（' + spare + ' 個）', detail: '+' + price * spare + ' 銀兩', click: () => sell(spare)})
+    if (spare > 1) choices.push({label: '賣晒（' + spare + ' 個）', detail: '+' + price * spare + ' 銀兩', click: () => {
+      const owner = profile;
+      const openItem = () => itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery,gearPage});
+      const currentSpare = () => gear ? spareGear(profile,id) : fusionItemCount(profile,id);
+      if (currentSpare() !== spare) { openItem(); return; }
+      panel('確認批量出售',name + ' × ' + spare + ' · 可得 ' + price * spare + ' 銀兩。' +
+        (uses.length ? '\n此物品亦可用於合成。' : '') + (gear ? '\n已裝備的數量不會出售。' : ''),
+        [{label:'先不出售',click:openItem},
+          {label:'確認出售 ' + spare + ' 個',click:() => {
+            if (profile !== owner) return;
+            if (currentSpare() !== spare) { openItem(); return; }
+            sell(spare);
+          }}],'bagTab');
+    }})
   }
   if ([damunRingId,jungjangRingId,gwangmokRingId].includes(id) && owned === 0) choices.push({label:'去雲師・每日神獸訓練',click:divineDesk})
   choices.push({label: '返回背包', click: back})
@@ -8733,6 +8748,7 @@ const guardianBodyTiming=Object.freeze({
  T21:{ORDER_BLUEDRAGON_CUT:[.745,3,10]},
  T59:{ORDER_AROUSAL_BLUEDRAGON_CUT:[.745,4,10]},
  T6:{ORDER_EAGLE_ANGER:[2.620,2,8]}, // Native OHAENGGI MAGIC1; separate from A1 and the MAGIC2 link.
+ T56:{ORDER_AROUSAL_OHENGI_EAGLE_ANGER:[1.620,2,8]}, // Awakened OHAENGGI MAGIC1; MAGIC2 link and basics unchanged.
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
  T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
  // Original Kundari-family animation markers, independent of private bitmap availability.
@@ -11969,6 +11985,8 @@ function spawn(chapter, boss = false, formation = null) {
     const hp = formation?.finalBoss ? formation.finalBoss.hp : Math.round(baseHp * (wave?.health ?? 1) * (elite ? 3 : 1) * strength)
     const trialMonster = {raccoon: 'M25', bandit: 'M06', boar: 'M41', chief: 'M18'}[sprite]
     const finalBoss = formation?.finalBoss
+    // D192's original basic is a physical arrow; use the shared gameplay ranged reach, not a claimed native distance.
+    const imjinArcher = selected === 'D192' && !boss && !finalBoss && freeField?.map === 170 && !freeField.variant && !freeField.coast
     const nativeFlyerHere=!!freeField&&!freeField.variant&&Object.hasOwn(nativeHuntFlyerMaps,selected)&&nativeHuntFlyerMaps[selected]===freeField.map
     run.enemies.push(makeActor(sprite, x, y, {enemy: true, boss: boss || Boolean(finalBoss), finalBoss: Boolean(finalBoss), elite,
       monsterCode: chapter.monsters ? selected : trialMonster, hp, maxHp: hp,
@@ -11978,9 +11996,9 @@ function spawn(chapter, boss = false, formation = null) {
       airHeight: huntMonsterFlies(selected) && (!Object.hasOwn(nativeHuntFlyerMaps,selected)||nativeFlyerHere) ? 52 : 0,
       nativeBasicAir: nativeFlyerHere || (selected === 'M20' && freeField?.map === 1 && !freeField.variant) || (!freeField?.variant && ((selected === 'D54' && freeField?.map === 121) || (selected === 'D62' && freeField?.map === 23))) || (!freeField?.variant && ((selected === 'D192' && freeField?.map === 170) || (selected === 'E96' && freeField?.map === 96))),
       canRush: (boss && !!chapter.wall) || Boolean(finalBoss),
-      attackType: ({chief: 'arrow', gunPirate: 'shot'})[sprite],
+      attackType: imjinArcher ? 'arrow' : ({chief: 'arrow', gunPirate: 'shot'})[sprite],
       damage: finalBoss ? finalBoss.damage : (run.coastMission ? 8 + profile.coast.step * 2 : boss ? 14 : 7 + stageIndex) * (wave?.damage ?? 1) * (elite ? 1.4 : 1) * Math.sqrt(strength),
-      reach: boss || selected === 'D54' ? 51 : (sprite === 'gunPirate' || sprite === 'chief') ? 104 : 34,
+      reach: boss || selected === 'D54' ? 51 : (imjinArcher || sprite === 'gunPirate' || sprite === 'chief') ? 104 : 34,
       speed: finalBoss ? 78 + stageIndex * 6 : (boss ? 85 : 65 + stageIndex * 9) * (wave?.speed ?? 1) * (elite ? 1.08 : 1)}))
     if (finalBoss) run.finalBoss = run.enemies.at(-1)
     return true
@@ -16621,8 +16639,9 @@ window.addEventListener('blur', () => {
 })
 canvas.addEventListener('pointerdown', event => {
   if ((mode !== 'play' && mode !== 'town') || pointer || event.button !== 0) return
-  // A deliberate touch on the town field takes over even before the thumb moves.
-  if (mode === 'town' && event.pointerType === 'touch' && (marketWalk?.goal || !marketWalk && town.goal)) {
+  // Touch and pen take over the town route before the player starts dragging.
+  const directPointer = event.pointerType === 'touch' || event.pointerType === 'pen'
+  if (mode === 'town' && directPointer && (marketWalk?.goal || !marketWalk && town.goal)) {
     if (marketWalk) {marketWalk.goal = null; syncTownRouteControl()}
     else stopTownRoute()
     setAction(town.player, 'idle')
@@ -16632,7 +16651,7 @@ canvas.addEventListener('pointerdown', event => {
   if (event.pointerType !== 'mouse') {
     const joystick = get('joystick')
     const bounds = canvas.getBoundingClientRect()
-    if (event.pointerType === 'touch') pointer.touchBounds = {left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height}
+    if (directPointer) pointer.touchBounds = {left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height}
     joystick.hidden = false
     // Inset only the visual guide. Movement still starts at the actual finger position.
     const guide = (point, extent, half) => extent <= 2 * half ? extent / 2 : Math.max(half, Math.min(extent - half, point))
@@ -16646,7 +16665,7 @@ canvas.addEventListener('pointermove', event => {
   // Ignore tiny touch drift while resting, then smoothly reach full throw at 33 CSS px.
   // Preserve desktop mouse precision and the intended direction past the ring.
   const distance = Math.hypot(dx, dy)
-  const deadzone = event.pointerType === 'touch' ? 4 : 0
+  const deadzone = event.pointerType === 'touch' || event.pointerType === 'pen' ? 4 : 0
   const strength = Math.min(1, Math.max(0, (distance - deadzone) / (33 - deadzone)))
   pointer.dx = distance && strength ? dx / distance * strength : 0
   pointer.dy = distance && strength ? dy / distance * strength : 0
