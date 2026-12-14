@@ -2853,6 +2853,7 @@ function finishJourney(quest, visit=null) {
   const next = growth.quests[profile.journeyStep]
   const actions = [{label: '返回村莊', click: enterTown}]
   if(quest.id===50008&&surveyedMarketEntryIds().length)actions.unshift({label:'查閱已抄錄貨簿',click:()=>marketNotebook(questJournal)})
+  if(quest.id===terrainLessonId)actions.unshift({label:'查看妙賢入口指引',detail:'先讀原作路線，也可選擇不消耗傳送符的局部走讀。',click:()=>{if(get('panelTitle').textContent==='已覆命 · '+quest.title&&profile.journeyStep>growth.quests.indexOf(quest))thousandLakeFieldNotes(questJournal,'lake')}})
   if(quest.id===50012)actions.unshift({label:'步行找浩俊 · 查看銅錢價目',detail:'原作備戰建議 · 可略，不會消耗任何資源。',click:()=>goToStation(5)})
   if(quest.id===50007)actions.unshift({label:'查看訓練生的挑釁符',click:()=>banditCharmDesk(enterTown)})
   if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
@@ -2998,6 +2999,7 @@ function thousandLakePassage(back) {
   const cave={id:43,left:0,right:5,top:42,bottom:46,name:'千年湖洞窟入口'}
   const enter={x:1112,y:856}, monk={x:1116,y:855}, leave={x:1,y:44}
   const actor={map:world,x:1119,y:858}
+  let scrollScene=0,actionRevision=0
   const equal=(a,b)=>a.x===b.x&&a.y===b.y
   function move(dx,dy){
     const g=actor.map,x=actor.x+dx,y=actor.y+dy
@@ -3011,14 +3013,28 @@ function thousandLakePassage(back) {
       Object.assign(actor,{map:world,x:1118,y:858})
       return show('已沿原作出口回到千年湖入口外（1118, 858）。')
     }
-    show(actor.map===world&&equal(actor,monk)?'已抵妙賢位置。此處只供走讀，不會接取 #53000。':'')
+    show(actor.map===world&&equal(actor,monk)?'已抵妙賢的位置。可停步聽取原作對話。':'')
   }
   function show(note=''){
     const g=actor.map,m=g===world?enter:leave
+    const revision=++actionRevision
+    const live=(title='千年湖 · 入口走讀')=>actionRevision===revision&&get('panelTitle').textContent===title
+    const atGuide=g===world&&equal(actor,monk)
+    const openLegend=()=>{
+      if(!live()||!atGuide)return
+      const stage=scrollScene
+      journalPanel('妙賢 · 千年湖的傳說',stage===0
+        ?'妙賢：「我是新羅的後裔，世代守護此湖。你若想知道千年湖的傳說，準備好後再來找我。」\n\n此為原作任務 #53000 的對話走讀，不會接取或發放獎勵。'
+        :'妙賢：「新羅始祖朴赫居世曾打倒阿魯塔，將他封在千年湖。封印如今有鬆動的徵兆，我需要有人來查明。」\n\n原作接著是 #53001「千年湖的試驗」；先對付赤賊，再向妙賢回報。本作尚未開放該段戰場。',[
+        {label:stage===0?'聽完問候 · 稍後再談':'記下後續 · 返回湖畔',click:()=>{if(live('妙賢 · 千年湖的傳說')){scrollScene=Math.max(scrollScene,stage+1);show(stage===0?'已聽過問候，可再與妙賢說話。':'已聽完傳說。可沿原路離開走讀。')}}},
+        {label:'先返回湖畔',click:()=>{if(live('妙賢 · 千年湖的傳說'))show()}}
+      ])
+    }
     const steps=[[0,-1,'北'],[-1,0,'西'],[1,0,'東'],[0,1,'南']]
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
-      ...steps.map(([dx,dy,label])=>({label:'向'+label+'走一格',detail:'移動一格',click:()=>move(dx,dy)})),
-      {label:'離開走讀',detail:'不用傳送符，不影響存檔',click:back}
+      ...(atGuide?[{label:scrollScene===0?'問候妙賢':scrollScene===1?'再與妙賢交談':'重聽千年湖的傳說',detail:'原作兩次對話 · 不接取任務',click:openLegend}]:[]),
+      ...steps.map(([dx,dy,label])=>({label:'向'+label+'走一格',detail:'移動一格',click:()=>{if(live())move(dx,dy)}})),
+      {label:'離開走讀',detail:'不用傳送符，不影響存檔',click:()=>{if(live()){++actionRevision;back()}}}
     ])
     get('panelText').append(document.createTextNode(' 此為原作座標的局部示意，並非完整地形或戰場。'))
     const field=document.createElement('div')
@@ -3040,8 +3056,8 @@ function thousandLakePassage(back) {
 function thousandLakeFieldNotes(back = questJournal, page = 'index') {
   const returnRow={label:'返回入口指引',click:()=>thousandLakeFieldNotes(back)}
   if(page==='lake')return journalPanel('千年湖入口 · 原作路線',
-    '千年湖位於朝鮮光州一帶。以下為原作路線資料；目前不能由萬里商途出發。',[
-      ...(profile.journeyStep>growth.quests.findIndex(q=>q.id===terrainLessonId)?[{label:'步行走讀千年湖入口',detail:'按原作座標走到洞口，並從原作出口返回。屬導覽練習，無戰利品或道具消耗。',click:()=>thousandLakePassage(()=>thousandLakeFieldNotes(back,'lake'))}]:[]),
+    '千年湖位於朝鮮光州一帶。本頁有原作入口資料及局部走讀；目前不能由萬里商途正式前往戰場。',[
+      ...(profile.journeyStep>growth.quests.findIndex(q=>q.id===terrainLessonId)?[{label:'步行走讀千年湖入口',detail:'走到妙賢身邊重聽原作對話，或按原作座標走讀洞口及回程。只供導覽，不消耗道具。',click:()=>thousandLakePassage(()=>thousandLakeFieldNotes(back,'lake'))}]:[]),
       {label:'見守湖人妙賢',detail:'入口外・朝鮮野外（1116, 855）／#53000「千年湖的傳說」',disabled:true},
       {label:'徒步入口與回程',detail:'入口（1112, 856）進入千年湖洞窟；由洞窟原作出口返回（1118, 858）。洞窟另有通往山頂的原作入口。',disabled:true},
       {label:'傳送符的原作用途',detail:'獎勵 #11476 可將玩家送至入口外（1119, 858），原作使用一次即消失。本作只保留物品，不會扣除。',disabled:true},returnRow])
@@ -4291,6 +4307,9 @@ const guilinAbyssWalkPasses=Object.freeze({
 })
 // Native #232 is the ungated return only. #231 needs original team battle power.
 const daeguanVillageReturnPasses=Object.freeze([{to:7,id:232,x:251,y:-212,arrival:[-370,-181],label:'村口山徑 · 返回溪谷',minLevel:0,villageReturn:true}])
+// Native #234 returns from Ghost Castle 3F to 2F with no fee/level gate; positions are adapted.
+// Reverse #233 uses 20,000 team battle power (not converted to hero Lv).
+const ghostCastleReturnPasses=Object.freeze([{to:42,id:234,x:263,y:-202,arrival:[219,-207],label:'鬼曲城石門 · 返回二層',minLevel:0,ghostCastleReturn:true}])
 // Original MapPortal #372–375. Arena door and landing positions are adapted.
 const hideoutWalkPasses=Object.freeze({
  31:Object.freeze([{to:123,id:374,x:268,y:-202,arrival:[-192,199],label:'大屯山石門 · 前往藏身處',minLevel:150,hideout:true}]),
@@ -4301,7 +4320,7 @@ const hideoutWalkPasses=Object.freeze({
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return (freeField.map===55?daeguanVillageReturnPasses:null) ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -4329,8 +4348,8 @@ function tickNightmarePass(dt) {
  const arrival=pass.arrival??[entry.x,entry.y]
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
- panel((pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
-   (pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+ panel((pass.ghostCastleReturn?'鬼曲城石門 · ':pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
+   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&(!pass.ryungsan||pass.minLevel<=grade(growth.experience,profile.heroExperience))&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -4341,6 +4360,13 @@ function drawNightmarePass() {
   ctx.save();ctx.font='bold 13px sans-serif';ctx.textAlign='center'
   ctx.fillStyle='rgba(28,24,19,.86)';ctx.fillRect(x-101,y-17,202,37)
   ctx.fillStyle='#f1db9e';ctx.fillText('入村山徑 · 暫未開放步行',x,y-2)
+  ctx.fillStyle='#e0d2af';ctx.fillText('原作隊伍戰力需 20,000',x,y+13);ctx.restore()
+ }
+ if(freeField?.map===42&&!freeField.coast&&!freeField.variant&&run&&!run.practice){
+  const x=112-camera.x,y=-211-camera.y
+  ctx.save();ctx.font='bold 13px sans-serif';ctx.textAlign='center'
+  ctx.fillStyle='rgba(28,24,19,.86)';ctx.fillRect(x-103,y-17,206,37)
+  ctx.fillStyle='#f1db9e';ctx.fillText('鬼曲城三層 · 暫未開放步行',x,y-2)
   ctx.fillStyle='#e0d2af';ctx.fillText('原作隊伍戰力需 20,000',x,y+13);ctx.restore()
  }
  const gates=nightmarePassList();if(!gates.length)return
@@ -5216,7 +5242,7 @@ function nativeHeavenlyRingRecipe(bookId, back) {
 
 // Original Armor #657: four materials, anvil #172 and hammer #171. Reference only.
 function nativeSoulGlovesRecipe(back) {
-  const spec = [['196','白色寶珠',1],['642','靈魂之鋼',50],['63','絲綢',100],['152','玉',300]];
+  const spec = nativeArmorRecipeIndex[0].materials;
   const state = spec.map(([id,name,need]) => ({id,name,need,owned:fusionItemCount(profile,id)}));
   const choices = state.map(({id,name,need,owned}) => ({
     label:'查看 · '+name, item:id,
@@ -5232,7 +5258,7 @@ function nativeSoulGlovesRecipe(back) {
 }
 // Original Armor #866. Use IDs for counting and links to distinguish similarly named ores.
 function nativeSeaKingArmorRecipe(back) {
-  const rows = [['642','靈魂之鋼',100],['195','黃龍鱗片',5],['206','火龍之火',3],['147','銅',100],['154','金',100]]
+  const rows = nativeArmorRecipeIndex[1].materials
     .map(([id,name,need])=>({id,name,need,owned:fusionItemCount(profile,id)}));
   const choices=rows.map(({id,name,need,owned})=>({label:'查看 · '+name,item:id,
     detail:owned>=need?'數量已齊':'尚欠 '+(need-owned)+' 個'+(itemSources(id).length?' · 有巡獵資料':' · 本作掉落尚未確認'),
@@ -5246,8 +5272,7 @@ function nativeSeaKingArmorRecipe(back) {
 }
 // Original Armor #5298, five material rows and two tools. Owning the ingredients does not enable crafting.
 function nativeEmperorGlovesRecipe(back) {
-  const rows=[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
-    ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]].map(([id,name,need])=>{
+  const rows=nativeArmorRecipeIndex[2].materials.map(([id,name,need])=>{
     const gear=growth.equipment[id];
     return {id,name,need,held:gear?ownedEquipmentCount(id):fusionItemCount(profile,id),
       equipped:gear?Math.max(0,ownedEquipmentCount(id)-spareGear(profile,id)):0};
@@ -5262,6 +5287,13 @@ function nativeEmperorGlovesRecipe(back) {
     ...rows.map(({id,name,need,held,equipped})=>name+' #'+id+' · '+held+' / '+need+(equipped?'（已裝備 '+equipped+'）':''))
   ].join('\n'),choices,'bagTab');
 }
+// One source of truth for forward recipe lists and reverse links from collected materials.
+const nativeArmorRecipeIndex = [
+  {id:'657',name:'魂之手套',open:nativeSoulGlovesRecipe,materials:[['196','白色寶珠',1],['642','靈魂之鋼',50],['63','絲綢',100],['152','玉',300]]},
+  {id:'866',name:'海王盔甲',open:nativeSeaKingArmorRecipe,materials:[['642','靈魂之鋼',100],['195','黃龍鱗片',5],['206','火龍之火',3],['147','銅',100],['154','金',100]]},
+  {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
+    ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
+];
 function gearTargetSearchControl({query, count, total, apply}) {
   const row = document.createElement('li')
   row.className = 'bestiary-search-row'
@@ -5430,6 +5462,14 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     detail:'原作掉落機率同巡獵資料',click:() => bestiaryMonster('P98','',() => itemDetail(id,back,{recipeMaterialName}))})
   if (nativeRingBook && !recipeMaterialName) choices.push({label:'查看原作配方同材料',item:id,
     click:() => nativeHeavenlyRingRecipe(id,() => itemDetail(id,back))})
+  if (!recipeMaterialName) {
+    for (const recipe of nativeArmorRecipeIndex) {
+      const row=recipe.materials.find(([material])=>material===id);
+      if(row)choices.push({label:'原作用途 · '+recipe.name,item:recipe.id,
+        detail:'需要 '+row[2]+' 個 · 只供查閱，不會消耗物品',
+        click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
+    }
+  }
   if (!recipeMaterialName && !nativeRingBook) {
     for (const [bookId,recipe] of Object.entries(nativeHeavenlyRingBooks)) {
       const material = nativeHeavenlyRingMaterials(bookId).find(row => row.id === id)
@@ -8832,6 +8872,7 @@ const guardianBodyTiming=Object.freeze({
  T2:{ORDER_IMAGINATION:[1.120,3,8]}, // Native SIHO MAGIC2 mana drain; Many Arrow keeps MAGIC1 marker 2.
  T54:{ORDER_RECALL_AROUSAL_ARCHER:[1.120,2,8]}, // Native GAKSIHO A3 summon; lightning remains on A2.
  T60:{ORDER_HIGH_TAEGEUK:[.557,4,7]}, // Native EUNA_UP skill bank 25; the existing basic bank is independent.
+ T68:{ORDER_THUNDER_BALL:[.870,1,12]}, // Native GENERAL3T skill bank 25; the A1 basic stays independent.
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
  T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
  // Original Kundari-family animation markers, independent of private bitmap availability.
@@ -13615,8 +13656,15 @@ function setHudProgress(meter, max, value) {
 function updateHeroVitals() {
   if (!heroVitalHud) {
     const readout = get('healthReadout')
+    const experience = get('experience')
+    const experienceRow = document.createElement('div'), xpReadout = document.createElement('span')
+    experienceRow.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr) 4ch;align-items:center;gap:4px'
+    xpReadout.id = 'experienceReadout'
+    xpReadout.setAttribute('aria-hidden', 'true')
+    xpReadout.style.cssText = 'font:700 10px/1 system-ui,sans-serif;color:#ead7a0;text-align:right;font-variant-numeric:tabular-nums'
+    experience.before(experienceRow);experienceRow.append(experience, xpReadout)
     heroVitalHud = {health: get('health'), readout, heading: readout.parentElement,
-      experience: get('experience'), levelLabel: get('level')}
+      experience, xpReadout, levelLabel: get('level')}
   }
   const h = heroVitalHud, maxHp = run.player.maxHp, hp = Math.max(0, Math.min(run.player.hp, maxHp))
   if (h.hp !== hp || h.maxHp !== maxHp) {
@@ -13634,7 +13682,9 @@ function updateHeroVitals() {
   if (h.xp !== xp || h.next !== next) {
     h.xp = xp; h.next = next
     setHudProgress(h.experience, next, xp)
-    const spoken = Math.floor(xp) + ' / ' + Math.ceil(next) + ' · ' + (next > 0 ? Math.floor(100 * xp / next) : 0) + '%'
+    const percent = (next > 0 ? Math.floor(100 * xp / next) : 0) + '%'
+    if (h.xpReadout.textContent !== percent) h.xpReadout.textContent = percent
+    const spoken = Math.floor(xp) + ' / ' + Math.ceil(next) + ' · ' + percent
     if (h.experience.getAttribute('aria-description') !== spoken) h.experience.setAttribute('aria-description', spoken)
   }
   const level = run.level, career = run.player.divineArcher ? 2 : run.player.hunter ? 1 : 0
