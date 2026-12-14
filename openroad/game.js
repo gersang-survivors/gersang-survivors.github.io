@@ -2436,8 +2436,10 @@ function questStatus(quest) {
       done: grade(growth.experience, profile.heroExperience) >= 5, station: 1}
     case 50005: return {text: '前往元泰處購買' + target + '，再返回韓逸處覆命。',
       done: profile.bamboo >= quantity, station: 2}
-    case 50006: return {text: '名冊要有 ' + quantity + ' 位同伴。目前 ' + Object.keys(profile.roster).length + ' 位。',
-      done: Object.keys(profile.roster).length >= quantity, station: 1}
+    case 50006: {
+      const hired = recruitStock.soldier.filter(({id}) => Object.hasOwn(profile.roster,id)).length
+      return {text: '前往訓練所，讓 ' + quantity + ' 名可招募傭兵加入名冊，再向韓逸覆命。目前 ' + hired + ' 名。既有合資格傭兵亦計算在內。', done: hired >= quantity}
+    }
     case terrainLessonId: return {text:profile.acceptedQuest===terrainLessonId
       ? '已聽過求助信及特殊地形的介紹。請再與盧恩交談，聽取千年湖入口與妙賢的說明。'
       : '商團課程已完成。請與盧恩交談，了解求助信提到的千年湖。',done:false}
@@ -2466,7 +2468,7 @@ function canFinishGuildLesson(quest, visit) {
     mode==='journey' && distance(town.player,townStops[3])<=39)
 }
 
-const beginnerErrands=new Set([50001,50003,50004,50005])
+const beginnerErrands=new Set([50001,50003,50004,50005,50006])
 const physicalBeginnerContact=q=>restoredBeginnerHunt(q)||beginnerErrands.has(q?.id)
 function finishJourney(quest, visit=null) {
   if(physicalBeginnerContact(quest)&&(!atRestoredBeginnerContact(quest)||mode!=='journey'))return
@@ -2904,7 +2906,7 @@ function journeyDesk(station) {
       journeyDesk()
     }}
   } else if (quest.id === 50006) {
-    action = {label: '招募同伴', detail: '可免費招募狸貓加入名冊', click: () => recruitHall('monster')}
+    action = {label: '打開漢陽訓練所', detail: '招募傭兵；具備資格的後備傭兵也會計入。', click: () => trainingHall(0)}
   } else if (status.station !== undefined) {
     action = {label: '步行前往' + townStops[status.station].label, click: () => goToStation(status.station)}
   }
@@ -3479,10 +3481,18 @@ const nightmareRoomWalkPasses=Object.freeze({
    {to:306,id:508,x:-279,y:-214,arrival:[-192,179],label:'北壁 · 前往惡夢房間',minLevel:200}]),
  306:Object.freeze([{to:305,id:509,x:-170,y:159,arrival:[-165,172],label:'房間出口 · 返回惡夢二層',minLevel:0}])
 })
+// Native Mount Sumeru foot gates #503/514 reach different dungeons. Native fee columns
+// distinguish free field walking from the 1M map shortcut and 3M pass shortcut.
+const sumiBranchWalkPasses=Object.freeze({
+ 202:Object.freeze([{to:304,id:503,x:-268,y:-192,arrival:[-278,177],label:'西北山門 · 惡夢裂縫',minLevel:200,hubOut:true},
+                    {to:311,id:514,x:264,y:214,arrival:[-252,207],label:'東南山門 · 凶夢根源',minLevel:200,hubOut:true}]),
+ 304:Object.freeze([nightmarePasses[304],{to:202,id:504,x:-267,y:169,arrival:[-258,-184],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}]),
+ 311:Object.freeze([...rootFloorForward,{to:202,id:515,x:-233,y:199,arrival:[274,224],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}])
+})
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -3511,7 +3521,7 @@ function tickNightmarePass(dt) {
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
  panel((pass.ryungsan?'隆山石門 · ': '噩夢石門 · ')+fieldName(destination),
-   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -3524,7 +3534,8 @@ function drawNightmarePass() {
   ctx.beginPath();ctx.arc(x,y,32,0,Math.PI*2);ctx.fill();ctx.stroke()
   if(run.nightPassHold>0&&run.nightPassId===p.id){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
   ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=ready?'#fff0c5':'#efb6aa'
-  ctx.fillText(p.label??(p.to===305?'石門 · 噩夢二層':'石門 · 噩夢一層'),x,y-40)
+  const label = p.label??(p.to===305?'石門 · 噩夢二層':'石門 · 噩夢一層')
+  ctx.fillText(label+(!ready&&p.hubOut?' · 需 Lv.200':''),x,y-40)
   ctx.restore()
  }
 }
@@ -5123,6 +5134,7 @@ function recruitHall(group, nation) {
       }}
   })
   if (profile.acceptedQuest === 50002) choices.push({label: '返回任務', detail: '募齊隊員後，前往北郊討伐狸貓。', click: () => journeyDesk()})
+  if (profile.acceptedQuest === 50006 && group === 'soldier') choices.push({label: '步行返回韓逸', detail: '請回新手軍營向韓逸覆命。', click: () => goToStation(0)})
   choices.push({label: '出戰陣容', click: barracks}, {label: '返回訓練所', click: () => trainingHall()})
   panel(group === 'soldier' ? troopNations[nation] + ' · 招募傭兵' : '招募怪物',
     '銀兩 ' + profile.silver + ' · 出戰 ' + profile.squad.length + '/' + squadLimitFor(profile) +
@@ -12255,10 +12267,39 @@ function setHudText(id, value) {
   if (element.textContent !== value) element.textContent = value
 }
 
-function setHudProgress(id, max, value) {
-  const meter = get(id)
+// These four permanent HUD nodes are not rebuilt when battle panels open.
+let heroVitalHud
+function setHudProgress(meter, max, value) {
   if (meter.max !== max) meter.max = max
   if (meter.value !== value) meter.value = value
+}
+function updateHeroVitals() {
+  if (!heroVitalHud) {
+    const readout = get('healthReadout')
+    heroVitalHud = {health: get('health'), readout, heading: readout.parentElement,
+      experience: get('experience'), levelLabel: get('level')}
+  }
+  const h = heroVitalHud, maxHp = run.player.maxHp, hp = Math.max(0, Math.min(run.player.hp, maxHp))
+  if (h.hp !== hp || h.maxHp !== maxHp) {
+    h.hp = hp; h.maxHp = maxHp
+    setHudProgress(h.health, maxHp, hp)
+    const text = Math.ceil(hp) + ' / ' + Math.ceil(maxHp)
+    const low = String(maxHp > 0 && hp / maxHp <= .3)
+    if (h.readout.textContent !== text) h.readout.textContent = text
+    if (h.health.dataset.low !== low) h.health.dataset.low = low
+    if (h.heading.dataset.low !== low) h.heading.dataset.low = low
+  }
+  const next = run.nextLevel, xp = Math.max(0, Math.min(run.xp, next))
+  if (h.xp !== xp || h.next !== next) {
+    h.xp = xp; h.next = next
+    setHudProgress(h.experience, next, xp)
+  }
+  const level = run.level, career = run.player.divineArcher ? 2 : run.player.hunter ? 1 : 0
+  if (h.level !== level || h.career !== career) {
+    h.level = level; h.career = career
+    const text = (run.player.divineArcher ? '神弓 · ' : run.player.hunter ? '獵人 · ' : '') + 'Lv. ' + level
+    if (h.levelLabel.textContent !== text) h.levelLabel.textContent = text
+  }
 }
 
 const offscreenBossArrows = ['↖', '↑', '↗', '←', '', '→', '↙', '↓', '↘']
@@ -12273,15 +12314,7 @@ function offscreenBossArrow(boss) {
 const bossHudParts = new WeakMap()
 function updateHud() {
   const chapter = activeChapter()
-  const heroMaxHp = run.player.maxHp, heroHp = Math.max(0, Math.min(run.player.hp, heroMaxHp))
-  setHudProgress('health', heroMaxHp, heroHp)
-  setHudText('healthReadout', Math.ceil(heroHp) + ' / ' + Math.ceil(heroMaxHp))
-  const lowHealth = String(heroMaxHp > 0 && heroHp / heroMaxHp <= .3)
-  const healthMeter = get('health'), healthHeading = get('healthReadout').parentElement
-  if (healthMeter.dataset.low !== lowHealth) healthMeter.dataset.low = lowHealth
-  if (healthHeading.dataset.low !== lowHealth) healthHeading.dataset.low = lowHealth
-  setHudProgress('experience', run.nextLevel, Math.max(0, Math.min(run.xp, run.nextLevel)))
-  setHudText('level', (run.player.divineArcher ? '神弓 · ' : run.player.hunter ? '獵人 · ' : '') + 'Lv. ' + run.level)
+  updateHeroVitals()
   setHudHidden(get('reportNow'), !run.questReady)
   const boss = run.finalBoss ?? run.storyBoss, bossBar = get('bossBar')
   setHudHidden(bossBar, mode !== 'play' || !boss || boss.hp <= 0)

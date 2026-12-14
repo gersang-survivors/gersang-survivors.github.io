@@ -6,7 +6,7 @@ const guildLessonId = 50014
 const terrainLessonId = 50015
 const restoredBeginnerHuntIds = new Set([50002,50007,50009,50010,50011,50012,50013])
 function restoredBeginnerHunt(q){return restoredBeginnerHuntIds.has(q?.id)}
-for(const [id,item,coins=5] of [[50003,8758,2],[50004,8727,2],[50001,8762,2],[50005,8728,2],[50002,8761,2],[50007,8777,2],[50009,7730],[50010,8759],[50011,8763],[50012,8775],[50013,8774]]){
+for(const [id,item,coins=5] of [[50003,8758,2],[50004,8727,2],[50001,8762,2],[50005,8728,2],[50006,8729,2],[50002,8761,2],[50007,8777,2],[50009,7730],[50010,8759],[50011,8763],[50012,8775],[50013,8774]]){
   const quest=growth.quests.find(q=>q.id===id)
   if(quest)quest.rewards.Items={[item]:1,11385:coins}
 }
@@ -15,6 +15,7 @@ const guildLessonItemNames = Object.freeze({
   7730:'訓練生的雷擊槍－15日（不可交易）',
   8759:'訓練生的日積月累5日（不可交易）',
   8758:'訓練生的日就月將－5日（不可交易）',
+  8729:'訓練生的鬥耳戰靴（不可交易）',
   8727:'訓練生的斗耳手套（不可交易）',
   8762:'訓練生的一瀉千里－5日（不可交易）',
   8728:'訓練生的斗耳腰帶（不可交易）',
@@ -173,6 +174,8 @@ Object.assign(growth.units.T38,{damageKind:'magic',nativeBasicAir:true})
 growth.units.T76.nativeBasicAir=true
 // T27/T99 native ONMYOJI01_NORMAL is MAGIC and both explicitly carry ATB_ATTACKAIR.
 for(const id of ['T27','T99']) Object.assign(growth.units[id],{damageKind:'magic',nativeBasicAir:true})
+// T19/T58 physical THUNDER_VEHICLE has ATB_ATTACKAIR on both source forms.
+for(const id of ['T19','T58']) growth.units[id].nativeBasicAir=true
 growth.nativeTraits.V16 = {
   AT_SULTANA_FLOORING_DAMAGE:{name:'速射',detail:'大地捕食傷害 +%d%%；本體同分身嘅普攻射程 +%d 格、攻速 +%d%%。',maxRank:10,
     effects:{AT_SULTANA_FLOORING_DAMAGE:[10,20,30,40,50,60,70,80,90,100],AT_SULTANA_ATK_RANGE:[1,1,2,2,3,3,4,4,5,5],AT_SULTANA_ATK_SPEED:[2,3,5,7,9,12,15,30,40,50]}},
@@ -929,7 +932,7 @@ function equipItem(profile, id, unitId) {
 function equipmentApplies(profile, item, id, unitId, battleId = unitId) {
   if (!item) return false
   if (!unitId) return heroGearFits(profile, item)
-  return gearFits(battleId, item) && !((Object.hasOwn(nativeEarlySupportBasics,id) || Object.hasOwn(advancedNativeWeaponBasics,id) || Object.hasOwn(blackLotusBasics,id) || Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === blackTortoiseRingId || id === vermilionBirdRingId || id === azureDragonRingId || Object.hasOwn(abyssKingRings,id) || id === phoenixHelmId || id === seaKingHelmId || id === seaKingArmorId || id === diamondRingId || id === darkCrystalRingId || id === jigukRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === soulGlovesId || id === evilSpiritBeltId || id === evilSpiritBootsId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === princessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
+  return gearFits(battleId, item) && !((Object.hasOwn(nativeEarlySupportBasics,id) || Object.hasOwn(advancedNativeWeaponBasics,id) || Object.hasOwn(blackLotusBasics,id) || Object.hasOwn(creekNativeWeapons,id) || Object.hasOwn(nativeSupportWeaponBasics,id) || id === altarGunId || id === altarSpearId || id === whiteTigerRingId || id === blackTortoiseRingId || id === vermilionBirdRingId || id === azureDragonRingId || Object.hasOwn(abyssKingRings,id) || id === phoenixHelmId || id === seaKingHelmId || id === seaKingArmorId || id === diamondRingId || id === cowhideArmorId || id === darkCrystalRingId || id === jigukRingId || id === evilSpiritMaskId || id === emperorGlovesId || id === heavenlyBeadsId || id === greatPowerBowId || id === evilSpiritArmorId || id === iltahongMirrorId || id === amaterasuGlovesId || id === soulGlovesId || id === evilSpiritBeltId || id === evilSpiritBootsId || id === greatMoonAxeId || id === oldPrincessMirrorId || id === princessMirrorId || id === goldenHuntingSlingId || id === flyingSnowRodId || id === oldIltahongMirrorId || id === oldHempBracerId || id === oldBaekjeBraceletId || id === oldPunishmentAxeId) && unitLevel(profile, unitId) < item.level)
 }
 
 function gearBonuses(profile, unitId, battleId = unitId) {
