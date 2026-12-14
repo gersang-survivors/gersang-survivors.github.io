@@ -4241,7 +4241,10 @@ const ryungsanWalkPasses=Object.freeze({
  58:Object.freeze([{to:59,id:257,x:-235,y:-203,arrival:[226,216],label:'隆山石門 · 前往二層',minLevel:0,ryungsan:true}]),
  59:Object.freeze([{to:58,id:258,x:215,y:207,arrival:[-225,-195],label:'隆山石門 · 返回一層',minLevel:0,ryungsan:true},
                     {to:60,id:259,x:-218,y:-195,arrival:[-226,-206],label:'隆山石門 · 前往三層',minLevel:0,ryungsan:true}]),
- 60:Object.freeze([{to:59,id:260,x:-238,y:-215,arrival:[-208,-188],label:'隆山石門 · 返回二層',minLevel:0,ryungsan:true}])
+ // #261 requires Lv.50; #262 is ungated. Both physical links are free.
+ 60:Object.freeze([{to:59,id:260,x:-238,y:-215,arrival:[-208,-188],label:'隆山石門 · 返回二層',minLevel:0,ryungsan:true},
+                    {to:61,id:261,x:241,y:211,arrival:[-179,-209],label:'隆山石門 · 前往四層',minLevel:50,ryungsan:true}]),
+ 61:Object.freeze([{to:60,id:262,x:-234,y:-209,arrival:[187,211],label:'隆山石門 · 返回三層',minLevel:0,ryungsan:true}])
 })
 // Native #507/#508 share a Room landing. Its #509 exit arrives near #506 but is distinct.
 const nightmareRoomWalkPasses=Object.freeze({
@@ -4299,7 +4302,7 @@ function tickNightmarePass(dt) {
  const pass=nightmarePass()
  if(!pass||run.player.hp<=0)return false
  if(!nightmarePassNear(43)){run.nightPassLatch=false;run.nightPassHold=0;return false}
- if(!nightmarePassNear()||run.nightPassLatch){run.nightPassHold=0;return false}
+ if(!nightmarePassNear()||run.nightPassLatch||(pass.ryungsan&&pass.minLevel>grade(growth.experience,profile.heroExperience))){run.nightPassHold=0;return false}
  const destination=availableHuntFields().find(f=>f.map===pass.to&&!f.variant&&!f.coast)
  if(!destination)return false
  if(run.nightPassId!==pass.id){run.nightPassId=pass.id;run.nightPassHold=0}
@@ -4310,8 +4313,8 @@ function tickNightmarePass(dt) {
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
  panel((pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
-   (pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
-   [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
+   (pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&(!pass.ryungsan||pass.minLevel<=grade(growth.experience,profile.heroExperience))&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
 }
@@ -4331,7 +4334,7 @@ function drawNightmarePass() {
   if(run.nightPassHold>0&&run.nightPassId===p.id){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
   ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=ready?'#fff0c5':'#efb6aa'
   const label = p.label??(p.to===305?'石門 · 噩夢二層':'石門 · 噩夢一層')
-  ctx.fillText(label+(!ready&&(p.hubOut||p.guilinAbyss||p.erosionNightmare||p.hideout)?' · 需 Lv.'+(p.minLevel??200):''),x,y-40)
+  ctx.fillText(label+(!ready&&(p.hubOut||p.guilinAbyss||p.erosionNightmare||p.hideout||p.ryungsan)?' · 需 Lv.'+(p.minLevel??200):''),x,y-40)
   ctx.restore()
  }
 }
@@ -5078,8 +5081,10 @@ function heroEquipmentComparison(item, current) {
 }
 
 function troopEquipmentComparison(item, current, unitId) {
-  const comparison=equipmentComparison(item,current)
-  const base=growth.units[unitId]?.damageKind
+  const form=growth.units[unitId]
+  const weaponBase=item?.slot==='weapon'&&Number.isFinite(form?.weaponDamage)?form.weaponDamage:null
+  const comparison=equipmentComparison(item,current,weaponBase)
+  const base=form?.damageKind
   if(item?.slot!=='weapon'||!['physical','magic'].includes(base))return comparison
   const before=current?.basicDamageKind??base, after=item.basicDamageKind??base
   if(before===after||!['physical','magic'].includes(before)||!['physical','magic'].includes(after))return comparison
@@ -5087,14 +5092,15 @@ function troopEquipmentComparison(item, current, unitId) {
   return [comparison,'普攻傷害類型：'+channel(before)+' → '+channel(after)+'（技能不變）'].filter(Boolean).join(' · ')
 }
 
-function equipmentComparison(item, current) {
+function equipmentComparison(item, current, weaponBase = null) {
   if (item === current) return ''
   const labels = {...attributeNames, guard: '減傷', speed: '移動速度'}
   const before = current?.stats ?? {}
   const after = item?.stats ?? {}
   const changes = Object.keys(labels).flatMap(stat => {
-    const old = before[stat] ?? (stat === 'guard' ? 1 : 0)
-    const next = after[stat] ?? (stat === 'guard' ? 1 : 0)
+    const fallback = stat === 'guard' ? 1 : 0
+    const old = stat === 'damage' && weaponBase !== null ? (current ? before.damage ?? 0 : weaponBase) : before[stat] ?? fallback
+    const next = stat === 'damage' && weaponBase !== null ? (item ? after.damage ?? 0 : weaponBase) : after[stat] ?? fallback
     const raw = stat === 'guard' ? (old - next) * 100 : next - old
     const delta = Math.round(raw * 100) / 100
     return delta ? [labels[stat] + (delta > 0 ? ' +' : ' −') + Math.abs(delta) +
@@ -7064,6 +7070,18 @@ function updateFieldSquad() {
   const available = mode === 'play' && run.allies.length > 0
   const expanded = available && !profile.compactSquadHud
   setHudHidden(control, !available)
+  // Retain critical party information without rendering portraits in compact mode.
+  let lowCount=0,downCount=0
+  if(available&&!expanded)for(const ally of run.allies){
+    if(ally.downedAt!=null||ally.hp<=0)downCount++
+    else if(ally.maxHp>0&&ally.hp/ally.maxHp<.35)lowCount++
+  }
+  const compactStatus=[lowCount?'危'+lowCount:'',downCount?'倒'+downCount:''].filter(Boolean).join('／')
+  const compactLabel='隊伍'+(compactStatus?' · '+compactStatus:'')
+  if(control.textContent!==compactLabel)control.textContent=compactLabel
+  const description=[lowCount?lowCount+' 位傭兵體力不足':'',downCount?downCount+' 位傭兵已倒下':''].filter(Boolean).join('，')
+  if(description){if(control.getAttribute('aria-description')!==description)control.setAttribute('aria-description',description)}
+  else if(control.hasAttribute('aria-description'))control.removeAttribute('aria-description')
   const state = String(expanded)
   if (control.getAttribute('aria-expanded') !== state) {
     control.setAttribute('aria-expanded', state)
@@ -8690,6 +8708,7 @@ const guardianBodyTiming=Object.freeze({
  // Native YOUMIN/awakened MAGIC1; the promoted form releases one marker later.
  T21:{ORDER_BLUEDRAGON_CUT:[.745,3,10]},
  T59:{ORDER_AROUSAL_BLUEDRAGON_CUT:[.745,4,10]},
+ T6:{ORDER_EAGLE_ANGER:[2.620,2,8]}, // Native OHAENGGI MAGIC1; separate from A1 and the MAGIC2 link.
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
  T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
  // Original Kundari-family animation markers, independent of private bitmap availability.
@@ -13613,8 +13632,8 @@ function updateHud() {
   // Resolve the priority before touching the visible HUD; the door prompt otherwise replaced the wave text every frame.
   const nearbyGate = !warning && !sweepWarning ? nightmarePass() : null
   const gateInRange = nearbyGate && Math.hypot(run.player.x-nearbyGate.x,run.player.y-nearbyGate.y) <= 79
-  const hideoutLocked = gateInRange && nearbyGate.hideout && nearbyGate.minLevel > grade(growth.experience,profile.heroExperience)
-  const doorHint = hideoutLocked ? '藏身處石門 · 主角需 Lv.150' : gateInRange ?
+  const gateLocked = gateInRange && (nearbyGate.hideout || nearbyGate.ryungsan) && nearbyGate.minLevel > grade(growth.experience,profile.heroExperience)
+  const doorHint = gateLocked ? (nearbyGate.ryungsan ? '隆山石門' : '藏身處石門') + ' · 主角需 Lv.' + nearbyGate.minLevel : gateInRange ?
     (run.nightPassLatch ? '石門 · 先走出圓圈再返回' : '石門 · 踏入標記片刻，再確認是否換層') : ''
   setHudText('hint', doorHint || (run.practice ? (run.practice.type==='air'?'對空靶':'地面靶') + ' · 累積傷害 ' + run.practice.damage.toLocaleString('zh-HK') : freeField
     ? (warning ? '頭目準備衝鋒' : sweepWarning ? '離開船長紅圈' :

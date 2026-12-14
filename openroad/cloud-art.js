@@ -129,6 +129,16 @@
       Object.entries(hojunRewardFrames).every(([id,expected]) => Array.isArray(atlas.frames[id]) &&
         atlas.frames[id].length === expected.length && expected.every((n,i)=>atlas.frames[id][i] === n))
   }
+  const traineeAwardAtlasKey = 'traineeAwardIconsOriginal'
+  const traineeAwardPage = '582a98eac8b7604833e6fcad010ac96ae82925a1e25b5ddfd1e3c2fcaf9dcfc2.png'
+  const traineeAwardFrames = {"8774":[0,35,0,52,44,0,0],"8775":[0,0,0,35,49,0,0]}
+  function exactTraineeAwardAtlas(atlas){
+    return !!atlas && Array.isArray(atlas.pages) && atlas.pages.length===1 && atlas.pages[0]===traineeAwardPage &&
+      Array.isArray(atlas.anchor) && atlas.anchor.length===2 && atlas.anchor.every(n=>n===0) &&
+      (atlas.resident===false||atlas.resident===undefined) && Object.keys(atlas).every(k=>['pages','frames','anchor','resident'].includes(k)) &&
+      atlas.frames && Object.keys(atlas.frames).length===2 && Object.entries(traineeAwardFrames).every(([id,expected])=>
+        Array.isArray(atlas.frames[id]) && atlas.frames[id].length===expected.length && expected.every((n,i)=>atlas.frames[id][i]===n))
+  }
   // Incoming ORPA limits do not grow with the accumulated private registry.
   const incomingAtlasLimit = 160
   const storedAtlasLimit = 384
@@ -142,7 +152,8 @@
     let pageRefs = 0, frameCount = 0
     for (const [key, atlas] of entries) {
       if (key === hojunRewardAtlasKey && !exactHojunRewardAtlas(atlas)) return null
-      if ((!safeAtlasKey.test(key) && key !== 'gyeonggiMarketMap0Original' && key !== hojunRewardAtlasKey) || !atlas || !Array.isArray(atlas.pages) || !atlas.pages.length ||
+      if (key === traineeAwardAtlasKey && !exactTraineeAwardAtlas(atlas)) return null
+      if ((!safeAtlasKey.test(key) && key !== 'gyeonggiMarketMap0Original' && key !== hojunRewardAtlasKey && key !== traineeAwardAtlasKey) || !atlas || !Array.isArray(atlas.pages) || !atlas.pages.length ||
           atlas.pages.length > 12 || !atlas.pages.every(p => typeof p === 'string' && artworkHash.test(p)) ||
           !atlas.frames || Object.keys(atlas.frames).length > 500 ||
           !Object.values(atlas.frames).every(f => Array.isArray(f) && f.length >= 5 && f.every(Number.isFinite) && Number.isInteger(f[0]) && f[0]>=0 && f[0]<atlas.pages.length) ||
