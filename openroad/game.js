@@ -4271,10 +4271,17 @@ const guilinAbyssWalkPasses=Object.freeze({
 })
 // Native #232 is the ungated return only. #231 needs original team battle power.
 const daeguanVillageReturnPasses=Object.freeze([{to:7,id:232,x:251,y:-212,arrival:[-370,-181],label:'村口山徑 · 返回溪谷',minLevel:0,villageReturn:true}])
+// Original MapPortal #372–375. Arena door and landing positions are adapted.
+const hideoutWalkPasses=Object.freeze({
+ 31:Object.freeze([{to:123,id:374,x:268,y:-202,arrival:[-192,199],label:'大屯山石門 · 前往藏身處',minLevel:150,hideout:true}]),
+ 123:Object.freeze([{to:31,id:375,x:-247,y:199,arrival:[220,-230],label:'藏身處出入口 · 返回大屯山二層',minLevel:0,hideout:true}]),
+ 42:Object.freeze([{to:122,id:372,x:264,y:-206,arrival:[126,210],label:'鬼曲城石門 · 前往藏身處',minLevel:150,hideout:true}]),
+ 122:Object.freeze([{to:42,id:373,x:180,y:210,arrival:[211,-225],label:'藏身處出入口 · 返回鬼曲城二層',minLevel:0,hideout:true}])
+})
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return (freeField.map===55?daeguanVillageReturnPasses:null) ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return (freeField.map===55?daeguanVillageReturnPasses:null) ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -4302,8 +4309,8 @@ function tickNightmarePass(dt) {
  const arrival=pass.arrival??[entry.x,entry.y]
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
- panel((pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':'噩夢石門 · ')+fieldName(destination),
-   (pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+ panel((pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
+   (pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -4324,7 +4331,7 @@ function drawNightmarePass() {
   if(run.nightPassHold>0&&run.nightPassId===p.id){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
   ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=ready?'#fff0c5':'#efb6aa'
   const label = p.label??(p.to===305?'石門 · 噩夢二層':'石門 · 噩夢一層')
-  ctx.fillText(label+(!ready&&(p.hubOut||p.guilinAbyss||p.erosionNightmare)?' · 需 Lv.'+(p.minLevel??200):''),x,y-40)
+  ctx.fillText(label+(!ready&&(p.hubOut||p.guilinAbyss||p.erosionNightmare||p.hideout)?' · 需 Lv.'+(p.minLevel??200):''),x,y-40)
   ctx.restore()
  }
 }
@@ -5489,7 +5496,9 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       choices.push({label:'裝備至' + growth.units[unit].name, unit, cardGroup:'gear-target',
         detail:[current ? '替換' + current.name : '空位',troopEquipmentComparison(gear,equipmentApplies(profile,current,previous,unit) ? current : undefined,unit)].join(' · '),
         click: () => {
-          if (spareGear(profile,id) > 0 && profile.troopGear[unit]?.[gear.slot] !== id &&
+          // A retired comparison may not silently replace equipment added after it was opened.
+          if (profile.troopGear[unit]?.[gear.slot] !== previous) { browse(page); return }
+          if (spareGear(profile,id) > 0 && previous !== id &&
               equipItem(profile,id,unit)) { save();browse(page) }
         }})
     }
@@ -8678,6 +8687,9 @@ const guardianBodyTiming=Object.freeze({
   // T30 CharInfo ANI_MAGIC1 launches Frozen Orb at frame 1 of 12 over 870ms.
  T30:{ORDER_FROZEN_ORB:[.870,1,12]},
  T115:{ORDER_THUNDER_EXPLOSION:[.660,7,12]}, // Native MULAN MAGIC1.
+ // Native YOUMIN/awakened MAGIC1; the promoted form releases one marker later.
+ T21:{ORDER_BLUEDRAGON_CUT:[.745,3,10]},
+ T59:{ORDER_AROUSAL_BLUEDRAGON_CUT:[.745,4,10]},
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
  T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
  // Original Kundari-family animation markers, independent of private bitmap availability.
@@ -13599,7 +13611,10 @@ function updateHud() {
   }
   const huntThreat = freeField && (huntBoss ? '首領在場' : huntElite ? '精英在場' : survivalWaves[huntWave].label)
   // Resolve the priority before touching the visible HUD; the door prompt otherwise replaced the wave text every frame.
-  const doorHint = !warning && !sweepWarning && nightmarePassNear(79) ?
+  const nearbyGate = !warning && !sweepWarning ? nightmarePass() : null
+  const gateInRange = nearbyGate && Math.hypot(run.player.x-nearbyGate.x,run.player.y-nearbyGate.y) <= 79
+  const hideoutLocked = gateInRange && nearbyGate.hideout && nearbyGate.minLevel > grade(growth.experience,profile.heroExperience)
+  const doorHint = hideoutLocked ? '藏身處石門 · 主角需 Lv.150' : gateInRange ?
     (run.nightPassLatch ? '石門 · 先走出圓圈再返回' : '石門 · 踏入標記片刻，再確認是否換層') : ''
   setHudText('hint', doorHint || (run.practice ? (run.practice.type==='air'?'對空靶':'地面靶') + ' · 累積傷害 ' + run.practice.damage.toLocaleString('zh-HK') : freeField
     ? (warning ? '頭目準備衝鋒' : sweepWarning ? '離開船長紅圈' :
@@ -16490,7 +16505,16 @@ function fit(recenter = true) {
     camera.y = town.player.y - canvas.height / 2
   }
 }
-const fitViewport = () => fit(false)
+const fitViewport = () => {
+  // A held touch is anchored in client coordinates. Never keep walking from a stale surface.
+  const anchor = pointer?.touchBounds
+  if (anchor) {
+    const next = canvas.getBoundingClientRect()
+    if (['left','top','width','height'].some(key => Math.abs(next[key] - anchor[key]) > 2))
+      clearPointerInput()
+  }
+  fit(false)
+}
 window.addEventListener('resize', fitViewport)
 // 手機轉橫／轉直：iOS 轉向時 resize 會早過版面更新，所以每幀檢查畫布外框有冇變，變咗就重新計，唔會變扁
 window.addEventListener('orientationchange', () => { clearMovementInput(); setTimeout(fitViewport, 250) })
@@ -16564,6 +16588,7 @@ canvas.addEventListener('pointerdown', event => {
   if (event.pointerType !== 'mouse') {
     const joystick = get('joystick')
     const bounds = canvas.getBoundingClientRect()
+    if (event.pointerType === 'touch') pointer.touchBounds = {left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height}
     joystick.hidden = false
     // Inset only the visual guide. Movement still starts at the actual finger position.
     const guide = (point, extent, half) => extent <= 2 * half ? extent / 2 : Math.max(half, Math.min(extent - half, point))
