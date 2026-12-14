@@ -126,7 +126,7 @@ const bridges = [-176, 176]
 const hero = '曹鐵西'
 const townStops = [
   ['MAPNPC1197', -79, -77, 'chief', () => journeyDesk(0)],
-  ['MAPNPC1200', -344, 101, 'archer', () => marketQuestActive() && !marketQuestDone() ? marketTravelDesk() : recruitLessonTravel() || expeditionDesk()],
+  ['MAPNPC1200', -344, 101, 'archer', () => marketQuestActive() && !marketQuestDone() ? marketTravelDesk() : bambooMarketTravel() || recruitLessonTravel() || expeditionDesk()],
   ['MAPNPC1202', 166, 44, 'sword', gearShop],
   ['MAPNPC1198', 77, -138, 'archer', () => journeyDesk(3)],
   ['MAPNPC1199', -142, 150, 'sword', () => boardDesk()],
@@ -2081,6 +2081,8 @@ const pirateNoticeQuests = [
   {id:71668,title:'[每日]探險海底洞窟(3)',cycle:'daily',level:1,nativePirate:true,previous:71667,monsters:[{code:'M90',name:'骷髏兵',quantity:30}],rewards:{Credit:1000,Exp:70000},items:{4469:1,7728:1}}
 ]
 for(const q of pirateNoticeQuests){const old=boardQuest(q.id);if(old)Object.assign(old,q);else growth.boardQuests.push(q)}
+let nativeResetSaveBase=null
+try{nativeResetSaveBase=localStorage.getItem(profileKey)}catch{}
 const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
@@ -2165,7 +2167,9 @@ addEventListener('visibilitychange', () => {
 
 function save() {
   try {
-    localStorage.setItem(profileKey, JSON.stringify(profile))
+    const value=JSON.stringify(profile)
+    localStorage.setItem(profileKey,value)
+    nativeResetSaveBase=value
     localStorage.setItem(saveTimeKey, String(Date.now()))
   } catch {}
   if (window.CloudArt?.enabled && !cloudPushTimer) cloudPushTimer = setTimeout(pushCloudSave, 4000)
@@ -2447,6 +2451,7 @@ const marketTowns=[
  ['KY000005','仁川',1077,634,[246,432,71]]
 ].map(([id,label,cx,cy,stock])=>({id,label,...marketProject(cx,cy),stock}))
 const marketGoods={19:'馬肉脯',140:'雞肉',23:'魚乾',391:'竹槍',76:'短槍',312:'長槍',188:'熊皮甲',193:'松木甲',191:'竹甲',82:'牛皮甲',199:'馬皮甲',190:'虎皮甲',246:'彈弓',432:'短弓',71:'貊弓'}
+const suwonArmsMarket=marketTowns.find(t=>t.id==='KY000002')
 const marketArrival={id:'return',label:'漢陽集合處',...marketProject(1106,625)}
 const marketStations=[...marketTowns,marketArrival]
 let marketWalk=null
@@ -2463,13 +2468,29 @@ function marketTravelDesk(){
    {label:'留在新手村',click:enterTown}
  ],'storyTab',townStops[1].portrait)
 }
-function enterMarketWalk(){
- if(!marketQuestActive()||marketQuestDone()||marketWalk||!marketClerkNearby())return
- const checkpoint = profile.marketSurveyAway
+const bambooMarketQuest=()=>growth.quests[profile.journeyStep]?.id===50005&&profile.acceptedQuest===50005
+const bambooMarketPending=()=>bambooMarketQuest()&&profile.bamboo<1
+const bambooMarketReturn=()=>bambooMarketQuest()&&profile.bambooMarketReturn===true&&profile.bamboo>0
+const bambooMarketPrice=500 // OpenRoad price; native stock ID only, not a claim about historical market price.
+const marketWalkQuestValid=()=>marketWalk?.errand==='bamboo'?bambooMarketQuest():marketQuestActive()
+function bambooMarketTravel(){
+ if(!(bambooMarketPending()||bambooMarketReturn())||!marketClerkNearby()||marketWalk)return false
+ mode='bambooMarketTravel'
+ panel('敬辰 · 水原購槍',bambooMarketReturn()?'已保存水原交貨記錄。請由原位續行，步行回漢陽會合處，再返回軍營。':'原作列水原為竹槍的販售地。由漢陽下車，再步行至水原兵器店；買妥後須步行回漢陽會合，再向韓逸覆命。接應路線及免收車資為本作改編。',[
+  {label:bambooMarketReturn()?'續行 · 返回水原兵器店外':'乘接應前往漢陽',click:()=>enterMarketWalk('bamboo')},
+  {label:'查看其他遠行',click:()=>expeditionDesk()},
+  {label:'留在新手村',click:enterTown}
+ ],'storyTab',townStops[1].portrait)
+ return true
+}
+function enterMarketWalk(errand='survey'){
+ const bamboo=errand==='bamboo'
+ if(marketWalk||!marketClerkNearby()||(bamboo?mode!=='bambooMarketTravel'||!(bambooMarketPending()||bambooMarketReturn()):!marketQuestActive()||marketQuestDone()))return
+ const checkpoint = bamboo&&bambooMarketReturn()?suwonArmsMarket:!bamboo&&profile.marketSurveyAway
    ? marketTowns.find(t=>t.id===profile.marketVisits.at(-1))??marketArrival : marketArrival
- profile.marketSurveyAway=true
+ if(!bamboo)profile.marketSurveyAway=true
  const spots=get('townSpots');spots.replaceChildren()
- marketWalk={goal:null}; mode='town'
+ marketWalk={goal:null,errand}; mode='town'
  requestSkillArt(marketMapArt)
   Object.assign(town.player,{x:checkpoint.x,y:checkpoint.y}); setAction(town.player,'idle')
  town.goal=null;town.route=[];clearMovementInput()
@@ -2484,25 +2505,55 @@ function enterMarketWalk(){
 function marketHeader(){
  const n=profile.marketVisits.length
  const source=art[marketMapArt]?.bitmaps ? '原作底圖 · 改編步道' : '改編簡圖'
- const value='京畿商路 · '+source+' · 貨簿 '+n+'/5'
+ const value='京畿商路 · '+source+(marketWalk?.errand==='bamboo'?' · '+(profile.bamboo?'返回漢陽會合處':'前往水原兵器店'):' · 貨簿 '+n+'/5')
  if(get('routeName').textContent!==value)get('routeName').textContent=value
 }
 function marketTownGuide(){
- if(!marketWalk||!marketQuestActive())return
+ if(!marketWalk||!marketWalkQuestValid())return
  marketWalk.goal=null
  syncTownRouteControl()
  mode='marketGuide'
- const choices=marketStations.map(q=>({label:q.label,detail:q===marketArrival
+ const bamboo=marketWalk.errand==='bamboo'
+ const choices=(bamboo?[suwonArmsMarket,marketArrival]:marketStations).map(q=>({label:q.label,detail:bamboo?
+   (q===marketArrival?'步行返回軍營接應處':'步行前往兵器店 · 抵達才可購買'):q===marketArrival
    ?(marketAllVisited()?'五冊齊備 · 步行會合':'步行前往接應處')
    :(profile.marketVisits.includes(q.id)?'已抄錄 · 步行重訪':'步行前往 · 到場方可抄錄'),
    click:()=>{resumeMarketWalk();marketInteract(q)}}))
  choices.push({label:'返回商路',click:resumeMarketWalk})
- panel('京畿商路 · 步行導覽','這裡只標記步行目的地。人物抵達後才能查閱貨簿或與接應人會合。',choices,'storyTab')
+ panel('京畿商路 · 步行導覽',bamboo?'這裡只標記步行目的地。須到水原才能購買竹槍；接應人在漢陽等候。':'這裡只標記步行目的地。人物抵達後才能查閱貨簿或與接應人會合。',choices,'storyTab')
 }
 function marketInteract(station){
- if(!marketWalk||!marketQuestActive()||!marketStations.includes(station)||!get('scrim').hidden)return
+ if(!marketWalk||!marketWalkQuestValid()||!marketStations.includes(station)||!get('scrim').hidden)return
  if(distance(town.player,station)>36){marketWalk.goal=station;syncTownRouteControl();return}
  marketWalk.goal=null;syncTownRouteControl();clearMovementInput();setAction(town.player,'idle')
+ if(marketWalk.errand==='bamboo'){
+   const walk=marketWalk
+   if(station===marketArrival){
+     return panel('漢陽會合處',profile.bamboo?'已備竹槍。返回軍營後，請根據道路指引向韓逸覆命。':'尚未購槍，仍可先回軍營，稍後再來。',[
+       {label:'由接應返回',click:()=>{
+         if(marketWalk!==walk||!bambooMarketQuest()||distance(town.player,station)>36)return
+         profile.bambooMarketReturn=false
+         enterTown();save()
+       }},
+       {label:'繼續步行',click:resumeMarketWalk}
+     ],'storyTab')
+   }
+   if(station!==suwonArmsMarket)return panel(station.label+' · 商路歇腳處','這趟差事的竹槍由水原兵器店販售。',[
+     {label:'返回商路',click:resumeMarketWalk}
+   ],'storyTab')
+   const current=()=>marketWalk===walk&&bambooMarketQuest()&&!get('scrim').hidden&&get('panelTitle').textContent==='水原兵器店'&&distance(town.player,station)<=36
+   return panel('水原兵器店','貨架上陳列竹槍、短槍及長槍。竹槍為原作貨品 #391；'+bambooMarketPrice+' 兩是本作定價。'+
+     (profile.bamboo?'\n您已有竹槍，請返回漢陽會合處。':'\n可買一把，交予韓逸查驗。'),[
+     ...(bambooMarketPending()?[{label:'購買竹槍',detail:bambooMarketPrice+' 銀兩',disabled:profile.silver<bambooMarketPrice,click:()=>{
+       if(!current()||!bambooMarketPending()||profile.silver<bambooMarketPrice)return
+       profile.silver-=bambooMarketPrice
+       profile.bamboo+=1
+       profile.bambooMarketReturn=true
+       save();resumeMarketWalk()
+     }}]:[]),
+     {label:'返回商路',click:resumeMarketWalk}
+   ],'storyTab')
+ }
  if(station===marketArrival){
    const walk=marketWalk, complete=marketAllVisited()
    panel('漢陽會合處',complete?'五冊齊備。循本作接應路線返回新手軍營，再親自向韓逸交報。':'尚未查齊五冊。若暫時返回，已抄錄的貨簿仍會保留。',[
@@ -2541,7 +2592,7 @@ function updateMarketWalk(dt){
    p.direction=directionFor(vx,vy);setAction(p,'move')
  }else setAction(p,'idle')
  if(marketWalk.goal&&distance(p,marketWalk.goal)<=36)marketInteract(marketWalk.goal)
- const next=marketWalk.goal||marketTowns.filter(t=>!profile.marketVisits.includes(t.id)).sort((a,b)=>distance(a,p)-distance(b,p))[0]||marketArrival
+ const next=marketWalk.goal||(marketWalk.errand==='bamboo'?(profile.bamboo?marketArrival:suwonArmsMarket):null)||marketTowns.filter(t=>!profile.marketVisits.includes(t.id)).sort((a,b)=>distance(a,p)-distance(b,p))[0]||marketArrival
  const compass=(next.y<p.y-35?'北':next.y>p.y+35?'南':'')+(next.x<p.x-35?'西':next.x>p.x+35?'東':'')
  const hint='商路指引 · '+next.label+(compass?'（'+compass+'）':'')
  if(get('townGuide').textContent!==hint)get('townGuide').textContent=hint
@@ -2571,7 +2622,7 @@ function drawMarketWalk(){
  const labels=get('townSpots').children
  marketStations.forEach((p,i)=>{
    const [x,y]=point(p),b=labels[i];if(!b)return
-   const done=profile.marketVisits.includes(p.id)
+     const done=marketWalk.errand==='bamboo' ? p===suwonArmsMarket&&profile.bamboo>0 : profile.marketVisits.includes(p.id)
    ctx.fillStyle=p===marketArrival?'#e7bf79':done?'#8bd2aa':'#dacca1'
    ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fill()
    b.hidden=x<28||x>canvas.width-28||y<85||y>canvas.height-28
@@ -2606,12 +2657,13 @@ function questStatus(quest) {
     case 50004: return {text: '曹鐵西升到 Lv. 5。目前 Lv. ' + grade(growth.experience, profile.heroExperience) + '。',
       done: grade(growth.experience, profile.heroExperience) >= 5, station: 1}
     case 50005: {
-      const instruction = '韓逸：「武器和防具不只提高攻防，也會改變能力。請替我買一把竹槍回來，再談如何選用裝備。」'
-      const route = '原作可在漢陽附近的水原或日本那古野購買；本作暫由軍營商人代售，500 銀兩是改編價格。'
+       if(bambooMarketReturn())return {text:'竹槍已買妥，尚未由漢陽會合處返回。請找敬辰續行，步行回漢陽會合處後方可覆命。',done:false,station:1}
+       const instruction = '韓逸：「武器和防具不只提高攻防，也會改變能力。請替我買一把竹槍回來，再談如何選用裝備。」'
+      const route = '原作可在漢陽附近的水原或日本那古野購買。可循路前往水原，或向軍營商人代購；兩處 500 銀兩均為本作定價。'
       const ready = profile.bamboo >= quantity
       return {text: instruction + '\n' + route + '\n' + (ready
         ? '已備竹槍，請回韓逸處交付一把。'
-        : '向軍營商人購買一把竹槍（原作物品 #391），再步行回韓逸處。'),
+        : '向軍營商人代購，或找敬辰前往漢陽後步行至水原買竹槍（原作物品 #391）；再步行回韓逸處。'),
         done:ready, station: 2}
     }
     case 50006: {
@@ -2657,7 +2709,7 @@ function finishJourney(quest, visit=null) {
   if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !(requiresInstructorVisit(quest) ? canFinishGuildLesson(quest,visit) : questStatus(quest).done)) return
   if (quest.id === 50001) profile.chicken -= quest.quantity
   // Native Quest row 50005: Item #391 ×1, collect/consume flag=1.
-  if (quest.id === 50005) profile.bamboo -= quest.quantity
+  if (quest.id === 50005) {profile.bamboo -= quest.quantity;profile.bambooMarketReturn=false}
   if (quest.id === 50002) profile.soup += 10
   profile.silver += quest.rewards.Money ?? 0
   profile.heroExperience += quest.rewards.Exp ?? 0
@@ -2938,14 +2990,16 @@ const pendingBeginnerSupply = quest => (quest?.id===50001 || quest?.id===50005) 
 const pendingMarketSurvey = quest => quest?.id===50008 && marketQuestActive()&&!marketQuestDone()
 function originalQuestRouteHint(quest) {
   if(pendingMarketSurvey(quest))return marketAllVisited()?'五冊已齊 · 回漢陽會合處':'京畿查冊 '+profile.marketVisits.length+'/5 · 步行至轉送管理員'
-  if(pendingBeginnerSupply(quest))return quest.id===50001?'購買雞肉 · 步行往元泰':'購買竹槍 · 步行往軍營商人（代售）'
+  if(quest.id===50005&&bambooMarketReturn())return '已保存水原位置 · 找敬辰續行，從漢陽返回'
+  if(pendingBeginnerSupply(quest))return quest.id===50001?'購買雞肉 · 步行往元泰':'購買竹槍 · 步行找敬辰，再前往水原（軍營仍可代購）'
   if(originalQuestHuntPending(quest))return '待狩獵 · 先步行到傳送官'
   if(requiresInstructorVisit(quest) && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
   return quest.npc+' · '+originalQuestProgress(quest)
 }
 function walkToOriginalQuest(quest) {
   if(growth.quests[profile.journeyStep]!==quest)return tutorialJournal()
-  if(pendingBeginnerSupply(quest))return goToStation(2)
+  if(quest.id===50005&&bambooMarketReturn())return goToStation(1)
+  if(pendingBeginnerSupply(quest))return goToStation(quest.id===50005?1:2)
   if(pendingMarketSurvey(quest))return goToStation(1)
   if(originalQuestHuntPending(quest)){
     enterTown()
@@ -3125,6 +3179,9 @@ function journeyDesk(station) {
     action=lessonSoupAction(quest,'journey',()=>journeyDesk())
   } else if (quest.id === 50006) {
     action = {label:'步行前往敬辰',detail:'先沿軍營道路抵達傳送處；後備傭兵也會計入。',click:()=>{if(growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id&&!questStatus(quest).done)goToStation(1)}}
+  } else if (quest.id===50005 && bambooMarketPending()) {
+    choices.unshift({label:'步行找敬辰 · 往水原買槍',detail:'先到漢陽，再步行至原作貨源水原；並非直接購買。',click:()=>{if(bambooMarketPending())goToStation(1)}})
+    action={label:'步行前往軍營商人 · 代購',detail:'保留舊版軍營路線。',click:()=>{if(bambooMarketPending())goToStation(2)}}
   } else if (status.station !== undefined) {
     action = {label: '步行前往' + townStops[status.station].label, click: () => goToStation(status.station)}
   }
@@ -5713,17 +5770,43 @@ function nativeTraitDesk(id, notice = '', returnToRoster = barracks) {
     }], 'squadTab')
 }
 
+// Edit only this unit in the saved record. Never announce a refund until its write reads back.
+function nativeResetSnapshot(id) {
+  try {
+    const raw=localStorage.getItem(profileKey),record=JSON.parse(raw)
+    const ordered=ranks=>Object.entries(ranks??{}).filter(([,n])=>n>0).sort(([a],[b])=>a.localeCompare(b))
+    if (raw!==nativeResetSaveBase||!record?.nativeRanks||!Object.hasOwn(record.nativeRanks,id)||
+      JSON.stringify(ordered(readGrowth(record).nativeRanks[id]))!==JSON.stringify(ordered(profile.nativeRanks[id]))) return null
+    return raw
+  } catch { return null }
+}
+
+function commitNativeTraitReset(id, snapshot) {
+  if (snapshot===null||nativeResetSnapshot(id)!==snapshot)return null
+  const record=JSON.parse(snapshot),refunded=nativeTraitRefund(profile,id)
+  delete record.nativeRanks[id]
+  const next=JSON.stringify(record)
+  try { localStorage.setItem(profileKey,next) } catch { return null }
+  try { if(localStorage.getItem(profileKey)!==next)return null } catch { return null }
+  nativeResetSaveBase=next
+  resetNativeTraits(profile,id)
+  try { localStorage.setItem(saveTimeKey,String(Date.now())) } catch {}
+  if (window.CloudArt?.enabled&&!cloudPushTimer)cloudPushTimer=setTimeout(pushCloudSave,4000)
+  return refunded
+}
+
 function confirmNativeTraitReset(id, returnToRoster = barracks) {
   const spent = spentNativeTraitPoints(profile, id)
   if (!spent) return nativeTraitDesk(id, '', returnToRoster)
+  const snapshot=nativeResetSnapshot(id)
   const name = growth.units[id].name
-  panel('重置 ' + name + ' 嘅特性？',
-    '會清除呢位傭兵所有原作特性等級。重置後可分配 ' + nativeTraitBudget(profile,id) + ' 點。免費，唔影響等級、天賦同裝備。', [
+  panel('重置「' + name + '」的特性？',
+    '此操作會清除該傭兵的所有原作特性等級。重置後可重新分配 ' + nativeTraitBudget(profile,id) + ' 點。重置免費，不影響等級、天賦或裝備。', [
       {label: '取消', click: () => nativeTraitDesk(id, '', returnToRoster)},
       {label: '確認重置', cardGroup: 'trait-reset-confirm', click: () => {
-        const refunded = resetNativeTraits(profile, id)
-        save()
-        nativeTraitDesk(id, '已重置，退返 ' + refunded + ' 點。', returnToRoster)
+        const refunded=commitNativeTraitReset(id,snapshot)
+        if(refunded===null)return nativeTraitDesk(id,'未重置：未能確認本機存檔，或存檔已在另一分頁更新。請重新載入核對。',returnToRoster)
+        nativeTraitDesk(id, '特性已重置，退還 ' + refunded + ' 點。', returnToRoster)
       }}
     ], 'squadTab')
 }
@@ -7442,7 +7525,7 @@ function ryungsanGroundHuntBasic(unit) {
   return unit.enemy && !!freeField && !freeField.variant && ryungsanGroundHuntMap[unit.monsterCode] === freeField.map
 }
 // The original smallpox spirit and lava crab target only ground during these free hunts.
-const villageRootGroundHuntMaps=Object.freeze({M47:55,I45:311})
+const villageRootGroundHuntMaps=Object.freeze({M47:55,I45:311,M89:6})
 function villageRootGroundHuntBasic(unit) {
   return !!(unit.enemy&&freeField&&!freeField.coast&&!freeField.variant&&villageRootGroundHuntMaps[unit.monsterCode]===freeField.map)
 }
@@ -14658,6 +14741,7 @@ function staticBattleScenery(chapter) {
       objects.push({sprite: 'tree', x: x + seed, y: side * (455 + seed), static: true, frame: seed % 8})
     }
   }
+  objects.sort((a, b) => a.y - b.y)
   battleScenery.set(chapter, objects)
   return objects
 }
@@ -14692,7 +14776,7 @@ function drawScene() {
     const {x,y,radius}=pirateNoticeSite;ctx.save();ctx.strokeStyle='#ffd487';ctx.fillStyle='#ffd487';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x-camera.x,y-camera.y,radius,0,Math.PI*2);ctx.stroke();ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText('洞窟告示板 · E／暫停',x-camera.x,y-camera.y-48);ctx.restore()
   }
   // Mission markers and examiners are per-run; never append them to shared scenery.
-  const objects = staticBattleScenery(chapter).slice()
+  const scenery = staticBattleScenery(chapter), objects = []
   if (run.escort) drawEscort(run.escort)
   if (chapter.contractLanterns) {
     const {posts,radius}=chapter.contractLanterns
@@ -15351,7 +15435,12 @@ function drawScene() {
   drawBattleGems(camera)
   const actors = run ? [run.player, ...run.allies, ...run.summons, ...run.fallen, ...run.enemies]
     : [makeActor('hero', 173, 38, {direction: 1})]
-  for (const unit of [...objects, ...actors].sort((a, b) => a.y - b.y)) {
+  for (const actor of actors) objects.push(actor)
+  objects.sort((a, b) => a.y - b.y)
+  // Merge the two ordered streams in painter order. Cached scenery wins depth ties, as before.
+  for (let ground = 0, live = 0; ground < scenery.length || live < objects.length;) {
+    const useScenery = live >= objects.length || (ground < scenery.length && scenery[ground].y <= objects[live].y)
+    const unit = useScenery ? scenery[ground++] : objects[live++]
     if (unit.stealthUntil > run?.time) {
       ctx.save()
       ctx.globalAlpha = .38
