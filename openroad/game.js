@@ -632,16 +632,29 @@ const monsterLevels = {M90:grade(growth.experience,280),M25: 1, M07: 1, M26: 1, 
   N42: 6, N43: 10, E56: grade(growth.experience, 20000), D65: grade(growth.experience,18000), D52: grade(growth.experience,55000), M131: grade(growth.experience,2700), M132: grade(growth.experience,2600), M81: grade(growth.experience,3400), D176: grade(growth.experience,25000), D178: grade(growth.experience,90000), D09: grade(growth.experience,200), D10: grade(growth.experience,240), D14: grade(growth.experience,340), D15: grade(growth.experience,320), D18: grade(growth.experience,630), D19: grade(growth.experience,475), D61: grade(growth.experience,22000), G194: grade(growth.experience,225000), G42: grade(growth.experience,45000), G77: grade(growth.experience,60000), J138: grade(growth.experience,210000), J139: grade(growth.experience,210000), J129: grade(growth.experience,190000), J134: grade(growth.experience,330000), I09: grade(growth.experience,1700000), I10: grade(growth.experience,1700000), I35: grade(growth.experience,310000), I36: grade(growth.experience,190000), I99: grade(growth.experience,1700000), I100: grade(growth.experience,1700000), P97: grade(growth.experience,3300000), P100: grade(growth.experience,3300000), P98: grade(growth.experience,3300000), P99: grade(growth.experience,3300000), P101:grade(growth.experience,8700000), P102:grade(growth.experience,8700000), P103:grade(growth.experience,8700000), P104:grade(growth.experience,8700000), I45: grade(growth.experience,210000), I38: grade(growth.experience,150000), M47: grade(growth.experience,3700), M40: 47, D63: 118, D62: 124, D54: 150, M33: 11, M89: 14, M43: 17, M30: 18, M41: 29, E33: 78, E34: 100,
   M134: 36, M29: 38, M85: 23, M66: 25, M79: 30, M69: 30, M68: 30, M87: 35, M78: 72, D191: 49, D192: 57, D193: 64, D194: 71, M136: 43, M135: 44, M128: 73, M130: 76, M127: 93,
   ...Object.fromEntries(['E86', 'E88', 'E87', 'E49', 'E92', 'E94', 'E82', 'E96', 'E97', 'E83', 'E89', 'E91', 'E81', 'E99', 'E100', 'E84'].map(code => [code, 120]))}
-function fieldLevel(field) {
-  const levels = (field.coast ? allFieldMonsters(field) : field.monsters).map(code => monsterLevels[code] ?? 1)
+// Native MonsterBook and Character List agree on base experience for these five maps.
+const huntNativeExperience = Object.freeze({"E99":18000,"E100":17000,"E84":50000,"E86":15000,"E88":16000,"E87":16500,"E49":40000,"E92":15500,"E94":17500,"E82":50000,"E96":17000,"E97":17500,"E83":50000,"E89":17500,"E91":18000,"E81":50000})
+function huntReferenceLevel(code) {
+  return Object.hasOwn(huntNativeExperience,code)
+    ? grade(growth.experience,huntNativeExperience[code]) : monsterLevels[code] ?? null
+}
+function fieldLevel(field, reference = false) {
+  const levels = (field.coast ? allFieldMonsters(field) : field.monsters)
+    .map(code => (reference ? huntReferenceLevel(code) : monsterLevels[code]) ?? 1)
   return [Math.min(...levels), Math.max(...levels)]
 }
 const huntLevelLabel = (low, high) => '本作參考 Lv. ' + (low === high ? low : low + '–' + high)
 // Only explicit source rows belong here; a native entry requirement is never a monster level.
 const huntXPReferenceCodes = new Set(["M90","E56","D65","D52","M131","M132","M81","D176","D178","D09","D10","D14","D15","D18","D19","D61","G194","G42","G77","J138","J139","J129","J134","I09","I10","I35","I36","I99","I100","P97","P100","P98","P99","P101","P102","P103","P104","I45","I38","M47"])
+function huntFieldLevelLabel(field, low, high) {
+  const tuned = huntLevelLabel(low, high)
+  if (!field.monsters?.every(code => Object.hasOwn(huntNativeExperience,code))) return tuned
+  const [nativeLow,nativeHigh] = fieldLevel(field,true)
+  return tuned + '（原作經驗折算 Lv. ' + (nativeLow===nativeHigh ? nativeLow : nativeLow+'–'+nativeHigh) + '，並非本作難度）'
+}
 function huntMonsterReferenceLabel(code, level) {
   if(level === null) return ''
-  return huntLevelLabel(level,level) + (huntXPReferenceCodes.has(code) ? '（經驗值換算）' : '（本作設定）')
+  return huntLevelLabel(level,level) + ((huntXPReferenceCodes.has(code) || Object.hasOwn(huntNativeExperience,code)) ? '（經驗值換算）' : '（本作設定）')
 }
 // MapPortal Need_Lv, recorded by destination and incoming portal ID.
 const huntOriginalPortalLevels = {
@@ -2407,7 +2420,8 @@ get('stopTownRoute')?.addEventListener('click', () => {
   stopTownRoute()
   setAction(town.player, 'idle')
   const destination = get('townSpots').children[index]
-  if (destination && !destination.hidden) destination.focus({preventScroll:true})
+  const focusTarget = destination && !destination.hidden ? destination : get('townGuide')
+  focusTarget.focus({preventScroll:true})
 })
 
 function closeTownGuide(station = null) {
@@ -4077,6 +4091,11 @@ function shoreLessonTravel(){
    {label:'返回軍營道路',click:enterTown}
  ],'travelTab',townStops[1].portrait)
 }
+// Native #50011 QuestText 24258–63 confirms the two gangs and the west crossroads.
+function westRoadChoicePending(q,id){
+ return q?.id===50011&&['M18','M08'].includes(id)&&
+   huntTargets(q).some(m=>m.code===id&&(profile.huntCounts[id]??0)<m.quantity)
+}
 const westRoadLessonPending=()=>activeHunt()?.id===50011&&!questStatus(activeHunt()).done
 function westRoadLessonTravel(){
  const q=activeHunt(),near=()=>!run&&distance(town.player,townStops[1])<=39
@@ -4088,6 +4107,14 @@ function westRoadLessonTravel(){
   {label:'沿西段道路出營',detail:'載入現有的新手軍營西面路口（Map366）',field:map,click:()=>{
    if(mode==='westRoadLesson'&&get('panelTitle').textContent==='敬辰 · 軍營西面路口'&&near()&&activeHunt()===q&&westRoadLessonPending())fieldStart(map)
   }},
+  ...[['M18','弓手山賊'],['M08','鐵鎚山賊']].filter(([id])=>westRoadChoicePending(q,id)).map(([id,name])=>({
+    label:'沿西段道路 · 先截'+name,
+    detail:'本作選用：首名一般敵人優先為此隊；其餘波次、總數與覆命條件不變。',
+    field:map,click:()=>{
+      if(mode==='westRoadLesson'&&get('panelTitle').textContent==='敬辰 · 軍營西面路口'&&near()&&activeHunt()===q&&westRoadLessonPending()&&westRoadChoicePending(q,id))
+        fieldStart(map,null,null,null,id)
+    }
+  })),
   {label:'返回軍營道路',click:enterTown}
  ],'travelTab',townStops[1].portrait)
 }
@@ -4301,11 +4328,12 @@ function drawNightmarePass() {
   ctx.restore()
  }
 }
-function fieldStart(field, huntView = null, arrival = null, rationQuest = null) {
+function fieldStart(field, huntView = null, arrival = null, rationQuest = null, westRoadChoice = null) {
   if (!availableHuntFields().includes(field)) return
   const next = {...field, name:fieldName(field), markers:[], huntView}
   if(arrival)next.spawn=arrival
   if(rationPracticeActive(rationQuest)&&northBanditField(field))next.rationQuest=rationQuest
+  if(westRoadField(field)&&westRoadChoicePending(activeHunt(),westRoadChoice))next.westRoadChoice=westRoadChoice
   freeField=next;stageIndex=field.tier
   start()
   if(arrival){next.spawn=field.spawn;run.nightPassLatch=true;run.nightPassHold=0}
@@ -4336,7 +4364,7 @@ function huntIndex() {
         const drops = Object.entries(growth.dropRates[code] ?? {}).filter(([, rate]) => rate > 0)
           .map(([id]) => growth.dropNames[id] ?? growth.equipment[id]?.name ?? fusionItems[id] ?? id)
         entries.set(code, {code, name: growth.expeditionMonsterNames[code] ?? code,
-          level: monsterLevels[code] ?? null, element: originalMonsterElement(code), flying: huntMonsterFlies(code), drops, fields: []})
+          level: huntReferenceLevel(code), element: originalMonsterElement(code), flying: huntMonsterFlies(code), drops, fields: []})
       }
       entries.get(code).fields.push(field)
     }
@@ -4479,6 +4507,7 @@ function bestiaryMonster(code, query, back = null) {
   mode = 'expedition'
   const resistanceText = [originalExpeditionResistanceText(code),huntResistanceProvenance(code)].filter(Boolean).join('\n')
   const facts = ['原作怪物等級：未核實', huntMonsterReferenceLabel(code,entry.level),
+    Object.hasOwn(huntNativeExperience,code) ? '原作基礎經驗值：' + huntNativeExperience[code].toLocaleString('zh-HK') + '（資料參考，並非本作擊殺獎勵）。' : '',
     entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。', '原作元素：' + (entry.element ?? '未核實') + '（圖鑑資料，不代表戰鬥換算）。', resistanceText].filter(Boolean).join('\n')
   panel(entry.name, facts + '\n\n一般擊殺掉落：' + (entry.drops.length ? entry.drops.join('、') : '沒有獨立掉落表。') +
     '\n以下為可前往的狩獵地點。\n' + huntLevelExplanation, [
@@ -4487,7 +4516,7 @@ function bestiaryMonster(code, query, back = null) {
       const [low, high] = fieldLevel(field)
       const bossCode = field.captain?.code ?? [...field.monsters].sort((a, b) => (monsterLevels[a] ?? 1) - (monsterLevels[b] ?? 1)).at(-1)
       const role = bossCode === code ? (field.monsters.includes(code) ? '普通敵群／最終首領' : '最終首領') : '普通敵群'
-      return {label: fieldName(field), field, detail: role + ' · ' + huntLevelLabel(low, high) + ' · ' + huntEntryLevelLabel(field,true) +
+      return {label: fieldName(field), field, detail: role + ' · ' + huntFieldLevelLabel(field, low, high) + ' · ' + huntEntryLevelLabel(field,true) +
         ' · ' + clockText(field.duration) + (field.adaptation ? ' · ' + field.adaptation : ''), click: () => fieldStart(field)}
     })
   ], 'travelTab', expeditionOriginalFaces[code] ? undefined : townStops[1].portrait)
@@ -4631,7 +4660,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       codes.includes(mob.code) && (profile.sideCounts[mob.code] ?? 0) < mob.quantity)
     const boardRelevant = Object.entries(profile.board.active).some(([id,counts])=>{const q=boardQuest(id);return (!q?.nativePirate||field.nativePirateNotice&&counts.day===boardPeriod('daily'))&&q?.monsters.some(mob=>codes.includes(mob.code)&&(counts[mob.code]??0)<mob.quantity)})
     const [low, high] = fieldLevel(field)
-    const levelText = huntLevelLabel(low, high)
+    const levelText = huntFieldLevelLabel(field, low, high)
     return {label: fieldName(field), field, detail: levelText + ' · ' + huntEntryLevelLabel(field,true) + ' · ' + codes.map(code => growth.expeditionMonsterNames[code]).join('、') +
       ' · ' + clockText(field.duration) + ' · 精英／首領' + (relevant || sideRelevant || boardRelevant ? ' · 有任務目標' : '') +
       (field.adaptation ? ' · ' + field.adaptation : '') +
@@ -5206,10 +5235,11 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
   const lines = ['持有 ' + owned + ' 個' + (gear && spare < owned ? '（' + (owned - spare) + ' 個裝備緊）' : '')]
   if (gear) {
     lines.push(gearSlots[gear.slot] + ' · 需要 Lv. ' + gear.level + (gear.heroJob ? (hwarangGearIds.has(id) ? ' · 一轉獵人專用' : gear.heroJob === 'starter' ? ' · 未轉職主角專用' : gear.heroJob === 'divineArcher' ? ' · 神弓專用' : ' · 獵人／神弓可用') : gear.weaponType ? ' · 限' + gear.weaponType : ''))
-    if (Object.hasOwn(abyssKingRings,id)) {
-      const underLevel = Object.keys(profile.troopGear).filter(unitId => profile.troopGear[unitId]?.ring === id && !equipmentApplies(profile,gear,id,unitId)).length
-      if (underLevel) lines.push('未生效 '+underLevel+' 枚 · 已裝備，可卸下；達到要求等級後才生效。')
-    }
+    const inactiveTroops = Object.keys(profile.troopGear).filter(unitId => profile.troopGear[unitId]?.[gear.slot] === id && !equipmentApplies(profile,gear,id,unitId)).length
+    const heroItem = heroGear.find(item => item.id === id)
+    const inactiveHero = heroItem && profile.equippedGear?.[heroItem.slot] === id && !equipmentApplies(profile,heroItem,id)
+    const inactive = inactiveTroops + Number(!!inactiveHero)
+    if (inactive) lines.push('未生效 '+inactive+' 件 · 仍在裝備欄，可卸下；符合使用條件後才會生效。')
     const summary = gear.summary ?? Object.entries(gear.stats).filter(([stat]) => attributeNames[stat])
       .map(([stat, value]) => attributeNames[stat] + (value > 0 ? ' +' : ' ') + value).join(' · ')
     if (summary) lines.push(summary)
@@ -7196,6 +7226,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
   const deployed = profile.squad.slice(0, squadLimitFor(profile, !isolated))
   const rationCost=!isolated&&northBanditField(freeField)&&rationPracticeActive(freeField.rationQuest)?rationPracticeCost(deployed):null
   if(freeField?.rationQuest)delete freeField.rationQuest
+  const westRoadChoice=!isolated&&westRoadField(freeField)&&westRoadChoicePending(activeHunt(),freeField?.westRoadChoice)?freeField.westRoadChoice:null
+  if(freeField?.westRoadChoice)delete freeField.westRoadChoice
   const offsets = deployed.map((_, i) => {
     const ring = i < 6 ? 0 : 1, count = ring ? deployed.length - 6 : Math.min(6, deployed.length)
     const angle = ((ring ? i - 6 : i) / count) * Math.PI * 2 + Math.PI / 2 + ring * .5
@@ -7203,7 +7235,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     return [Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius * .78)]
   })
   run = {
-    questStart, hunterTrial, secondTrial, coastMission, isolated, rationCost,
+    questStart, hunterTrial, secondTrial, coastMission, isolated, rationCost, westRoadChoice,
     practice: practiceType ? {type:practiceType, damage:0, hits:new Map()} : null,
     time: 0, nextWave: practiceType || chapter.studyDrill ? Infinity : .5, bossSpawned: false, bossBeaten: false, kills: 0,
     hunt: isolated || !huntFieldFits(activeHunt(),freeField) ? null : activeHunt(),
@@ -8183,6 +8215,8 @@ function nativeAbyssNightmare(unit) {
 function nativeAbyssOrochi(unit) { return unit.enemy && unit.monsterCode === 'P97' }
 function nativeAbyssSavageforest(unit) { return unit.enemy && unit.monsterCode === 'P100' }
 function nativeAbyssIce(unit) { return unit.enemy && unit.monsterCode === 'P98' }
+// Map311 CharInfo I38/I45: ATB_INEFFECTIVELY_PULL; ordinary movement and pulse damage remain.
+function nativeRootWindPullImmune(unit) { return unit.enemy && (unit.monsterCode==='I38'||unit.monsterCode==='I45') }
 function nativeTauntImmune(unit) { return nativeAbyssTiger(unit) || nativeAbyssNightmare(unit) || nativeAbyssIce(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit) }
 // Map123 hunting only; the original A1 bank does not change any scripted story encounter.
 // Map122 Ghost Hideout A1 timing: both CharInfo rows specify ATB_ATTACKAIR.
@@ -9487,7 +9521,7 @@ function performTroopSkill(unit, target, ability) {
         // Alternating pull/release windows mimic native grouping. Preserve boss and terrain safety.
         if (effect.next%3===2) return
         for (const foe of run.enemies) {
-          if (foe.hp<=0 || foe.boss || foe.finalBoss || foe.practiceDummy) continue
+          if (foe.hp<=0 || foe.boss || foe.finalBoss || foe.practiceDummy || nativeRootWindPullImmune(foe)) continue
           const d=distance(foe,center)
           if (d<=8 || d>radius) continue
           const q=Math.min(24,d-8)/d, x=foe.x+(center.x-foe.x)*q, y=foe.y+(center.y-foe.y)*q
@@ -9528,7 +9562,7 @@ function performTroopSkill(unit, target, ability) {
       damageKind,element:'風',label:ability.name,
       onPulse:()=>{
         for (const foe of run.enemies) {
-          if (foe.hp<=0 || foe.boss || foe.finalBoss || foe.practiceDummy) continue
+          if (foe.hp<=0 || foe.boss || foe.finalBoss || foe.practiceDummy || nativeRootWindPullImmune(foe)) continue
           const d=distance(foe,center)
           if (d<=8 || d>dragRadius) continue
           const t=Math.min(18,d-8)/d, x=foe.x+(center.x-foe.x)*t, y=foe.y+(center.y-foe.y)*t
@@ -12018,9 +12052,13 @@ function updateSurvivalWaves(chapter) {
   const cap = run.finalBoss?.hp > 0 ? Math.round(wave.cap * .6) : wave.cap
   for (let n = 0; n < wave.count + stageIndex && run.enemies.length < cap; n++) {
     const heading = rotation + (n % wave.fronts) * 2 * Math.PI / wave.fronts
-    if (spawn(chapter, false, {heading, elite: Boolean(eliteDue), wave}) && eliteDue) {
-      pressure.nextElite = run.time + wave.eliteEvery
-      eliteDue = false
+    const code=phase===0&&!eliteDue&&run.westRoadChoice&&westRoadChoicePending(activeHunt(),run.westRoadChoice)?run.westRoadChoice:undefined
+    if (spawn(chapter, false, {heading, elite: Boolean(eliteDue), wave, code})) {
+      if(code)run.westRoadChoice=null
+      if(eliteDue){
+        pressure.nextElite = run.time + wave.eliteEvery
+        eliteDue = false
+      }
     }
   }
   if(run.banditCharmPack&&phase===0&&run.time<=15){
