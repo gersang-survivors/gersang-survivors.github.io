@@ -2689,8 +2689,8 @@ function questStatus(quest) {
     case 50000: return {text:profile.acceptedQuest===50000?'已聽韓逸介紹軍營。可沿路看看元泰的店面，再親自回來交談；巡覽並非必須。':'循村路拜見教官韓逸，聽他介紹新手軍營。',done:profile.acceptedQuest===50000,station:0}
     case 50001: {
       const ready=profile.chicken>=quantity
-      return {text:'韓逸：「先用前一課的銀兩買些糧食。向元泰買一份雞肉，帶回來讓我看看。」\n'+(ready
-        ? '已備雞肉，請步行回韓逸處交付一份。'
+      return {text:'韓逸：「武器店賣兵器與防具，藥房備有補藥，米店售糧食，市場則售工具與衣物。先到我右方找元泰買一份雞肉，帶回來讓我查驗。」\n'+(ready
+        ? '已備雞肉，請步行回韓逸處查驗，再交付一份。'
         : '步行前往軍營內的元泰，買一份雞肉（原作物品 #140）。'+(profile.silver<350?' 目前銀兩不足。':'')),done:ready,station:2}
     }
     case 50003: return {station:profile.satiety<quantity&&!profile.soup&&!profile.chicken?2:0,text:'韓逸：「此行消耗了不少體力。用我給你的半雞湯補充飽度，吃飽再回來覆命。」\n飽度 '+profile.satiety+'／'+quantity+'；半雞湯 '+profile.soup+' 碗。'+(profile.satiety>=quantity?' 已達標，請回韓逸處覆命。':profile.soup?' 可從背包服用。':' 目前沒有半雞湯。可用背包的雞肉，或到元泰的糧食櫃補給。'),done:profile.satiety>=quantity}
@@ -2744,6 +2744,7 @@ function canFinishGuildLesson(quest, visit) {
     mode==='journey' && distance(town.player,townStops[3])<=39)
 }
 
+let hanTradeVisit=null
 const beginnerErrands=new Set([50000,50001,50003,50004,50005,50006,50008])
 const physicalBeginnerContact=q=>restoredBeginnerHunt(q)||beginnerErrands.has(q?.id)
 function finishJourney(quest, visit=null) {
@@ -2752,7 +2753,8 @@ function finishJourney(quest, visit=null) {
   if(physicalBeginnerContact(quest)&&(!atRestoredBeginnerContact(quest)||mode!=='journey'))return
   if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !(requiresInstructorVisit(quest) ? canFinishGuildLesson(quest,visit) : questStatus(quest).done)) return
   if (quest.id === 50000) hanWelcomeVisit=null
-  if (quest.id === 50001) profile.chicken -= quest.quantity
+  if (quest.id === 50001 && !canFinishTradeLesson(quest,visit))return
+  if (quest.id === 50001) {hanTradeVisit=null;profile.chicken -= quest.quantity}
   // Native Quest row 50005: Item #391 ×1, collect/consume flag=1.
   if (quest.id === 50005) {profile.bamboo -= quest.quantity;profile.bambooMarketReturn=false}
   if (quest.id === 50002) profile.soup += 10
@@ -3278,7 +3280,26 @@ function hanMarketPreview(){
    {label:'返回軍營道路',click:enterTown}
  ],'storyTab',contact.portrait)
 }
+function hanTradeHere(quest) {
+  return mode==='journey'&&!run&&growth.quests[profile.journeyStep]===quest&&quest.id===50001&&
+    profile.acceptedQuest===quest.id&&profile.chicken>=quest.quantity&&atRestoredBeginnerContact(quest)
+}
+function canFinishTradeLesson(quest,visit) {
+  return !!(visit&&hanTradeVisit===visit&&visit.quest===quest&&visit.stage==='review'&&hanTradeHere(quest)&&
+    get('panelTitle').textContent==='生意的基本 · 貨價比較')
+}
+function hanTradeReview(quest) {
+  if(!hanTradeHere(quest)||get('panelTitle').textContent!==quest.title)return
+  const visit={quest,stage:'review'}
+  hanTradeVisit=visit
+  const compare='韓逸：「你選的雞肉很新鮮。識貨之後，還要比較各地的存量與價格。例如漢陽只有一百份雞肉、平壤卻有一萬份，平壤貨源較多，通常較便宜。」\n\n例題存量（並非即時行情）\n漢陽：100 份　｜　平壤：10,000 份\n\n韓逸：「實際入貨前還要查價。買賣可累積信用；信用等級提高後，可購買的貨品種類也會增加。原作每日所得的信用另有上限。現在把雞肉交給我吧。」'
+  panel('生意的基本 · 貨價比較',compare,[
+    {label:'交付雞肉 ×1 · 向韓逸覆命',click:()=>finishJourney(quest,visit)},
+    {label:'稍後交付 · 返回村莊',click:()=>{if(canFinishTradeLesson(quest,visit)){hanTradeVisit=null;enterTown()}}}
+  ],'storyTab',townStops[0].portrait)
+}
 function journeyDesk(station) {
+  hanTradeVisit=null
   const hanPhysical = mode==='town' && station===0 && distance(town.player,townStops[0])<=39
   hanWelcomeVisit = null
   const guildPhysical = mode==='town' && station===3 && distance(town.player,townStops[3])<=39
@@ -3318,6 +3339,8 @@ function journeyDesk(station) {
       save()
       journeyDesk()
     }}
+  } else if (quest.id===50001 && status.done) {
+    action={label:'請韓逸查驗雞肉 · 比較貨價',detail:'先聽韓逸解說，確認後才交付雞肉。',click:()=>hanTradeReview(quest)}
   } else if (status.done) {
     action = {label: '向' + quest.npc.split('・').at(-1) + '覆命', click: () => finishJourney(quest)}
   } else if (quest.monsters.length) {
@@ -4963,6 +4986,14 @@ function gearTargetSearchControl({query, count, total, apply}) {
     if (refocus) get('gearTargetSearch')?.focus({preventScroll: true})
   })
   clear.onclick = () => { apply(''); get('gearTargetSearch')?.focus({preventScroll: true}) }
+  form.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+    event.preventDefault()
+    event.stopPropagation()
+    const first = get('actions').querySelector('button[data-card-group="gear-target"]:not([disabled])')
+    if (first) first.focus()
+    else { summary.tabIndex = -1; summary.focus() }
+  })
   form.append(field, search, clear)
   row.append(label, form, summary)
   const extra = get('panelExtra')
@@ -6363,7 +6394,10 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   unit.attackType = unit.battleId === 'V16' ? 'shot' : form.attack
   unit.damageKind = form.damageKind
   unit.basicDamageKind = gear.weaponBasicDamageKind ?? form.damageKind
-  unit.nativeDochulSpearContact = gear.weaponBasicDamageKind === "physical" && ["4127","397","403","409","390","4033"].includes(profile.troopGear[unit.unitId ?? unit.battleId]?.weapon)
+  const spearContactId = profile.troopGear[unit.unitId ?? unit.battleId]?.weapon
+  // A verified equipped spear supplies ordinary ground contact, not the unarmed flame-sting adapter.
+  unit.nativeDochulSpearContact = gear.weaponBasicDamageKind === "physical" && (["4127","397","403","409","390","4033"].includes(spearContactId) ||
+    unit.attackType === 'stab' && growth.equipment[spearContactId]?.weaponType === "spear")
   unit.nativeBasicAir = form.nativeBasicAir === true
   unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + ((unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) + (unit.nativeTraits.AT_SULTANA_ATK_RANGE ?? 0)) * 32
   unit.scale = form.scale
@@ -7828,7 +7862,7 @@ const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
 function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
-const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10]});
+const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8]});
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&row[0]===freeField.map?[row[1],row[2],row[3]]:null;}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
@@ -9166,7 +9200,9 @@ function performTroopSkill(unit, target, ability) {
       unit.windstorm.next=unit.windstorm.pulses.length
       unit.windstorm.burst.duration=0
     }
-    const radius=96, dragRadius=radius+(unit.nativeTraits?.AT_DARKKING_STORM_DRAG ?? 0)*16
+    // SkillInfo stores a 10-unit pull radius independently of the damage area.
+    // Use the same OpenRoad scale as the existing pull-range trait; do not enlarge damage.
+    const radius=96, dragRadius=(10+(unit.nativeTraits?.AT_DARKKING_STORM_DRAG ?? 0))*16
     const burst={...center,kind:'yamantakaTornado',start:run.time,duration:7}
     run.skillBursts.push(burst)
     const storm={kind:'yamantakaTornado',burst,pulses:Array(7).fill(center),next:0,at:run.time+.5,interval:1,
