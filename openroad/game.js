@@ -3402,6 +3402,39 @@ function levelPointPractice(quest){
   }
   render()
 }
+// #50006 QuestText 24201–04: actual roster muster before the next field lesson; optional, no new hire.
+function reviewRecruitMuster(q){
+  const title='韓逸 · 出戰點名'
+  const local=()=>q?.id===50006&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===q.id&&
+    atRestoredBeginnerContact(q)&&questStatus(q).done
+  if(!local()||mode!=='journey'||get('panelTitle').textContent!==q.title)return
+  mode='recruitMuster'
+  let revision=0
+  function draw(){
+    const frame=++revision,cap=squadLimitFor(profile,true)
+    const fielded=profile.squad.slice(0,cap)
+    const qualified=recruitStock.soldier.filter(({id})=>Object.hasOwn(profile.roster,id)).map(({id})=>id)
+    const reserves=qualified.filter(id=>!fielded.includes(id))
+    const alreadyListed=new Set(profile.squad)
+    const current=()=>frame===revision&&mode==='recruitMuster'&&get('panelTitle').textContent===title&&local()
+    const names=ids=>ids.length?ids.map(id=>growth.units[id].name).join('、'):'無'
+    const text=['名冊合資格 '+qualified.length+' 位；後備同樣計入招募任務。',
+      '下一場可出戰 '+fielded.length+'／'+cap+' 位（本作依信用等級等條件計算）。',
+      '現役：'+names(fielded)+'。','合資格後備：'+names(reserves)+'。',
+      '原作教學：人手增多，宜多預備糧食；傭兵到達各自的條件後可轉職。本點名不招募、不收費，也不要求改動陣容。']
+    const choices=reserves.filter(id=>!alreadyListed.has(id)).map(id=>({label:'安排出戰 · '+growth.units[id].name,unit:id,
+      detail:profile.squad.length>=cap?'目前滿員；可到訓練所調整。':'加入空缺，不移除現役，也不收費。',
+      disabled:profile.squad.length>=cap,
+      click:()=>{
+        if(!current()||!Object.hasOwn(profile.roster,id)||profile.squad.includes(id)||profile.squad.length>=squadLimitFor(profile,true))return
+        profile.squad.push(id);save();draw()
+      }}))
+    choices.push({label:'開啟訓練所陣容',click:()=>{if(current())barracks()}},
+      {label:'回到韓逸面前',click:()=>{if(current())journeyDesk()}})
+    panel(title,text.join('\n'),choices,'storyTab',townStops[0].portrait)
+  }
+  draw()
+}
 function journeyDesk(station) {
   hanTradeVisit=null
   const hanPhysical = mode==='town' && station===0 && distance(town.player,townStops[0])<=39
@@ -3473,6 +3506,9 @@ function journeyDesk(station) {
   }})
   if(quest.id===50004&&profile.acceptedQuest===quest.id&&status.done)choices.unshift({
     label:'試分配能力值（可略）',detail:'只演練一級的四點，不改動存檔。',click:()=>levelPointPractice(quest)
+  })
+  if(quest.id===50006&&profile.acceptedQuest===quest.id&&status.done)choices.unshift({
+    label:'向韓逸點名 · 查看出戰與後備（可略）',click:()=>reviewRecruitMuster(quest)
   })
   if (action) choices.unshift(action)
   const chapterIndex=originalMainChapters.findIndex(ch=>ch.ids.includes(quest.id))
@@ -5920,6 +5956,28 @@ function addRosterSearch(rows, query) {
     clear.disabled = !search.value
   }
   search.addEventListener('input', filter)
+  search.setAttribute('aria-keyshortcuts', 'Enter Escape')
+  let rosterEnter = false
+  search.addEventListener('blur', () => { rosterEnter = false })
+  search.addEventListener('compositionstart', () => { rosterEnter = false })
+  search.addEventListener('keydown', event => {
+    if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+    if (event.key === 'Enter') {
+      event.preventDefault();event.stopPropagation()
+      if (!event.repeat) rosterEnter = true
+    } else if (event.key === 'Escape' && search.value && !event.repeat) {
+      event.preventDefault();event.stopPropagation();search.value = '';filter()
+    }
+  })
+  search.addEventListener('keyup', event => {
+    if (event.key !== 'Enter' || !rosterEnter) return
+    rosterEnter = false
+    if (event.isComposing || event.keyCode === 229) return
+    event.preventDefault();event.stopPropagation()
+    // Move focus on release, never activate the mercenary card with the same key press.
+    const first = cards.find(card => !card.disabled && card.style.display !== 'none')
+    if (first) first.focus()
+  })
   clear.addEventListener('click', () => {
     search.value = ''
     filter()
@@ -8001,7 +8059,7 @@ const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
 function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
-const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10]});
+const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10],M66:[30,.720,6,8],M87:[42,1.080,7,10]});
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&row[0]===freeField.map?[row[1],row[2],row[3]]:null;}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
@@ -8468,6 +8526,8 @@ const guardianBodyTiming=Object.freeze({
  T76:{ORDER_STRONGER_CATAPULT_RECALL:[.870,1,12]},
  E42:{basic:[.620,4,8],ORDER_MONSTER_CHEONGDONGSAJA:[1.120,2,16]},
  E44:{basic:[.807,4,11],ORDER_MONSTER_NAHANDONGIN:[.682,2,9]},
+  // T30 CharInfo ANI_MAGIC1 launches Frozen Orb at frame 1 of 12 over 870ms.
+ T30:{ORDER_FROZEN_ORB:[.870,1,12]},
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
  T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
  // Original Kundari-family animation markers, independent of private bitmap availability.
