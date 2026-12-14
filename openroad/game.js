@@ -423,6 +423,9 @@ const expeditionFields = [
   {map: 366, zone: '海賊地區（新手）', cover: [393, 318], tier: 1, duration: 360,
     monsters: ['M57', 'M63'], captain: {code: 'N43', at: [241, -18]}, spawn: [264, -156], ...riverTerrain},
   {map: 5, tier: 2, duration: 390, monsters: ['M02', 'M01', 'M08'], spawn: [-155, 118],
+    // MonsterBook native M33 on Map5; grove coordinates are adapted, not a new wave or boss.
+    wildResident: {code:'M33',at:[245,-157],trigger:91,label:'白虎棲地'},
+    adaptation:'原作怪物分布 · 白虎棲於東北（棲地位置為改編）',
     palette: ['valleyFloor', 'valleyRough'], ...valleyTerrain},
   {map: 6, tier: 1, duration: 360, monsters: ['M33', 'M89'], spawn: [-355, 86],
     originalCover: ridgeMapArt, adaptation: '原作地名・改編戰場',
@@ -2396,8 +2399,15 @@ function syncTownRouteControl() {
   if (!control) return
   const goal=marketWalk?.goal??town.goal
   control.hidden = !goal
-  if (goal) control.setAttribute('aria-label', '停止前往' + goal.label)
-  else control.removeAttribute('aria-label')
+  if (goal) {
+    control.setAttribute('aria-label', '停止前往' + goal.label)
+    control.setAttribute('aria-keyshortcuts', 'X')
+    control.title = '停止行走（X）'
+  } else {
+    control.removeAttribute('aria-label')
+    control.removeAttribute('aria-keyshortcuts')
+    control.removeAttribute('title')
+  }
 }
 
 function stopTownRoute() {
@@ -3979,7 +3989,8 @@ function huntSearchWordMatches(word, text, flies) { return huntAirSearchTerms.ha
 function huntMonsterFlies(code) { return airborneHuntMonsters.has(code) }
 
 function allFieldMonsters(field) {
-  return field.captain ? [...field.monsters, field.captain.code] : field.monsters
+  const list = field.captain ? [...field.monsters, field.captain.code] : field.monsters
+  return field.wildResident ? [...list, field.wildResident.code] : list
 }
 
 function fieldName(field) {
@@ -5197,6 +5208,22 @@ function nativeHeavenlyRingRecipe(bookId, back) {
   ].join('\\n'),choices)
 }
 
+// Original Armor #657: four materials, anvil #172 and hammer #171. Reference only.
+function nativeSoulGlovesRecipe(back) {
+  const spec = [['196','白色寶珠',1],['642','靈魂之鋼',50],['63','絲綢',100],['152','玉',300]];
+  const state = spec.map(([id,name,need]) => ({id,name,need,owned:fusionItemCount(profile,id)}));
+  const choices = state.map(({id,name,need,owned}) => ({
+    label:'查看 · '+name, item:id,
+    detail:owned>=need ? '數量已齊' : '尚欠 '+(need-owned)+' 個'+(itemSources(id).length?' · 有巡獵資料':' · 本作掉落尚未確認'),
+    click:()=>itemDetail(id,()=>nativeSoulGlovesRecipe(back),{recipeMaterialName:name})
+  }));
+  choices.push({label:'返回魂之手套',click:back});
+  panel('原作配方 · 魂之手套',[
+    '原作裝備需求 Lv.70；製作用具為鐵砧 #172、鐵鎚 #171。',
+    '此處只供查閱，不會扣材料。萬里商途店面代售與原作製造分開計算。',
+    ...state.map(({name,need,owned})=>name+' · '+owned+' / '+need)
+  ].join('\n'),choices,'bagTab');
+}
 function gearTargetSearchControl({query, count, total, apply}) {
   const row = document.createElement('li')
   row.className = 'bestiary-search-row'
@@ -5410,6 +5437,8 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
         save(); itemDetail(id, back)
       }})
   }
+  if (id === soulGlovesId && !recipeMaterialName) choices.push({label:'查看魂之手套原作配方',
+    detail:'核對原作四項材料與持有量 · 只供查閱',click:()=>nativeSoulGlovesRecipe(()=>itemDetail(id,back,{gearPage,gearQuery}))});
   if (id === soulGlovesId) choices.push({label:'買入魂之手套',item:id,
     detail:profile.claimed[3] && profile.coast.step >= soulGlovesGateStep ? soulGlovesCost + ' 銀兩 · 放入背包' : '完成第 5 關「斷纜嘅運鹽船」後進貨',
     disabled:!profile.claimed[3] || profile.coast.step < soulGlovesGateStep || profile.silver < soulGlovesCost,
@@ -8253,7 +8282,7 @@ function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Ob
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
 const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10],M66:[30,.720,6,8],M87:[42,1.080,7,10],M57:[45,.720,4,8],M63:[45,.960,11,12],M26:[366,.720,4,8],M08:[366,.960,7,12]});
-function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&row[0]===freeField.map?[row[1],row[2],row[3]]:null;}
+function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
 // CharInfo Map170 ordinary hunt A1 only: duration, contact frame, frame count, attack-air.
 const imjin170Basic=Object.freeze({D191:[.960,5,12,false],D192:[1.080,7,12,true],D193:[1.080,8,12,false]})
 function imjinHuntBasic(unit) {
@@ -8749,6 +8778,7 @@ const guardianBodyTiming=Object.freeze({
  T59:{ORDER_AROUSAL_BLUEDRAGON_CUT:[.745,4,10]},
  T6:{ORDER_EAGLE_ANGER:[2.620,2,8]}, // Native OHAENGGI MAGIC1; separate from A1 and the MAGIC2 link.
  T56:{ORDER_AROUSAL_OHENGI_EAGLE_ANGER:[1.620,2,8]}, // Awakened OHAENGGI MAGIC1; MAGIC2 link and basics unchanged.
+ T2:{ORDER_IMAGINATION:[1.120,3,8]}, // Native SIHO MAGIC2 mana drain; Many Arrow keeps MAGIC1 marker 2.
  // T62 original CharInfo and synced atlas agree on both A1 and MAGIC1.
  T62:{basic:[1.200,2,8],ORDER_HIGH_THORNPAIN:[.600,1,8]},
  // Original Kundari-family animation markers, independent of private bitmap availability.
@@ -11963,7 +11993,7 @@ function spawn(chapter, boss = false, formation = null) {
   for (let attempts = 0; attempts < 16; attempts++) {
     const angle = formation && attempts < 8 ? formation.heading + (Math.random() - .5) * 1.05 : Math.random() * Math.PI * 2
     const radius = 265 + Math.random() * 125
-    const at=formation?.questCaptainAt
+    const at=formation?.residentAt ?? formation?.questCaptainAt
     const x = at?.[0]??clamp(center.x + Math.cos(angle) * radius, -bounds.x + 12, bounds.x - 12)
     const y = at?.[1]??clamp(center.y + Math.sin(angle) * radius, -bounds.y + 12, bounds.y - 12)
     if (blocked(chapter, x, y, 12) || (!at&&Math.hypot(x - center.x, y - center.y) < 210)) {
@@ -12108,6 +12138,16 @@ function drawShoreCaptain(){
  ctx.arc(x,y,captainBeach.r,0,Math.PI*2);ctx.stroke();ctx.font='bold 14px sans-serif';ctx.textAlign='center'
  ctx.fillText('岩灘 · 船長在岸上',x,y-captainBeach.r-6);ctx.restore()
 }
+function valleyNativeResident() {
+  return freeField?.map === 5 && !freeField.variant && !freeField.coast && run && !run.practice
+    ? freeField.wildResident : null
+}
+function tickValleyNativeResident(chapter, wave) {
+  const resident = valleyNativeResident()
+  if (!resident || run.nativeResidentSpawned || run.player.hp<=0 ||
+      (run.player.x-resident.at[0])**2 + (run.player.y-resident.at[1])**2 > resident.trigger**2) return
+  if (spawn(chapter,false,{code:resident.code,residentAt:resident.at,wave})) run.nativeResidentSpawned=true
+}
 function updateSurvivalWaves(chapter) {
   const pressure = run.survival
   const phase = survivalWaves.findLastIndex(wave => run.time >= chapter.duration * wave.at)
@@ -12119,6 +12159,7 @@ function updateSurvivalWaves(chapter) {
   if(run.wokouTrail)tickWokouTrail(chapter,wave)
   else if(run.shoreCaptain)tickShoreCaptain(chapter,wave)
   else if (freeField && !run.finalBoss && run.time >= chapter.duration * .85) spawnFinalBoss(chapter, wave)
+  tickValleyNativeResident(chapter, wave)
   if (run.time < run.nextWave) return
   const rotation = Math.random() * Math.PI * 2
   let eliteDue = wave.eliteEvery && run.time >= pressure.nextElite && !run.enemies.some(enemy => enemy.elite)
@@ -15709,6 +15750,16 @@ function drawBattleLoot(camera) {
 function drawScene() {
   const chapter = activeChapter()
   drawGround(chapter)
+  const valleyResident = valleyNativeResident()
+  if (valleyResident && !run.nativeResidentSpawned) {
+    const x=valleyResident.at[0]-camera.x,y=valleyResident.at[1]-camera.y
+    if (x>=-42&&y>=-42&&x<=canvas.width+42&&y<=canvas.height+42) {
+      ctx.save();ctx.strokeStyle='#d8c49e';ctx.lineWidth=2
+      ctx.beginPath();ctx.ellipse(x,y,24,10,0,0,Math.PI*2);ctx.stroke()
+      ctx.fillStyle='#f3e3c1';ctx.font='bold 14px sans-serif';ctx.textAlign='center'
+      ctx.fillText(valleyResident.label,x,y-22);ctx.restore()
+    }
+  }
   drawNightmarePass()
   drawWokouTrail()
   drawShoreCaptain()
@@ -16595,6 +16646,9 @@ window.addEventListener('keydown', event => {
   if(event.ctrlKey||event.metaKey||event.altKey||event.isComposing||event.key==='Process') return
   if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return
   const key = event.key.toLowerCase()
+  if(key==='x' && !event.repeat && !event.defaultPrevented && !event.shiftKey && mode==='town' && (marketWalk ? marketWalk.goal : town.goal)){
+    event.preventDefault();get('stopTownRoute').click();return
+  }
   if (controlKeys.has(key) && (mode === 'play' || mode === 'town')) {
     event.preventDefault()
     // A modal, focus loss or rotation may clear a held key. Require a fresh press to move again.
