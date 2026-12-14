@@ -2653,7 +2653,7 @@ function questStatus(quest) {
         ? '已備雞肉，請步行回韓逸處交付一份。'
         : '步行前往軍營內的元泰，買一份雞肉（原作物品 #140）。'+(profile.silver<350?' 目前銀兩不足。':'')),done:ready,station:2}
     }
-    case 50003: return {text:'韓逸：「此行消耗了不少體力。用我給你的半雞湯補充飽度，吃飽再回來覆命。」\n飽度 '+profile.satiety+'／'+quantity+'；半雞湯 '+profile.soup+' 碗。'+(profile.satiety>=quantity?' 已達標，請回韓逸處覆命。':profile.soup?' 可從背包服用。':' 目前沒有半雞湯。'),done:profile.satiety>=quantity}
+    case 50003: return {station:profile.satiety<quantity&&!profile.soup&&!profile.chicken?2:0,text:'韓逸：「此行消耗了不少體力。用我給你的半雞湯補充飽度，吃飽再回來覆命。」\n飽度 '+profile.satiety+'／'+quantity+'；半雞湯 '+profile.soup+' 碗。'+(profile.satiety>=quantity?' 已達標，請回韓逸處覆命。':profile.soup?' 可從背包服用。':' 目前沒有半雞湯。可用背包的雞肉，或到元泰的糧食櫃補給。'),done:profile.satiety>=quantity}
     case 50004: return {text: '曹鐵西升到 Lv. 5。目前 Lv. ' + grade(growth.experience, profile.heroExperience) + '。',
       done: grade(growth.experience, profile.heroExperience) >= 5, station: 1}
     case 50005: {
@@ -2711,6 +2711,7 @@ function finishJourney(quest, visit=null) {
   // Native Quest row 50005: Item #391 ×1, collect/consume flag=1.
   if (quest.id === 50005) {profile.bamboo -= quest.quantity;profile.bambooMarketReturn=false}
   if (quest.id === 50002) profile.soup += 10
+  if (quest.id === 50003) profile.foodLessonRelief=false
   profile.silver += quest.rewards.Money ?? 0
   profile.heroExperience += quest.rewards.Exp ?? 0
   profile.creditPoints += quest.rewards.Credit ?? 0
@@ -2989,6 +2990,7 @@ const pendingBeginnerSupply = quest => (quest?.id===50001 || quest?.id===50005) 
   profile.acceptedQuest===quest.id && !questStatus(quest).done
 const pendingMarketSurvey = quest => quest?.id===50008 && marketQuestActive()&&!marketQuestDone()
 function originalQuestRouteHint(quest) {
+  if(foodLessonActive(quest)&&!profile.soup&&!profile.chicken)return '沒有食糧 · 沿路往元泰的糧食櫃'
   if(pendingMarketSurvey(quest))return marketAllVisited()?'五冊已齊 · 回漢陽會合處':'京畿查冊 '+profile.marketVisits.length+'/5 · 步行至轉送管理員'
   if(quest.id===50005&&bambooMarketReturn())return '已保存水原位置 · 找敬辰續行，從漢陽返回'
   if(pendingBeginnerSupply(quest))return quest.id===50001?'購買雞肉 · 步行往元泰':'購買竹槍 · 步行找敬辰，再前往水原（軍營仍可代購）'
@@ -3000,6 +3002,7 @@ function walkToOriginalQuest(quest) {
   if(growth.quests[profile.journeyStep]!==quest)return tutorialJournal()
   if(quest.id===50005&&bambooMarketReturn())return goToStation(1)
   if(pendingBeginnerSupply(quest))return goToStation(quest.id===50005?1:2)
+  if(foodLessonActive(quest)&&!profile.soup&&!profile.chicken)return goToStation(2)
   if(pendingMarketSurvey(quest))return goToStation(1)
   if(originalQuestHuntPending(quest)){
     enterTown()
@@ -3106,16 +3109,51 @@ const restoredBeginnerText = {
 }
 function atRestoredBeginnerContact(quest=growth.quests[profile.journeyStep]){return !run&&distance(town.player,townStops[instructorIndex(quest)])<=39}
 
-function lessonSoupAction(quest,source,returnTo) {
-  if(quest?.id!==50003 || profile.acceptedQuest!==quest.id || profile.satiety>=quest.quantity || profile.soup<1)return null
-  const satiety=profile.satiety, soup=profile.soup
-  return {label:'飲用半雞湯',detail:'剩餘 '+soup+' 碗 · 飽度 '+satiety+'／'+quest.quantity,click:()=>{
-    const inPanel=source==='journey'?mode==='journey'&&atRestoredBeginnerContact(quest):mode==='gear'&&get('panelTitle').textContent==='背包'
-    if(!inPanel||run||growth.quests[profile.journeyStep]!==quest||profile.acceptedQuest!==quest.id||profile.soup!==soup||profile.satiety!==satiety)return
-    profile.soup=soup-1
-    profile.satiety=Math.min(quest.quantity,satiety+400)
-    save();returnTo()
-  }}
+// #50003: satiety goal 4,000; native food #3971 restores 50%, #140 restores 50 points.
+const lessonChickenCost=350 // Existing OpenRoad camp price; original local retail prices vary.
+const foodLessonActive=q=>q?.id===50003&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===50003&&profile.satiety<q.quantity
+function lessonFoodActions(quest,source,returnTo) {
+  if(!foodLessonActive(quest))return []
+  const satiety=profile.satiety
+  const inPanel=()=>source==='journey'
+    ? mode==='journey'&&get('panelTitle').textContent===quest.title&&atRestoredBeginnerContact(quest)
+    : mode==='gear'&&get('panelTitle').textContent==='背包'
+  return [
+    {field:'soup',label:'飲用半雞湯',name:'碗',gain:quest.quantity/2},
+    {field:'chicken',label:'食用雞肉',name:'份',gain:50}
+  ].flatMap(({field,label,name,gain})=>{
+    const count=profile[field],recover=Math.min(gain,quest.quantity-satiety)
+    return count>0?[{label,detail:'恢復 '+recover+' 飽度 · 剩餘 '+count+' '+name,click:()=>{
+      if(!inPanel()||run||!foodLessonActive(quest)||profile[field]!==count||profile.satiety!==satiety)return
+      profile[field]=count-1
+      profile.satiety=satiety+recover
+      save();returnTo()
+    }}]:[]
+  })
+}
+function foodLessonCounter(q){
+  const here=()=>mode==='gear'&&!run&&get('panelTitle').textContent===('商人・元泰')&&distance(town.player,townStops[2])<=39
+  if(!foodLessonActive(q))return []
+  if(distance(town.player,townStops[2])>39)return [{label:'步行前往元泰的糧食櫃',click:()=>goToStation(2)}]
+  const balance=profile.silver, chicken=profile.chicken
+  const rows=[{label:'買雞肉作食糧',detail:lessonChickenCost+' 銀兩 · 雞肉可在背包食用，恢復 50 飽度',disabled:balance<lessonChickenCost,
+    click:()=>{
+      if(!here()||!foodLessonActive(q)||profile.silver!==balance||profile.chicken!==chicken||balance<lessonChickenCost)return
+      profile.silver-=lessonChickenCost
+      profile.chicken+=1
+      save();gearShop()
+    }},
+    {label:'打開背包 · 食用食糧',click:()=>{if(here()&&foodLessonActive(q))lootLedger()}}]
+  if(!profile.soup&&!profile.chicken&&!profile.foodLessonRelief){
+    const satiety=profile.satiety, bowls=Math.ceil((q.quantity-satiety)/(q.quantity/2))
+    rows.unshift({label:'請領缺失的教學補給',detail:'舊存檔若已沒有食糧，可補領半雞湯 '+bowls+' 碗；本作補救，每課只可領一次。',click:()=>{
+      if(!here()||!foodLessonActive(q)||profile.soup||profile.chicken||profile.satiety!==satiety||profile.foodLessonRelief)return
+      profile.foodLessonRelief=true
+      profile.soup=bowls
+      save();gearShop()
+    }})
+  }
+  return rows
 }
 function recruitLessonTravel(){
   const q=growth.quests[profile.journeyStep]
@@ -3176,7 +3214,8 @@ function journeyDesk(station) {
   } else if (quest.monsters.length) {
     action = {label: '查看任務目標地點', click: () => expeditionDesk(quest)}
   } else if (quest.id === 50003) {
-    action=lessonSoupAction(quest,'journey',()=>journeyDesk())
+    choices.unshift(...lessonFoodActions(quest,'journey',()=>journeyDesk()),{label:'步行往元泰的糧食櫃',detail:'米店食糧是原作的替代路線；本作由軍營元泰代售。',click:()=>goToStation(2)})
+    action=null
   } else if (quest.id === 50006) {
     action = {label:'步行前往敬辰',detail:'先沿軍營道路抵達傳送處；後備傭兵也會計入。',click:()=>{if(growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id&&!questStatus(quest).done)goToStation(1)}}
   } else if (quest.id===50005 && bambooMarketPending()) {
@@ -4389,10 +4428,11 @@ function lootLedger(filter = bagFilter, view = null) {
   search.placeholder = '例如：封印書、海王、872'
   search.value = view?.query ?? ''
   const foodLesson=growth.quests[profile.journeyStep]
-  const foodAction=lessonSoupAction(foodLesson,'bag',()=>lootLedger(filter,{query:search.value}))
+  const foodActions=lessonFoodActions(foodLesson,'bag',()=>lootLedger(filter,{query:search.value}))
   const foodReady=foodLesson?.id===50003 && profile.acceptedQuest===50003 && profile.satiety>=foodLesson.quantity
   panel('背包', counts.all ? '選擇道具查看用途、來源，或進行裝備及出售。' : '怪物掉落的道具會自動收入背包。', [
-    ...(foodAction?[foodAction]:foodReady?[{label:'飽度已足 · 步行返回韓逸',click:()=>goToStation(0)}]:[]),
+    ...foodActions,
+    ...(foodReady?[{label:'飽度已足 · 步行返回韓逸',click:()=>goToStation(0)}]:[]),
     ...Object.entries(tabs).map(([key, label]) => ({label: label + (key === filter ? ' ✓' : ''), cardGroup: 'bag-tab',
       detail: counts[key] + ' 種', click: () => lootLedger(key, {query:search.value})})),
     {label: '返回村莊', click: enterTown}], 'bagTab')
@@ -5283,7 +5323,7 @@ function gearShop() {
       }})
   }
   const supplies = [{quest: 50001, field: 'chicken', cost: 350}, {quest: 50005, field: 'bamboo', cost: 500}]
-  const questItems = []
+  const questItems = foodLessonCounter(growth.quests[profile.journeyStep])
   for (const {quest, field, cost} of supplies) {
     if (profile.acceptedQuest !== quest) continue
     const current = growth.quests[profile.journeyStep]
@@ -5755,7 +5795,8 @@ function nativeTraitDesk(id, notice = '', returnToRoster = barracks) {
     return {label: trait.name + ' Lv. ' + rank + '/' + trait.maxRank, glyph: ['trait', window.UI_ICONS?.traits?.[id]?.[key]],
       detail: [status, ...blockers, detail].join(' · '),
       disabled: !live || !prerequisiteMet || points < cost || maximum, click: () => {
-        if (trainNativeTrait(profile, id, key)) { save(); nativeTraitDesk(id, '', returnToRoster) }
+        const learned=commitNativeTraitTraining(id,key)
+        nativeTraitDesk(id, learned ? '' : '未習得：無法確認存檔或配點條件已改變。請重新進入核對。', returnToRoster)
       }}
   })
   const spent = spentNativeTraitPoints(profile, id)
@@ -5771,11 +5812,11 @@ function nativeTraitDesk(id, notice = '', returnToRoster = barracks) {
 }
 
 // Edit only this unit in the saved record. Never announce a refund until its write reads back.
-function nativeResetSnapshot(id) {
+function nativeResetSnapshot(id, allowEmpty = false) {
   try {
     const raw=localStorage.getItem(profileKey),record=JSON.parse(raw)
     const ordered=ranks=>Object.entries(ranks??{}).filter(([,n])=>n>0).sort(([a],[b])=>a.localeCompare(b))
-    if (raw!==nativeResetSaveBase||!record?.nativeRanks||!Object.hasOwn(record.nativeRanks,id)||
+    if (raw===null||raw!==nativeResetSaveBase||!record||(!allowEmpty&&!Object.hasOwn(record.nativeRanks??{},id))||
       JSON.stringify(ordered(readGrowth(record).nativeRanks[id]))!==JSON.stringify(ordered(profile.nativeRanks[id]))) return null
     return raw
   } catch { return null }
@@ -5785,14 +5826,31 @@ function commitNativeTraitReset(id, snapshot) {
   if (snapshot===null||nativeResetSnapshot(id)!==snapshot)return null
   const record=JSON.parse(snapshot),refunded=nativeTraitRefund(profile,id)
   delete record.nativeRanks[id]
-  const next=JSON.stringify(record)
-  try { localStorage.setItem(profileKey,next) } catch { return null }
-  try { if(localStorage.getItem(profileKey)!==next)return null } catch { return null }
-  nativeResetSaveBase=next
+  if (!writeNativeTraitRecord(record)) return null
   resetNativeTraits(profile,id)
+  return refunded
+}
+
+function writeNativeTraitRecord(record) {
+  const next=JSON.stringify(record)
+  try { localStorage.setItem(profileKey,next) } catch { return false }
+  try { if(localStorage.getItem(profileKey)!==next)return false } catch { return false }
+  nativeResetSaveBase=next
   try { localStorage.setItem(saveTimeKey,String(Date.now())) } catch {}
   if (window.CloudArt?.enabled&&!cloudPushTimer)cloudPushTimer=setTimeout(pushCloudSave,4000)
-  return refunded
+  return true
+}
+
+function commitNativeTraitTraining(id,key) {
+  const snapshot=nativeResetSnapshot(id,true)
+  if (snapshot===null) return false
+  const record=JSON.parse(snapshot),ranks={...profile.nativeRanks[id]}
+  const candidate={...profile,nativeRanks:{...profile.nativeRanks,[id]:ranks}}
+  if (!trainNativeTrait(candidate,id,key))return false
+  record.nativeRanks={...record.nativeRanks,[id]:{...record.nativeRanks?.[id],[key]:ranks[key]}}
+  if (nativeResetSnapshot(id,true)!==snapshot||!writeNativeTraitRecord(record))return false
+  profile.nativeRanks[id]=ranks
+  return true
 }
 
 function confirmNativeTraitReset(id, returnToRoster = barracks) {
@@ -12663,6 +12721,11 @@ function offscreenBossArrow(boss) {
 }
 
 const bossHudParts = new WeakMap()
+let battleClockSecond, battleClockCaption
+function battleClockText(second) {
+  if (second !== battleClockSecond) {battleClockSecond = second; battleClockCaption = clockText(second)}
+  return battleClockCaption
+}
 function updateHud() {
   const chapter = activeChapter()
   updateHeroVitals()
@@ -12702,9 +12765,10 @@ function updateHud() {
   if (pending && pendingButton.textContent !== '強化 ×' + pending) pendingButton.textContent = '強化 ×' + pending
   const sec = run.practice ? Math.max(0,Math.ceil(practiceSeconds-run.time)) : freeField ? Math.max(0, Math.ceil(chapter.duration - run.time)) : Math.floor(run.time)
   setHudText('clock', freeField && run.time >= chapter.duration
-    ? run.finalBoss?.hp > 0 ? '首領戰' : chapter.coast ? '等候船長' : clockText(sec)
-    : clockText(sec))
-  const marks = run.marks.filter(m => m.active).length
+    ? run.finalBoss?.hp > 0 ? '首領戰' : chapter.coast ? '等候船長' : battleClockText(sec)
+    : battleClockText(sec))
+  let marks = 0
+  for (const mark of run.marks) if (mark.active) marks++
   const cart = run.escort
   const contractIndex=activeContractLantern(chapter,run.storyBoss)
   const objective = cart ? cart.situation + ' · 車身 ' + Math.ceil(100 * cart.hp / cart.maxHp) + '%' + (chapter.goal ? ' · 擊倒 ' + Math.min(chapter.goal, run.kills) + '/' + chapter.goal : '')
