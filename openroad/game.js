@@ -126,7 +126,7 @@ const bridges = [-176, 176]
 const hero = '曹鐵西'
 const townStops = [
   ['MAPNPC1197', -79, -77, 'chief', () => journeyDesk(0)],
-  ['MAPNPC1200', -344, 101, 'archer', () => marketQuestActive() && !marketQuestDone() ? marketTravelDesk() : expeditionDesk()],
+  ['MAPNPC1200', -344, 101, 'archer', () => marketQuestActive() && !marketQuestDone() ? marketTravelDesk() : recruitLessonTravel() || expeditionDesk()],
   ['MAPNPC1202', 166, 44, 'sword', gearShop],
   ['MAPNPC1198', 77, -138, 'archer', () => journeyDesk(3)],
   ['MAPNPC1199', -142, 150, 'sword', () => boardDesk()],
@@ -2616,7 +2616,8 @@ function questStatus(quest) {
     }
     case 50006: {
       const hired = recruitStock.soldier.filter(({id}) => Object.hasOwn(profile.roster,id)).length
-      return {text: '前往訓練所，讓 ' + quantity + ' 名可招募傭兵加入名冊，再向韓逸覆命。目前 ' + hired + ' 名。既有合資格傭兵亦計算在內。', done: hired >= quantity}
+      const ready=hired>=quantity
+      return {text: '韓逸：「一個人守不住整支商隊。到都城的訓練所，請 ' + quantity + ' 名傭兵加入，再來見我。」\n名冊已有 '+Math.min(hired,quantity)+'／'+quantity+' 名合資格傭兵，後備也計算在內。\n'+(ready?'名冊已齊，請親自返回韓逸處覆命。':'步行找敬辰，再乘現有傳送前往漢陽訓練所。'), done:ready,station:ready?0:1}
     }
     case terrainLessonId: return {text:profile.acceptedQuest===terrainLessonId
       ? '已聽過求助信及特殊地形的介紹。請再與盧恩交談，聽取千年湖入口與妙賢的說明。'
@@ -3062,6 +3063,18 @@ function lessonSoupAction(quest,source,returnTo) {
     save();returnTo()
   }}
 }
+function recruitLessonTravel(){
+  const q=growth.quests[profile.journeyStep]
+  const near=()=>!run&&distance(town.player,townStops[1])<=39
+  if(q?.id!==50006||profile.acceptedQuest!==q.id||!near()||questStatus(q).done)return false
+  mode='expedition'
+  panel('敬辰 · 前往漢陽訓練所', '敬辰：「沿軍營道路來找我就對了。從這裡可乘原有傳送前往漢陽，在訓練所招募人手。」\n'+questStatus(q).text.split('\n')[1], [
+    {label:'乘傳送前往漢陽訓練所',click:()=>{if(mode==='expedition'&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===q.id&&near()&&!questStatus(q).done)trainingHall(0)}},
+    {label:'查看其他傳送地點',click:()=>expeditionDesk()},
+    {label:'返回軍營道路',click:enterTown}
+  ],'travelTab',townStops[1].portrait)
+  return true
+}
 function journeyDesk(station) {
   const guildPhysical = mode==='town' && station===3 && distance(town.player,townStops[3])<=39
   guildLessonVisit = null
@@ -3111,7 +3124,7 @@ function journeyDesk(station) {
   } else if (quest.id === 50003) {
     action=lessonSoupAction(quest,'journey',()=>journeyDesk())
   } else if (quest.id === 50006) {
-    action = {label: '打開漢陽訓練所', detail: '招募傭兵；具備資格的後備傭兵也會計入。', click: () => trainingHall(0)}
+    action = {label:'步行前往敬辰',detail:'先沿軍營道路抵達傳送處；後備傭兵也會計入。',click:()=>{if(growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id&&!questStatus(quest).done)goToStation(1)}}
   } else if (status.station !== undefined) {
     action = {label: '步行前往' + townStops[status.station].label, click: () => goToStation(status.station)}
   }
@@ -5358,11 +5371,13 @@ function recruitHall(group, nation) {
       }}
   })
   if (profile.acceptedQuest === 50002) choices.push({label: '返回任務', detail: '募齊隊員後，前往北郊討伐狸貓。', click: () => journeyDesk()})
-  if (profile.acceptedQuest === 50006 && group === 'soldier') choices.push({label: '步行返回韓逸', detail: '請回新手軍營向韓逸覆命。', click: () => goToStation(0)})
+  const hireLesson=growth.quests[profile.journeyStep]
+  const hireReady=hireLesson?.id===50006&&profile.acceptedQuest===50006&&group==='soldier'&&questStatus(hireLesson).done
+  if(hireReady)choices.push({label:'步行返回韓逸',detail:'三人已入名冊；返回軍營後仍須沿路走到韓逸面前。',click:()=>{if(profile.acceptedQuest===50006&&questStatus(hireLesson).done)goToStation(0)}})
   choices.push({label: '出戰陣容', click: barracks}, {label: '返回訓練所', click: () => trainingHall()})
   panel(group === 'soldier' ? troopNations[nation] + ' · 招募傭兵' : '招募怪物',
     '銀兩 ' + profile.silver + ' · 出戰 ' + profile.squad.length + '/' + squadLimitFor(profile) +
-    '\n隊伍滿員時，新成員會留喺後備。', choices, 'squadTab')
+    '\n隊伍滿員時，新成員會加入後備名冊。'+(hireLesson?.id===50006&&profile.acceptedQuest===50006&&group==='soldier'?'\n'+questStatus(hireLesson).text.split('\n')[1]:''), choices, 'squadTab')
 }
 
 function addRosterSearch(rows, query) {
@@ -10424,7 +10439,7 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
         nativeBaseYacha:nativeBase?'baseYachaShield':null})
       run.skillBursts.push({x: unit.x, y: unit.y, attach: unit, kind: 'kumkangBlizzard', loop: 2, start: run.time, duration: 8,
         nativeBaseYacha:nativeBase?'baseYachaBlizzard':null})
-      pulse({pulses: Array(8).fill(unit), attach: unit, at: run.time + .5, interval: 1, radius: 110,
+      pulse({pulses: Array(8).fill(unit), attach: unit, at: run.time + .5, interval: 1, radius: nativeBase ? 3*32 : 110,
         damage: (nativeBase?power:normal*1.2) * (1 + (unit.nativeTraits?.AT_DARKKING_PROTECT_DAMAGE ?? 0) / 100),
         damageKind: 'magic', kind: 'darkProtect', onHit: freezeChance(.05, 1.5)})
       return true
@@ -13581,29 +13596,33 @@ function drawHeroMarker(player) {
 const reducedBurstKeep = new Set(['sweep', 'extinguish', 'promotion', 'windBreakMain', 'frozenOrb', 'thunderExplosion', 'ironwallReady', 'ironwallUpper'])
 function drawReducedGroundEffects() {
   // 指示友方技能位置，唔代表精確傷害範圍；冰牆照實際半徑畫。
-  const seen = new Set()
-  ctx.save()
-  ctx.lineWidth = 2
-  ctx.strokeStyle = '#e7aa70'
-  ctx.globalAlpha = .7
+  const cols = Math.ceil((canvas.width + 40) / 44) + 2
+  let seen, opened = false
+  const open = color => {ctx.save();ctx.lineWidth = 2;ctx.strokeStyle = color;ctx.globalAlpha = .7;opened = true}
   for (const b of run.skillBursts) {
     if (b.kind==='ironwallBottom' || !groundBursts.has(b.kind) || run.time < b.start || run.time >= b.start + b.duration || b.attach?.hp <= 0) continue
     const x = (b.attach ? b.attach.x + (b.ox ?? 0) : b.x) - camera.x
     const y = (b.attach ? b.attach.y + (b.oy ?? 0) : b.y) - camera.y
     if (x < -20 || x > canvas.width + 20 || y < -12 || y > canvas.height + 12) continue
-    const cell = Math.floor(x / 44) + ':' + Math.floor(y / 29)
+    const cell = Math.floor(x / 44) + Math.floor(y / 29) * cols
+    if (!seen) {seen = new Set();open('#e7aa70')}
     if (seen.has(cell)) continue
     seen.add(cell)
     ctx.beginPath(); ctx.ellipse(x, y, 17, 8, 0, 0, Math.PI * 2); ctx.stroke()
     if (seen.size >= 24) break
   }
-  ctx.strokeStyle = '#a7ddeb'
+  let walls = false
   for (const wall of run.iceWalls) {
     const x = wall.x - camera.x, y = wall.y - camera.y, r = wall.radius
     if (wall.until <= run.time || x < -r || x > canvas.width + r || y < -r || y > canvas.height + r) continue
+    if (!walls) {
+      if (opened) ctx.strokeStyle = '#a7ddeb'
+      else open('#a7ddeb')
+      walls = true
+    }
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke()
   }
-  ctx.restore()
+  if (opened) ctx.restore()
 }
 
 function drawGroundFires() {
