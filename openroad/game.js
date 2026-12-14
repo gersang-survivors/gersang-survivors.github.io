@@ -2441,6 +2441,7 @@ function visitStation(station) {
   else if(station===townStops[1]&&wokouLessonPending())wokouLessonTravel()
   else if(station===townStops[1]&&westRoadLessonPending())westRoadLessonTravel()
   else if(station===townStops[1]&&shoreLessonPending())shoreLessonTravel()
+  else if(station===townStops[1]&&rationPracticeActive(quest))rationPracticeTravel(quest)
   else if(station===townStops[1]&&originalQuestHuntPending(quest))expeditionDesk({...quest,returnTo:questJournal,returnLabel:'返回任務簿'})
   else station.open()
 }
@@ -3197,6 +3198,25 @@ const restoredBeginnerText = {
 function atRestoredBeginnerContact(quest=growth.quests[profile.journeyStep]){return !run&&distance(town.player,townStops[instructorIndex(quest)])<=39}
 
 // #50003: satiety goal 4,000; native food #3971 restores 50%, #140 restores 50 points.
+// QuestText #24163–64: sum deployed levels, then divide by 10; this local practice rounds down.
+const rationPracticeActive=q=>q?.id===50003&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===q.id
+const rationPracticeCost=ids=>Math.floor((grade(growth.experience,profile.heroExperience)+ids.reduce((sum,id)=>sum+unitLevel(profile,id),0))/10)
+function rationPracticeTravel(quest){
+  const clerk=townStops[1],near=()=>!run&&distance(town.player,clerk)<=39
+  if(!near()||!rationPracticeActive(quest))return
+  const field=availableHuntFields().find(northBanditField)
+  if(!field)return
+  const cost=rationPracticeCost(profile.squad.slice(0,squadLimitFor(profile,true)))
+  mode='rationPracticeTravel'
+  panel('敬辰 · 北郊糧秣演練','只限自願參加的一場北郊巡獵。原作按出陣全隊等級總和的十分之一扣飽度；本作演練將總數向下取整，飽度最低為零，不扣體力。'+
+    '目前飽度 '+profile.satiety+'，以現有出陣名單預計扣 '+Math.min(cost,profile.satiety)+'（原算式 '+cost+'）。',[
+    {label:'開始巡獵 · 演練糧秣',detail:'結算後須補足 4,000 才能交回原作課程。可不參加。',field,click:()=>{
+      if(mode==='rationPracticeTravel'&&get('panelTitle').textContent==='敬辰 · 北郊糧秣演練'&&near()&&rationPracticeActive(quest))
+        fieldStart(field,null,null,quest)
+    }},
+    {label:'返回軍營道路',click:enterTown}
+  ],'travelTab',clerk.portrait)
+}
 const lessonChickenCost=350 // Existing OpenRoad camp price; original local retail prices vary.
 const foodLessonActive=q=>q?.id===50003&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===50003&&profile.satiety<q.quantity
 function lessonFoodActions(quest,source,returnTo) {
@@ -3395,6 +3415,10 @@ function journeyDesk(station) {
   } else if (status.station !== undefined) {
     action = {label: '步行前往' + townStops[status.station].label, click: () => goToStation(status.station)}
   }
+  if(rationPracticeActive(quest))choices.unshift({label:'步行找敬辰 · 體驗戰後飽度（可略）',detail:'北郊一場，可直接略過。',click:()=>{
+    if(mode!=='journey'||get('panelTitle').textContent!==quest.title||!atRestoredBeginnerContact(quest)||!rationPracticeActive(quest))return
+    enterTown();town.questTravel=quest;visitStation(townStops[1])
+  }})
   if (action) choices.unshift(action)
   const chapterIndex=originalMainChapters.findIndex(ch=>ch.ids.includes(quest.id))
   const part=chapterIndex<0?'新手軍營':'第 '+(chapterIndex+1)+' 章 · '+originalMainChapters[chapterIndex].title
@@ -4152,10 +4176,11 @@ function drawNightmarePass() {
   ctx.restore()
  }
 }
-function fieldStart(field, huntView = null, arrival = null) {
+function fieldStart(field, huntView = null, arrival = null, rationQuest = null) {
   if (!availableHuntFields().includes(field)) return
   const next = {...field, name:fieldName(field), markers:[], huntView}
   if(arrival)next.spawn=arrival
+  if(rationPracticeActive(rationQuest)&&northBanditField(field))next.rationQuest=rationQuest
   freeField=next;stageIndex=field.tier
   start()
   if(arrival){next.spawn=field.spawn;run.nightPassLatch=true;run.nightPassHold=0}
@@ -4572,7 +4597,8 @@ function itemIcon(id) {
   canvas.setAttribute('aria-hidden', 'true')
   const name = 'bag-' + id
   canvas.dataset.item = id
-  const originalKey = String(id) === jigukRingId ? 'jigukRingOriginal' :
+  const originalKey = String(id) === '463' && art.nightmareAltarDropsOriginal?.frames[altarGunId] ? 'nightmareAltarDropsOriginal' :
+    String(id) === jigukRingId ? 'jigukRingOriginal' :
     String(id) === damunRingId ? 'damunRingOriginal' :
     String(id) === jungjangRingId ? 'jungjangRingOriginal' :
     String(id) === gwangmokRingId ? 'gwangmokRingOriginal' :
@@ -4614,7 +4640,7 @@ function itemIcon(id) {
   const originalAtlas = art[originalItemKey]
   const drawOriginalItem = () => {
     // Each repaired mirror uses the same native sprite frame as its old counterpart.
-    const frameId = String(id) === iltahongMirrorId ? oldIltahongMirrorId : String(id) === princessMirrorId ? oldPrincessMirrorId : id
+    const frameId = String(id) === '463' ? altarGunId : String(id) === iltahongMirrorId ? oldIltahongMirrorId : String(id) === princessMirrorId ? oldPrincessMirrorId : id
     const crop = originalAtlas?.frames[frameId], source = originalAtlas?.bitmaps?.[crop?.[0]]
     if (!source) return false
     const [,x,y,w,h] = crop, scale = Math.min(58/w,58/h)
@@ -6967,6 +6993,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
   const heroMaxHp = 100 + gear.health + (hwarang.vitality ?? 0) + ring.health
   const might = !isolated && profile.mall.might > 0
   const deployed = profile.squad.slice(0, squadLimitFor(profile, !isolated))
+  const rationCost=!isolated&&northBanditField(freeField)&&rationPracticeActive(freeField.rationQuest)?rationPracticeCost(deployed):null
+  if(freeField?.rationQuest)delete freeField.rationQuest
   const offsets = deployed.map((_, i) => {
     const ring = i < 6 ? 0 : 1, count = ring ? deployed.length - 6 : Math.min(6, deployed.length)
     const angle = ((ring ? i - 6 : i) / count) * Math.PI * 2 + Math.PI / 2 + ring * .5
@@ -6974,7 +7002,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     return [Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius * .78)]
   })
   run = {
-    questStart, hunterTrial, secondTrial, coastMission, isolated,
+    questStart, hunterTrial, secondTrial, coastMission, isolated, rationCost,
     practice: practiceType ? {type:practiceType, damage:0, hits:new Map()} : null,
     time: 0, nextWave: practiceType || chapter.studyDrill ? Infinity : .5, bossSpawned: false, bossBeaten: false, kills: 0,
     hunt: isolated || !huntFieldFits(activeHunt(),freeField) ? null : activeHunt(),
@@ -7365,6 +7393,9 @@ function complete(won, withdrew = false) {
       return {id, from: level, to: unitLevel(profile, id)}
     })
     const supplies = trainingSupplies(profile, run.trainingOrder, stageIndex, won)
+    const rationCharged=run.rationCost===null?null:Math.min(run.rationCost,profile.satiety)
+    if(rationCharged!==null)profile.satiety-=rationCharged
+    const rationNote=rationCharged===null?'':'\n糧秣演練 · 飽度 −'+rationCharged+'；剩餘 '+profile.satiety+'／4,000。'
     save()
     get('hud').hidden = true
     get('hint').hidden = true
@@ -7418,7 +7449,7 @@ function complete(won, withdrew = false) {
       choices.push({label: '揀其他地圖', click: () => { enterTown(); expeditionDesk() }})
       choices.push({label: '返回新手村', click: enterTown})
       const earlyNote=earlyRaccoonRetreat?'\n不足 20 秒主動撤退 · 不發本場戰鬥經驗；戰前經驗及已記狸貓擊殺保留。':''
-      panel(won ? '生存成功' : withdrew ? '已撤退' : '戰鬥結束', field.name+earlyNote, choices)
+      panel(won ? '生存成功' : withdrew ? '已撤退' : '戰鬥結束', field.name+earlyNote+rationNote, choices)
       const board = resultBoard({won, loot, credit, heroGain, trained, progress, showResult, view})
       const actions = get('actions')
       actions.prepend(board)
@@ -7531,7 +7562,19 @@ get('squadHudToggle').addEventListener('click', () => {
   save()
 })
 get('upgradeNow').addEventListener('click', () => { if (mode === 'play') openUpgrade() })
-get('reportNow').addEventListener('click', () => { if (mode === 'play' && run?.questReady) complete(false, true) })
+function cancelFieldReport() {
+  if (mode === 'confirmFieldReport' && run) resume()
+}
+function confirmFieldReport() {
+  if (mode !== 'play' || !run?.questReady) return
+  const reportingRun = run
+  mode = 'confirmFieldReport'
+  panel('結束戰鬥並回報？', '回報會結束本場戰鬥。若想留下繼續作戰，請選「繼續戰鬥」。', [
+    {label:'繼續戰鬥', click:cancelFieldReport},
+    {label:'確認結束並回報', click:()=>{if(mode==='confirmFieldReport'&&run===reportingRun&&run.questReady){mode='play';complete(false,true)}}}
+  ])
+}
+get('reportNow').addEventListener('click', confirmFieldReport)
 
 // 局內強化卡（重構）：以傭兵、技能同轉職為主；一局大約升 10 級，所以每張效果加大
 const upgradeCards = [
@@ -7903,7 +7946,7 @@ const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
 function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
-const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10]});
+const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8]});
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&row[0]===freeField.map?[row[1],row[2],row[3]]:null;}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
@@ -13175,7 +13218,7 @@ function battleClockText(second) {
 function updateHud() {
   const chapter = activeChapter()
   updateHeroVitals()
-  setHudHidden(get('reportNow'), !run.questReady)
+  setHudHidden(get('reportNow'), mode !== 'play' || !run.questReady)
   const boss = run.finalBoss ?? run.storyBoss, bossBar = get('bossBar')
   setHudHidden(bossBar, mode !== 'play' || !boss || boss.hp <= 0)
   if (!bossBar.hidden) {
@@ -16194,7 +16237,8 @@ window.addEventListener('keydown', event => {
   }
   if(key==='e'&&!event.repeat&&mode==='play'&&atPirateNotice()){event.preventDefault();pirateNoticeDesk();return}
   if (key === 'escape' && !event.repeat) {
-    if (mode === 'confirmAbandon') cancelAbandonBattle()
+    if (mode === 'confirmFieldReport') cancelFieldReport()
+    else if (mode === 'confirmAbandon') cancelAbandonBattle()
     else if (mode === 'confirmPracticeRestart') cancelPracticeRestart()
     else if (mode === 'troop') closeTroop()
     else if (mode === 'townGuide') closeTownGuide()
