@@ -2467,6 +2467,20 @@ const marketStations=[...marketTowns,marketArrival]
 let marketWalk=null
 function marketQuestActive(){return profile.acceptedQuest===50008&&growth.quests[profile.journeyStep]?.id===50008}
 const marketAllVisited=()=>profile.marketVisits.length===marketTowns.length
+// #50008 QuestText 24221–22: only visited towns have goods records.
+const surveyedMarketEntryIds=()=>[...new Set([...(profile.marketArchives??[]),...profile.marketVisits])]
+function marketNotebook(back=questJournal,pick=null){
+ const ids=surveyedMarketEntryIds(), town=marketTowns.find(t=>t.id===pick&&ids.includes(t.id))
+ const title='京畿 · 已抄錄貨簿'
+ journalPanel(title,(town?town.label+' · '+town.stock.map(id=>marketGoods[id]).join('、')+'。':'已保留 '+ids.length+'／5 座城鎮的到訪抄錄。')+
+   '\n此處不是即時行情，也不會交易或移動；未抄錄的鎮不顯示貨品。',[
+   ...marketTowns.map(m=>({label:m.label,detail:m===town?'目前查閱':ids.includes(m.id)?'已抄錄 · 查看原作貨品':'未有到訪抄錄',
+     disabled:m===town||!ids.includes(m.id),click:()=>{
+       if(get('panelTitle').textContent===title&&surveyedMarketEntryIds().includes(m.id))marketNotebook(back,m.id)
+     }})),
+   {label:'返回',click:back}
+ ])
+}
 function marketQuestDone(){return profile.marketPriceChecked||(marketAllVisited()&&profile.marketSurveyReturned)}
 const marketClerkNearby=()=>distance(town.player,townStops[1])<=39
 function marketTravelDesk(){
@@ -2788,6 +2802,7 @@ function finishJourney(quest, visit=null) {
   if (requiresInstructorVisit(quest)) guildLessonVisit = null
   for (const [id,quantity] of Object.entries(quest.rewards.Items ?? {})) profile.loot[id]=(profile.loot[id] ?? 0)+quantity
   if (quest.id === 50008) {
+    profile.marketArchives = [...profile.marketVisits]
     profile.marketVisits = []
     profile.marketSurveyReturned = profile.marketSurveyAway = false
   }
@@ -2803,6 +2818,7 @@ function finishJourney(quest, visit=null) {
   for (const [id,quantity] of Object.entries(quest.rewards.Items ?? {})) rewards.push(growth.dropNames[id]+' ×'+quantity)
   const next = growth.quests[profile.journeyStep]
   const actions = [{label: '返回村莊', click: enterTown}]
+  if(quest.id===50008&&surveyedMarketEntryIds().length)actions.unshift({label:'查閱已抄錄貨簿',click:()=>marketNotebook(questJournal)})
   if(quest.id===50012)actions.unshift({label:'步行找浩俊 · 查看銅錢價目',detail:'原作備戰建議 · 可略，不會消耗任何資源。',click:()=>goToStation(5)})
   if(quest.id===50007)actions.unshift({label:'查看訓練生的挑釁符',click:()=>banditCharmDesk(enterTown)})
   if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
@@ -2816,7 +2832,8 @@ function finishJourney(quest, visit=null) {
   const levelLesson=quest.id===50004?'韓逸：「力量有助負重與攻防；敏捷關乎命中與閃避。生命力提高體力，智力提高法力。原作每升一級可分配四點；本作不會在此扣點或更改能力。」\n\n':''
   const tradeLesson=quest.id===50001?'已交付雞肉 ×1。\n\n韓逸：「先看貨品的品質，再比較各地的數量與價格。低價買進、高價賣出之前，記得把路程也算進去。」\n\n':''
   const pirateSupplies=quest.id===50012?'盧恩：「海賊暫退，你可先整備。到浩俊處查看手上信物能兌換甚麼裝備；若已準備妥當，就直接接下討伐船長的差事。」\n\n':''
-  panel('已覆命 · ' + quest.title, welcomeCapital + combatLesson + bambooLesson + tradeLesson + levelLesson + pirateSupplies + rewards.join(' · '), actions, 'storyTab',
+  const marketHandoff=quest.id===50008?'韓逸：「我能教你的商路入門已告一段落。往軍營下方找盧恩吧，他會接著教你如何處理營外的差事。」\n\n':''
+  panel('已覆命 · ' + quest.title, welcomeCapital + combatLesson + bambooLesson + tradeLesson + levelLesson + pirateSupplies + marketHandoff + rewards.join(' · '), actions, 'storyTab',
     townStops.find(stop => stop.label === quest.npc)?.portrait)
 }
 
@@ -3006,6 +3023,7 @@ function questJournal() {
   const ready = active.filter(row=>row.ready).length
   const rows = [
     ...(current?[{label:'繼續原作主線 · '+current.title, detail:originalQuestRouteHint(current), click:()=>walkToOriginalQuest(current)}]:[]),
+    ...(surveyedMarketEntryIds().length?[{label:'查閱已抄錄貨簿',detail:'京畿實際到訪紀錄 · 不交易',click:()=>marketNotebook(questJournal)}]:[]),
     {label:'原作主線 · 新手軍營', detail:Math.min(profile.journeyStep,growth.quests.length)+'／'+growth.quests.length+' 項完成 · '+originalMainChapters.length+' 章',click:tutorialJournal},
     ...(profile.journeyStep>=growth.quests.findIndex(q=>q.id===terrainLessonId)?[
       {label:'千年湖與玄旭 · 原作入口指引',detail:'原作地圖及任務分流 · 查閱，不會傳送',click:()=>thousandLakeFieldNotes()}
@@ -7393,7 +7411,14 @@ function resultBoard({won, loot, credit, heroGain, trained, progress, showResult
       bar.innerHTML = '<span></span><i><i></i></i><small></small>'
       bar.querySelector('span').textContent = quest.title
       bar.querySelector('i i').style.width = Math.round(100 * have / Math.max(1, need)) + '%'
-      bar.querySelector('small').textContent = line.done ? '可以覆命' : line.gained ? '今局 +' + line.gained + ' · ' + have + '/' + need : '今局冇推進 · ' + have + '/' + need
+      const meter = bar.querySelector('i')
+      meter.setAttribute('role', 'progressbar')
+      meter.setAttribute('aria-label', quest.title)
+      meter.setAttribute('aria-valuemin', '0')
+      meter.setAttribute('aria-valuemax', String(Math.max(1, need)))
+      meter.setAttribute('aria-valuenow', String(have))
+      meter.setAttribute('aria-description', (line.done ? '可回報；' : '') + have + ' / ' + need)
+      bar.querySelector('small').textContent = line.done ? '可以覆命' + ' · ' + have + '/' + need : line.gained ? '今局 +' + line.gained + ' · ' + have + '/' + need : '今局冇推進 · ' + have + '/' + need
       board.append(bar)
     }
   }
@@ -8059,7 +8084,7 @@ const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
 function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
-const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10],M66:[30,.720,6,8],M87:[42,1.080,7,10]});
+const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10],M66:[30,.720,6,8],M87:[42,1.080,7,10],M57:[45,.720,4,8],M63:[45,.960,11,12]});
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&row[0]===freeField.map?[row[1],row[2],row[3]]:null;}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
@@ -10996,7 +11021,8 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
         for(let wave=0;wave<4;wave++) for(let i=0;i<3;i++) {
           const a=Math.random()*Math.PI*2, reach=Math.random()*56
           const spot={x:center.x+Math.cos(a)*reach,y:center.y+Math.sin(a)*reach*.6}
-          const start=run.time+wave*.35
+          // D56 secondary Ghost Spear source interval is 500ms; retain OpenRoad volley count and contact offset.
+          const start=run.time+wave*.5
           run.skillBursts.push({...spot,kind:'dochulGhostSpear',start,duration:.5})
           pulse({pulses:[spot],at:start+.45,radius:48,damage:amount,damageKind:'physical',airborne:false,
             kind:'dochulGhostSpear',stunPercent,afterHit:enemy=>run.hits.push({x:enemy.x,y:enemy.y,sprite:'stabImpact',time:.52,duration:.52,scale:.71})})
