@@ -4515,7 +4515,9 @@ function bestiaryMonster(code, query, back = null) {
   const entry = huntIndex().find(mob => mob.code === code)
   if (!entry) return bestiary(query, back)
   mode = 'expedition'
-  const resistanceText = [originalExpeditionResistanceText(code),huntResistanceProvenance(code)].filter(Boolean).join('\n')
+  const erosionKind = entry.fields.map(field=>erosionHuntBasicKind(code,field)).find(Boolean)
+  const erosionFact = erosionKind ? '原作普通攻擊：'+(erosionKind==='magic'?'法術':'物理')+'（適用於對應侵蝕巡獵；不代表特殊技能）。' : ''
+  const resistanceText = [originalExpeditionResistanceText(code),huntResistanceProvenance(code),erosionFact].filter(Boolean).join('\n')
   const facts = ['原作怪物等級：未核實', huntMonsterReferenceLabel(code,entry.level),
     Object.hasOwn(huntNativeExperience,code) ? '原作基礎經驗值：' + huntNativeExperience[code].toLocaleString('zh-HK') + '（資料參考，並非本作擊殺獎勵）。' : '',
     entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。', '原作元素：' + (entry.element ?? '未核實') + '（圖鑑資料，不代表戰鬥換算）。', resistanceText].filter(Boolean).join('\n')
@@ -5812,9 +5814,12 @@ function autoEquip(unitId) {
     const currentId = loadout[slot]
     const worn = currentId && (unitId ? growth.equipment[loadout[slot]] : heroGear.find(entry => entry.id === loadout[slot]))
     const current = equipmentApplies(profile,worn,currentId,unitId) ? worn : undefined
+    const weaponFloor = unitId && slot === 'weapon' ? (current ? current.stats.damage ?? 0 : growth.units[unitId]?.weaponDamage) : null
     let best = null
     for (const item of pool) {
       if (item.slot !== slot || item.id === loadout[slot] || spareGear(profile, item.id) <= 0) continue
+      // Automatic gear selection must not downgrade weapon power. Manual swaps still allow tactical tradeoffs.
+      if (Number.isFinite(weaponFloor) && (item.stats.damage ?? 0) < weaponFloor) continue
       if (unitId ? !gearFits(unitId, item) || unitLevel(profile, unitId) < item.level : !heroGearFits(profile, item)) continue
       if (!best || gearScore(item) > gearScore(best)) best = item
     }
@@ -6115,7 +6120,7 @@ function addRosterSearch(rows, query) {
   extra.hidden = false
   filter()
 }
-function barracks(view = 'all', returnScroll = 0, query = '') {
+function barracks(view = 'all', returnScroll = 0, query = '', returnUnit = null) {
   if (!['all','deployed','reserve'].includes(view)) view = 'all'
   mode = 'roster'
   // 先列出戰隊（按出戰次序），再列後備
@@ -6129,7 +6134,7 @@ function barracks(view = 'all', returnScroll = 0, query = '') {
     unit: id, cardGroup: 'roster-unit', click: () => {
       const scrollTop = get('actions').closest('.sheet').scrollTop
       const currentQuery = get('rosterSearch')?.value ?? ''
-      unitDetail(id, () => barracks(view, scrollTop, currentQuery))
+      unitDetail(id, () => barracks(view, scrollTop, currentQuery, id))
     }
   }))
   if (needsPromotionArt()) {
@@ -6149,6 +6154,16 @@ function barracks(view = 'all', returnScroll = 0, query = '') {
     (!visible.length ? '\n呢個分類暫時冇傭兵。' : ''), rows, 'squadTab')
   addRosterSearch(rows.filter(row => row.cardGroup === 'roster-unit'), query)
   if (returnScroll > 0) get('actions').closest('.sheet').scrollTop = returnScroll
+  if (returnUnit) {
+    const cards = [...get('actions').children].filter(el => el.dataset.cardGroup === 'roster-unit')
+    const original = cards[visible.indexOf(returnUnit)]
+    if (original && original.style.display !== 'none' && !original.disabled) original.focus({preventScroll:true})
+    else {
+      const heading = get('panelTitle')
+      heading.tabIndex = -1
+      heading.focus({preventScroll:true})
+    }
+  }
 }
 
 const formationNames = ['編隊一', '編隊二', '編隊三']
@@ -8230,6 +8245,13 @@ function imjinHuntBasic(unit) {
   return unit.enemy&&!unit.boss&&freeField?.map===170&&!freeField.variant&&!freeField.coast&&
     Object.hasOwn(imjin170Basic,unit.monsterCode) ? imjin170Basic[unit.monsterCode] : null
 }
+// Native attack attribute rows for the eight original erosion-hunt enemies.
+const nativeErosionBasic = Object.freeze({"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
+function erosionHuntBasicKind(code,field) {
+  if (!field || field.coast || field.variant || !Object.hasOwn(nativeErosionBasic,code)) return undefined
+  const [map,kind]=nativeErosionBasic[code]
+  return field.map===map ? kind : undefined
+}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
 // Original A1 sprites are already in the private pack; A2 and map skills are not simulated.
@@ -8284,10 +8306,12 @@ function nativeGroundOnlyBasic(unit) {
 
 // T37/T82 native DOUBLESHOT_CANNON does not include ATB_ATTACKAIR.
 // Playable H47 CharInfo A1 also lacks ATB_ATTACKAIR; skill checks remain separate.
-function nativeMercGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82'||unit.battleId==='H47'||unit.battleId==='H45')}
+function nativeMercGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82'||unit.battleId==='H47'||unit.battleId==='H45'||unit.battleId==='T7')}
 function canBasicAttack(unit, target) {
   if (target.airHeight && unit.nativeDochulSpearContact) return false
   if(target.airHeight&&nativeMercGroundBasic(unit))return false
+  // CharInfo: only awakened Keurasumi (T55), not T7, carries ATB_ATTACKAIR.
+  if(target.airHeight&&!unit.enemy&&unit.battleId==='T55')return true
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
   if (target.airHeight && (earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
   if (target.airHeight) {
@@ -11950,6 +11974,7 @@ function spawn(chapter, boss = false, formation = null) {
       monsterCode: chapter.monsters ? selected : trialMonster, hp, maxHp: hp,
       scale: finalBoss ? 1.9 : undefined, rushAt: finalBoss ? run.time + 3 : run.time + 1.9,
       damageKind: selected === 'D63' ? 'magic' : 'physical',
+      basicDamageKind: erosionHuntBasicKind(selected,freeField),
       airHeight: huntMonsterFlies(selected) && (!Object.hasOwn(nativeHuntFlyerMaps,selected)||nativeFlyerHere) ? 52 : 0,
       nativeBasicAir: nativeFlyerHere || (selected === 'M20' && freeField?.map === 1 && !freeField.variant) || (!freeField?.variant && ((selected === 'D54' && freeField?.map === 121) || (selected === 'D62' && freeField?.map === 23))) || (!freeField?.variant && ((selected === 'D192' && freeField?.map === 170) || (selected === 'E96' && freeField?.map === 96))),
       canRush: (boss && !!chapter.wall) || Boolean(finalBoss),
