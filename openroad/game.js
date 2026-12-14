@@ -621,7 +621,7 @@ const expeditionFields = [
   // Original Map399 cover and four Abyss monsters; run geometry and waves are adapted.
   {map:399,tier:3,duration:570,requireLevel:150,monsters:['P101','P102','P103','P104'],
     captain:{code:'P104',at:[145,-165]},spawn:[-97,167],originalCover:'abyssNightmareMapOriginal',
-    adaptation:'原作地圖：被蠶食的噩夢同四種兇獸。本作改編：須彌山 Lv.150 門檻、免收原作 3,000,000 入場費，九分半生存戰；四獸普攻按原作第一段接觸時點，只有窮奇可對空，四獸免疫挑撥。掉落用原作機率，特殊技能未實裝。',palette:['tombRough','tombFloor'],
+    adaptation:'原作地圖：被蠶食的噩夢同四種兇獸。本作改編：巡獵 Lv.150 門檻；原作步行無額外等級及費用，3,000,000 為通行證捷徑費，本作不走捷徑，九分半生存戰；四獸普攻按原作第一段接觸時點，只有窮奇可對空，四獸免疫挑撥。掉落用原作機率，特殊技能未實裝。',palette:['tombRough','tombFloor'],
     rocks:[[-181,-78,39],[-50,40,33],[81,-59,39],[195,77,43]],
     fires:[[-162,82,27],[24,-126,28],[138,19,26]]},
   {map: 93, tier: 3, duration: 450, monsters: ['E99', 'E100'], captain: {code: 'E84', at: [200, -150]}, spawn: [-150, 180],
@@ -1809,7 +1809,7 @@ coastStory.push({
  arc:'蝕界守望',map:399,name:fieldName(abyssNightmareStoryField),sourceMap:true,originalCover:abyssNightmareStoryField.originalCover,
  title:'將裂隙蝕樣送返岸',contact:0,wait:0,goal:0,
  story:'錨石定住咗裂口，岸邊嘅封樣匠終於睇清污流來源。去北崖取樣，帶返南岸封存。紫池唔傷人，只會污染樣本；可繞道，或喺西台停留淨化。封存後擊退撞向岸堤嘅檮杌。',
- terrain:'原作地名及怪物：被蠶食的惡夢 Map 399、被蠶食的檮杌（土）。蝕樣、污染池及封樣屬戰場改編，原作 Lv.150 巡獵入口不變。',
+ terrain:'原作地名及怪物：被蠶食的惡夢 Map 399、被蠶食的檮杌（土）。蝕樣、污染池及封樣屬戰場改編；本作 Lv.150 巡獵入口不變。',
  ending:'檮杌退返裂隙。封樣匠保住咗未變色嘅蝕樣，岸堤能繼續落釘，亦終於有證據追查上游污染。',
  objective:'北崖取樣 · 避紫池或經西台淨化 · 南岸封樣後擊退檮杌',
  markers:[],monsters:['P103'],
@@ -1823,7 +1823,7 @@ coastStory.push({
  arc:'蝕界守望',map:399,name:fieldName(abyssNightmareStoryField),sourceMap:true,originalCover:abyssNightmareStoryField.originalCover,
  title:'截斷蝕界回流',contact:0,wait:0,goal:0,
  story:'蝕樣指出最後一股污流由混沌護住。企近東西兩座導柱，等混沌紅圈鎖定腳下，再離開紅圈。落雷會封住附近嘅導柱；兩座都封好，混沌護罩就會消失。次序不限，失手可以再引。',
- terrain:'原作地名及怪物：被蠶食的惡夢 Map 399、被蠶食的混沌（雷）。導柱、護罩和引雷屬戰場改編；原作 Lv.150 巡獵入口不變。',
+ terrain:'原作地名及怪物：被蠶食的惡夢 Map 399、被蠶食的混沌（雷）。導柱、護罩和引雷屬戰場改編；本作 Lv.150 巡獵入口不變。',
  ending:'兩道導柱截斷污流，混沌倒下。岸堤終於可以落釘，商隊拎住封樣記錄安全返城，蝕界守望告一段落。',
  objective:'喺兩座導柱旁引雷，見紅圈即離開；破護罩後擊退混沌。',
  markers:[],monsters:['P104'],
@@ -2314,13 +2314,15 @@ function enterTown() {
 }
 
 // 下一步要搵嘅 NPC 名牌頂加「！」；告示板有任務可以覆命就加「？」
-function markNextStation(spots) {
+function townMainStation() {
   const quest = growth.quests[profile.journeyStep]
-  let next = null
-  if (quest) {
-    const status = profile.acceptedQuest === quest.id ? questStatus(quest) : null
-    next = !status || status.done ? townStops[instructorIndex(quest)] : townStops[status.station ?? instructorIndex(quest)]
-  }
+  if (!quest) return null
+  const status = profile.acceptedQuest === quest.id ? questStatus(quest) : null
+  return (!status || status.done ? townStops[instructorIndex(quest)] : townStops[status.station ?? instructorIndex(quest)]) ?? null
+}
+
+function markNextStation(spots) {
+  const next = townMainStation()
   const boardReady = growth.boardQuests.some(boardQuestDone)
   ;[...spots.children].forEach((button, i) => {
     const stop = townStops[i]
@@ -2391,8 +2393,11 @@ function closeTownGuide(station = null) {
 get('townGuide').addEventListener('click', () => {
   if (mode !== 'town') return
   mode = 'townGuide'
-  panel("城內指引", "選擇一個地點，角色便會沿城中道路走到該處。你亦可拖曳畫面自行步行，或點選畫面上的人物名牌。", [
-    ...townStops.map(station => ({label: station.label, detail: "步行前往", click: () => closeTownGuide(station)})),
+  const next = townMainStation()
+  panel("城內指引", (next ? "第一項是當前主線的下一站。到達後才能與對方交談。\n" : "") +
+    "選擇地點後沿城內道路步行；亦可拖曳畫面自行移動。", [
+    ...(next ? [{label: "主線下一步 · " + next.label, detail: "步行前往", click: () => closeTownGuide(next)}] : []),
+    ...townStops.filter(station => station !== next).map(station => ({label: station.label, detail: "步行前往", click: () => closeTownGuide(station)})),
     {label: "返回城內", click: () => closeTownGuide()}
   ])
 })
@@ -2434,8 +2439,15 @@ function questStatus(quest) {
       done: profile.satiety >= quantity}
     case 50004: return {text: '曹鐵西升到 Lv. 5。目前 Lv. ' + grade(growth.experience, profile.heroExperience) + '。',
       done: grade(growth.experience, profile.heroExperience) >= 5, station: 1}
-    case 50005: return {text: '前往元泰處購買' + target + '，再返回韓逸處覆命。',
-      done: profile.bamboo >= quantity, station: 2}
+    case 50005: {
+      const instruction = '韓逸：「武器和防具不只提高攻防，也會改變能力。請替我買一把竹槍回來，再談如何選用裝備。」'
+      const route = '原作可在漢陽附近的水原或日本那古野購買；本作暫由軍營商人代售，500 銀兩是改編價格。'
+      const ready = profile.bamboo >= quantity
+      return {text: instruction + '\n' + route + '\n' + (ready
+        ? '已備竹槍，請回韓逸處交付一把。'
+        : '向軍營商人購買一把竹槍（原作物品 #391），再步行回韓逸處。'),
+        done:ready, station: 2}
+    }
     case 50006: {
       const hired = recruitStock.soldier.filter(({id}) => Object.hasOwn(profile.roster,id)).length
       return {text: '前往訓練所，讓 ' + quantity + ' 名可招募傭兵加入名冊，再向韓逸覆命。目前 ' + hired + ' 名。既有合資格傭兵亦計算在內。', done: hired >= quantity}
@@ -2474,6 +2486,8 @@ function finishJourney(quest, visit=null) {
   if(physicalBeginnerContact(quest)&&(!atRestoredBeginnerContact(quest)||mode!=='journey'))return
   if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !(requiresInstructorVisit(quest) ? canFinishGuildLesson(quest,visit) : questStatus(quest).done)) return
   if (quest.id === 50001) profile.chicken -= quest.quantity
+  // Native Quest row 50005: Item #391 ×1, collect/consume flag=1.
+  if (quest.id === 50005) profile.bamboo -= quest.quantity
   if (quest.id === 50002) profile.soup += 10
   profile.silver += quest.rewards.Money ?? 0
   profile.heroExperience += quest.rewards.Exp ?? 0
@@ -2495,7 +2509,10 @@ function finishJourney(quest, visit=null) {
   if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
     ? {label: '同' + quest.npc.split('・').at(-1) + '再傾', click: () => journeyDesk()}
     : {label: '前往' + next.npc, click: () => goToStation(instructorIndex(next))})
-  panel('已覆命 · ' + quest.title, rewards.join(' · '), actions, 'storyTab',
+  const bambooLesson = quest.id===50005
+    ? '已交付竹槍 ×1。\n\n韓逸：「武器的重量、攻擊速度與距離各異。防具則有頭盔、盔甲、手套、腰帶、鞋子和戒環；挑選與戰法相稱的裝備，比只看攻擊力更重要。」\n\n'
+    : ''
+  panel('已覆命 · ' + quest.title, bambooLesson + rewards.join(' · '), actions, 'storyTab',
     townStops.find(stop => stop.label === quest.npc)?.portrait)
 }
 
@@ -2741,13 +2758,17 @@ function originalQuestHuntPending(quest) {
   return !!(quest && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id &&
     quest.monsters.length && !questStatus(quest).done)
 }
+const pendingBambooErrand = quest => quest?.id===50005 && growth.quests[profile.journeyStep]===quest &&
+  profile.acceptedQuest===quest.id && !questStatus(quest).done
 function originalQuestRouteHint(quest) {
+  if(pendingBambooErrand(quest))return '購買竹槍 · 步行往軍營商人（代售）'
   if(originalQuestHuntPending(quest))return '待狩獵 · 先步行到傳送官'
   if(requiresInstructorVisit(quest) && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
   return quest.npc+' · '+originalQuestProgress(quest)
 }
 function walkToOriginalQuest(quest) {
   if(growth.quests[profile.journeyStep]!==quest)return tutorialJournal()
+  if(pendingBambooErrand(quest))return goToStation(2)
   if(originalQuestHuntPending(quest)){
     enterTown()
     town.questTravel=quest
@@ -3487,7 +3508,9 @@ const nightmareRoomWalkPasses=Object.freeze({
 // distinguish free field walking from the 1M map shortcut and 3M pass shortcut.
 const sumiBranchWalkPasses=Object.freeze({
  202:Object.freeze([{to:304,id:503,x:-268,y:-192,arrival:[-278,177],label:'西北山門 · 惡夢裂縫',minLevel:200,hubOut:true},
-                    {to:311,id:514,x:264,y:214,arrival:[-252,207],label:'東南山門 · 凶夢根源',minLevel:200,hubOut:true}]),
+                    {to:311,id:514,x:264,y:214,arrival:[-252,207],label:'東南山門 · 凶夢根源',minLevel:200,hubOut:true},
+                    {to:399,id:710,x:-12,y:-224,arrival:[-242,170],label:'北嶺山門 · 前往侵蝕噉夢',minLevel:150,erosionNightmare:true}]),
+ 399:Object.freeze([{to:202,id:715,x:-226,y:157,arrival:[-2,-207],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}]),
  304:Object.freeze([nightmarePasses[304],{to:202,id:504,x:-267,y:169,arrival:[-258,-184],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}]),
  311:Object.freeze([...rootFloorForward,{to:202,id:515,x:-233,y:199,arrival:[274,224],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}])
 })
@@ -3528,7 +3551,7 @@ function tickNightmarePass(dt) {
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
  panel((pass.ryungsan?'隆山石門 · ': '噩夢石門 · ')+fieldName(destination),
-   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -3542,7 +3565,7 @@ function drawNightmarePass() {
   if(run.nightPassHold>0&&run.nightPassId===p.id){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
   ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=ready?'#fff0c5':'#efb6aa'
   const label = p.label??(p.to===305?'石門 · 噩夢二層':'石門 · 噩夢一層')
-  ctx.fillText(label+(!ready&&(p.hubOut||p.guilinAbyss)?' · 需 Lv.'+(p.minLevel??200):''),x,y-40)
+  ctx.fillText(label+(!ready&&(p.hubOut||p.guilinAbyss||p.erosionNightmare)?' · 需 Lv.'+(p.minLevel??200):''),x,y-40)
   ctx.restore()
  }
 }
@@ -5008,12 +5031,21 @@ function gearShop() {
   const questItems = []
   for (const {quest, field, cost} of supplies) {
     if (profile.acceptedQuest !== quest) continue
-    const {target, quantity} = growth.quests[profile.journeyStep]
+    const current = growth.quests[profile.journeyStep]
+    if(current?.id!==quest)continue
+    const {target, quantity} = current
+    const bamboo = quest===50005
+    const atMerchant = () => distance(town.player,townStops[2])<=39
+    if(bamboo && profile[field]<quantity && !atMerchant()){
+      questItems.push({label:'步行前往軍營商人',cardGroup:'quest',detail:'原作竹槍 #391 · 本作軍營代售',click:()=>goToStation(2)})
+      continue
+    }
     if (profile[field] >= quantity) questItems.push({label:'步行返回韓逸覆命',cardGroup:'quest',click:()=>goToStation(0)})
     questItems.push({label: '任務 · 買' + target, item: growth.shopItems[field], cardGroup: 'quest',
-      detail: profile[field] >= quantity ? '已買齊' : cost + ' 銀兩',
+      detail: profile[field] >= quantity ? '已買齊' : cost + ' 銀兩' + (bamboo?' · 軍營代售（改編）':'') + (profile.silver<cost?' · 銀兩不足':''),
       disabled: profile.silver < cost || profile[field] >= quantity, click: () => {
-        if (profile.silver < cost || profile[field] >= quantity) return
+        if (mode!=='gear' || growth.quests[profile.journeyStep]!==current || profile.acceptedQuest!==quest ||
+            (bamboo&&!atMerchant()) || profile.silver < cost || profile[field] >= quantity) return
         profile.silver -= cost
         profile[field] += 1
         save()
@@ -7615,6 +7647,9 @@ const awakenedDevaTiming = {
 }
 // Original CharInfo: [duration seconds, contact frame, directional frames].
 const guardianBodyTiming=Object.freeze({
+ // Lasya MAGIC1 casts hit on marker 1; basic attacks retain their original A1 bank and timing.
+ T27:{ORDER_NOVA_BULLET:[.557,1,7],ORDER_SHIELD_RANGE:[.557,1,7]},
+ T99:{ORDER_NOVA_BULLET:[.745,1,10],ORDER_PROTECTIVE_MEMBRANE:[.745,1,10]},
  // Arjuna shares the A1 artwork for MAGIC1, but the native summon deploys at frame 1, not 3.
  T38:{ORDER_CATAPULT_RECALL:[.745,1,10]},
  T76:{ORDER_STRONGER_CATAPULT_RECALL:[.870,1,12]},
