@@ -430,6 +430,52 @@
     if (!response.ok) throw new Error('上傳雲端存檔失敗（' + response.status + '）')
   }
 
+
+  // Explicit owner-only QA: read the specific uploaded map without opening gameplay.
+  async function checkMarket0Original() {
+    const screen=document.createElement('main'),title=document.createElement('h1'),status=document.createElement('p')
+    screen.style.cssText='box-sizing:border-box;width:100%;min-height:100dvh;height:100dvh;margin:auto;padding:12px;overflow:auto;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;background:#15221c;color:#f2edd8;text-align:center'
+    title.textContent='Map0 京畿原圖 · 私人檢查'
+    title.style.fontSize='clamp(18px,4vw,25px)';status.setAttribute('role','status')
+    screen.append(title,status);document.body.replaceChildren(screen)
+    if (!enabled) {status.textContent='請從私人雲端原圖版本開啟本檢查。';return}
+    if (typeof session?.access!=='string'||!session.access||!Number.isFinite(session.exp)||session.exp<=Date.now()) {
+      status.textContent='請先在私人原圖版本登入，再重新開啟本頁。';return
+    }
+    const stamp=session.access, expected='7f8753d56f1178405dc64ce61cbbe80ffbdddd3a89b0158e0f10329fd60713cc',expectedWidth=180,expectedHeight=132
+    let objectUrl
+    try {
+      status.textContent='正在核對私人原圖清單與圖檔。'
+      const read=async name=>{
+        if (session?.access!==stamp||session.exp<=Date.now()) throw Error()
+        const response=await fetch(SUPABASE+'/storage/v1/object/authenticated/'+BUCKET+'/'+PREFIX+name+'?check='+Date.now(),
+          {method:'GET',cache:'no-store',credentials:'omit',redirect:'error',headers:{apikey:KEY,Authorization:'Bearer '+stamp}})
+        if (!response.ok) throw Error()
+        return response
+      }
+      const registry=validateOriginals(await (await read(originalsName)).json())
+      const atlas=registry?.atlases.gyeonggiMarketMap0Original
+      if (atlas?.pages.length!==1||atlas.pages[0]!=='originals/'+expected+'.png') throw Error()
+      const blob=await (await read(atlas.pages[0])).blob()
+      if (!blob.size||blob.size>32_000_000) throw Error()
+      const bytes=await blob.arrayBuffer()
+      const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
+      if (digest!==expected) throw Error()
+      const image=document.createElement('img');image.alt='Map0 京畿原圖'
+      image.style.cssText='display:block;width:100%;height:100%;min-height:0;object-fit:contain;margin:auto'
+      objectUrl=URL.createObjectURL(new Blob([bytes],{type:'image/png'}))
+      image.src=objectUrl;await image.decode()
+      if (image.naturalWidth!==expectedWidth||image.naturalHeight!==expectedHeight) throw Error()
+      screen.append(image);status.textContent='私人原圖核對完成 · '+expectedWidth+' × '+expectedHeight
+      window.addEventListener('pagehide',()=>URL.revokeObjectURL(objectUrl),{once:true})
+    } catch {
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+      status.textContent='無法核對指定原圖。未讀寫遊戲存檔。'
+    }
+  }
+
+  if (new URLSearchParams(location.search).get('checkOriginal')==='market0') {void checkMarket0Original();return}
+
   window.CloudArt = {enabled, ready, url, hide, pullSave, pushSave, signOut: () => { keep(null); location.reload() },
     get originals() {return originals?.atlases ?? null},
     get email() { return session?.email ?? null }}

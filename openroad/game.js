@@ -2439,8 +2439,7 @@ function questStatus(quest) {
         ? '已備雞肉，請步行回韓逸處交付一份。'
         : '步行前往軍營內的元泰，買一份雞肉（原作物品 #140）。'+(profile.silver<350?' 目前銀兩不足。':'')),done:ready,station:2}
     }
-    case 50003: return {text: '飲半雞湯，將飽度補到 ' + quantity + '。目前飽度 ' + profile.satiety + '。',
-      done: profile.satiety >= quantity}
+    case 50003: return {text:'韓逸：「此行消耗了不少體力。用我給你的半雞湯補充飽度，吃飽再回來覆命。」\n飽度 '+profile.satiety+'／'+quantity+'；半雞湯 '+profile.soup+' 碗。'+(profile.satiety>=quantity?' 已達標，請回韓逸處覆命。':profile.soup?' 可從背包服用。':' 目前沒有半雞湯。'),done:profile.satiety>=quantity}
     case 50004: return {text: '曹鐵西升到 Lv. 5。目前 Lv. ' + grade(growth.experience, profile.heroExperience) + '。',
       done: grade(growth.experience, profile.heroExperience) >= 5, station: 1}
     case 50005: {
@@ -2879,6 +2878,17 @@ const restoredBeginnerText = {
 }
 function atRestoredBeginnerContact(quest=growth.quests[profile.journeyStep]){return !run&&distance(town.player,townStops[instructorIndex(quest)])<=39}
 
+function lessonSoupAction(quest,source,returnTo) {
+  if(quest?.id!==50003 || profile.acceptedQuest!==quest.id || profile.satiety>=quest.quantity || profile.soup<1)return null
+  const satiety=profile.satiety, soup=profile.soup
+  return {label:'飲用半雞湯',detail:'剩餘 '+soup+' 碗 · 飽度 '+satiety+'／'+quest.quantity,click:()=>{
+    const inPanel=source==='journey'?mode==='journey'&&atRestoredBeginnerContact(quest):mode==='gear'&&get('panelTitle').textContent==='背包'
+    if(!inPanel||run||growth.quests[profile.journeyStep]!==quest||profile.acceptedQuest!==quest.id||profile.soup!==soup||profile.satiety!==satiety)return
+    profile.soup=soup-1
+    profile.satiety=Math.min(quest.quantity,satiety+400)
+    save();returnTo()
+  }}
+}
 function journeyDesk(station) {
   const guildPhysical = mode==='town' && station===3 && distance(town.player,townStops[3])<=39
   guildLessonVisit = null
@@ -2925,14 +2935,8 @@ function journeyDesk(station) {
     action = {label: '重聽入門講解', click: () => showTutorial(0, enterTown)}
   } else if (quest.monsters.length) {
     action = {label: '查看任務目標地點', click: () => expeditionDesk(quest)}
-  } else if (quest.id === 50003 && profile.soup) {
-    action = {label: '飲半雞湯', detail: '剩餘 ' + profile.soup + ' 碗', click: () => {
-      if (profile.soup < 1 || profile.satiety >= quest.quantity) return
-      profile.soup -= 1
-      profile.satiety = Math.min(quest.quantity, profile.satiety + 400)
-      save()
-      journeyDesk()
-    }}
+  } else if (quest.id === 50003) {
+    action=lessonSoupAction(quest,'journey',()=>journeyDesk())
   } else if (quest.id === 50006) {
     action = {label: '打開漢陽訓練所', detail: '招募傭兵；具備資格的後備傭兵也會計入。', click: () => trainingHall(0)}
   } else if (status.station !== undefined) {
@@ -3524,10 +3528,12 @@ const guilinAbyssWalkPasses=Object.freeze({
  171:Object.freeze([{to:397,id:708,x:-275,y:-211,arrival:[-244,150],label:'北門 · 前往侵蝕桂林',minLevel:251,guilinAbyss:true}]),
  397:Object.freeze([{to:171,id:713,x:-228,y:151,arrival:[-263,-194],label:'石門 · 返回桂林內城',minLevel:0,hubReturn:true}])
 })
+// Native #232 is the ungated return only. #231 needs original team battle power.
+const daeguanVillageReturnPasses=Object.freeze([{to:7,id:232,x:251,y:-212,arrival:[-370,-181],label:'村口山徑 · 返回溪谷',minLevel:0,villageReturn:true}])
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return (freeField.map===55?daeguanVillageReturnPasses:null) ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -3555,13 +3561,20 @@ function tickNightmarePass(dt) {
  const arrival=pass.arrival??[entry.x,entry.y]
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
- panel((pass.ryungsan?'隆山石門 · ': '噩夢石門 · ')+fieldName(destination),
-   '沿原作樓梯通往 '+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+ panel((pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ': '噩夢石門 · ')+fieldName(destination),
+   (pass.villageReturn?'沿原作山徑通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.ryungsan?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
 }
 function drawNightmarePass() {
+ if(freeField?.map===7&&!freeField.coast&&!freeField.variant&&run&&!run.practice){
+  const x=-373-camera.x,y=-204-camera.y
+  ctx.save();ctx.font='bold 13px sans-serif';ctx.textAlign='center'
+  ctx.fillStyle='rgba(28,24,19,.86)';ctx.fillRect(x-101,y-17,202,37)
+  ctx.fillStyle='#f1db9e';ctx.fillText('入村山徑 · 暫未開放步行',x,y-2)
+  ctx.fillStyle='#e0d2af';ctx.fillText('原作隊伍戰力需 20,000',x,y+13);ctx.restore()
+ }
  const gates=nightmarePassList();if(!gates.length)return
  for(const p of gates){
   const x=p.x-camera.x,y=p.y-camera.y,ready=grade(growth.experience,profile.heroExperience)>=(p.minLevel??(p.id===526?0:200))
@@ -4132,7 +4145,11 @@ function lootLedger(filter = bagFilter, view = null) {
   search.id = 'bagSearch'
   search.placeholder = '例如：封印書、海王、872'
   search.value = view?.query ?? ''
-  panel('背包', counts.all ? '撳道具睇用途、去邊度打，或者裝備、賣出。' : '怪物掉落嘅道具會自動放入背包。', [
+  const foodLesson=growth.quests[profile.journeyStep]
+  const foodAction=lessonSoupAction(foodLesson,'bag',()=>lootLedger(filter,{query:search.value}))
+  const foodReady=foodLesson?.id===50003 && profile.acceptedQuest===50003 && profile.satiety>=foodLesson.quantity
+  panel('背包', counts.all ? '選擇道具查看用途、來源，或進行裝備及出售。' : '怪物掉落的道具會自動收入背包。', [
+    ...(foodAction?[foodAction]:foodReady?[{label:'飽度已足 · 步行返回韓逸',click:()=>goToStation(0)}]:[]),
     ...Object.entries(tabs).map(([key, label]) => ({label: label + (key === filter ? ' ✓' : ''), cardGroup: 'bag-tab',
       detail: counts[key] + ' 種', click: () => lootLedger(key, {query:search.value})})),
     {label: '返回村莊', click: enterTown}], 'bagTab')
@@ -14305,20 +14322,28 @@ function drawTownRoute() {
   ctx.restore()
 }
 
+const townLabelPosition = new WeakMap()
 function drawTown() {
   drawGround(townGround)
   drawTownRoute()
   const scenery = townProps.filter(object => art[object.sprite]).map(object => ({...object, static: true}))
+  const labels = mode === 'town' ? get('townSpots').children : null
   const facilities = townStops.map((station, index) => {
-    const label = get('townSpots').children[index]
-    if (mode === 'town') {
+    const label = labels?.[index]
+    if (label) {
       const left = (station.x - camera.x) / canvas.width * 100
       const lift = art[station.worldSprite]?.labelLift ?? 65
       const top = (station.y - camera.y - lift) / canvas.height * 100
-      label.hidden = left < 6 || left > 94 || top < 16 || top > 91
-      label.style.left = left + '%'
-      label.style.top = top + '%'
-      label.dataset.going = String(town.goal === station)
+      const hidden = left < 6 || left > 94 || top < 16 || top > 91
+      if (label.hidden !== hidden) label.hidden = hidden
+      if (!hidden) {
+        const last = townLabelPosition.get(label)
+        if (!last || last.left !== left) label.style.left = left + '%'
+        if (!last || last.top !== top) label.style.top = top + '%'
+        if (!last || last.left !== left || last.top !== top) townLabelPosition.set(label, {left, top})
+      }
+      const going = String(town.goal === station)
+      if (label.dataset.going !== going) label.dataset.going = going
     }
     return makeActor(station.sprite, station.x, station.y, {clock: town.time + index * .21, direction: 0,
       portrait: station.portrait, worldSprite: station.worldSprite})
