@@ -904,7 +904,7 @@ Object.assign(troopAbilities, {
   ORDER_CONDUCTING: {name: '將軍的指揮', detail: '原作：將我軍移動到指定位置。遊戲設定：主角被圍或者隊友散開時，全隊即時集合到主角身邊，攻速 +20%（8 秒）', range: 400, cooldown: 21, pick: 'rally'},
   ORDER_SUMMON_DOLL: {name: '娃娃招喚術', detail: '原作：造出冰娃娃（反射傷害）；100 級起加冰鳥（冷氣攻擊）。遊戲設定：娃娃反彈近身傷害 30%，冰鳥命中有機會凍住怪 1 秒，維持 14 秒', range: 220, cooldown: 15, pick: 'spot'},
   ORDER_SHIELD_DAMAGE: {name: '防護罩', detail: '原作：保護膜抵擋攻擊 15 秒。遊戲設定：俾最危險嘅隊友一個護盾，吸收 = 施術者體力 60%', range: 240, cooldown: 15, pick: 'shield'},
-  ORDER_SHIELD_RANGE: {name: '多重防護罩', detail: '原作：範圍內我軍（包括自己）一齊上保護膜，持續 15 秒。遊戲設定：每人吸收 = 施術者體力 40%', range: 240, cooldown: 15, pick: 'shield'},
+  ORDER_SHIELD_RANGE: {name: '多重防護罩', detail: '原作：為 5 格範圍內的友軍（含施術者）施加保護膜，持續 15 秒。遊戲設定：每人吸收 = 施術者體力 40%', range: 240, cooldown: 15, pick: 'shield'},
   ORDER_PROTECTIVE_MEMBRANE: {name: '神聖的祝福', detail: '原作：以自己為中心，範圍 6，打抗及法抗各 +5 個百分點，維持 20 秒。遊戲設定：另加 15 秒吸收盾（施術者最大體力 50%），破盾唔會提早消除抗性。', range: 192, cooldown: 15, pick: 'shieldMembrane'},
   ORDER_PERFECT_DEFENSE: {name: '鐵壁', detail: '原作：無敵並向四周發出小型爆雷擊。遊戲設定：體力低過 60% 時發動，無敵 4 秒，每 0.5 秒爆雷一次', range: 130, cooldown: 18, pick: 'hurt'},
   ORDER_STEALTH_ON: {name: '隱身術', detail: '原作：透明，普通攻擊打唔中（範圍技能照中）。遊戲設定：受傷時隱身 6 秒，期間普攻 +30%', range: 130, cooldown: 16, pick: 'hurt'},
@@ -2432,7 +2432,8 @@ function visitStation(station) {
   }
   const quest=town.questTravel
   stopTownRoute()
-  if(station===townStops[1]&&originalQuestHuntPending(quest))expeditionDesk({...quest,returnTo:questJournal,returnLabel:'返回任務簿'})
+   if(station===townStops[1]&&beginnerBanditPending())beginnerBanditTravel()
+  else if(station===townStops[1]&&originalQuestHuntPending(quest))expeditionDesk({...quest,returnTo:questJournal,returnLabel:'返回任務簿'})
   else station.open()
 }
 
@@ -2641,7 +2642,12 @@ function questStatus(quest) {
   const {id, quantity, target} = quest
   if (quest.monsters.length) {
     const targets = huntTargets(quest)
-    return {text: (profile.acceptedQuest === id ? huntSummary(quest) : targets.map(mob => mob.name + ' ×' + mob.quantity).join('、')) +
+   if(id===50007){
+     const done=targets.every(mob=>(profile.huntCounts[mob.code]??0)>=mob.quantity)
+     return {text:'目標：新手軍營北郊 · 山賊（M07）'+(profile.acceptedQuest===id?' '+huntSummary(quest):' ×20')+
+       (done?'。已達標，請回軍營親自向韓逸覆命。':'。步行到敬辰處，前往北郊；狸貓及其他戰場不列入此項。'),done,station:done?0:1}
+   }
+     return {text: (profile.acceptedQuest === id ? huntSummary(quest) : targets.map(mob => mob.name + ' ×' + mob.quantity).join('、')) +
       '\n揀有目標嘅地點出戰。擊殺即時計入，打夠就可以返村覆命。',
     done: targets.every(mob => (profile.huntCounts[mob.code] ?? 0) >= mob.quantity), station: 1}
   }
@@ -2736,6 +2742,7 @@ function finishJourney(quest, visit=null) {
   for (const [id,quantity] of Object.entries(quest.rewards.Items ?? {})) rewards.push(growth.dropNames[id]+' ×'+quantity)
   const next = growth.quests[profile.journeyStep]
   const actions = [{label: '返回村莊', click: enterTown}]
+  if(quest.id===50007)actions.unshift({label:'查看訓練生的挑釁符',click:()=>banditCharmDesk(enterTown)})
   if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
     ? {label: '同' + quest.npc.split('・').at(-1) + '再傾', click: () => journeyDesk()}
     : {label: '前往' + next.npc, click: () => goToStation(instructorIndex(next))})
@@ -3236,7 +3243,8 @@ function journeyDesk(station) {
   } else if (quest.id === 50000) {
     action = {label: '重聽入門講解', click: () => showTutorial(0, enterTown)}
   } else if (quest.monsters.length) {
-    action = {label: '查看任務目標地點', click: () => expeditionDesk(quest)}
+    action = quest.id===50007 ? {label:'步行找敬辰 · 討伐北郊山賊',click:()=>{if(beginnerBanditPending())walkToOriginalQuest(quest)}}
+      : {label: '查看任務目標地點', click: () => expeditionDesk(quest)}
   } else if (quest.id === 50003) {
     choices.unshift(...lessonFoodActions(quest,'journey',()=>journeyDesk()),{label:'步行往元泰的糧食櫃',detail:'米店食糧是原作的替代路線；本作由軍營元泰代售。',click:()=>goToStation(2)})
     action=null
@@ -3744,6 +3752,49 @@ function expeditionCover(field) {
   return cover
 }
 
+// #50007 QuestText 24206–24216: the M07 bandits are north of the training camp.
+const northBanditField=f=>f?.map===366&&f.zone==='北郊'&&!f.variant
+const huntFieldFits=(q,f)=>q?.id!==50007||northBanditField(f)
+const banditQuest=()=>growth.quests.find(q=>q.id===50007)
+const beginnerBanditPending=()=>activeHunt()?.id===50007&&!questStatus(activeHunt()).done
+const banditCharmLifetime=3*24*60*60*1000
+const banditCharmUnlocked=()=>profile.journeyStep>growth.quests.indexOf(banditQuest())
+function banditCharmRemaining(now=Date.now()){
+ const started=profile.banditCharmStarted
+ return Number.isSafeInteger(started)&&started>0&&started<=now?Math.max(0,started+banditCharmLifetime-now):0
+}
+const banditCharmIsOn=()=>banditCharmUnlocked()&&profile.banditCharmEnabled===true&&banditCharmRemaining()>0
+function banditCharmDesk(back){
+ if(run||!banditCharmUnlocked())return
+ mode='banditCharmDesk'
+ const left=banditCharmRemaining(), enabled=banditCharmIsOn(), have=profile.loot[8777]??0
+ const current=()=>!run&&mode==='banditCharmDesk'&&get('panelTitle').textContent==='訓練生的挑釁符'&&banditCharmUnlocked()
+ panel('訓練生的挑釁符','原作道具 #8777：使用一張後有效三日，開戰多一隊。本站先在新手軍營北郊實作：首波額外出現一隊三名山賊，依正常規則作戰。此處停用不會暫停有效期，也不影響已開戰的場次。\n'+
+  (left?'剩餘約 '+Math.ceil(left/3600000)+' 小時 · '+(enabled?'已啟用':'已停用'):'尚未啟用 · 現有 '+have+' 張'),[
+   ...(left?[{label:enabled?'停用北郊挑釁符':'重新啟用北郊挑釁符',click:()=>{
+     if(!current()||!banditCharmRemaining()||banditCharmIsOn()!==enabled)return
+     profile.banditCharmEnabled=!enabled;save();banditCharmDesk(back)
+   }}]:[{label:'消耗一張 · 啟用三日',disabled:!have,click:()=>{
+     if(!current()||banditCharmRemaining()||!profile.loot[8777])return
+     profile.loot[8777]-=1;profile.banditCharmStarted=Date.now();profile.banditCharmEnabled=true
+     save();banditCharmDesk(back)
+   }}]),
+   {label:'返回',click:back}
+ ],'bagTab')
+}
+function beginnerBanditTravel(){
+  const near=()=>!run&&distance(town.player,townStops[1])<=39
+  const map=availableHuntFields().find(f=>northBanditField(f)&&allFieldMonsters(f).includes('M07'))
+  if(!near()||!beginnerBanditPending()||!map)return
+  mode='beginnerBanditTravel'
+  panel('敬辰 · 北郊山賊','已記錄：'+huntSummary(banditQuest())+'。只計北郊實際擊倒的山賊；不必一局打完。',[
+    {label:'前往北郊討伐山賊',detail:'新手軍營 Map366 · 正常狩獵',field:map,click:()=>{
+      if(mode==='beginnerBanditTravel'&&get('panelTitle').textContent==='敬辰 · 北郊山賊'&&near()&&beginnerBanditPending())fieldStart(map)
+    }},
+    {label:'返回軍營道路',click:enterTown}
+  ],'travelTab',townStops[1].portrait)
+}
+
 function activeHunt() {
   const quest = growth.quests[profile.journeyStep]
   return quest?.id === profile.acceptedQuest && quest.monsters.length ? quest : null
@@ -3762,7 +3813,7 @@ function fieldHasQuestTarget(field) {
   const codes = allFieldMonsters(field)
   const quest = activeHunt()
   const open = (counts, mob, quantity = mob.quantity) => codes.includes(mob.code) && (counts[mob.code] ?? 0) < quantity
-  return Boolean(quest && huntTargets(quest).some(mob => open(profile.huntCounts, mob))) ||
+  return Boolean(quest && huntFieldFits(quest,field) && huntTargets(quest).some(mob => open(profile.huntCounts, mob))) ||
     (profile.sideState === 'accepted' && growth.sideQuest.monsters.some(mob => open(profile.sideCounts, mob))) ||
     Object.entries(profile.board.active).some(([id, counts]) => {const q=boardQuest(id);return (!q?.nativePirate||field.nativePirateNotice&&counts.day===boardPeriod('daily'))&&q?.monsters.some(mob=>open(counts,mob))})
 }
@@ -4196,7 +4247,7 @@ function expeditionDesk(filterQuest, section, view = null) {
   const quest = activeHunt()
   const filtered = Boolean(filterQuest?.monsters)
   const available = availableHuntFields()
-  const fields = (filtered ? available.filter(field => (!filterQuest.nativePirate||field.nativePirateNotice)&&huntTargets(filterQuest).some(target =>
+  const fields = (filtered ? available.filter(field => huntFieldFits(filterQuest,field)&&(!filterQuest.nativePirate||field.nativePirateNotice)&&huntTargets(filterQuest).some(target =>
     allFieldMonsters(field).includes(target.code))) : section === 'quest' ? available.filter(fieldHasQuestTarget)
     : section === 'coast' ? available.filter(field => field.coast) : [...available]).sort((a, b) => {
       const preferred=restoredBeginnerZone[filterQuest?.id]
@@ -4211,7 +4262,7 @@ function expeditionDesk(filterQuest, section, view = null) {
   let captureHuntView = null
   const choices = fields.map(field => {
     const codes = allFieldMonsters(field)
-    const relevant = quest && huntTargets(quest).some(mob =>
+    const relevant = quest && huntFieldFits(quest,field) && huntTargets(quest).some(mob =>
       codes.includes(mob.code) && (profile.huntCounts[mob.code] ?? 0) < mob.quantity)
     const sideRelevant = profile.sideState === 'accepted' && growth.sideQuest.monsters.some(mob =>
       codes.includes(mob.code) && (profile.sideCounts[mob.code] ?? 0) < mob.quantity)
@@ -4454,10 +4505,11 @@ function lootLedger(filter = bagFilter, view = null) {
   search.placeholder = '例如：封印書、海王、872'
   search.value = view?.query ?? ''
   const foodLesson=growth.quests[profile.journeyStep]
+  const banditCharmRow=banditCharmUnlocked()&&(profile.loot[8777]>0||banditCharmRemaining()>0)?[{label:'管理挑釁符 · 北郊',detail:'啟用後三日，北郊首波多一隊山賊；可停用。',click:()=>banditCharmDesk(()=>lootLedger(filter,{query:search.value}))}]:[]
   const foodActions=lessonFoodActions(foodLesson,'bag',()=>lootLedger(filter,{query:search.value}))
   const foodReady=foodLesson?.id===50003 && profile.acceptedQuest===50003 && profile.satiety>=foodLesson.quantity
   panel('背包', counts.all ? '選擇道具查看用途、來源，或進行裝備及出售。' : '怪物掉落的道具會自動收入背包。', [
-    ...foodActions,
+    ...foodActions, ...banditCharmRow,
     ...(foodReady?[{label:'飽度已足 · 步行返回韓逸',click:()=>goToStation(0)}]:[]),
     ...Object.entries(tabs).map(([key, label]) => ({label: label + (key === filter ? ' ✓' : ''), cardGroup: 'bag-tab',
       detail: counts[key] + ' 種', click: () => lootLedger(key, {query:search.value})})),
@@ -4752,6 +4804,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       .map(([stat, value]) => attributeNames[stat] + (value > 0 ? ' +' : ' ') + value).join(' · ')
     if (summary) lines.push(summary)
   }
+  if(id==='8777'&&banditCharmUnlocked())lines.push('原作：使用後有效三日，戰鬥多一隊。本站先於新手軍營北郊實作：首波另有三名山賊，不影響其他地圖。')
   if (id === jigukRingId) lines.push('持國及覺醒持國可用 · 不可出售',
     '萬里商途獎勵：出戰 Lv.210 或以上嘅持國，並勝出第 3 階或以上嘅自由巡獵。每個存檔限領一次。')
   if (id === damunRingId) lines.push('多聞及覺醒多聞可用 · 不可出售', damunRingRewardText)
@@ -5015,7 +5068,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     lines.push('原作傳送目標是千年湖入口的妙賢。此為教學存錄，不可交易；傳送與消耗功能尚未開放。')
     choices.push({label:'查看千年湖入口指引',detail:'原作目的地與步行入口 · 不會消耗此符',click:()=>thousandLakeFieldNotes(()=>itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery,gearPage}),'lake')})
   }
-  else if (Object.hasOwn(guildLessonItemNames,id)) lines.push('原作任務獎勵・不可交易。此版先保留實物記錄，不開放裝備或兌換。')
+  else if (Object.hasOwn(guildLessonItemNames,id) && !(id==='8777'&&banditCharmUnlocked())) lines.push('原作任務獎勵・不可交易。此版先保留實物記錄，不開放裝備或兌換。')
   if (!Object.hasOwn(guildLessonItemNames,id) && !recipeMaterialName && spare > 0 && (!gear?.heroJob || id === oldCatDollId || hwarangGearIds.has(id)) && !gear?.nonTrade) {
     const price = itemPrice(id)
     const sell = amount => {
@@ -6126,6 +6179,7 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   unit.attackType = unit.battleId === 'V16' ? 'shot' : form.attack
   unit.damageKind = form.damageKind
   unit.basicDamageKind = gear.weaponBasicDamageKind ?? form.damageKind
+  unit.nativeDochulSpearContact = gear.weaponBasicDamageKind === "physical" && profile.troopGear[unit.unitId ?? unit.battleId]?.weapon === "4127"
   unit.nativeBasicAir = form.nativeBasicAir === true
   unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + ((unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) + (unit.nativeTraits.AT_SULTANA_ATK_RANGE ?? 0)) * 32
   unit.scale = form.scale
@@ -6673,7 +6727,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     questStart, hunterTrial, secondTrial, coastMission, isolated,
     practice: practiceType ? {type:practiceType, damage:0, hits:new Map()} : null,
     time: 0, nextWave: practiceType || chapter.studyDrill ? Infinity : .5, bossSpawned: false, bossBeaten: false, kills: 0,
-    hunt: isolated ? null : activeHunt(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
+    hunt: isolated || !huntFieldFits(activeHunt(),freeField) ? null : activeHunt(),
+    banditCharmPack:!isolated&&northBanditField(freeField)&&banditCharmIsOn(), survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
     sideHunt: !isolated && profile.sideState === 'accepted',
     trainingOrder: freeField ? profile.trainingOrder : null,
     level: 1, xp: 0, nextLevel: 8, haste: 1 + (hwarang.dexterity ?? 0) * .004 + ring.haste, gather: 92,
@@ -7631,6 +7686,7 @@ function nativeGroundOnlyBasic(unit) {
 // T37/T82 native DOUBLESHOT_CANNON does not include ATB_ATTACKAIR.
 function shukraGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82')}
 function canBasicAttack(unit, target) {
+  if (target.airHeight && unit.nativeDochulSpearContact) return false
   if(target.airHeight&&shukraGroundBasic(unit))return false
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
   if (target.airHeight && forestGroundHuntBasic(unit)) return false
@@ -7935,7 +7991,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
       announcePickup(item)
       save()
     }
-    if (run.hunt && profile.acceptedQuest === run.hunt.id) {
+    if (run.hunt && profile.acceptedQuest === run.hunt.id && huntFieldFits(run.hunt,freeField)) {
       const objective = huntTargets(run.hunt).find(mob => mob.code === target.monsterCode)
       const done = profile.huntCounts[target.monsterCode] ?? 0
       if (objective && done < objective.quantity) {
@@ -10220,11 +10276,13 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
       return true
     }
     case 'ORDER_SHIELD_RANGE': {
+      // Decoded SkillInfo: five tiles and 15000 ms. Field tiles map to 32 world units.
+      const radius = 5 * 32
       for (const friend of [run.player, ...run.allies]) {
-        if (friend.hp <= 0 || friend.downedAt != null || (distance(friend, target) > 150 && friend !== unit)) continue
+        if (friend.hp <= 0 || friend.downedAt != null || (distance(friend, target) > radius && friend !== unit)) continue
         shieldFriend(friend, unit.maxHp * .4, 15)
       }
-      run.skillBursts.push({x: target.x, y: target.y, kind: 'statusRing', color: '#8fd8ff', radius: 150, start: run.time, duration: .6})
+      run.skillBursts.push({x: target.x, y: target.y, kind: 'statusRing', color: '#8fd8ff', radius, start: run.time, duration: .6})
       return true
     }
     case 'ORDER_PROTECTIVE_MEMBRANE': {
@@ -11190,7 +11248,7 @@ function tickAttack(unit, dt) {
         for (let i = shotStart; i < run.shots.length; i++) run.shots[i].element ??= element
         for (let i = summonStart; i < run.summons.length; i++) run.summons[i].element ??= element
       }
-    } else if (unit.attackType === 'stab') {
+    } else if (unit.attackType === 'stab' && !unit.nativeDochulSpearContact) {
       const target = swing.target.hp > 0 && !swing.target.airHeight && distance(unit, swing.target) <= unit.reach + 13
         ? swing.target : closest(unit, run.enemies, unit.reach, enemy => !enemy.airHeight)
       if (target) {
@@ -11266,7 +11324,7 @@ function spawn(chapter, boss = false, formation = null) {
       scale: finalBoss ? 1.9 : undefined, rushAt: finalBoss ? run.time + 3 : run.time + 1.9,
       damageKind: selected === 'D63' ? 'magic' : 'physical',
       airHeight: huntMonsterFlies(selected) && (!Object.hasOwn(nativeHuntFlyerMaps,selected)||nativeFlyerHere) ? 52 : 0,
-      nativeBasicAir: nativeFlyerHere || (selected === 'M20' && freeField?.map === 1 && !freeField.variant),
+      nativeBasicAir: nativeFlyerHere || (selected === 'M20' && freeField?.map === 1 && !freeField.variant) || (!freeField?.variant && ((selected === 'D54' && freeField?.map === 121) || (selected === 'D62' && freeField?.map === 23))),
       canRush: (boss && !!chapter.wall) || Boolean(finalBoss),
       attackType: ({chief: 'arrow', gunPirate: 'shot'})[sprite],
       damage: finalBoss ? finalBoss.damage : (run.coastMission ? 8 + profile.coast.step * 2 : boss ? 14 : 7 + stageIndex) * (wave?.damage ?? 1) * (elite ? 1.4 : 1) * Math.sqrt(strength),
@@ -11346,6 +11404,12 @@ function updateSurvivalWaves(chapter) {
       pressure.nextElite = run.time + wave.eliteEvery
       eliteDue = false
     }
+  }
+  if(run.banditCharmPack&&phase===0&&run.time<=15){
+    run.banditCharmPack=false
+    let dispatched=0
+    for(let n=0;n<3&&run.enemies.length<cap;n++)if(spawn(chapter,false,{code:'M07',heading:rotation+Math.PI+(.18*n),wave}))dispatched++
+    if(dispatched)showBattleToast('挑釁符 · 山賊接戰','北郊額外一隊')
   }
   run.nextWave = run.time + wave.interval
 }
@@ -15781,8 +15845,9 @@ window.addEventListener('blur', clearMovementInput)
 canvas.addEventListener('pointerdown', event => {
   if ((mode !== 'play' && mode !== 'town') || pointer || event.button !== 0) return
   // A deliberate touch on the town field takes over even before the thumb moves.
-  if (mode === 'town' && town.goal && !marketWalk && event.pointerType === 'touch') {
-    stopTownRoute()
+  if (mode === 'town' && event.pointerType === 'touch' && (marketWalk?.goal || !marketWalk && town.goal)) {
+    if (marketWalk) {marketWalk.goal = null; syncTownRouteControl()}
+    else stopTownRoute()
     setAction(town.player, 'idle')
   }
   canvas.setPointerCapture(event.pointerId)
