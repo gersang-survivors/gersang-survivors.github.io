@@ -4,9 +4,11 @@ const growth = window.PROGRESSION_DATA
 // Source: Online/Quest/quest.txt #50014 and ChineseT.gts/QuestText.dat 24293–24306.
 const guildLessonId = 50014
 const terrainLessonId = 50015
+// Native #50008 Book condition and all four reward columns are covered.
+const marketTownIds = new Set(['KY000001','KY000002','KY000003','KY000004','KY000005'])
 const restoredBeginnerHuntIds = new Set([50002,50007,50009,50010,50011,50012,50013])
 function restoredBeginnerHunt(q){return restoredBeginnerHuntIds.has(q?.id)}
-for(const [id,item,coins=5] of [[50000,4905,2],[50003,8758,2],[50004,8727,2],[50001,8762,2],[50005,8728,2],[50006,8729,2],[50002,8761,2],[50007,8777,2],[50009,7730],[50010,8759],[50011,8763],[50012,8775],[50013,8774]]){
+for(const [id,item,coins=5] of [[50000,4905,2],[50003,8758,2],[50004,8727,2],[50001,8762,2],[50005,8728,2],[50006,8729,2],[50002,8761,2],[50007,8777,2],[50008,8760,2],[50009,7730],[50010,8759],[50011,8763],[50012,8775],[50013,8774]]){
   const quest=growth.quests.find(q=>q.id===id)
   if(quest)quest.rewards.Items={[item]:1,11385:coins}
 }
@@ -20,6 +22,7 @@ const guildLessonItemNames = Object.freeze({
   8727:'訓練生的斗耳手套（不可交易）',
   8762:'訓練生的一瀉千里－5日（不可交易）',
   8728:'訓練生的斗耳腰帶（不可交易）',
+  8760:'訓練生的自我陶醉5日（不可交易）',
   8761:'訓練生的神仙丹藥－5日（不可交易）',
   8763:'訓練生的天使之翼5日（不可交易）',
   8774:'訓練生的屠羿盔甲（不可交易）',
@@ -704,7 +707,7 @@ const advancedNativeWeaponBasics = Object.freeze({"2267":["magic",47,65],"3572":
 for (const [id,[basicDamageKind,low,high]] of Object.entries(advancedNativeWeaponBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均值 +${(low+high)/2}`})
 }
-const nativeEarlySupportBasics = Object.freeze({"2483":["physical",70,102],"560":["magic",9,13],"4524":["magic",160,205],"1096":["magic",30,50],"468":["physical",52,79],"1042":["physical",64,100],"3573":["physical",84,120],"4805":["magic",20,30],"4806":["magic",50,60],"4807":["magic",40,55],"4808":["magic",50,70],"4809":["magic",100,130],"5583":["physical",30,45],"5584":["physical",40,55],"5585":["physical",50,70],"5586":["physical",100,130],"5587":["physical",150,185],"411":["physical",59,89],"569":["magic",18,27],"2481":["physical",44,67],"2276":["physical",101,153],"557":["magic",6,8],"2476":["physical",32,47],"452":["physical",9,13],"395":["physical",10,14],"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
+const nativeEarlySupportBasics = Object.freeze({"4553":["magic",90,110],"5325":["magic",140,155],"2483":["physical",70,102],"560":["magic",9,13],"4524":["magic",160,205],"1096":["magic",30,50],"468":["physical",52,79],"1042":["physical",64,100],"3573":["physical",84,120],"4805":["magic",20,30],"4806":["magic",50,60],"4807":["magic",40,55],"4808":["magic",50,70],"4809":["magic",100,130],"5583":["physical",30,45],"5584":["physical",40,55],"5585":["physical",50,70],"5586":["physical",100,130],"5587":["physical",150,185],"411":["physical",59,89],"569":["magic",18,27],"2481":["physical",44,67],"2276":["physical",101,153],"557":["magic",6,8],"2476":["physical",32,47],"452":["physical",9,13],"395":["physical",10,14],"461":["physical",33,50],"76":["physical",6,8],"253":["physical",18,28],"611":["magic",1,2],"613":["magic",2,3],"617":["magic",7,10],"620":["magic",10,16],"629":["magic",21,32],"1125":["physical",30,50],"2489":["physical",9,14],"2493":["physical",26,39],"3583":["physical",80,100]})
 for (const [id,[basicDamageKind,low,high]] of Object.entries(nativeEarlySupportBasics)) {
   Object.assign(growth.equipment[id],{basicDamageKind,summary:`原作武器傷害 ${low}–${high} · 普攻平均 +${(low+high)/2}`})
 }
@@ -1174,6 +1177,8 @@ function readJourney(saved) {
   // A completed old 15+15 contract does not lose its receipt; a partial old save keeps the real count.
   const legacyBeginnerReady = (quest?.id===50011||quest?.id===50012)&&acceptedQuest&&saved?.nativeBeginnerHuntVersion!==2&&
     quest.monsters.every(target=>count(saved?.huntCounts?.[target.code])>=15)
+  const marketVisits = acceptedQuest === 50008 && saved?.marketSurveyVersion === 2 && Array.isArray(saved.marketVisits)
+    ? [...new Set(saved.marketVisits.filter(code=>marketTownIds.has(code)))] : []
   const huntCounts = acceptedQuest ? Object.fromEntries(huntTargets(quest).map(target => [target.code,
     saved.clearedQuest === id || legacyBeginnerReady ? target.quantity : Math.min(target.quantity, count(saved.huntCounts?.[target.code]))])) : {}
   const sideState = ['accepted', 'complete'].includes(saved?.sideState) ? saved.sideState : ''
@@ -1181,7 +1186,10 @@ function readJourney(saved) {
     Math.min(target.quantity, count(saved.sideCounts?.[target.code]))])) : {}
   return {journeyStep, acceptedQuest, huntCounts, nativeBeginnerHuntVersion:2, heroExperience: count(saved?.heroExperience),
     sideState, sideCounts,
-    marketPriceChecked: saved?.marketPriceChecked === true || checkedOldMarket,
+    marketPriceChecked: saved?.marketPriceChecked === true || (saved?.marketSurveyVersion !== 2 && checkedOldMarket),
+    marketSurveyVersion: 2, marketVisits,
+    marketSurveyReturned: marketVisits.length===marketTownIds.size&&saved?.marketSurveyReturned===true,
+    marketSurveyAway: acceptedQuest===50008&&saved?.marketSurveyAway===true&&saved?.marketSurveyReturned!==true,
     chicken: count(saved?.chicken), bamboo: count(saved?.bamboo), soup: count(saved?.soup),
     satiety: Math.min(4000, count(saved?.satiety)) }
 }

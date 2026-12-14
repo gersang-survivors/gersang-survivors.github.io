@@ -126,7 +126,7 @@ const bridges = [-176, 176]
 const hero = '曹鐵西'
 const townStops = [
   ['MAPNPC1197', -79, -77, 'chief', () => journeyDesk(0)],
-  ['MAPNPC1200', -344, 101, 'archer', expeditionDesk],
+  ['MAPNPC1200', -344, 101, 'archer', () => marketQuestActive() && !marketQuestDone() ? marketTravelDesk() : expeditionDesk()],
   ['MAPNPC1202', 166, 44, 'sword', gearShop],
   ['MAPNPC1198', 77, -138, 'archer', () => journeyDesk(3)],
   ['MAPNPC1199', -142, 150, 'sword', () => boardDesk()],
@@ -939,8 +939,8 @@ Object.assign(troopAbilities, {
   ORDER_DARKKING_GOD_OF_FIRE_RECALL: {name: '火神', detail: '太初之火神挑釁地面怪，受擊會儲火球。儲滿三粒引爆，空中怪受到一半傷害。維持 18 秒。', range: 320, cooldown: 18, pick: 'spot'},
   ORDER_GS_HANGSAM_HWAMUSIN_RECALL: {name: '火武神降臨', detail: '火武神代主人承受 50% 傷害，自動放炎狼攻擊地面同飛行敵人，維持 20 秒。', range: 320, cooldown: 20, pick: 'spot'},
   ORDER_DARKKING_PROTECT: {name: '保佑', detail: '原作：範圍 3 暴雪，5% 冰結。遊戲設定：8 秒內自己受傷減半，暴雪每秒打身邊嘅怪', range: 140, cooldown: 14, pick: 'self'},
-  ORDER_DARKKING_PROVOCATION: {name: '挑撥', detail: '原作：範圍 4 內嘅怪 10 秒只打自己', range: 200, cooldown: 12, taunt: {radius: 180, duration: 10}},
-  ORDER_GS_YACHA_PROVOCATION: {name: '挑撥', detail: '原作：10 秒內附近嘅怪（地面同空中）只打自己', range: 240, cooldown: 12, taunt: {radius: 220, duration: 10, airborne: true}},
+  ORDER_DARKKING_PROVOCATION: {name: '挑撥', detail: '原作：範圍 4 內嘅怪 10 秒只打自己', range: 4*32, cooldown: 12, taunt: {radius: 4*32, duration: 10}},
+  ORDER_GS_YACHA_PROVOCATION: {name: '挑撥', detail: '原作：10 秒內附近嘅怪（地面同空中）只打自己', range: 4*32, cooldown: 12, taunt: {radius: 4*32, duration: 10, airborne: true}},
   ORDER_GS_YACHA_TRANSFER: {name: '電步', detail: '原作：閃去敵陣後挑撥同淨化自己；範圍 3 雷擊，20% 冰結 1 秒。本作自動施放，冷卻 10 秒。', range: 320, cooldown: 10, pick: 'crowd'}
 })
 Object.assign(passiveSkills, {
@@ -2277,6 +2277,12 @@ function panel(title, text, options = [], tab = null, speaker = null) {
 function enterTown() {
   town.questTravel = null
   guildLessonVisit = null
+  if (marketWalk) {
+    marketWalk = null
+    get('townSpots').replaceChildren()
+    get('townGuide').textContent='城內指引'
+    Object.assign(town.player, {x:townStops[1].x+32,y:townStops[1].y})
+  }
   rememberSkillArt()
   bgm('camp')
   if (run) {
@@ -2358,8 +2364,9 @@ function showTutorial(page = 0, done = () => journeyDesk()) {
 function syncTownRouteControl() {
   const control = get('stopTownRoute')
   if (!control) return
-  control.hidden = !town.goal
-  if (town.goal) control.setAttribute('aria-label', '停止前往' + town.goal.label)
+  const goal=marketWalk?.goal??town.goal
+  control.hidden = !goal
+  if (goal) control.setAttribute('aria-label', '停止前往' + goal.label)
   else control.removeAttribute('aria-label')
 }
 
@@ -2371,6 +2378,13 @@ function stopTownRoute() {
 }
 
 get('stopTownRoute')?.addEventListener('click', () => {
+  if (mode==='town' && marketWalk?.goal) {
+    marketWalk.goal=null
+    syncTownRouteControl()
+    setAction(town.player,'idle')
+    get('townGuide').focus({preventScroll:true})
+    return
+  }
   if (mode !== 'town' || !town.goal) return
   const index = townStops.indexOf(town.goal)
   stopTownRoute()
@@ -2392,6 +2406,7 @@ function closeTownGuide(station = null) {
 
 get('townGuide').addEventListener('click', () => {
   if (mode !== 'town') return
+  if(marketWalk)return marketTownGuide()
   mode = 'townGuide'
   const next = townMainStation()
   panel("城內指引", (next ? "第一項是當前主線的下一站。到達後才能與對方交談。\n" : "") +
@@ -2417,6 +2432,154 @@ function visitStation(station) {
   else station.open()
 }
 
+// Source Map0 town IDs, positions, and first stock IDs; the legible walkable district is an OpenRoad adaptation.
+const marketMapArt='gyeonggiMarketMap0Original'
+const marketMapScale=8
+const marketMapOrigin={x:2460,y:855}
+const marketMapCrop={x:2360,y:795,w:180,h:132}
+function marketProject(cx,cy){
+  return {x:(2000+cx-cy-marketMapOrigin.x)*marketMapScale,
+    y:((cx+cy)/2-marketMapOrigin.y)*marketMapScale}
+}
+const marketTowns=[
+ ['KY000001','漢陽',1098,624,[19,140,23]], ['KY000002','水原',1106,652,[391,76,312]],
+ ['KY000003','開城',1064,591,[188,193,191]], ['KY000004','江華',1058,620,[82,199,190]],
+ ['KY000005','仁川',1077,634,[246,432,71]]
+].map(([id,label,cx,cy,stock])=>({id,label,...marketProject(cx,cy),stock}))
+const marketGoods={19:'馬肉脯',140:'雞肉',23:'魚乾',391:'竹槍',76:'短槍',312:'長槍',188:'熊皮甲',193:'松木甲',191:'竹甲',82:'牛皮甲',199:'馬皮甲',190:'虎皮甲',246:'彈弓',432:'短弓',71:'貊弓'}
+const marketArrival={id:'return',label:'漢陽集合處',...marketProject(1106,625)}
+const marketStations=[...marketTowns,marketArrival]
+let marketWalk=null
+function marketQuestActive(){return profile.acceptedQuest===50008&&growth.quests[profile.journeyStep]?.id===50008}
+const marketAllVisited=()=>profile.marketVisits.length===marketTowns.length
+function marketQuestDone(){return profile.marketPriceChecked||(marketAllVisited()&&profile.marketSurveyReturned)}
+const marketClerkNearby=()=>distance(town.player,townStops[1])<=39
+function marketTravelDesk(){
+ const resume=profile.marketSurveyAway&&profile.marketVisits.length>0
+ if(!marketQuestActive()||marketQuestDone()||!marketClerkNearby())return expeditionDesk()
+ panel('移動管理員 · 五鎮查價','本次外出由移動管理員送往漢陽。抵達後須步行前往五個商鎮查閱貨簿，再走回漢陽集合處。\n原作交通收費 3,000 兩；本作訓練路線免收費，以免舊存檔無法續行。商鎮位置與貨品取自原作，步行地形及回營接應為本作改編。',[
+   {label:resume?'續行 · 恢復上次查帳處':'從漢陽開始查訪',click:enterMarketWalk},
+   {label:'其他遠行',click:()=>expeditionDesk()},
+   {label:'留在新手村',click:enterTown}
+ ],'storyTab',townStops[1].portrait)
+}
+function enterMarketWalk(){
+ if(!marketQuestActive()||marketQuestDone()||marketWalk||!marketClerkNearby())return
+ const checkpoint = profile.marketSurveyAway
+   ? marketTowns.find(t=>t.id===profile.marketVisits.at(-1))??marketArrival : marketArrival
+ profile.marketSurveyAway=true
+ const spots=get('townSpots');spots.replaceChildren()
+ marketWalk={goal:null}; mode='town'
+ requestSkillArt(marketMapArt)
+  Object.assign(town.player,{x:checkpoint.x,y:checkpoint.y}); setAction(town.player,'idle')
+ town.goal=null;town.route=[];clearMovementInput()
+  canvas.closest('main').dataset.mode='town';setDock(null)
+  get('scrim').hidden=true;spots.hidden=false;get('townHint').hidden=false
+ for(const station of marketStations){
+   const b=document.createElement('button');b.type='button';b.textContent=station.label
+   b.addEventListener('click',()=>marketInteract(station));spots.append(b)
+ }
+ get('townGuide').textContent='商路指引'; marketHeader(); syncTownRouteControl(); fit(); save()
+}
+function marketHeader(){
+ const n=profile.marketVisits.length
+ const source=art[marketMapArt]?.bitmaps ? '原作底圖 · 改編步道' : '改編簡圖'
+ const value='京畿商路 · '+source+' · 貨簿 '+n+'/5'
+ if(get('routeName').textContent!==value)get('routeName').textContent=value
+}
+function marketTownGuide(){
+ if(!marketWalk||!marketQuestActive())return
+ marketWalk.goal=null
+ syncTownRouteControl()
+ mode='marketGuide'
+ const choices=marketStations.map(q=>({label:q.label,detail:q===marketArrival
+   ?(marketAllVisited()?'五冊齊備 · 步行會合':'步行前往接應處')
+   :(profile.marketVisits.includes(q.id)?'已抄錄 · 步行重訪':'步行前往 · 到場方可抄錄'),
+   click:()=>{resumeMarketWalk();marketInteract(q)}}))
+ choices.push({label:'返回商路',click:resumeMarketWalk})
+ panel('京畿商路 · 步行導覽','這裡只標記步行目的地。人物抵達後才能查閱貨簿或與接應人會合。',choices,'storyTab')
+}
+function marketInteract(station){
+ if(!marketWalk||!marketQuestActive()||!marketStations.includes(station)||!get('scrim').hidden)return
+ if(distance(town.player,station)>36){marketWalk.goal=station;syncTownRouteControl();return}
+ marketWalk.goal=null;syncTownRouteControl();clearMovementInput();setAction(town.player,'idle')
+ if(station===marketArrival){
+   const walk=marketWalk, complete=marketAllVisited()
+   panel('漢陽會合處',complete?'五冊齊備。循本作接應路線返回新手軍營，再親自向韓逸交報。':'尚未查齊五冊。若暫時返回，已抄錄的貨簿仍會保留。',[
+     {label:'由接應返回',click:()=>{
+       if(marketWalk!==walk||!marketQuestActive()||distance(town.player,marketArrival)>36)return
+       if(marketAllVisited())profile.marketSurveyReturned=true
+       profile.marketSurveyAway=false
+       enterTown()
+     }},{label:'繼續步行',click:resumeMarketWalk}
+   ],'storyTab')
+   return
+ }
+  const visited=profile.marketVisits.includes(station.id)
+ panel(station.label+' · 貨簿','貨簿所列：'+station.stock.map(id=>marketGoods[id]).join('、')+'。此處只抄錄貨品，並不交易。'+(visited?'\n此鎮已記錄，再看不增加進度。':''),[
+   {label:visited?'返回商路':'抄錄此鎮貨簿',click:()=>{
+     if(!marketWalk||!marketQuestActive()||distance(town.player,station)>36)return
+     if(!profile.marketVisits.includes(station.id)){profile.marketVisits.push(station.id);save()}
+     resumeMarketWalk()
+   }}
+ ])
+}
+function resumeMarketWalk(){
+ if(!marketWalk)return
+ mode='town';canvas.closest('main').dataset.mode='town';setDock(null)
+ get('scrim').hidden=true;get('townSpots').hidden=false;get('townHint').hidden=false;marketHeader();syncTownRouteControl()
+}
+function updateMarketWalk(dt){
+ if(!get('scrim').hidden||mode!=='town')return
+ const p=town.player,[ix,iy]=movement(),g=marketWalk.goal
+ const vx=ix||iy?ix:g?g.x-p.x:0,vy=ix||iy?iy:g?g.y-p.y:0
+ if((ix||iy)&&marketWalk.goal){marketWalk.goal=null;syncTownRouteControl()}
+ const d=Math.hypot(vx,vy)
+ if(d>.01){
+   const step=g&&!(ix||iy)?Math.min(d,dt*225)/d:dt*225/Math.max(1,d)
+   p.x=clamp(p.x+vx*step,-370,380);p.y=clamp(p.y+vy*step,-350,355)
+   p.direction=directionFor(vx,vy);setAction(p,'move')
+ }else setAction(p,'idle')
+ if(marketWalk.goal&&distance(p,marketWalk.goal)<=36)marketInteract(marketWalk.goal)
+ const next=marketWalk.goal||marketTowns.filter(t=>!profile.marketVisits.includes(t.id)).sort((a,b)=>distance(a,p)-distance(b,p))[0]||marketArrival
+ const compass=(next.y<p.y-35?'北':next.y>p.y+35?'南':'')+(next.x<p.x-35?'西':next.x>p.x+35?'東':'')
+ const hint='商路指引 · '+next.label+(compass?'（'+compass+'）':'')
+ if(get('townGuide').textContent!==hint)get('townGuide').textContent=hint
+ camera.x+=(p.x-canvas.width/2-camera.x)*Math.min(1,dt*6)
+ camera.y+=(p.y-canvas.height/2-camera.y)*Math.min(1,dt*6)
+ p.clock+=dt
+}
+function drawMarketWalk(){
+ ctx.fillStyle='#263e33';ctx.fillRect(0,0,canvas.width,canvas.height)
+ const source=art[marketMapArt]?.bitmaps
+ // Existing private owner-only atlas. Never request the original PNG by a public URL.
+ if(source){
+   ctx.save();ctx.imageSmoothingEnabled=false
+   frame(marketMapArt,0,(marketMapCrop.x-marketMapOrigin.x)*marketMapScale-camera.x,
+     (marketMapCrop.y-marketMapOrigin.y)*marketMapScale-camera.y,marketMapScale)
+   ctx.restore()
+ }
+ marketHeader()
+ const point=p=>[p.x-camera.x,p.y-camera.y]
+ const lines=[[marketArrival,marketTowns[0],marketTowns[4],marketTowns[3],marketTowns[2]],
+   [marketArrival,marketTowns[1],marketTowns[4]],[marketTowns[0],marketTowns[2]]]
+ // Schematic links are a fallback only; neither image paths nor procedural movement imply original collision.
+ if(!source){
+   ctx.strokeStyle='#8d7954';ctx.lineWidth=18;ctx.lineJoin='round';ctx.lineCap='round'
+   for(const nodes of lines){ctx.beginPath();nodes.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](...point(p)));ctx.stroke()}
+ }
+ const labels=get('townSpots').children
+ marketStations.forEach((p,i)=>{
+   const [x,y]=point(p),b=labels[i];if(!b)return
+   const done=profile.marketVisits.includes(p.id)
+   ctx.fillStyle=p===marketArrival?'#e7bf79':done?'#8bd2aa':'#dacca1'
+   ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fill()
+   b.hidden=x<28||x>canvas.width-28||y<85||y>canvas.height-28
+   b.style.left=x/canvas.width*100+'%';b.style.top=(y-25)/canvas.height*100+'%'
+   b.dataset.mark=done?'✓':marketWalk.goal===p?'！':''
+ })
+ drawActor(town.player)
+}
 function chapterMenu() {
   run = null
   freeField = null
@@ -2462,9 +2625,11 @@ function questStatus(quest) {
       ? '已聽過商團簡介。請再與盧恩交談，了解加入、行首與大房。'
       : '海賊首領已被擊退。請到新手軍營找盧恩，聽他說明何謂商團。',done:false}
     case 50008: return {text: profile.marketPriceChecked
-      ? '已記低元泰嘅雞肉牌價，可以向韓逸覆命。'
-      : '向村入面嘅商人・元泰查雞肉牌價。睇完返嚟覆命。',
-      done: profile.marketPriceChecked, station: 2}
+      ? '已保留舊版查價收據，不視為新路線的五冊記錄；可親自向韓逸覆命。'
+      : marketQuestDone() ? '已由漢陽接應處返回，請到韓逸面前交回五冊。'
+      : marketAllVisited() ? '五冊已齊，請步行返回漢陽會合處，由接應返回。'
+      : '請步行至轉送管理員處出發，逐一查閱五座城鎮的貨簿。已記錄 '+profile.marketVisits.length+'/5。',
+      done: marketQuestDone(), station: 1}
   }
 }
 
@@ -2483,9 +2648,10 @@ function canFinishGuildLesson(quest, visit) {
     mode==='journey' && distance(town.player,townStops[3])<=39)
 }
 
-const beginnerErrands=new Set([50000,50001,50003,50004,50005,50006])
+const beginnerErrands=new Set([50000,50001,50003,50004,50005,50006,50008])
 const physicalBeginnerContact=q=>restoredBeginnerHunt(q)||beginnerErrands.has(q?.id)
 function finishJourney(quest, visit=null) {
+  if(marketWalk)return
   if(physicalBeginnerContact(quest)&&(!atRestoredBeginnerContact(quest)||mode!=='journey'))return
   if (growth.quests[profile.journeyStep] !== quest || profile.acceptedQuest !== quest.id || !(requiresInstructorVisit(quest) ? canFinishGuildLesson(quest,visit) : questStatus(quest).done)) return
   if (quest.id === 50001) profile.chicken -= quest.quantity
@@ -2497,6 +2663,10 @@ function finishJourney(quest, visit=null) {
   profile.creditPoints += quest.rewards.Credit ?? 0
   if (requiresInstructorVisit(quest)) guildLessonVisit = null
   for (const [id,quantity] of Object.entries(quest.rewards.Items ?? {})) profile.loot[id]=(profile.loot[id] ?? 0)+quantity
+  if (quest.id === 50008) {
+    profile.marketVisits = []
+    profile.marketSurveyReturned = profile.marketSurveyAway = false
+  }
   profile.journeyStep += 1
   profile.acceptedQuest = 0
   profile.huntCounts = {}
@@ -2764,7 +2934,9 @@ function originalQuestHuntPending(quest) {
 }
 const pendingBeginnerSupply = quest => (quest?.id===50001 || quest?.id===50005) && growth.quests[profile.journeyStep]===quest &&
   profile.acceptedQuest===quest.id && !questStatus(quest).done
+const pendingMarketSurvey = quest => quest?.id===50008 && marketQuestActive()&&!marketQuestDone()
 function originalQuestRouteHint(quest) {
+  if(pendingMarketSurvey(quest))return marketAllVisited()?'五冊已齊 · 回漢陽會合處':'京畿查冊 '+profile.marketVisits.length+'/5 · 步行至轉送管理員'
   if(pendingBeginnerSupply(quest))return quest.id===50001?'購買雞肉 · 步行往元泰':'購買竹槍 · 步行往軍營商人（代售）'
   if(originalQuestHuntPending(quest))return '待狩獵 · 先步行到傳送官'
   if(requiresInstructorVisit(quest) && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
@@ -2773,6 +2945,7 @@ function originalQuestRouteHint(quest) {
 function walkToOriginalQuest(quest) {
   if(growth.quests[profile.journeyStep]!==quest)return tutorialJournal()
   if(pendingBeginnerSupply(quest))return goToStation(2)
+  if(pendingMarketSurvey(quest))return goToStation(1)
   if(originalQuestHuntPending(quest)){
     enterTown()
     town.questTravel=quest
@@ -2789,7 +2962,7 @@ function originalMainChapter(index) {
   const quests=chapter.ids.map(id=>growth.quests.find(q=>q.id===id)).filter(Boolean)
   journalPanel('第 '+(index+1)+' 章 · '+chapter.title,chapter.summary,[
     ...quests.map((quest,i)=>({label:(i+1)+'　'+quest.title,detail:originalQuestRouteHint(quest)+
-      (quest.id===50008?' · 目前以村內查價代替原作走訪五鎮':''),disabled:quest!==growth.quests[profile.journeyStep],
+      (quest.id===50008?' · 沿京畿商路查閱五冊':''),disabled:quest!==growth.quests[profile.journeyStep],
       click:()=>walkToOriginalQuest(quest)})),
     ...(chapter.ids.includes(terrainLessonId)?[{label:'查閱原作入口指引',detail:'區分妙賢後續與玄旭每日委託',click:()=>thousandLakeFieldNotes(()=>originalMainChapter(index))}]:[]),
     {label:'返回原作主線',click:tutorialJournal},
@@ -5040,16 +5213,6 @@ function gearShop() {
       }})
   }
   const supplies = [{quest: 50001, field: 'chicken', cost: 350}, {quest: 50005, field: 'bamboo', cost: 500}]
-  if (profile.acceptedQuest === 50008) {
-    const survey = profile.marketPriceChecked
-      ? {label: '步行返回韓逸覆命', detail: '已記錄 · 雞肉 ' + supplies[0].cost + ' 兩', click: () => goToStation(0)}
-      : {label: '查閱雞肉牌價', item: growth.shopItems.chicken, detail: '雞肉 ' + supplies[0].cost + ' 兩 · 查價免費', click: () => {
-        profile.marketPriceChecked = true
-        save()
-        gearShop()
-      }}
-    choices.unshift({...survey, cardGroup: 'quest'})
-  }
   const questItems = []
   for (const {quest, field, cost} of supplies) {
     if (profile.acceptedQuest !== quest) continue
@@ -7263,8 +7426,13 @@ const ryungsanGroundHuntMap = Object.freeze({D09:58,D10:58,D14:59,D15:59,D18:60,
 function ryungsanGroundHuntBasic(unit) {
   return unit.enemy && !!freeField && !freeField.variant && ryungsanGroundHuntMap[unit.monsterCode] === freeField.map
 }
+// The original smallpox spirit and lava crab target only ground during these free hunts.
+const villageRootGroundHuntMaps=Object.freeze({M47:55,I45:311})
+function villageRootGroundHuntBasic(unit) {
+  return !!(unit.enemy&&freeField&&!freeField.coast&&!freeField.variant&&villageRootGroundHuntMaps[unit.monsterCode]===freeField.map)
+}
 function nativeGroundOnlyBasic(unit) {
-  return ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
+  return villageRootGroundHuntBasic(unit) || ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
     unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
 }
@@ -7772,7 +7940,14 @@ function nativeGroundContactTarget(unit, ability, enemy) {
     (ability.order !== 'ORDER_IMAGINATION' || (enemy.mana ?? growth.monsterMana[enemy.monsterCode] ?? 0) > 0)
 }
 
+// SkillInfo gives both Yacha Provocations 10,000 ms and four tiles. OpenRoad maps one tile to 32.
+const yachaProvocation=order=>order==='ORDER_DARKKING_PROVOCATION'||order==='ORDER_GS_YACHA_PROVOCATION'
+
 function troopSkillTarget(unit, ability) {
+  if (yachaProvocation(ability.order)) {
+    return run.enemies.some(enemy=>enemy.hp>0 && (ability.taunt.airborne||!enemy.airHeight) &&
+      !nativeTauntImmune(enemy) && distance(unit,enemy)<=ability.taunt.radius) ? unit : null
+  }
   if (nativeGroundContactSkill(unit, ability.order)) {
     return closest(unit, run.enemies, ability.range, enemy => nativeGroundContactTarget(unit, ability, enemy))
   }
@@ -8143,7 +8318,7 @@ function castTroopSkill(unit, target, ability) {
 
 function performTroopSkill(unit, target, ability) {
   if (!ability) return
-  if (ability.order === 'ORDER_CHIYOME_KAI_MAGICRES_DOWN' || ability.taunt?.airborne) target = troopSkillTarget(unit, ability)
+  if (ability.order === 'ORDER_CHIYOME_KAI_MAGICRES_DOWN' || yachaProvocation(ability.order) || ability.taunt?.airborne) target = troopSkillTarget(unit, ability)
   if (nativeGroundContactSkill(unit, ability.order) && (!run.enemies.includes(target) || !nativeGroundContactTarget(unit, ability, target))) {
     target = troopSkillTarget(unit, ability)
     if (!target) return
@@ -13432,7 +13607,9 @@ function drawReducedGroundEffects() {
 }
 
 function drawGroundFires() {
-  const embers = []
+  const emberCells = new Map()
+  // Pad the row stride so cells at the culled left and right edges cannot alias.
+  const emberStride = Math.ceil((canvas.width + 160) / 40) + 4
   let open = false
   for (const burst of run.skillBursts) {
     if (burst.kind !== 'groundFire' || run.time < burst.start || run.time >= burst.start + burst.duration) continue
@@ -13443,8 +13620,18 @@ function drawGroundFires() {
     const age = run.time - burst.start + burst.lag
     frame('groundFire', Math.floor(age / 1.2 * 30) % 30, x, y, 1)
     // 餘燼：附近 40px 已經有一撮就唔再畫
-    if (!embers.some(e => Math.abs(e.x - x) < 40 && Math.abs(e.y - y) < 28)) {
-      embers.push({x, y})
+    const cell = Math.floor(x / 40) + Math.floor(y / 28) * emberStride
+    // A cell fits one ember. Only its eight adjacent cells can cross the strict overlap bounds.
+    let overlaps = emberCells.has(cell)
+    for (let dy = -1; dy <= 1 && !overlaps; dy++) {
+      for (let dx = -1; dx <= 1 && !overlaps; dx++) {
+        if (!dx && !dy) continue
+        const e = emberCells.get(cell + dx + dy * emberStride)
+        overlaps = !!e && Math.abs(e.x - x) < 40 && Math.abs(e.y - y) < 28
+      }
+    }
+    if (!overlaps) {
+      emberCells.set(cell, {x, y})
       frame('manFire', Math.floor(age / 1.44 * 24) % 24, x + 22, y + 16, 1)
     }
   }
@@ -14276,6 +14463,7 @@ function drawSweepWarning(boss) {
 }
 
 function updateTown(dt) {
+  if (marketWalk) {updateMarketWalk(dt);return}
   const {player} = town
   const [dx, dy] = movement()
   const speed = 223 + gearBonuses(profile).speed
@@ -14324,6 +14512,7 @@ function drawTownRoute() {
 
 const townLabelPosition = new WeakMap()
 function drawTown() {
+  if (marketWalk) {drawMarketWalk();return}
   drawGround(townGround)
   drawTownRoute()
   const scenery = townProps.filter(object => art[object.sprite]).map(object => ({...object, static: true}))
