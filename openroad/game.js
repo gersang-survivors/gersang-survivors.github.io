@@ -126,7 +126,7 @@ const bridges = [-176, 176]
 const hero = '曹鐵西'
 const townStops = [
   ['MAPNPC1197', -79, -77, 'chief', () => journeyDesk(0)],
-  ['MAPNPC1200', -344, 101, 'archer', () => marketQuestActive() && !marketQuestDone() ? marketTravelDesk() : bambooMarketTravel() || recruitLessonTravel() || expeditionDesk()],
+  ['MAPNPC1200', -344, 101, 'archer', () => marketQuestActive() && !marketQuestDone() ? marketTravelDesk() : bambooMarketTravel() || levelLessonTravel() || recruitLessonTravel() || expeditionDesk()],
   ['MAPNPC1202', 166, 44, 'sword', gearShop],
   ['MAPNPC1198', 77, -138, 'archer', () => journeyDesk(3)],
   ['MAPNPC1199', -142, 150, 'sword', () => boardDesk()],
@@ -2654,8 +2654,11 @@ function questStatus(quest) {
         : '步行前往軍營內的元泰，買一份雞肉（原作物品 #140）。'+(profile.silver<350?' 目前銀兩不足。':'')),done:ready,station:2}
     }
     case 50003: return {station:profile.satiety<quantity&&!profile.soup&&!profile.chicken?2:0,text:'韓逸：「此行消耗了不少體力。用我給你的半雞湯補充飽度，吃飽再回來覆命。」\n飽度 '+profile.satiety+'／'+quantity+'；半雞湯 '+profile.soup+' 碗。'+(profile.satiety>=quantity?' 已達標，請回韓逸處覆命。':profile.soup?' 可從背包服用。':' 目前沒有半雞湯。可用背包的雞肉，或到元泰的糧食櫃補給。'),done:profile.satiety>=quantity}
-    case 50004: return {text: '曹鐵西升到 Lv. 5。目前 Lv. ' + grade(growth.experience, profile.heroExperience) + '。',
-      done: grade(growth.experience, profile.heroExperience) >= 5, station: 1}
+    case 50004: {
+      const lv=grade(growth.experience,profile.heroExperience), done=lv>=5
+      const from='韓逸：「角色從戰鬥累積經驗。你若未到五級，便去北郊討伐山賊，再回來談各種能力。」'
+      return {text:from+'\n曹鐵西 Lv. '+lv+'／5。'+(done?' 已達五級，請親自向韓逸覆命；不必另行出戰。':' 請步行往敬辰處，循現有北郊路線出戰。只看主角等級，沒有指定擊殺數。'),done,station:done?0:1}
+    }
     case 50005: {
        if(bambooMarketReturn())return {text:'竹槍已買妥，尚未由漢陽會合處返回。請找敬辰續行，步行回漢陽會合處後方可覆命。',done:false,station:1}
        const instruction = '韓逸：「武器和防具不只提高攻防，也會改變能力。請替我買一把竹槍回來，再談如何選用裝備。」'
@@ -2739,8 +2742,9 @@ function finishJourney(quest, visit=null) {
   const bambooLesson = quest.id===50005
     ? '已交付竹槍 ×1。\n\n韓逸：「武器的重量、攻擊速度與距離各異。防具則有頭盔、盔甲、手套、腰帶、鞋子和戒環；挑選與戰法相稱的裝備，比只看攻擊力更重要。」\n\n'
     : ''
+  const levelLesson=quest.id===50004?'韓逸：「力量有助負重與攻防；敏捷關乎命中與閃避。生命力提高體力，智力提高法力。原作每升一級可分配四點；本作不會在此扣點或更改能力。」\n\n':''
   const tradeLesson=quest.id===50001?'已交付雞肉 ×1。\n\n韓逸：「先看貨品的品質，再比較各地的數量與價格。低價買進、高價賣出之前，記得把路程也算進去。」\n\n':''
-  panel('已覆命 · ' + quest.title, bambooLesson + tradeLesson + rewards.join(' · '), actions, 'storyTab',
+  panel('已覆命 · ' + quest.title, bambooLesson + tradeLesson + levelLesson + rewards.join(' · '), actions, 'storyTab',
     townStops.find(stop => stop.label === quest.npc)?.portrait)
 }
 
@@ -2990,6 +2994,7 @@ const pendingBeginnerSupply = quest => (quest?.id===50001 || quest?.id===50005) 
   profile.acceptedQuest===quest.id && !questStatus(quest).done
 const pendingMarketSurvey = quest => quest?.id===50008 && marketQuestActive()&&!marketQuestDone()
 function originalQuestRouteHint(quest) {
+  if(levelLessonNeedsHunt(quest))return '升至 Lv. 5 · 先步行往敬辰，再往北郊'
   if(foodLessonActive(quest)&&!profile.soup&&!profile.chicken)return '沒有食糧 · 沿路往元泰的糧食櫃'
   if(pendingMarketSurvey(quest))return marketAllVisited()?'五冊已齊 · 回漢陽會合處':'京畿查冊 '+profile.marketVisits.length+'/5 · 步行至轉送管理員'
   if(quest.id===50005&&bambooMarketReturn())return '已保存水原位置 · 找敬辰續行，從漢陽返回'
@@ -3002,6 +3007,7 @@ function walkToOriginalQuest(quest) {
   if(growth.quests[profile.journeyStep]!==quest)return tutorialJournal()
   if(quest.id===50005&&bambooMarketReturn())return goToStation(1)
   if(pendingBeginnerSupply(quest))return goToStation(quest.id===50005?1:2)
+  if(levelLessonNeedsHunt(quest))return goToStation(1)
   if(foodLessonActive(quest)&&!profile.soup&&!profile.chicken)return goToStation(2)
   if(pendingMarketSurvey(quest))return goToStation(1)
   if(originalQuestHuntPending(quest)){
@@ -3155,6 +3161,24 @@ function foodLessonCounter(q){
   }
   return rows
 }
+// Quest #50004 / QuestText 24168–24180: recommended bandit hunt, not an additional quest objective.
+const currentLevelLesson=q=>q?.id===50004&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===q.id
+const levelLessonNeedsHunt=q=>currentLevelLesson(q)&&!questStatus(q).done
+function levelLessonTravel(){
+  const q=growth.quests[profile.journeyStep], near=()=>!run&&distance(town.player,townStops[1])<=39
+  if(!levelLessonNeedsHunt(q)||!near())return false
+  const field=availableHuntFields().find(f=>f.map===366&&f.zone==='北郊'&&allFieldMonsters(f).includes('M07'))
+  if(!field)return false
+  mode='levelLessonTravel'
+  panel('敬辰 · 北郊練習','北郊有山賊出沒。從這裡前往現有的北郊狩獵路線，照常獲得經驗。主角達五級便可回營；無須擊倒指定數目的怪物。',[
+    {label:'前往北郊狩獵',detail:'原作新手軍營 Map366 · 現有戰場',field,click:()=>{
+      if(mode==='levelLessonTravel'&&get('panelTitle').textContent==='敬辰 · 北郊練習'&&near()&&levelLessonNeedsHunt(q))fieldStart(field)
+    }},
+    {label:'查看其他狩獵地點',click:()=>expeditionDesk(null,'hunt')},
+    {label:'返回軍營道路',click:enterTown}
+  ],'travelTab',townStops[1].portrait)
+  return true
+}
 function recruitLessonTravel(){
   const q=growth.quests[profile.journeyStep]
   const near=()=>!run&&distance(town.player,townStops[1])<=39
@@ -3216,7 +3240,9 @@ function journeyDesk(station) {
   } else if (quest.id === 50003) {
     choices.unshift(...lessonFoodActions(quest,'journey',()=>journeyDesk()),{label:'步行往元泰的糧食櫃',detail:'米店食糧是原作的替代路線；本作由軍營元泰代售。',click:()=>goToStation(2)})
     action=null
-  } else if (quest.id === 50006) {
+  } else if (levelLessonNeedsHunt(quest)) {
+     action={label:'步行往敬辰 · 前往北郊',click:()=>{if(levelLessonNeedsHunt(quest))goToStation(1)}}
+   } else if (quest.id === 50006) {
     action = {label:'步行前往敬辰',detail:'先沿軍營道路抵達傳送處；後備傭兵也會計入。',click:()=>{if(growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id&&!questStatus(quest).done)goToStation(1)}}
   } else if (quest.id===50005 && bambooMarketPending()) {
     choices.unshift({label:'步行找敬辰 · 往水原買槍',detail:'先到漢陽，再步行至原作貨源水原；並非直接購買。',click:()=>{if(bambooMarketPending())goToStation(1)}})
@@ -7041,7 +7067,15 @@ function complete(won, withdrew = false) {
     const showResult = (view = null) => {
       if (mode !== 'result' || run !== finishedRun || freeField !== field) return
       const choices = [...reportChoices()]
-      if (sealContracts.some(c => (profile.seals[c.id] ?? 0) >= c.required)) choices.push({label:'返回收服委託',click:()=>{enterTown();sealHall()}})
+       const levelLessonQuest=growth.quests[profile.journeyStep]
+       if(currentLevelLesson(levelLessonQuest)) {
+         const ready=questStatus(levelLessonQuest).done
+         choices.unshift({label:ready?'回軍營 · 步行向韓逸覆命':'回軍營 · 步行向敬辰再出發',
+           detail:ready?'已達 Lv. 5 · 不會自動覆命':questStatus(levelLessonQuest).text.split('\n')[1],click:()=>{
+           if(mode==='result'&&run===finishedRun&&freeField===field&&currentLevelLesson(levelLessonQuest))walkToOriginalQuest(levelLessonQuest)
+         }})
+       }
+       if (sealContracts.some(c => (profile.seals[c.id] ?? 0) >= c.required)) choices.push({label:'返回收服委託',click:()=>{enterTown();sealHall()}})
       if (currentDivine().cleared) choices.push({label: '向雲師覆命', click: () => { enterTown(); divineDesk() }})
       // 任務冇推進：俾個掣直接去有目標嘅地圖
       for (const line of progress.filter(line => !line.gained && !line.done && line.quest)) {
@@ -8099,7 +8133,15 @@ function nativeGroundContactTarget(unit, ability, enemy) {
 // SkillInfo gives both Yacha Provocations 10,000 ms and four tiles. OpenRoad maps one tile to 32.
 const yachaProvocation=order=>order==='ORDER_DARKKING_PROVOCATION'||order==='ORDER_GS_YACHA_PROVOCATION'
 
+const yachaTransferOrder = 'ORDER_GS_YACHA_TRANSFER'
+function yachaTransferLanding(target) {
+  return !!target && Number.isFinite(target.x) && Number.isFinite(target.y) &&
+    !blocked(activeChapter(), target.x, target.y + 10, 8)
+}
 function troopSkillTarget(unit, ability) {
+  if (ability.order === yachaTransferOrder) {
+    return closest(unit, run.enemies, ability.range, enemy => !enemy.airHeight && yachaTransferLanding(enemy))
+  }
   if (yachaProvocation(ability.order)) {
     return run.enemies.some(enemy=>enemy.hp>0 && (ability.taunt.airborne||!enemy.airHeight) &&
       !nativeTauntImmune(enemy) && distance(unit,enemy)<=ability.taunt.radius) ? unit : null
@@ -8483,7 +8525,7 @@ function performTroopSkill(unit, target, ability) {
       (ability.pick && ability.pick !== 'spot')) {
     target = troopSkillTarget(unit, ability)
   }
-  if (!target || (ability.order === frostTigerOrder && activeFrostTiger(unit))) return
+  if (!target || (ability.order === yachaTransferOrder && !yachaTransferLanding(target)) || (ability.order === frostTigerOrder && activeFrostTiger(unit))) return
   const recalling = ability.order === 'ORDER_GS_HANGSAM_HWAMUSIN_RECALL' && activeFireGuardian(unit)
   if (recalling && (!unit.nativeTraits?.AT_GS_HANGSAM_HWAMUSIN_RE_RECALL || run.time < unit.guardian.recallAt)) return
   if (!recalling) {
@@ -10589,7 +10631,7 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
       // Official 67992: arrival provokes and cleanses; decoded SkillInfo 9354: 3 tiles, 20% freeze, 1s.
       const radius = 3 * 32
       run.skillBursts.push({x: unit.x, y: unit.y, kind: 'cloneVanish', start: run.time, duration: .48})
-      if (!blocked(activeChapter(), center.x, center.y + 10, 8)) { unit.x = center.x; unit.y = center.y + 10 }
+      unit.x = center.x; unit.y = center.y + 10
       unit.attack = null
       cleanse(unit)
       tauntAround(unit, radius, 10, false, true)
@@ -11224,7 +11266,7 @@ function spawn(chapter, boss = false, formation = null) {
       scale: finalBoss ? 1.9 : undefined, rushAt: finalBoss ? run.time + 3 : run.time + 1.9,
       damageKind: selected === 'D63' ? 'magic' : 'physical',
       airHeight: huntMonsterFlies(selected) && (!Object.hasOwn(nativeHuntFlyerMaps,selected)||nativeFlyerHere) ? 52 : 0,
-      nativeBasicAir: nativeFlyerHere,
+      nativeBasicAir: nativeFlyerHere || (selected === 'M20' && freeField?.map === 1 && !freeField.variant),
       canRush: (boss && !!chapter.wall) || Boolean(finalBoss),
       attackType: ({chief: 'arrow', gunPirate: 'shot'})[sprite],
       damage: finalBoss ? finalBoss.damage : (run.coastMission ? 8 + profile.coast.step * 2 : boss ? 14 : 7 + stageIndex) * (wave?.damage ?? 1) * (elite ? 1.4 : 1) * Math.sqrt(strength),
@@ -15738,6 +15780,11 @@ function clearMovementInput() {
 window.addEventListener('blur', clearMovementInput)
 canvas.addEventListener('pointerdown', event => {
   if ((mode !== 'play' && mode !== 'town') || pointer || event.button !== 0) return
+  // A deliberate touch on the town field takes over even before the thumb moves.
+  if (mode === 'town' && town.goal && !marketWalk && event.pointerType === 'touch') {
+    stopTownRoute()
+    setAction(town.player, 'idle')
+  }
   canvas.setPointerCapture(event.pointerId)
   pointer = {id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0}
   if (event.pointerType !== 'mouse') {
