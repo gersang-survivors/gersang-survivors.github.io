@@ -2282,6 +2282,9 @@ function panel(title, text, options = [], tab = null, speaker = null) {
 }
 
 function enterTown() {
+  const restoreTownFocus = panelKeyboardNavigation && !get('scrim').hidden && panelReturnFocus !== null
+  const townReturnTarget = panelReturnFocus
+  panelReturnFocus = null
   town.questTravel = null
   guildLessonVisit = null
   hanWelcomeVisit = null
@@ -2325,6 +2328,12 @@ function enterTown() {
   syncTownRouteControl()
   fit()
   save()
+  if (restoreTownFocus) {
+    const target = townReturnTarget instanceof HTMLButtonElement && !townReturnTarget.disabled &&
+      !townReturnTarget.closest('[hidden], [inert]') && townReturnTarget.getClientRects().length
+      ? townReturnTarget : get('townGuide')
+    target.focus({preventScroll: true})
+  }
 }
 
 // 下一步要搵嘅 NPC 名牌頂加「！」；告示板有任務可以覆命就加「？」
@@ -7554,13 +7563,22 @@ function complete(won, withdrew = false) {
        }
        if (sealContracts.some(c => (profile.seals[c.id] ?? 0) >= c.required)) choices.push({label:'返回收服委託',click:()=>{enterTown();sealHall()}})
       if (currentDivine().cleared) choices.push({label: '向雲師覆命', click: () => { enterTown(); divineDesk() }})
-      const remainingWokou=activeHunt()
-      if(isWokouLesson(remainingWokou)&&wokouLessonPending()||westRoadLessonPending()||shoreLessonPending()||raccoonLessonPending())choices.unshift({label:'回軍營 · 步行找敬辰再出發',detail:huntSummary(remainingWokou),click:()=>{
-        if(mode==='result'&&run===finishedRun&&freeField===field&&wokouLessonPending())walkToOriginalQuest(remainingWokou)
-      }})
-      // 任務冇推進：俾個掣直接去有目標嘅地圖
-      for (const line of progress.filter(line => !line.gained && !line.done && line.quest && !isWokouLesson(line.quest) && line.quest.id!==50011 && !isShoreLesson(line.quest) && line.quest.id!==50002)) {
-        choices.push({label: '去' + line.quest.title + '嘅目標地圖', detail: line.text, click: () => { enterTown(); expeditionDesk(line.quest) }})
+      const originalHunt=activeHunt()
+      const nativeRoute=restoredBeginnerHunt(originalHunt)
+      if(nativeRoute){
+        const ready=questStatus(originalHunt).done, name=originalHunt.npc.split('・').at(-1)
+        const heading=won?'生存成功':withdrew?'已撤退':'戰鬥結束'
+        choices.unshift({label:ready?'回軍營 · 步行向'+name+'覆命':'回軍營 · 步行找敬辰再出發',
+          detail:huntSummary(originalHunt)+(ready?' · 須親自覆命，並非領取獎勵':' · 保留已記進度'),
+          click:()=>{
+            if(mode!=='result'||run!==finishedRun||freeField!==field||get('panelTitle').textContent!==heading||
+              activeHunt()!==originalHunt||questStatus(originalHunt).done!==ready)return
+            walkToOriginalQuest(originalHunt)
+          }})
+      }
+      // Native hunts use the physical camp route above; generic objectives keep their search results.
+      for (const line of progress.filter(line => !line.gained && !line.done && line.quest && !restoredBeginnerHunt(line.quest))) {
+        choices.push({label: '去' + line.quest.title + '的目標地圖', detail: line.text, click: () => { enterTown(); expeditionDesk(line.quest) }})
       }
       choices.push({label: '傭兵升級明細（' + trained.length + ' 位）', click: () =>
         panel('傭兵升級明細', trained.map(row => growth.units[row.id].name + ' Lv. ' + row.from + ' → ' + row.to).join('\n') +
@@ -8084,7 +8102,7 @@ const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
 function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
-const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10],M66:[30,.720,6,8],M87:[42,1.080,7,10],M57:[45,.720,4,8],M63:[45,.960,11,12]});
+const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10],M66:[30,.720,6,8],M87:[42,1.080,7,10],M57:[45,.720,4,8],M63:[45,.960,11,12],M26:[366,.720,4,8],M08:[366,.960,7,12]});
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&row[0]===freeField.map?[row[1],row[2],row[3]]:null;}
 function nativeAbyssTiger(unit) { return unit.enemy && unit.monsterCode === 'P99' }
 // CharInfo Map399 ANI_ATTACK1 [seconds, contact frame, frames per direction].
@@ -8137,10 +8155,11 @@ function nativeGroundOnlyBasic(unit) {
 
 
 // T37/T82 native DOUBLESHOT_CANNON does not include ATB_ATTACKAIR.
-function shukraGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82')}
+// Playable H47 CharInfo A1 also lacks ATB_ATTACKAIR; skill checks remain separate.
+function nativeMercGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82'||unit.battleId==='H47')}
 function canBasicAttack(unit, target) {
   if (target.airHeight && unit.nativeDochulSpearContact) return false
-  if(target.airHeight&&shukraGroundBasic(unit))return false
+  if(target.airHeight&&nativeMercGroundBasic(unit))return false
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
   if (target.airHeight && (earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
   if (target.airHeight && ghostHuntBasic(unit)) return true
@@ -13131,7 +13150,7 @@ function tickBossRush(boss, player, chapter, dt) {
 
 function launchRangedAttack(unit, swing) {
   // The target may have left the ground since this wind-up selected it.
-  if(swing.target.airHeight&&shukraGroundBasic(unit))return
+  if(swing.target.airHeight&&nativeMercGroundBasic(unit))return
   const target = swing.target.hp > 0 ? swing.target : unit.enemy ? null :
     closest(unit, run.enemies, unit.reach, enemy => canBasicAttack(unit, enemy))
   if (!target) return
