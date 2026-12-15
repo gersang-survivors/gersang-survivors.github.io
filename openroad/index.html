@@ -12,6 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="openroad-icon-180.png">
   <title>巨商・萬里商途</title>
   <link rel="stylesheet" href="style.css?v=parallel74">
+  <style>#townWalkStatus:not(:empty){position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(76vw,360px);white-space:normal;text-align:center;padding:5px 9px;margin-bottom:4px;border-radius:6px;background:#1c2b22f2;color:#fff2cd;line-height:1.3}</style>
   <script defer src="cloud-art.js?v=parallel105-trainee-ready"></script>
   <template id="openroad-game-scripts">
   <script defer src="audio.js"></script>
@@ -22,7 +23,7 @@
   <script defer src="progression-data.js?v=ring-gear"></script>
   <script defer src="field-extras.js"></script>
   <script defer src="progression.js?v=parallel102"></script>
-  <script defer src="game.js?v=parallel118"></script>
+  <script defer src="game.js?v=parallel119"></script>
   </template>
   <script>
     // In map QA mode the entire gameplay script list remains inert.
@@ -40,7 +41,7 @@
       <canvas id="field" width="1000" height="560" aria-label="戰場"></canvas>
       <input id="promotionArtFile" type="file" accept=".json,application/json" hidden>
       <div id="townSpots" class="town-spots" aria-label="城鎮設施" hidden></div>
-      <div id="townHint" class="town-hint" hidden><button id="townGuide" type="button">城內指引</button> <button id="stopTownRoute" type="button" hidden>停止前往</button></div>
+      <div id="townHint" class="town-hint" hidden><button id="townGuide" type="button">城內指引</button> <button id="stopTownRoute" type="button" hidden>停止前往</button><span id="townWalkStatus" role="status" aria-live="polite" aria-atomic="true"></span></div>
       <div id="hud" class="hud" hidden>
         <div class="hero-status" aria-label="主角狀態">
           <canvas id="battlePortrait" width="80" height="80" role="img" aria-label="曹鐵西大頭像"></canvas>

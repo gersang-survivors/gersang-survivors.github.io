@@ -2322,6 +2322,7 @@ function enterTown() {
   loadHeroPortraits()
   town.goal = null
   town.route = []
+  townWalkStatus()
   clearMovementInput()
   canvas.closest('main').dataset.mode = 'town'
   get('routeName').textContent = '新手村 · ' + growth.quests[0].map
@@ -2394,6 +2395,19 @@ function showTutorial(page = 0, done = () => journeyDesk()) {
   ], 'storyTab', townStops[0].portrait)
 }
 
+let townWalkStatusTimer
+function townWalkStatus(station=null, result='') {
+  const status = get('townWalkStatus')
+  if (!status) return
+  clearTimeout(townWalkStatusTimer)
+  const text = !station || marketWalk ? '' :
+    result === 'blocked' ? '未能走到' + station.label + '。請沿道路移動後重試。' :
+    result === 'stopped' ? '已停止前往' + station.label + '。' :
+    '正步行前往' + station.label + '。'
+  status.textContent = text
+  if (result && text) townWalkStatusTimer = setTimeout(() => {status.textContent = ''}, 3800)
+}
+
 function syncTownRouteControl() {
   const control = get('stopTownRoute')
   if (!control) return
@@ -2413,7 +2427,9 @@ function syncTownRouteControl() {
   }
 }
 
-function stopTownRoute() {
+function stopTownRoute(result='') {
+  if (result === 'stopped' || result === 'blocked') townWalkStatus(town.goal, result)
+  else townWalkStatus()
   town.nativePeaceTravel = null
   town.questTravel = null
   town.goal = null
@@ -2431,7 +2447,7 @@ get('stopTownRoute')?.addEventListener('click', () => {
   }
   if (mode !== 'town' || !town.goal) return
   const index = townStops.indexOf(town.goal)
-  stopTownRoute()
+  stopTownRoute('stopped')
   setAction(town.player, 'idle')
   const destination = get('townSpots').children[index]
   const focusTarget = destination && !destination.hidden ? destination : get('townGuide')
@@ -2479,6 +2495,7 @@ function visitStation(station) {
   if (distance(town.player, station) > 39) {
     town.route = findTownRoute(town.player, station)
     town.goal = town.route.length ? station : null
+    townWalkStatus(station, town.goal ? '' : 'blocked')
     syncTownRouteControl()
     return
   }
@@ -3026,11 +3043,13 @@ const originalMainChapters = [
 // Read-only movement exercise. Only native MapPortal #122–125 transition; no rewards or item use. #124–125 agree in gersang.gcs and HQ exports.
 function thousandLakePassage(back) {
   const world={id:0,left:1111,right:1120,top:854,bottom:859,name:'千年湖入口外'}
-  const cave={id:43,left:0,right:60,top:3,bottom:46,name:'千年湖土窟'}
-  const peak={id:44,left:50,right:56,top:4,bottom:9,name:'千年湖最高峰'}
-  const enter={x:1112,y:856,name:'土窟入口'}, monk={x:1116,y:855}, leave={x:1,y:44,name:'湖外出口'}, up={x:58,y:5,name:'最高峰入口'}, down={x:53,y:5,name:'回土窟入口'}
+  const cave={id:43,left:0,right:82,top:3,bottom:82,name:'千年湖土窟'}
+  const peak={id:44,left:48,right:56,top:4,bottom:77,name:'千年湖最高峰'}
+  const enter={x:1112,y:856,name:'土窟入口'}, monk={x:1116,y:855,name:'妙賢'}, leave={x:1,y:44,name:'湖外出口'}, up={x:58,y:5,name:'最高峰入口'}, down={x:53,y:5,name:'回土窟入口'}
+  // MAPNPC027/028; QuestText 23481–23530. Arc is portrayed as a read-only archive, not actual quest progress.
+  const sealKeeper={x:80,y:80,name:'紫雲妃'},general={x:50,y:75,name:'妃下郎'}
   const actor={map:world,x:1119,y:858}
-  let scrollScene=0,actionRevision=0
+  let scrollScene=0,sealScene=0,generalScene=0,actionRevision=0
   const equal=(a,b)=>a.x===b.x&&a.y===b.y
   function move(dx,dy,steps=1){
     const g=actor.map
@@ -3062,6 +3081,8 @@ function thousandLakePassage(back) {
     const revision=++actionRevision
     const live=(title='千年湖 · 入口走讀')=>actionRevision===revision&&get('panelTitle').textContent===title
     const atGuide=g===world&&equal(actor,monk)
+    const resident=g===cave?sealKeeper:g===peak?general:monk
+    const atResident=g!==world&&equal(actor,resident)
     const openLegend=()=>{
       if(!live()||!atGuide)return
       const stage=scrollScene
@@ -3072,15 +3093,32 @@ function thousandLakePassage(back) {
         {label:'先返回湖畔',click:()=>{if(live('妙賢 · 千年湖的傳說'))show()}}
       ])
     }
+    function archivalTalk(){
+      if(!live()||!atResident)return
+      const seal=g===cave,stage=seal?sealScene:generalScene
+      const title=seal?'紫雲妃 · 封印手記':'妃下郎 · 神木前的守候'
+      const words=seal
+        ? stage===0?'紫雲妃：「我是看守封印之人的後裔。那些受咒術侵蝕的巫女，原也與我一同守護此處。」\n\n原作先完成妙賢的兩項試驗：#53001 討伐二十名赤賊，#53002 討伐二十名巫女，才會引薦至此。'
+          :'紫雲妃：「要使封印穩固，還須備齊石材。我的夫君妃下郎正在上層守著神木；封印穩定後，再請人把煎餅帶給他。」\n\n原作 #53003 討伐二十名死靈巫女（圖鑑：司令武女）；#53004 取得五個千年石與兩個赤色精氣石。'
+        : stage===0?'妃下郎：「神木之地不可擅入。若你是紫雲妃派來的人，請先說明來意。」\n\n原作 #53005 先完成紫雲妃的委託，再到最高峰與妃下郎交談。'
+          :'妃下郎：「阿魯塔借神木之力不死，舊劍的力量卻漸弱。在恢復神劍以前，我只能將他困在這裡。」\n\n原作此節須再次與妃下郎對話。';
+      journalPanel(title,words+'\n\n此為原作故事選段，不接取任務、不交付物品，也不發放獎勵。',[
+        {label:stage===0?'讀畢前段 · 返回走讀':'記下此節 · 返回走讀',click:()=>{
+          if(!live(title))return;if(stage===0){if(seal)sealScene=1;else generalScene=1}show(stage===0?'可在原地再聽下一段。':'已讀完此地的故事選段。')
+        }},
+        {label:'先返回走讀',click:()=>{if(live(title))show()}}
+      ])
+    }
     const steps=[[0,-1,'北'],[-1,0,'西'],[1,0,'東'],[0,1,'南']]
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
       ...(atGuide?[{label:scrollScene===0?'問候妙賢':scrollScene===1?'再與妙賢交談':'重聽千年湖的傳說',detail:'原作兩次對話 · 不接取任務',click:openLegend}]:[]),
+      ...(atResident?[{label:'聽'+resident.name+( (g===cave?sealScene:generalScene) ?'說明後續':'敘述原委'),click:archivalTalk}]:[]),
       ...steps.map(([dx,dy,label])=>({label:'向'+label+'走一格',detail:'移動一格',click:()=>{if(live())move(dx,dy)}})),
-      ...(g===cave?steps.map(([dx,dy,label])=>({label:'向'+label+'連走五格',detail:'逐格移動；經過入口或邊界即停',click:()=>{if(live())move(dx,dy,5)}})):[]),
+      ...(g!==world?steps.map(([dx,dy,label])=>({label:'向'+label+'連走五格',detail:'逐格移動；經過入口或邊界即停',click:()=>{if(live())move(dx,dy,5)}})):[]),
       {label:'離開走讀',detail:'不用傳送符，不影響存檔',click:()=>{if(live()){++actionRevision;back()}}}
     ])
     get('panelText').append(document.createTextNode(' 此為原作座標示意，格線不代表原作地形可通行範圍，也不是實際戰場。'))
-    if(g!==world)get('panelText').append(document.createTextNode(' 路標：'+doors.map(m=>m.name+'（'+m.x+', '+m.y+'）').join('；')+'。'))
+    if(g!==world)get('panelText').append(document.createTextNode(' 路標：'+[...doors,resident].map(m=>m.name+'（'+m.x+', '+m.y+'）').join('；')+'。'))
     const left=Math.max(g.left,Math.min(actor.x-4,g.right-9)),right=Math.min(left+9,g.right)
     const top=Math.max(g.top,Math.min(actor.y-2,g.bottom-5)),bottom=Math.min(top+5,g.bottom)
     const field=document.createElement('div')
@@ -3088,9 +3126,9 @@ function thousandLakePassage(back) {
     field.setAttribute('role','img')
     field.style.cssText='display:grid;grid-template-columns:repeat('+(right-left+1)+',minmax(22px,1fr));gap:2px;max-width:340px;margin:8px auto;padding:4px'
     for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
-      const tile=document.createElement('span'),pt={x,y},at=equal(actor,pt),door=doors.find(m=>equal(m,pt)),guide=g===world&&equal(monk,pt)
-      tile.textContent=at?'行':door?(door===up?'峰':'門'):guide?'妙':'·'
-      tile.title=x+', '+y+(door?' · '+door.name:'')
+      const tile=document.createElement('span'),pt={x,y},at=equal(actor,pt),door=doors.find(m=>equal(m,pt)),guide=equal(resident,pt)
+      tile.textContent=at?'行':door?(door===up?'峰':'門'):guide?resident.name[0]:'·'
+      tile.title=x+', '+y+(door?' · '+door.name:guide?' · '+resident.name:'')
       tile.style.cssText='display:grid;place-items:center;min-height:24px;border-radius:4px;color:#fff2c7;background:'+(at?'#694017':door?'#7d3825':guide?'#493c75':'#263d3a')+';font-size:13px'
       field.append(tile)
     }
@@ -3103,7 +3141,7 @@ function thousandLakeFieldNotes(back = questJournal, page = 'index') {
   const returnRow={label:'返回入口指引',click:()=>thousandLakeFieldNotes(back)}
   if(page==='lake')return journalPanel('千年湖入口 · 原作路線',
     '千年湖位於朝鮮光州一帶。本頁有原作入口資料及局部走讀；目前不能由萬里商途正式前往戰場。',[
-      ...(profile.journeyStep>growth.quests.findIndex(q=>q.id===terrainLessonId)?[{label:'步行走讀千年湖入口',detail:'到妙賢身邊聽故事，再循原作門位由土窟登上最高峰，沿原路返回。只供導覽，不消耗道具。',click:()=>thousandLakePassage(()=>thousandLakeFieldNotes(back,'lake'))}]:[]),
+      ...(profile.journeyStep>growth.quests.findIndex(q=>q.id===terrainLessonId)?[{label:'步行走讀千年湖入口',detail:'循原作門位步行，依次走讀湖外妙賢、土窟紫雲妃和最高峰妃下郎的故事。只供導覽，不消耗道具。',click:()=>thousandLakePassage(()=>thousandLakeFieldNotes(back,'lake'))}]:[]),
       {label:'見守湖人妙賢',detail:'入口外・朝鮮野外（1116, 855）／#53000「千年湖的傳說」',disabled:true},
       {label:'徒步入口與回程',detail:'入口（1112, 856）進入千年湖洞窟；由洞窟原作出口返回（1118, 858）。土窟（58, 5）上最高峰（53, 7）；最高峰（53, 5）回土窟（58, 5）。',disabled:true},
       {label:'傳送符的原作用途',detail:'獎勵 #11476 可將玩家送至入口外（1119, 858），原作使用一次即消失。本作只保留物品，不會扣除。',disabled:true},returnRow])
@@ -4677,6 +4715,14 @@ function bestiary(query = '', restore = null) {
   if (restore?.code) rows[entries.findIndex(entry => entry.code === restore.code)]?.focus({preventScroll:true})
 }
 
+// MonsterBook rows E96/E97 list Map96; CharInfo A1 and AttackAtbInfo ARROW/SWORD give the ordinary attack references only.
+function dragonPondBasicReference(code,field) {
+  if (field?.map!==96||field.variant||field.coast||!field.monsters?.includes(code)||field.captain?.code===code) return "";
+  if (code==="E96") return "普通個體・原作物理箭擊，可擊中空中目標（原始動作 1.32 秒，命中幀 5／8）。";
+  if (code==="E97") return "普通個體・原作物理近擊，不可擊中空中目標（原始動作 1.14 秒，命中幀 7／8）。";
+  return "";
+}
+
 function bestiaryMonster(code, query, back = null) {
   const entry = huntIndex().find(mob => mob.code === code)
   if (!entry) return bestiary(query, back)
@@ -4697,7 +4743,7 @@ function bestiaryMonster(code, query, back = null) {
       const bossCode = field.captain?.code ?? [...field.monsters].sort((a, b) => (monsterLevels[a] ?? 1) - (monsterLevels[b] ?? 1)).at(-1)
       const role = bossCode === code ? (field.monsters.includes(code) ? '普通敵群／最終首領' : '最終首領') : '普通敵群'
       return {label: fieldName(field), field, detail: role + ' · ' + huntFieldLevelLabel(field, low, high) + ' · ' + huntEntryLevelLabel(field,true) +
-        ' · ' + clockText(field.duration) + (field.adaptation ? ' · ' + field.adaptation : ''), click: () => fieldStart(field)}
+        ' · ' + clockText(field.duration) + (field.adaptation ? ' · ' + field.adaptation : '') + (dragonPondBasicReference(code,field) ? ' · ' + dragonPondBasicReference(code,field) : ''), click: () => fieldStart(field)}
     })
   ], 'travelTab', expeditionOriginalFaces[code] ? undefined : townStops[1].portrait)
   if (expeditionOriginalFaces[code]) {
@@ -5451,6 +5497,8 @@ const nativeArmorRecipeIndex = [
   {id:'638',name:'天神佛珠',lv:79,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('638',back),materials:[['160','橡木板',10],['159','梧桐木板',8],['154','金',10]]},
   {id:'82',name:'牛皮盔甲',lv:3,tools:'剪刀 #179',open:back=>nativeReadOnlyEquipmentRecipe('82',back),materials:[['69','牛皮',4]]},
   {id:'639',name:'高級天神佛珠',lv:82,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('639',back),materials:[['160','橡木板',11],['159','梧桐木板',9],['154','金',10]]},
+  {id:'247',name:'大力弓',lv:70,tools:'火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('247',back),materials:[['150','鐵',7],['151','銀',6]]},
+  {id:'424',name:'巨月斧',lv:61,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('424',back),materials:[['150','鐵',5],['147','銅',4],['152','玉',4]]},
   {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
   {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
@@ -5707,7 +5755,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
-  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639')){
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId)){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
      click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -7049,6 +7097,8 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   // CharInfo: both East Silver and Thunder Lord forms share the native MAGIC2 attack-air flag.
   unit.nativeBasicAir = form.nativeBasicAir === true || (unit.attackType === 'budaFire' &&
     (unit.battleId === 'T8' || unit.battleId === 'T22' || unit.battleId === 'T60' || unit.battleId === 'T68'))
+    // CharInfo #100607 / #14387: both native phoenix A1 basics carry ATB_ATTACKAIR.
+    || (unit.attackType === 'phoenix' && (unit.battleId === 'U109' || unit.battleId === 'T47'))
   unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + ((unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) + (unit.nativeTraits.AT_SULTANA_ATK_RANGE ?? 0)) * 32
   unit.scale = form.scale
   unit.damage = Math.round(form.damage + (unit.rosterLevel - 1) * .4 + (unit.battleLevel - 1) * 1.4 +
@@ -15899,7 +15949,7 @@ function updateTown(dt) {
   const [dx, dy] = movement()
   const speed = 223 + gearBonuses(profile).speed
   if (dx || dy) {
-    if (town.goal) stopTownRoute()
+    if (town.goal) stopTownRoute('stopped')
     const scale = speed * dt / Math.max(1, Math.hypot(dx, dy))
     shift(player, dx * scale, dy * scale, townGround)
   } else if (town.goal) {
@@ -15912,7 +15962,7 @@ function updateTown(dt) {
       setAction(player, 'idle')
       visitStation(town.goal)
     } else if (!town.route.length) {
-      stopTownRoute()
+      stopTownRoute('blocked')
       setAction(player, 'idle')
     }
   } else setAction(player, 'idle')
@@ -17063,7 +17113,7 @@ canvas.addEventListener('pointerdown', event => {
   const directPointer = event.pointerType === 'touch' || event.pointerType === 'pen'
   if (mode === 'town' && directPointer && (marketWalk?.goal || !marketWalk && town.goal)) {
     if (marketWalk) {marketWalk.goal = null; syncTownRouteControl()}
-    else stopTownRoute()
+    else stopTownRoute('stopped')
     setAction(town.player, 'idle')
   }
   canvas.setPointerCapture(event.pointerId)
