@@ -3048,6 +3048,10 @@ function thousandLakePassage(back) {
   const enter={x:1112,y:856,name:'土窟入口'}, monk={x:1116,y:855,name:'妙賢'}, leave={x:1,y:44,name:'湖外出口'}, up={x:58,y:5,name:'最高峰入口'}, down={x:53,y:5,name:'回土窟入口'}
   // MAPNPC027/028; QuestText 23481–23530. Arc is portrayed as a read-only archive, not actual quest progress.
   const sealKeeper={x:80,y:80,name:'紫雲妃'},general={x:50,y:75,name:'妃下郎'}
+  // MAPNPC193: Map 43 (3,55), NPC 160. Source-native daily sequence #71639–71641, QuestText 7400–7414.
+  // Route marker cells all equal attribute 9 in the three year1000_1f.map exports; no collision meaning inferred.
+  const dailyBoard={x:3,y:55,name:'千年湖副本公告'},approach=[[1,44],[2,44],...Array.from({length:10},(_,i)=>[2,45+i]),[3,54],[3,55]]
+  let traceDaily=false
   const actor={map:world,x:1119,y:858}
   let scrollScene=0,sealScene=0,generalScene=0,actionRevision=0
   const equal=(a,b)=>a.x===b.x&&a.y===b.y
@@ -3083,6 +3087,21 @@ function thousandLakePassage(back) {
     const atGuide=g===world&&equal(actor,monk)
     const resident=g===cave?sealKeeper:g===peak?general:monk
     const atResident=g!==world&&equal(actor,resident)
+    const atBoard=g===cave&&equal(actor,dailyBoard)
+    const boardApproach=g===cave&&actor.x<=9&&actor.y>=41&&actor.y<=58
+    function boardRead(page=0){
+      const boardTitle='千年湖副本公告 · 每日三項',
+       route=['第一項 · 從赤賊取得三個骨針','第二項 · 討伐三十名巫女','第三項 · 討伐十名阿魯塔']
+      const details=['骨針為原作物品 #1108，由赤賊 M95 掉落。原作完成後，才會開放第二項。',
+        '本項須先完成 #71639。對象為原作圖鑑的巫女 M96，不是司令武女。完成後才會開放第三項。',
+        '本項須先完成 #71640。對象為阿魯塔 M98；原作在此項才給古銅錢及勇氣的證明，各一件。']
+      if(!atBoard)return
+      const boardRevision=++actionRevision,boardLive=()=>actionRevision===boardRevision&&get('panelTitle').textContent===boardTitle
+      journalPanel(boardTitle,'這是土窟的每日公告，與妙賢的故事線分開。\n\n原作 #'+(71639+page)+'：'+route[page]+'。'+details[page]+'\n\n此處只供查閱，沒有接取、進度或獎品。',[
+        ...route.map((label,i)=>({label,disabled:i===page,click:()=>{if(boardLive())boardRead(i)}})),
+        {label:'返回土窟走讀',click:()=>{if(boardLive())show()}}
+      ])
+    }
     const openLegend=()=>{
       if(!live()||!atGuide)return
       const stage=scrollScene
@@ -3113,12 +3132,19 @@ function thousandLakePassage(back) {
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
       ...(atGuide?[{label:scrollScene===0?'問候妙賢':scrollScene===1?'再與妙賢交談':'重聽千年湖的傳說',detail:'原作兩次對話 · 不接取任務',click:openLegend}]:[]),
       ...(atResident?[{label:'聽'+resident.name+( (g===cave?sealScene:generalScene) ?'說明後續':'敘述原委'),click:archivalTalk}]:[]),
+      ...(atBoard?[{label:'查看千年湖副本公告',detail:'原作每日委託，另列於妙賢故事之外',click:()=>{if(live())boardRead()}}]:[]),
+      ...(boardApproach?[{label:traceDaily?'隱藏公告步線':'顯示公告步線',detail:'只標出已核對的格序，不會移動角色',click:()=>{if(live()){traceDaily=!traceDaily;show()}}}]:[]),
       ...steps.map(([dx,dy,label])=>({label:'向'+label+'走一格',detail:'移動一格',click:()=>{if(live())move(dx,dy)}})),
       ...(g!==world?steps.map(([dx,dy,label])=>({label:'向'+label+'連走五格',detail:'逐格移動；經過入口或邊界即停',click:()=>{if(live())move(dx,dy,5)}})):[]),
       {label:'離開走讀',detail:'不用傳送符，不影響存檔',click:()=>{if(live()){++actionRevision;back()}}}
     ])
     get('panelText').append(document.createTextNode(' 此為原作座標示意，格線不代表原作地形可通行範圍，也不是實際戰場。'))
-    if(g!==world)get('panelText').append(document.createTextNode(' 路標：'+[...doors,resident].map(m=>m.name+'（'+m.x+', '+m.y+'）').join('；')+'。'))
+    if(g!==world)get('panelText').append(document.createTextNode(' 路標：'+[...doors,resident,...g===cave?[dailyBoard]:[]].map(m=>m.name+'（'+m.x+', '+m.y+'）').join('；')+'。'))
+    if(boardApproach&&traceDaily){
+      const hit=approach.findIndex(([x,y])=>equal(actor,{x,y})), next=approach[hit+1]
+      const hint=atBoard?'已抵公告，可停步閱讀。':hit<0?'可從土窟入口（1, 44）循標線起步。':'下一格（'+next.join(', ')+'）；沿標線走到公告。'
+      get('panelText').append(document.createTextNode(' '+hint+' 標線只參照三份原檔一致的格位屬性，不代表原作移動規則。'))
+    }
     const left=Math.max(g.left,Math.min(actor.x-4,g.right-9)),right=Math.min(left+9,g.right)
     const top=Math.max(g.top,Math.min(actor.y-2,g.bottom-5)),bottom=Math.min(top+5,g.bottom)
     const field=document.createElement('div')
@@ -3127,9 +3153,10 @@ function thousandLakePassage(back) {
     field.style.cssText='display:grid;grid-template-columns:repeat('+(right-left+1)+',minmax(22px,1fr));gap:2px;max-width:340px;margin:8px auto;padding:4px'
     for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
       const tile=document.createElement('span'),pt={x,y},at=equal(actor,pt),door=doors.find(m=>equal(m,pt)),guide=equal(resident,pt)
-      tile.textContent=at?'行':door?(door===up?'峰':'門'):guide?resident.name[0]:'·'
-      tile.title=x+', '+y+(door?' · '+door.name:guide?' · '+resident.name:'')
-      tile.style.cssText='display:grid;place-items:center;min-height:24px;border-radius:4px;color:#fff2c7;background:'+(at?'#694017':door?'#7d3825':guide?'#493c75':'#263d3a')+';font-size:13px'
+      const board=g===cave&&equal(dailyBoard,pt),trace=g===cave&&traceDaily&&approach.some(([u,v])=>u===x&&v===y)
+      tile.textContent=at?'行':door?(door===up?'峰':'門'):guide?resident.name[0]:board?'告':trace?'○':'·'
+      tile.title=x+', '+y+(door?' · '+door.name:guide?' · '+resident.name:board?' · '+dailyBoard.name:trace?' · 公告步線':'')
+      tile.style.cssText='display:grid;place-items:center;min-height:24px;border-radius:4px;color:#fff2c7;background:'+(at?'#694017':door?'#7d3825':guide?'#493c75':board||trace?'#285e60':'#263d3a')+';font-size:13px'
       field.append(tile)
     }
     get('panelText').append(field)
@@ -5388,6 +5415,21 @@ function nativeHeavenlyRingIndex(back = gearShop) {
     }),{label:'返回',click:back}])
 }
 
+// Decoded accessary #6526/#6527 and #12563/#12564 share raw attributes but differ in level and manufacture columns.
+function nativeHeavenlyRingCompare(bookId, back, fromReward) {
+  const recipe=nativeHeavenlyRingBooks[bookId]
+  if(!recipe)return
+  const reward=growth.equipment[recipe.reward]
+  const next=fromReward
+    ? {label:'查看製造版原作配方',item:bookId,click:()=>nativeHeavenlyRingRecipe(bookId,back)}
+    : {label:'查看本作獎勵版資料',item:recipe.reward,click:()=>itemDetail(recipe.reward,back)}
+  panel('同名戒指比較 · '+recipe.name,[
+    '製造版 #'+recipe.id+' · Lv.235 · 原作製造書 #'+bookId+'。',
+    '不可交易版 #'+recipe.reward+' · Lv.'+reward.level+' · 本作覆命獎勵。',
+    '兩款原作基礎屬性相同：'+recipe.stats+'。',
+    '製造版仍未開放製造；兩款編號有別，查材料時不應互相代替。'
+  ].join('\n'),[next,{label:'返回',click:back}],'bagTab')
+}
 function nativeHeavenlyRingRecipe(bookId, back) {
   if (!Object.hasOwn(nativeHeavenlyRingBooks,bookId)) return
   const recipe = nativeHeavenlyRingBooks[bookId]
@@ -5400,9 +5442,11 @@ function nativeHeavenlyRingRecipe(bookId, back) {
       detail:(missing ? '欠 ' + missing + ' 個' : '已齊') + (hasSource ? '' : ' · 未確認本作掉落'),
       click:() => itemDetail(id,() => nativeHeavenlyRingRecipe(bookId,back),{recipeMaterialName:name})}
   })
+  choices.push({label:'比較製造版及不可交易版',item:recipe.reward,click:()=>nativeHeavenlyRingCompare(bookId,()=>nativeHeavenlyRingRecipe(bookId,back),false)})
   choices.push({label:'返回',click:back})
   panel('原作配方 · ' + recipe.name, [
     '原作製造版 Lv.235 · ' + recipe.stats,
+    '原作製作用具：雕刻刀 #165、鑿 #164；原作工費欄：200,000。',
     '呢份清單只用作參考；《萬里商途》未開放製造，唔會扣除材料。',
     '呢款唔係覆命獎勵嘅 Lv.210 不可交易版。',
     '', ...rows
@@ -5643,6 +5687,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     '噩夢之痕二樓嘅炎鬼掉落，商店冇得買。主角及未開放傭兵版本未實裝。未足 Lv.61 會保留已裝備嘅斧，但唔加屬性。')
   if (!gear && ['6919','6920','6921','6922'].includes(id)) lines.push('原作掉落，現可收藏；鑲嵌未實裝。')
   const nativeRingBook = Object.hasOwn(nativeHeavenlyRingBooks,id)
+  const rewardRingBook=!recipeMaterialName&&Object.keys(nativeHeavenlyRingBooks).find(bookId=>nativeHeavenlyRingBooks[bookId].reward===id)
   if (nativeRingBook) lines.push('原作掉落；可查原作配方同材料差額。本作未開放製造。')
   if (id === oldCatDollId) lines.push('鐵鉤海賊掉落 · 商店冇得買。原作娃娃武器技能未實裝；本版只加主角基本攻擊。')
   if (id === evilSpiritArmorId) lines.push('本作元泰進貨：完成第 18 關後，3100 銀兩。偏重打擊防禦，冇加法抗。',
@@ -5669,6 +5714,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     detail:'查看單次掉落率與巡獵入口',click:() => bestiaryMonster('P97','',() => itemDetail(id,back,{recipeMaterialName}))})
   if (id === blackTortoiseRingId && sources.some(source => source.code === 'P98')) choices.push({label:'查看劉邦掉落 · 冰宮內城',monster:'P98',
     detail:'原作掉落機率同巡獵資料',click:() => bestiaryMonster('P98','',() => itemDetail(id,back,{recipeMaterialName}))})
+  if(rewardRingBook)choices.push({label:'比較製造版及不可交易版',item:id,click:()=>nativeHeavenlyRingCompare(rewardRingBook,()=>itemDetail(id,back,{gearPage,gearQuery}),true)})
   if (nativeRingBook && !recipeMaterialName) choices.push({label:'查看原作配方同材料',item:id,
     click:() => nativeHeavenlyRingRecipe(id,() => itemDetail(id,back))})
   if (!recipeMaterialName) {
@@ -8196,6 +8242,16 @@ function confirmPracticeRestart() {
   ])
 }
 
+// Optional phone battle control. Session-only; no profile fields or changes to town controls.
+let wideBattleStick = false
+function battleStickMenu() {
+  if(mode !== 'paused' || !run) return
+  panel('戰鬥搖桿行程', '寬幅需要滑動較遠才會全速，方便在怪群旁以小幅移動走位。最大速度、鍵盤與城內操作不變；重新載入後恢復標準。', [
+    {label:'標準 · 33 像素', detail:wideBattleStick?'恢復一般行程':'目前使用', click:()=>{wideBattleStick=false;mode='play';pause()}},
+    {label:'寬幅 · 54 像素', detail:wideBattleStick?'目前使用':'小幅移動更慢', click:()=>{wideBattleStick=true;mode='play';pause()}},
+    {label:'返回暫停', click:()=>{mode='play';pause()}}
+  ])
+}
 function pause() {
   if (mode !== 'play') return
   mode = 'paused'
@@ -8208,6 +8264,7 @@ function pause() {
   panel('暫停', practiceStatus + '本局卡片：' + (active.length ? active.join('、') : '未揀卡') + recap, [
     ...(atPirateNotice()?[{label:'查看海賊洞窟告示板',click:pirateNoticeDesk}]:[]),
     {label: '繼續', click: resume},
+    {label: '戰鬥搖桿行程 · '+(wideBattleStick?'寬幅':'標準'), click:battleStickMenu},
     ...(run.practice ? [
       {label:'結束測試睇結果',click:()=>complete(false,true)},
       {label:'重新開始同一測試',click:confirmPracticeRestart}
@@ -8637,9 +8694,10 @@ function imjinHuntBasic(unit) {
 // D178: CharInfo ATTACKATB_POISON uses magic; no duration/debuff is inferred.
 // Map95 E94: CharInfo THROWSPEAR attack-air; no minimum-range or special emulation.
 function blackThrowerHuntBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E94'&&freeField?.map===95&&!freeField.variant&&!freeField.coast }
-const nativeHuntBasicDamage = Object.freeze({"D178":[171,"magic"],"I10":[306,"magic"],"E91":[97,"magic"],"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
+// Map94 E87: CharInfo WIDOW, AttackAtbInfo magic on ordinary contacts only; no native mana or poison emulation.
+const nativeHuntBasicDamage = Object.freeze({"D178":[171,"magic"],"I10":[306,"magic"],"E91":[97,"magic"],"E87":[94,"magic"],"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
 function huntNativeBasicKind(code,field,ordinary=true) {
-  if (!ordinary&&(code==='D178'||code==='I10'||code==='E91')) return undefined
+  if (!ordinary&&(code==='D178'||code==='I10'||code==='E91'||code==='E87')) return undefined
   if (!field || field.coast || field.variant || !Object.hasOwn(nativeHuntBasicDamage,code)) return undefined
   const [map,kind]=nativeHuntBasicDamage[code]
   return field.map===map ? kind : undefined
@@ -9119,6 +9177,9 @@ const awakenedDevaTiming = {
 // E39 uses the dedicated native ANI_HEAL bank, not its coincident A1 / MAGIC1 bank.
 const tribalElderHealClip=Object.freeze([40,10,3,.745])
 const guardianBodyTiming=Object.freeze({
+ // Native CharInfo #8079/#15420 ANI_HEAL bank 22 shares the MAGIC1 strip but has its own contact marker.
+ T19:{ORDER_HEAL:[.620,3,8]},
+ T58:{ORDER_HEAL:[.620,2,8]},
  E39:{ORDER_HEAL:[tribalElderHealClip[3],tribalElderHealClip[2],tribalElderHealClip[1]]},
  // Akbar uses distinct native A2 launch timing for the sand soldier; its ten pulses are independent.
  T123:{ORDER_SAND_SOLDIER:[.780,2,11]},
@@ -17136,7 +17197,8 @@ canvas.addEventListener('pointermove', event => {
   // Preserve desktop mouse precision and the intended direction past the ring.
   const distance = Math.hypot(dx, dy)
   const deadzone = event.pointerType === 'touch' || event.pointerType === 'pen' ? 4 : 0
-  const strength = Math.min(1, Math.max(0, (distance - deadzone) / (33 - deadzone)))
+  const fullThrow = mode==='play' && event.pointerType==='touch' && wideBattleStick ? 54 : 33
+  const strength = Math.min(1, Math.max(0, (distance - deadzone) / (fullThrow - deadzone)))
   pointer.dx = distance && strength ? dx / distance * strength : 0
   pointer.dy = distance && strength ? dy / distance * strength : 0
   if (event.pointerType === 'mouse') return
