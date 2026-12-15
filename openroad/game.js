@@ -2530,7 +2530,12 @@ const marketTowns=[
 const marketGoods={19:'馬肉脯',140:'雞肉',23:'魚乾',391:'竹槍',76:'短槍',312:'長槍',188:'熊皮甲',193:'松木甲',191:'竹甲',82:'牛皮甲',199:'馬皮甲',190:'虎皮甲',246:'彈弓',432:'短弓',71:'貊弓'}
 const suwonArmsMarket=marketTowns.find(t=>t.id==='KY000002')
 const marketArrival={id:'return',label:'漢陽集合處',...marketProject(1106,625)}
+// #50006 QuestText 24198–24199; KY000001 (1098,624) is the city marker, not an exact hall door.
+const recruit121Station={...marketTowns[0],id:'hanyang-recruit-121',label:'漢陽 · 訓練所'}
+const recruit121Quest=()=>growth.quests[profile.journeyStep]?.id===50006&&profile.acceptedQuest===50006
 const marketStations=[...marketTowns,marketArrival]
+const market121Radius=()=>marketWalk?.errand==='recruit121'?26:36
+const marketSessionStations=()=>marketWalk?.errand==='recruit121'?[recruit121Station,marketArrival]:marketStations
 let marketWalk=null
 function marketQuestActive(){return profile.acceptedQuest===50008&&growth.quests[profile.journeyStep]?.id===50008}
 const marketAllVisited=()=>profile.marketVisits.length===marketTowns.length
@@ -2563,7 +2568,7 @@ const bambooMarketQuest=()=>growth.quests[profile.journeyStep]?.id===50005&&prof
 const bambooMarketPending=()=>bambooMarketQuest()&&profile.bamboo<1
 const bambooMarketReturn=()=>bambooMarketQuest()&&profile.bambooMarketReturn===true&&profile.bamboo>0
 const bambooMarketPrice=500 // OpenRoad price; native stock ID only, not a claim about historical market price.
-const marketWalkQuestValid=()=>marketWalk?.errand==='bamboo'?bambooMarketQuest():marketQuestActive()
+const marketWalkQuestValid=()=>marketWalk?.errand==='recruit121'?recruit121Quest():marketWalk?.errand==='bamboo'?bambooMarketQuest():marketQuestActive()
 function bambooMarketTravel(){
  if(!(bambooMarketPending()||bambooMarketReturn())||!marketClerkNearby()||marketWalk)return false
  mode='bambooMarketTravel'
@@ -2575,11 +2580,11 @@ function bambooMarketTravel(){
  return true
 }
 function enterMarketWalk(errand='survey'){
- const bamboo=errand==='bamboo'
- if(marketWalk||!marketClerkNearby()||(bamboo?mode!=='bambooMarketTravel'||!(bambooMarketPending()||bambooMarketReturn()):!marketQuestActive()||marketQuestDone()))return
- const checkpoint = bamboo&&bambooMarketReturn()?suwonArmsMarket:!bamboo&&profile.marketSurveyAway
+ const bamboo=errand==='bamboo', recruit=errand==='recruit121'
+ if(marketWalk||!marketClerkNearby()||(recruit?mode!=='expedition'||!recruit121Quest()||questStatus(growth.quests[profile.journeyStep]).done:bamboo?mode!=='bambooMarketTravel'||!(bambooMarketPending()||bambooMarketReturn()):!marketQuestActive()||marketQuestDone()))return
+ const checkpoint = bamboo&&bambooMarketReturn()?suwonArmsMarket:!bamboo&&!recruit&&profile.marketSurveyAway
    ? marketTowns.find(t=>t.id===profile.marketVisits.at(-1))??marketArrival : marketArrival
- if(!bamboo)profile.marketSurveyAway=true
+ if(!bamboo&&!recruit)profile.marketSurveyAway=true
  const spots=get('townSpots');spots.replaceChildren()
  marketWalk={goal:null,errand}; mode='town'
  requestSkillArt(marketMapArt)
@@ -2587,7 +2592,7 @@ function enterMarketWalk(errand='survey'){
  town.goal=null;town.route=[];clearMovementInput()
   canvas.closest('main').dataset.mode='town';setDock(null)
   get('scrim').hidden=true;spots.hidden=false;get('townHint').hidden=false
- for(const station of marketStations){
+ for(const station of marketSessionStations()){
    const b=document.createElement('button');b.type='button';b.textContent=station.label
    b.addEventListener('click',()=>marketInteract(station));spots.append(b)
  }
@@ -2596,24 +2601,25 @@ function enterMarketWalk(errand='survey'){
 function marketHeader(){
  const n=profile.marketVisits.length
  const source=art[marketMapArt]?.bitmaps ? '原作底圖 · 改編步道' : '改編簡圖'
- const value='京畿商路 · '+source+(marketWalk?.errand==='bamboo'?' · '+(profile.bamboo?'返回漢陽會合處':'前往水原兵器店'):' · 貨簿 '+n+'/5')
+ const recruit=marketWalk?.errand==='recruit121'
+ const value='京畿商路 · '+source+(recruit?' · 漢陽招募':marketWalk?.errand==='bamboo'?' · '+(profile.bamboo?'返回漢陽會合處':'前往水原兵器店'):' · 貨簿 '+n+'/5')
  if(get('routeName').textContent!==value)get('routeName').textContent=value
 }
 function nearbyMarketStation(){
  if(mode!=='town'||!marketWalk||marketWalk.goal||!marketWalkQuestValid()||!get('scrim').hidden)return null
- const stops=marketWalk.errand==='bamboo'?[suwonArmsMarket,marketArrival]:marketStations
+ const stops=marketWalk.errand==='bamboo'?[suwonArmsMarket,marketArrival]:marketSessionStations()
  let nearest=null,best=Infinity
  for(const stop of stops){
    const gap=distance(town.player,stop)
-   if(gap<=36&&gap<best){nearest=stop;best=gap}
+   if(gap<=market121Radius()&&gap<best){nearest=stop;best=gap}
  }
  return nearest
 }
 function marketTownGuide(){
  if(!marketWalk||!marketWalkQuestValid())return
  mode='marketGuide'
- const bamboo=marketWalk.errand==='bamboo'
- const choices=(bamboo?[suwonArmsMarket,marketArrival]:marketStations).map(q=>({label:q.label,detail:bamboo?
+ const bamboo=marketWalk.errand==='bamboo',recruit=marketWalk.errand==='recruit121'
+ const choices=(bamboo?[suwonArmsMarket,marketArrival]:marketSessionStations()).map(q=>({label:q.label,detail:recruit?'步行抵達才可互動':bamboo?
    (q===marketArrival?'步行返回軍營接應處':'步行前往兵器店 · 抵達才可購買'):q===marketArrival
    ?(marketAllVisited()?'五冊齊備 · 步行會合':'步行前往接應處')
    :(profile.marketVisits.includes(q.id)?'已抄錄 · 步行重訪':'步行前往 · 到場方可抄錄'),
@@ -2645,9 +2651,17 @@ function compareSuwonSpears(walk,station,order){
   ],'storyTab')
 }
 function marketInteract(station){
- if(!marketWalk||!marketWalkQuestValid()||!marketStations.includes(station)||!get('scrim').hidden)return
- if(distance(town.player,station)>36){marketWalk.goal=station;syncTownRouteControl();return}
+ if(!marketWalk||!marketWalkQuestValid()||!marketSessionStations().includes(station)||!get('scrim').hidden)return
+ if(distance(town.player,station)>market121Radius()){marketWalk.goal=station;syncTownRouteControl();return}
  marketWalk.goal=null;syncTownRouteControl();clearMovementInput();setAction(town.player,'idle')
+ if(marketWalk.errand==='recruit121'){
+   if(station===recruit121Station)return recruitHall('soldier',cityHalls[0].nation)
+   const walk=marketWalk
+   return panel('漢陽會合處','沿接應路線返回新手軍營。招募名冊會保留；這裡不交任務。',[
+    {label:'由接應返回軍營',click:()=>{if(marketWalk===walk&&recruit121Quest()&&!get('scrim').hidden&&distance(town.player,marketArrival)<=market121Radius())goToStation(0)}},
+    {label:'繼續沿路步行',click:resumeMarketWalk}
+   ],'storyTab')
+ }
  if(marketWalk.errand==='bamboo'){
    const walk=marketWalk
    if(station===marketArrival){
@@ -2716,8 +2730,8 @@ function updateMarketWalk(dt){
    p.x=clamp(p.x+vx*step,-370,380);p.y=clamp(p.y+vy*step,-350,355)
    p.direction=directionFor(vx,vy);setAction(p,'move')
  }else setAction(p,'idle')
- if(marketWalk.goal&&distance(p,marketWalk.goal)<=36)marketInteract(marketWalk.goal)
- const next=marketWalk.goal||(marketWalk.errand==='bamboo'?(profile.bamboo?marketArrival:suwonArmsMarket):null)||marketTowns.filter(t=>!profile.marketVisits.includes(t.id)).sort((a,b)=>distance(a,p)-distance(b,p))[0]||marketArrival
+ if(marketWalk.goal&&distance(p,marketWalk.goal)<=market121Radius())marketInteract(marketWalk.goal)
+ const next=marketWalk.goal||(marketWalk.errand==='recruit121'?(questStatus(growth.quests[profile.journeyStep]).done?marketArrival:recruit121Station):null)||(marketWalk.errand==='bamboo'?(profile.bamboo?marketArrival:suwonArmsMarket):null)||marketTowns.filter(t=>!profile.marketVisits.includes(t.id)).sort((a,b)=>distance(a,p)-distance(b,p))[0]||marketArrival
  const compass=(next.y<p.y-35?'北':next.y>p.y+35?'南':'')+(next.x<p.x-35?'西':next.x>p.x+35?'東':'')
  const hint='商路指引 · '+next.label+(compass?'（'+compass+'）':'')
  if(get('townGuide').textContent!==hint)get('townGuide').textContent=hint
@@ -2745,7 +2759,7 @@ function drawMarketWalk(){
    for(const nodes of lines){ctx.beginPath();nodes.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](...point(p)));ctx.stroke()}
  }
  const labels=get('townSpots').children
- marketStations.forEach((p,i)=>{
+ marketSessionStations().forEach((p,i)=>{
    const [x,y]=point(p),b=labels[i];if(!b)return
      const done=marketWalk.errand==='bamboo' ? p===suwonArmsMarket&&profile.bamboo>0 : profile.marketVisits.includes(p.id)
    ctx.fillStyle=p===marketArrival?'#e7bf79':done?'#8bd2aa':'#dacca1'
@@ -3519,8 +3533,8 @@ function recruitLessonTravel(){
   const near=()=>!run&&distance(town.player,townStops[1])<=39
   if(q?.id!==50006||profile.acceptedQuest!==q.id||!near()||questStatus(q).done)return false
   mode='expedition'
-  panel('敬辰 · 前往漢陽訓練所', '敬辰：「沿軍營道路來找我就對了。從這裡可乘原有傳送前往漢陽，在訓練所招募人手。」\n'+questStatus(q).text.split('\n')[1], [
-    {label:'乘傳送前往漢陽訓練所',click:()=>{if(mode==='expedition'&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===q.id&&near()&&!questStatus(q).done)trainingHall(0)}},
+  panel('敬辰 · 前往漢陽訓練所', '敬辰：「沿軍營道路來找我就對了。原作可由移動管理員前往本國都城。這次抵達漢陽會合處後，請沿路步行至城標旁的招募處。會合路線為本作改編。」\n'+questStatus(q).text.split('\n')[1], [
+    {label:'搭乘接應至漢陽 · 再步行往訓練所',click:()=>{if(mode==='expedition'&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===q.id&&near()&&!questStatus(q).done)enterMarketWalk('recruit121')}},
     {label:'查看其他傳送地點',click:()=>expeditionDesk()},
     {label:'返回軍營道路',click:enterTown}
   ],'travelTab',townStops[1].portrait)
@@ -5498,33 +5512,37 @@ function nativeSeaKingHelmRecipe(back){
    ...rows.map(({id,name,need,held})=>name+' #'+id+' · '+held+' / '+need)
   ].join('\n'),choices,'bagTab');
 }
+function nativeRecipeMaterialStock(id){
+  if(!growth.equipment[id]){const held=fusionItemCount(profile,id);return {held,free:held,equipped:0}}
+  const held=ownedEquipmentCount(id),free=Math.max(0,spareGear(profile,id))
+  return {held,free,equipped:Math.max(0,held-free)}
+}
+function nativeRecipeMaterialStatus(free,need,equipped){
+  return (free>=need?'可用材料已足':'可用材料尚缺 '+(need-free)+' 個')+(equipped?' · 已裝備 '+equipped+' 件':'')
+}
 function nativeReadOnlyEquipmentRecipe(id,back){
   const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
-  const materials=recipe.materials.map(([item,name,need])=>({item,name,need,held:fusionItemCount(profile,item)}));
-  const choices=materials.map(({item,name,need,held})=>({label:'查看 · '+name,item,
-   detail:held>=need?'材料數量已足':'尚缺 '+(need-held)+' 個',
+  const materials=recipe.materials.map(([item,name,need])=>({item,name,need,...nativeRecipeMaterialStock(item)}));
+  const choices=materials.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
+   detail:nativeRecipeMaterialStatus(free,need,equipped),
    click:()=>itemDetail(item,()=>nativeReadOnlyEquipmentRecipe(id,back),{recipeMaterialName:name})}));
   choices.push({label:'返回'+recipe.name,click:back});
   panel('原作配方 · '+recipe.name,[
    '裝備需求 Lv.'+(recipe.lv??160)+'；製作用具為'+(recipe.tools??'鐵砧 #172、鐵鎚 #171')+'。',
    '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
-   ...materials.map(({item,name,need,held})=>name+' #'+item+' · '+held+' / '+need)
+   ...materials.map(({item,name,need,held,free,equipped})=>name+' #'+item+' · '+held+' / '+need+(equipped?'（未裝備可用 '+free+'；已裝備 '+equipped+'）':''))
   ].join('\n'),choices,'bagTab');
 }
 function nativeEmperorGlovesRecipe(back) {
-  const rows=nativeArmorRecipeIndex.find(entry=>entry.id==='5298').materials.map(([id,name,need])=>{
-    const gear=growth.equipment[id];
-    return {id,name,need,held:gear?ownedEquipmentCount(id):fusionItemCount(profile,id),
-      equipped:gear?Math.max(0,ownedEquipmentCount(id)-spareGear(profile,id)):0};
-  });
-  const choices=rows.map(({id,name,need,held,equipped})=>({label:'查看 · '+name,item:id,
-    detail:(held>=need?'持有量已齊':'按持有量尚欠 '+(need-held)+' 個')+(equipped?' · 有 '+equipped+' 個已裝備':''),
+  const rows=nativeArmorRecipeIndex.find(entry=>entry.id==='5298').materials.map(([id,name,need])=>({id,name,need,...nativeRecipeMaterialStock(id)}));
+  const choices=rows.map(({id,name,need,free,equipped})=>({label:'查看 · '+name,item:id,
+    detail:nativeRecipeMaterialStatus(free,need,equipped),
     click:()=>itemDetail(id,()=>nativeEmperorGlovesRecipe(back),{recipeMaterialName:name})}));
   choices.push({label:'返回黃帝的手套',click:back});
   panel('原作配方 · 黃帝的手套',[
     '原作裝備需求 Lv.225；製作用具為鐵砧 #172、鐵鎚 #171。',
-    '下列為持有量，已裝備的數量另列。此處只供查閱，不能製造，亦不會扣除材料。',
-    ...rows.map(({id,name,need,held,equipped})=>name+' #'+id+' · '+held+' / '+need+(equipped?'（已裝備 '+equipped+'）':''))
+    '下列為總持有量；可用數量不包括已裝備的物品。此處只供查閱，不能製造，亦不會扣除材料。',
+    ...rows.map(({id,name,need,held,free,equipped})=>name+' #'+id+' · '+held+' / '+need+(equipped?'（未裝備可用 '+free+'；已裝備 '+equipped+'）':''))
   ].join('\n'),choices,'bagTab');
 }
 // One source of truth for forward recipe lists and reverse links from collected materials.
@@ -6432,8 +6450,10 @@ function recruitHall(group, nation) {
   if (profile.acceptedQuest === 50002) choices.push({label: '返回任務', detail: '募齊隊員後，前往北郊討伐狸貓。', click: () => journeyDesk()})
   const hireLesson=growth.quests[profile.journeyStep]
   const hireReady=hireLesson?.id===50006&&profile.acceptedQuest===50006&&group==='soldier'&&questStatus(hireLesson).done
-  if(hireReady)choices.push({label:'步行返回韓逸',detail:'三人已入名冊；返回軍營後仍須沿路走到韓逸面前。',click:()=>{if(profile.acceptedQuest===50006&&questStatus(hireLesson).done)goToStation(0)}})
-  choices.push({label: '出戰陣容', click: barracks}, {label: '返回訓練所', click: () => trainingHall()})
+  if(marketWalk?.errand==='recruit121'&&group==='soldier'){
+   const walk=marketWalk;choices.push({label:'回到漢陽道路',detail:hireReady?'名冊已齊 · 循路往會合處':'名冊會保留 · 可先走回會合處',click:()=>{if(marketWalk===walk&&recruit121Quest()&&!get('scrim').hidden)resumeMarketWalk()}})
+  }else if(hireReady)choices.push({label:'步行返回韓逸',detail:'三人已入名冊；返回軍營後仍須沿路走到韓逸面前。',click:()=>{if(profile.acceptedQuest===50006&&questStatus(hireLesson).done)goToStation(0)}})
+  if(marketWalk?.errand!=='recruit121')choices.push({label: '出戰陣容', click: barracks}, {label: '返回訓練所', click: () => trainingHall()})
   panel(group === 'soldier' ? troopNations[nation] + ' · 招募傭兵' : '招募怪物',
     '銀兩 ' + profile.silver + ' · 出戰 ' + profile.squad.length + '/' + squadLimitFor(profile) +
     '\n隊伍滿員時，新成員會加入後備名冊。'+(hireLesson?.id===50006&&profile.acceptedQuest===50006&&group==='soldier'?'\n'+questStatus(hireLesson).text.split('\n')[1]:''), choices, 'squadTab')
@@ -8695,6 +8715,8 @@ function imjinHuntBasic(unit) {
 // Map95 E94: CharInfo THROWSPEAR attack-air; no minimum-range or special emulation.
 function blackThrowerHuntBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E94'&&freeField?.map===95&&!freeField.variant&&!freeField.coast }
 // Map94 E87: CharInfo WIDOW, AttackAtbInfo magic on ordinary contacts only; no native mana or poison emulation.
+// Map93 ordinary E99: CharInfo ATB_ATTACKAIR on its physical cactus basic; no poison or scripted recall change.
+function kaemaTreeHuntBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E99'&&freeField?.map===93&&!freeField.variant&&!freeField.coast&&!freeField.zone }
 const nativeHuntBasicDamage = Object.freeze({"D178":[171,"magic"],"I10":[306,"magic"],"E91":[97,"magic"],"E87":[94,"magic"],"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
 function huntNativeBasicKind(code,field,ordinary=true) {
   if (!ordinary&&(code==='D178'||code==='I10'||code==='E91'||code==='E87')) return undefined
@@ -8779,6 +8801,7 @@ function canBasicAttack(unit, target) {
     const imjin = imjinHuntBasic(unit)
     if (imjin) return imjin[3]
   }
+  if (target.airHeight && kaemaTreeHuntBasic(unit)) return true
   if (target.airHeight && blackThrowerHuntBasic(unit)) return true
   if (target.airHeight && ghostHuntBasic(unit)) return true
   if (target.airHeight && daidunHuntBasic(unit)) return !daidunGroundBasic(unit) // D52 includes ATB_ATTACKAIR; D65 does not.
@@ -9177,6 +9200,9 @@ const awakenedDevaTiming = {
 // E39 uses the dedicated native ANI_HEAL bank, not its coincident A1 / MAGIC1 bank.
 const tribalElderHealClip=Object.freeze([40,10,3,.745])
 const guardianBodyTiming=Object.freeze({
+ // Native CharInfo #100225/#100233 ANI_HEAL bank 22 shares the MAGIC1 strip but has its own contact marker.
+ U35:{ORDER_HEAL:[.620,4,8]},
+ U43:{ORDER_HEAL:[.620,4,8]},
  // Native CharInfo #8079/#15420 ANI_HEAL bank 22 shares the MAGIC1 strip but has its own contact marker.
  T19:{ORDER_HEAL:[.620,3,8]},
  T58:{ORDER_HEAL:[.620,2,8]},
@@ -17161,6 +17187,12 @@ function clearMovementInput() {
 window.addEventListener('blur', () => {
   clearMovementInput()
   // A visible game can still lose focus (e.g. app switching or a second window).
+  if (mode === 'play') pause()
+})
+// A hidden phone tab can skip the usual blur or pointerup before suspending.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return
+  clearMovementInput()
   if (mode === 'play') pause()
 })
 // A native menu from long-press or right-click must not cover a live battle.
