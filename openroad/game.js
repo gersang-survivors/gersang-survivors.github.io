@@ -4542,6 +4542,11 @@ const volcanoWalkPasses=Object.freeze({
 })
 // Decoded MapPortal #445: Map93 126,155 → Map202 156,173; level 150, Need_Money 10000, no ticket or battle-power gate. The arena markers are adapted.
 const kaemaSumiWalkPasses=Object.freeze([Object.freeze({to:202,id:445,x:169,y:214,arrival:[164,205],label:"須彌山石門",minLevel:150,kaemaSumi:true,walkingFee:10000})]);
+// Original #10/#11, Map5 ↔ Map6. Native coordinates in help text; walking markers are arena counterparts.
+const ridgeFreeWalkPasses=Object.freeze({
+ 5:Object.freeze([{to:6,id:10,x:-338,y:205,arrival:[353,181],label:"斷崖山徑",minLevel:0,ridgeFree:true}]),
+ 6:Object.freeze([{to:5,id:11,x:365,y:205,arrival:[-286,205],label:"大關嶺山徑",minLevel:0,ridgeFree:true}])
+})
 const originalFreeReturnPasses=Object.freeze({
  31:Object.freeze([{to:30,id:79,x:-196,y:212,arrival:[-75,191],label:"大屯山石階 · 返回一層",minLevel:0,returnPower:8000},...hideoutWalkPasses[31]]),
  42:Object.freeze([{to:32,id:121,x:-216,y:211,arrival:[-92,194],label:"鬼哭城石階 · 返回一層",minLevel:0,returnPower:10000},...hideoutWalkPasses[42]])
@@ -4550,7 +4555,7 @@ const fieldWalkLevelLocked=pass=>(pass.kaemaSumi||pass.ryungsan||pass.underworld
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? (freeField.map===93&&!freeField.zone?kaemaSumiWalkPasses:null) ?? volcanoWalkPasses[freeField.map] ?? originalFreeReturnPasses[freeField.map] ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? (freeField.map===93&&!freeField.zone?kaemaSumiWalkPasses:null) ?? (!freeField.zone?ridgeFreeWalkPasses[freeField.map]:null) ?? volcanoWalkPasses[freeField.map] ?? originalFreeReturnPasses[freeField.map] ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -4590,8 +4595,8 @@ function tickNightmarePass(dt) {
    {label:"留在原地",click:()=>{if(mode==='paused'&&run===old)resume()}}
   ]);return true
  }
- panel((pass.volcanoWalk?'火山山徑 · ':pass.returnPower?pass.label+' · ':pass.underworld?'幽冥界石門 · ':pass.ghostCastleReturn?'鬼曲城石門 · ':pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
-   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作未換算此門檻，暫未開放反向步道。':pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+ panel((pass.ridgeFree?'大關嶺山徑 · ':pass.volcanoWalk?'火山山徑 · ':pass.returnPower?pass.label+' · ':pass.underworld?'幽冥界石門 · ':pass.ghostCastleReturn?'鬼曲城石門 · ':pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
+   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ridgeFree?(pass.id===10?'原作 #10，入口 13,29 → 83,31；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。':'原作 #11，入口 80,30 → 17,30；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。'):pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作未換算此門檻，暫未開放反向步道。':pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&!fieldWalkLevelLocked(pass)&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -5607,6 +5612,7 @@ const nativeArmorRecipeIndex = [
   {id:'406',name:'旗槍',lv:61,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('406',back),materials:[['150','鐵',7],['160','橡木板',7],['152','玉',4]]},
   {id:'427',name:'舊笞刑斧',lv:76,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('427',back),materials:[['150','鐵',5],['147','銅',5],['154','金',5]]},
   {id:'759',name:'黃金投石索',lv:52,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('759',back),materials:[['150','鐵',6],['147','銅',6]]},
+  {id:'777',name:'舊貓娃娃',lv:22,tools:'火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('777',back),materials:[['150','鐵',3],['147','銅',3]]},
   {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
   {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
@@ -5880,7 +5886,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
-  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId)){
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId)){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
      click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -8217,7 +8223,10 @@ function complete(won, withdrew = false) {
     const supplies = trainingSupplies(profile, run.trainingOrder, stageIndex, won)
     const rationCharged=run.rationCost===null?null:Math.min(run.rationCost,profile.satiety)
     if(rationCharged!==null)profile.satiety-=rationCharged
-    const rationNote=rationCharged===null?'':'\n糧秣演練 · 飽度 −'+rationCharged+'；剩餘 '+profile.satiety+'／4,000。'
+    const rationQuest=growth.quests[profile.journeyStep]
+    const rationLesson=rationCharged!==null&&rationPracticeActive(rationQuest)
+    const rationNote=rationCharged===null?'':'\n糧秣演練 · 本場扣除 '+rationCharged+' 飽度；結算後 '+profile.satiety+'／4,000。'+
+      (rationLesson?' 不必再出戰；補足飽度後即可向韓逸覆命。':'')
     save()
     get('hud').hidden = true
     get('hint').hidden = true
@@ -8228,6 +8237,17 @@ function complete(won, withdrew = false) {
     const showResult = (view = null) => {
       if (mode !== 'result' || run !== finishedRun || freeField !== field) return
       const choices = [...reportChoices()]
+      if(rationLesson&&rationPracticeActive(rationQuest)){
+        const ready=profile.satiety>=rationQuest.quantity, packed=profile.soup>0||profile.chicken>0
+        const heading=won?'生存成功':withdrew?'已撤退':'戰鬥結束'
+        const label=ready?'糧秣已足 · 回軍營步行找韓逸':packed?'帶糧回軍營 · 步行找韓逸':'糧食不足 · 回軍營步行找元泰'
+        choices.unshift({label,detail:ready?'到場才可覆命，不會自動領獎。':packed?
+          '可在韓逸面前用自備食糧補足飽度；本場不會再扣一次。':'到元泰糧食櫃補給，再把飽度補至 4,000。',click:()=>{
+          if(mode!=='result'||run!==finishedRun||freeField!==field||get('panelTitle').textContent!==heading||
+             !rationPracticeActive(rationQuest))return
+          walkToOriginalQuest(rationQuest)
+        }})
+      }
        const levelLessonQuest=growth.quests[profile.journeyStep]
        if(currentLevelLesson(levelLessonQuest)) {
          const ready=questStatus(levelLessonQuest).done
@@ -9292,6 +9312,8 @@ const awakenedDevaTiming = {
 // E39 uses the dedicated native ANI_HEAL bank, not its coincident A1 / MAGIC1 bank.
 const tribalElderHealClip=Object.freeze([40,10,3,.745])
 const guardianBodyTiming=Object.freeze({
+ // T91 原作蛇石術共用普攻影格，但第 2 格施放；普攻仍在第 7 格命中。
+ T91:{ORDER_SNAKESTONE_BARRIER:[.807,2,11]},
  // CharInfo #100282 ANI_HEAL=22 shares the A1 image strip but uses its own duration and hit marker.
  U73:{ORDER_HEAL:[.620,4,8]},
  // Native CharInfo #100225/#100233 ANI_HEAL bank 22 shares the MAGIC1 strip but has its own contact marker.
@@ -17217,12 +17239,21 @@ function fit(recenter = true) {
   }
 }
 const fitViewport = () => {
-  // A held touch is anchored in client coordinates. Never keep walking from a stale surface.
+  // Preserve a live mobile drag through small toolbar-only height changes.
+  // A real surface shift, rotation, or cropped guide still invalidates old coordinates.
   const anchor = pointer?.touchBounds
   if (anchor) {
     const next = canvas.getBoundingClientRect()
-    if (['left','top','width','height'].some(key => Math.abs(next[key] - anchor[key]) > 2))
-      clearPointerInput()
+    const moved = ['left','top','width'].some(key => Math.abs(next[key] - anchor[key]) > 2)
+    const heightDelta = Math.abs(next.height - anchor.height)
+    if (moved || heightDelta > 2) {
+      const sameAxis = (next.width>next.height)===(anchor.width>anchor.height)
+      const guide = get('joystick').getBoundingClientRect()
+      const visible = guide.width>0&&guide.height>0&&guide.left>=next.left&&guide.top>=next.top&&
+        guide.right<=next.right&&guide.bottom<=next.bottom
+      if(!moved&&sameAxis&&heightDelta<=96&&visible)pointer.touchBounds={left:next.left,top:next.top,width:next.width,height:next.height}
+      else clearPointerInput()
+    }
   }
   fit(false)
 }
