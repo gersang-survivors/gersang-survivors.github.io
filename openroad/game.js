@@ -4337,6 +4337,11 @@ function westRoadLessonTravel(){
  ],'travelTab',townStops[1].portrait)
 }
 const wokouLessonPending=()=>isWokouLesson(activeHunt())&&!questStatus(activeHunt()).done
+const wokouCrewNames=Object.freeze({M26:'倭寇',M27:'鐵炮倭寇'})
+function wokouCrewPending(q,id){
+ return q?.id===50009&&Object.hasOwn(wokouCrewNames,id)&&
+   huntTargets(q).some(target=>target.code===id&&(profile.huntCounts[id]??0)<target.quantity)
+}
 function wokouLessonTravel(){
   const q=activeHunt(), near=()=>!run&&distance(town.player,townStops[1])<=39
   if(!near()||!wokouLessonPending())return
@@ -4348,6 +4353,14 @@ function wokouLessonTravel(){
     {label:leader?'進入山地 · 步行追蹤頭目':'前往西北山地討伐倭寇',field:map,click:()=>{
       if(mode==='wokouLessonTravel'&&get('panelTitle').textContent==='敬辰 · 西北山地'&&near()&&activeHunt()===q&&wokouLessonPending())fieldStart(map)
     }},
+    ...Object.entries(wokouCrewNames).filter(([id])=>wokouCrewPending(q,id)).map(([id,name])=>({
+      label:'循山路先截'+name,
+      detail:'本作戰術選項：第一名一般敵人優先為此隊。其餘波次不變；兩隊仍須分別討伐二十名。',
+      field:map,click:()=>{
+        if(mode==='wokouLessonTravel'&&get('panelTitle').textContent==='敬辰 · 西北山地'&&near()&&activeHunt()===q&&wokouCrewPending(q,id))
+          fieldStart(map,null,null,null,null,id)
+      }
+    })),
     {label:'返回軍營道路',click:enterTown}
   ],'travelTab',townStops[1].portrait)
 }
@@ -4583,12 +4596,13 @@ function drawNightmarePass() {
   ctx.restore()
  }
 }
-function fieldStart(field, huntView = null, arrival = null, rationQuest = null, westRoadChoice = null) {
+function fieldStart(field, huntView = null, arrival = null, rationQuest = null, westRoadChoice = null, wokouCrewChoice = null) {
   if (!availableHuntFields().includes(field)) return
   const next = {...field, name:fieldName(field), markers:[], huntView}
   if(arrival)next.spawn=arrival
   if(rationPracticeActive(rationQuest)&&northBanditField(field))next.rationQuest=rationQuest
   if(westRoadField(field)&&westRoadChoicePending(activeHunt(),westRoadChoice))next.westRoadChoice=westRoadChoice
+  if(wokouField(field)&&wokouCrewPending(activeHunt(),wokouCrewChoice))next.wokouCrewChoice=wokouCrewChoice
   freeField=next;stageIndex=field.tier
   start()
   if(arrival){next.spawn=field.spawn;run.nightPassLatch=true;run.nightPassHold=0}
@@ -5611,6 +5625,19 @@ function gearTargetSearchControl({query, count, total, apply}) {
   extra.hidden = false
 }
 
+// Item/weapon: low/high base damage and requirement columns; no new combat math.
+const nativeMirrorPairs=Object.freeze([
+  {ids:['2496','2497'],ranges:[[9,14],[11,17]],levels:[40,43],cost:120},
+  {ids:['2499','2500'],ranges:[[25,36],[26,39]],levels:[67,70],cost:450}
+])
+function nativeMirrorCompare(pair,id,back){
+  const other=pair.ids.find(x=>x!==id)
+  panel('修整前後 · 原作武器數值',[
+    ...pair.ids.map((x,i)=>(i?'修整後：':'修整前：')+growth.equipment[x].name+' #'+x+' · Lv.'+pair.levels[i]+' · 基礎傷害 '+pair.ranges[i].join('–')),
+    '以上是原作武器面板傷害，並非實戰最終傷害。',
+    '本作固定修整：一件未裝備的舊品＋'+pair.cost+'銀兩。此頁只作比較，不會扣除任何物品。'
+  ].join('\n'),[{label:'查看另一版本',item:other,click:()=>itemDetail(other,back)},{label:'返回',click:back}],'bagTab')
+}
 function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResult = false, gearPage = 0, gearQuery = ""} = {}) {
   const names = {...growth.dropNames, ...fusionItems}
   const gear = growth.equipment[id]
@@ -5752,6 +5779,8 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     }
   }
   if (recipeMaterialName && !sources.length) lines.push('暫未確認呢件材料喺本作嘅掉落來源。')
+  const nativeMirrorPair=!recipeMaterialName&&nativeMirrorPairs.find(pair=>pair.ids.includes(id))
+  if(nativeMirrorPair)choices.push({label:'比較修整前後數值',item:id,detail:'查閱原作基礎傷害與等級要求，不會進行修整',click:()=>nativeMirrorCompare(nativeMirrorPair,id,()=>itemDetail(id,back,{gearPage,gearQuery}))})
   if (id === princessMirrorId || id === oldPrincessMirrorId) {
     const blocked = princessMirrorStatus()
     choices.push({label:'修整成善化公主之鏡',item:princessMirrorId,
@@ -7724,6 +7753,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
   if(freeField?.rationQuest)delete freeField.rationQuest
   const westRoadChoice=!isolated&&westRoadField(freeField)&&westRoadChoicePending(activeHunt(),freeField?.westRoadChoice)?freeField.westRoadChoice:null
   if(freeField?.westRoadChoice)delete freeField.westRoadChoice
+  const wokouCrewChoice=!isolated&&wokouField(freeField)&&wokouCrewPending(activeHunt(),freeField?.wokouCrewChoice)?freeField.wokouCrewChoice:null
+  if(freeField?.wokouCrewChoice)delete freeField.wokouCrewChoice
   const offsets = deployed.map((_, i) => {
     const ring = i < 6 ? 0 : 1, count = ring ? deployed.length - 6 : Math.min(6, deployed.length)
     const angle = ((ring ? i - 6 : i) / count) * Math.PI * 2 + Math.PI / 2 + ring * .5
@@ -7731,7 +7762,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     return [Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius * .78)]
   })
   run = {
-    questStart, hunterTrial, secondTrial, coastMission, isolated, rationCost, westRoadChoice,
+    questStart, hunterTrial, secondTrial, coastMission, isolated, rationCost, westRoadChoice, wokouCrewChoice,
     practice: practiceType ? {type:practiceType, damage:0, hits:new Map()} : null,
     time: 0, nextWave: practiceType || chapter.studyDrill ? Infinity : .5, bossSpawned: false, bossBeaten: false, kills: 0,
     hunt: isolated || !huntFieldFits(activeHunt(),freeField) ? null : activeHunt(),
@@ -8266,7 +8297,7 @@ function confirmPracticeRestart() {
 let wideBattleStick = false
 function battleStickMenu() {
   if(mode !== 'paused' || !run) return
-  panel('戰鬥搖桿行程', '寬幅需要滑動較遠才會全速，方便在怪群旁以小幅移動走位。最大速度、鍵盤與城內操作不變；重新載入後恢復標準。', [
+  panel('戰鬥搖桿行程', '寬幅需要滑動較遠才會全速，方便在怪群旁以小幅移動走位。最大速度、鍵盤與城內操作不變；重新載入後恢復標準。使用鍵盤時可按住 Shift 慢行。', [
     {label:'標準 · 33 像素', detail:wideBattleStick?'恢復一般行程':'目前使用', click:()=>{wideBattleStick=false;mode='play';pause()}},
     {label:'寬幅 · 54 像素', detail:wideBattleStick?'目前使用':'小幅移動更慢', click:()=>{wideBattleStick=true;mode='play';pause()}},
     {label:'返回暫停', click:()=>{mode='play';pause()}}
@@ -8719,6 +8750,8 @@ function blackThrowerHuntBasic(unit) { return unit.enemy&&!unit.boss&&unit.monst
 function kaemaTreeHuntBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E99'&&freeField?.map===93&&!freeField.variant&&!freeField.coast&&!freeField.zone }
 const nativeHuntBasicDamage = Object.freeze({"D178":[171,"magic"],"I10":[306,"magic"],"E91":[97,"magic"],"E87":[94,"magic"],"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
 function huntNativeBasicKind(code,field,ordinary=true) {
+  // Map7 E56: MonsterBook row 79; CharInfo TOTEM, AttackAtbInfo MAGIC. Existing named hunt only; no totem, effect or mana inference.
+  if(code==='E56')return ordinary&&field?.map===7&&field.variant==='creekSnake'&&!field.coast?'magic':undefined
   if (!ordinary&&(code==='D178'||code==='I10'||code==='E91'||code==='E87')) return undefined
   if (!field || field.coast || field.variant || !Object.hasOwn(nativeHuntBasicDamage,code)) return undefined
   const [map,kind]=nativeHuntBasicDamage[code]
@@ -9208,7 +9241,7 @@ const guardianBodyTiming=Object.freeze({
  T58:{ORDER_HEAL:[.620,2,8]},
  E39:{ORDER_HEAL:[tribalElderHealClip[3],tribalElderHealClip[2],tribalElderHealClip[1]]},
  // Akbar uses distinct native A2 launch timing for the sand soldier; its ten pulses are independent.
- T123:{ORDER_SAND_SOLDIER:[.780,2,11]},
+ T123:{basic:[1.080,8,11],ORDER_SAND_SOLDIER:[.780,2,11]},
  // Lasya MAGIC1 casts hit on marker 1; basic attacks retain their original A1 bank and timing.
  T27:{ORDER_NOVA_BULLET:[.557,1,7],ORDER_SHIELD_RANGE:[.557,1,7]},
  T99:{ORDER_NOVA_BULLET:[.745,1,10],ORDER_PROTECTIVE_MEMBRANE:[.745,1,10]},
@@ -12645,7 +12678,9 @@ function updateSurvivalWaves(chapter) {
   for (let n = 0; n < wave.count + stageIndex && run.enemies.length < cap; n++) {
     const heading = rotation + (n % wave.fronts) * 2 * Math.PI / wave.fronts
     const code=phase===0&&!eliteDue&&run.westRoadChoice&&westRoadChoicePending(activeHunt(),run.westRoadChoice)?run.westRoadChoice:undefined
-    if (spawn(chapter, false, {heading, elite: Boolean(eliteDue), wave, code})) {
+    const crew=phase===0&&!eliteDue&&run.wokouCrewChoice&&wokouCrewPending(activeHunt(),run.wokouCrewChoice)?run.wokouCrewChoice:undefined
+    if (spawn(chapter, false, {heading, elite: Boolean(eliteDue), wave, code:code??crew})) {
+      if(crew)run.wokouCrewChoice=null
       if(code)run.westRoadChoice=null
       if(eliteDue){
         pressure.nextElite = run.time + wave.eliteEvery
@@ -14220,10 +14255,14 @@ function updateHud() {
 }
 
 function movement() {
-  return [
-    +(keys.has('d') || keys.has('arrowright')) - +(keys.has('a') || keys.has('arrowleft')) + (pointer?.dx ?? 0),
-    +(keys.has('s') || keys.has('arrowdown')) - +(keys.has('w') || keys.has('arrowup')) + (pointer?.dy ?? 0)
-  ]
+  const x = +(keys.has('d') || keys.has('arrowright')) - +(keys.has('a') || keys.has('arrowleft'))
+  const y = +(keys.has('s') || keys.has('arrowdown')) - +(keys.has('w') || keys.has('arrowup'))
+  // Normalize first so holding two directions cannot make precision movement faster.
+  if(mode==='play' && keys.has('shift') && !pointer && (x || y)){
+    const pace=.55/Math.hypot(x,y)
+    return [x*pace,y*pace]
+  }
+  return [x+(pointer?.dx??0),y+(pointer?.dy??0)]
 }
 
 function stepBattleFrame(elapsed) {
@@ -17143,6 +17182,7 @@ window.addEventListener('keydown', event => {
   if(key==='x' && !event.repeat && !event.defaultPrevented && !event.shiftKey && mode==='town' && (marketWalk ? marketWalk.goal : town.goal)){
     event.preventDefault();get('stopTownRoute').click();return
   }
+  if (key==='shift' && mode==='play' && !event.repeat) keys.add(key)
   if (controlKeys.has(key) && (mode === 'play' || mode === 'town')) {
     event.preventDefault()
     // A modal, focus loss or rotation may clear a held key. Require a fresh press to move again.
