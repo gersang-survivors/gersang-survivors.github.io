@@ -3521,7 +3521,7 @@ function levelLessonTravel(){
   mode='levelLessonTravel'
   panel('敬辰 · 北郊練習','北郊有山賊出沒。從這裡前往現有的北郊狩獵路線，照常獲得經驗。主角達五級便可回營；無須擊倒指定數目的怪物。',[
     {label:'前往北郊狩獵',detail:'原作新手軍營 Map366 · 現有戰場',field,click:()=>{
-      if(mode==='levelLessonTravel'&&get('panelTitle').textContent==='敬辰 · 北郊練習'&&near()&&levelLessonNeedsHunt(q))fieldStart(field)
+      if(mode==='levelLessonTravel'&&get('panelTitle').textContent==='敬辰 · 北郊練習'&&near()&&levelLessonNeedsHunt(q))fieldStart(field,null,null,null,null,null,q)
     }},
     {label:'查看其他狩獵地點',click:()=>expeditionDesk(null,'hunt')},
     {label:'返回軍營道路',click:enterTown}
@@ -4596,13 +4596,14 @@ function drawNightmarePass() {
   ctx.restore()
  }
 }
-function fieldStart(field, huntView = null, arrival = null, rationQuest = null, westRoadChoice = null, wokouCrewChoice = null) {
+function fieldStart(field, huntView = null, arrival = null, rationQuest = null, westRoadChoice = null, wokouCrewChoice = null, levelLesson = null) {
   if (!availableHuntFields().includes(field)) return
   const next = {...field, name:fieldName(field), markers:[], huntView}
   if(arrival)next.spawn=arrival
   if(rationPracticeActive(rationQuest)&&northBanditField(field))next.rationQuest=rationQuest
   if(westRoadField(field)&&westRoadChoicePending(activeHunt(),westRoadChoice))next.westRoadChoice=westRoadChoice
   if(wokouField(field)&&wokouCrewPending(activeHunt(),wokouCrewChoice))next.wokouCrewChoice=wokouCrewChoice
+  if(northBanditField(field)&&levelLessonNeedsHunt(levelLesson))next.levelLesson=levelLesson
   freeField=next;stageIndex=field.tier
   start()
   if(arrival){next.spawn=field.spawn;run.nightPassLatch=true;run.nightPassHold=0}
@@ -5575,6 +5576,8 @@ const nativeArmorRecipeIndex = [
   {id:'639',name:'高級天神佛珠',lv:82,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('639',back),materials:[['160','橡木板',11],['159','梧桐木板',9],['154','金',10]]},
   {id:'247',name:'大力弓',lv:70,tools:'火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('247',back),materials:[['150','鐵',7],['151','銀',6]]},
   {id:'424',name:'巨月斧',lv:61,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('424',back),materials:[['150','鐵',5],['147','銅',4],['152','玉',4]]},
+  {id:'464',name:'雙發鐵炮',lv:61,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('464',back),materials:[['160','橡木板',7],['150','鐵',7],['152','玉',4]]},
+  {id:'406',name:'旗槍',lv:61,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('406',back),materials:[['150','鐵',7],['160','橡木板',7],['152','玉',4]]},
   {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
   {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
@@ -5848,7 +5851,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
-  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId)){
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId)){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
      click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -7596,7 +7599,7 @@ function updateFieldSquad() {
   }
   let cards = run.squadHudCards
   const rebuild = !cards || cards.length !== run.allies.length || run.allies.some((ally, i) =>
-    cards[i].ally !== ally || cards[i].battleId !== ally.battleId || cards[i].battleLevel !== ally.battleLevel)
+    cards[i].ally !== ally || cards[i].battleId !== ally.battleId)
   const refreshArt = rebuild || (run.squadArtPending && run.time >= run.squadArtRetry)
   if (rebuild) {
     const focusedAlly = strip.contains(document.activeElement)
@@ -7619,13 +7622,11 @@ function updateFieldSquad() {
       const fill = document.createElement('i')
       bar.append(fill)
       button.append(face, level, bar)
-      if (ready) {
-        const badge = document.createElement('em')
-        badge.textContent = '轉'
-        button.append(badge)
-      }
+      const badge = document.createElement('em')
+      badge.textContent = '轉'
+      if (ready) button.append(badge)
       button.addEventListener('click', () => openTroop(ally))
-      return {ally, battleId: ally.battleId, battleLevel: ally.battleLevel, button, face, fill}
+      return {ally, battleId: ally.battleId, battleLevel: ally.battleLevel, button, face, fill, level, badge}
     })
     strip.replaceChildren(...cards.map(card => card.button))
     if (focusedAlly) (cards.find(card => card.ally === focusedAlly)?.button ?? control).focus({preventScroll: true})
@@ -7645,7 +7646,18 @@ function updateFieldSquad() {
     })
   }
   for (const card of cards) {
-    const {ally, button, fill} = card
+    const {ally, button, fill, level, badge} = card
+    if (card.battleLevel !== ally.battleLevel) {
+      // Mid-tap levels should update the original button, not replace its touch target.
+      card.battleLevel = ally.battleLevel
+      level.textContent = ally.battleLevel
+      const route = trialPromotion(ally)
+      const ready = Boolean(route && ally.battleLevel >= route.level)
+      button.dataset.ready = String(ready)
+      button.setAttribute('aria-label', growth.units[ally.battleId].name + ' 戰 Lv.' + ally.battleLevel + (ready ? ' 可轉職' : ''))
+      if (ready && !badge.parentNode) button.append(badge)
+      else if (!ready && badge.parentNode) badge.remove()
+    }
     const downed = ally.downedAt != null
     const downChanged = card.downed !== downed
     if (downChanged) { card.downed = downed; button.dataset.down = String(downed) }
@@ -7755,6 +7767,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
   if(freeField?.westRoadChoice)delete freeField.westRoadChoice
   const wokouCrewChoice=!isolated&&wokouField(freeField)&&wokouCrewPending(activeHunt(),freeField?.wokouCrewChoice)?freeField.wokouCrewChoice:null
   if(freeField?.wokouCrewChoice)delete freeField.wokouCrewChoice
+  const levelLesson=!isolated&&northBanditField(freeField)&&levelLessonNeedsHunt(freeField?.levelLesson)?freeField.levelLesson:null
+  if(freeField?.levelLesson)delete freeField.levelLesson
   const offsets = deployed.map((_, i) => {
     const ring = i < 6 ? 0 : 1, count = ring ? deployed.length - 6 : Math.min(6, deployed.length)
     const angle = ((ring ? i - 6 : i) / count) * Math.PI * 2 + Math.PI / 2 + ring * .5
@@ -7762,7 +7776,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     return [Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius * .78)]
   })
   run = {
-    questStart, hunterTrial, secondTrial, coastMission, isolated, rationCost, westRoadChoice, wokouCrewChoice,
+    questStart, hunterTrial, secondTrial, coastMission, isolated, rationCost, westRoadChoice, wokouCrewChoice, levelLesson,
     practice: practiceType ? {type:practiceType, damage:0, hits:new Map()} : null,
     time: 0, nextWave: practiceType || chapter.studyDrill ? Infinity : .5, bossSpawned: false, bossBeaten: false, kills: 0,
     hunt: isolated || !huntFieldFits(activeHunt(),freeField) ? null : activeHunt(),
@@ -8083,6 +8097,18 @@ function runQuestProgress() {
   return lines
 }
 
+// Native #50004 checks the persistent hero level; run.level is only a combat upgrade level.
+function settlementHeroCombatExperience(won,withdrew){
+  const boost=run.buffs?.exp||run.buffs?.drop?1.5:1
+  return withdrew&&!won&&isRaccoonTrainingRun()&&run.time<beginnerRetreatSeconds?0:Math.round(run.kills*125*boost)
+}
+function levelLessonBattle(){
+  return !!(run?.levelLesson&&!run.isolated&&northBanditField(freeField)&&currentLevelLesson(run.levelLesson))
+}
+function levelLessonAfterRetreat(){
+  return grade(growth.experience,profile.heroExperience+settlementHeroCombatExperience(false,true))
+}
+const canSettleTraining=()=>levelLessonBattle()&&levelLessonAfterRetreat()>=5
 function complete(won, withdrew = false) {
   if (mode !== 'play' && !(withdrew && mode === 'paused')) return
   mode = 'result'
@@ -8137,7 +8163,7 @@ function complete(won, withdrew = false) {
   profile.silver += loot
   const expBoost = run.buffs?.exp || run.buffs?.drop ? 1.5 : 1
   const earlyRaccoonRetreat=withdrew&&!won&&isRaccoonTrainingRun()&&run.time<beginnerRetreatSeconds
-  const combatExperience = earlyRaccoonRetreat?0:Math.round(run.kills * 125 * expBoost)
+  const combatExperience = settlementHeroCombatExperience(won,withdrew)
   const heroLevel = grade(growth.experience, profile.heroExperience)
   const heroRank = Math.min(growth.experience.length, heroLevel + 4 + stageIndex * 2)
   const heroTraining = won && freeField ? growth.experience[heroRank - 1] - profile.heroExperience : 0
@@ -8353,12 +8379,13 @@ function cancelFieldReport() {
   if (mode === 'confirmFieldReport' && run) resume()
 }
 function confirmFieldReport() {
-  if (mode !== 'play' || !run?.questReady) return
+  if (mode !== 'play' || !run || (!run.questReady&&!canSettleTraining())) return
+  const training=!run.questReady&&canSettleTraining()
   const reportingRun = run
   mode = 'confirmFieldReport'
-  panel('結束戰鬥並回報？', '回報會結束本場戰鬥。若想留下繼續作戰，請選「繼續戰鬥」。', [
+  panel(training?'完成北郊練習？':'結束戰鬥並回報？', training?'按本場實得經驗，結算後主角已可達五級。確認只會結束戰鬥，仍須步行回軍營向韓逸覆命。':'回報會結束本場戰鬥。若想留下繼續作戰，請選「繼續戰鬥」。', [
     {label:'繼續戰鬥', click:cancelFieldReport},
-    {label:'確認結束並回報', click:()=>{if(mode==='confirmFieldReport'&&run===reportingRun&&run.questReady){mode='play';complete(false,true)}}}
+    {label:'確認結束並回報', click:()=>{if(mode==='confirmFieldReport'&&run===reportingRun&&(training?canSettleTraining():run.questReady)){mode='play';complete(false,true)}}}
   ])
 }
 get('reportNow').addEventListener('click', confirmFieldReport)
@@ -8813,7 +8840,10 @@ const villageRootGroundHuntMaps=Object.freeze({M47:55,I45:311,M89:6,M33:6})
 function villageRootGroundHuntBasic(unit) {
   return !!(unit.enemy&&freeField&&!freeField.coast&&!freeField.variant&&villageRootGroundHuntMaps[unit.monsterCode]===freeField.map)
 }
+// Map95 ordinary E92: CharInfo BIGSWORD/ground-only; author-controlled captain and other maps keep existing AI.
+function northIceHydraGroundBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E92'&&freeField?.map===95&&!freeField.variant&&!freeField.coast&&!freeField.zone }
 function nativeGroundOnlyBasic(unit) {
+  if (northIceHydraGroundBasic(unit)) return true
   return imjinHuntBasic(unit)?.[3]===false || !!earlyCoastHuntBasic(unit) || !!swordSoulHuntBasic(unit) || villageRootGroundHuntBasic(unit) || ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
     unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
@@ -11869,7 +11899,7 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
       cleanse(unit)
       tauntAround(unit, radius, 10, false, true)
       run.skillBursts.push({x: unit.x, y: unit.y, kind: 'thunderExplosion', start: run.time, duration: .8})
-      pulse({pulses: [{x: unit.x, y: unit.y}], at: run.time + .1, radius, kind: 'yachaStep', onHit: freezeChance(.2, 1)})
+      pulse({pulses: [{x: unit.x, y: unit.y}], at: run.time + .1, radius, airborne: 'both', kind: 'yachaStep', onHit: freezeChance(.2, 1)})
       return true
     }
   }
@@ -14132,7 +14162,10 @@ function battleClockText(second) {
 function updateHud() {
   const chapter = activeChapter()
   updateHeroVitals()
-  setHudHidden(get('reportNow'), mode !== 'play' || !run.questReady)
+  const report=get('reportNow'), training=levelLessonBattle(), trainingReady=training&&canSettleTraining()
+  setHudHidden(report, mode !== 'play' || (!run.questReady&&!trainingReady))
+  const reportLabel=trainingReady?'結算練習':'覆命'
+  if(report.textContent!==reportLabel)report.textContent=reportLabel
   const boss = run.finalBoss ?? run.storyBoss, bossBar = get('bossBar')
   setHudHidden(bossBar, mode !== 'play' || !boss || boss.hp <= 0)
   if (!bossBar.hidden) {
@@ -14244,6 +14277,7 @@ function updateHud() {
   setHudText('hint', doorHint || (run.practice ? (run.practice.type==='air'?'對空靶':'地面靶') + ' · 累積傷害 ' + run.practice.damage.toLocaleString('zh-HK') : freeField
     ? (warning ? '頭目準備衝鋒' : sweepWarning ? '離開船長紅圈' :
       (run.wokouTrail||run.shoreCaptain||shoreCrewPhase() ? objective : '第 ' + (huntWave + 1) + '/' + survivalWaves.length + ' 波 · ' + huntThreat + ' · 擊倒 ' + run.kills) +
+      (training ? ' · 結算可達 Lv. '+Math.min(5,levelLessonAfterRetreat())+'／5'+(trainingReady?' · 可結算回營':'') : '')+
       (run.sideHunt ? ' · ' + huntSummary(growth.sideQuest, profile.sideCounts) :
         run.hunt ? ' · ' + huntSummary(run.hunt) : ''))
     : warning ? '督守準備衝鋒 · ' + objective : sweepWarning ? '離開船長紅圈 · ' + objective : objective + ' · ' + state))
