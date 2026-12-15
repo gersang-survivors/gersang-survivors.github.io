@@ -4544,7 +4544,8 @@ const volcanoWalkPasses=Object.freeze({
 const kaemaSumiWalkPasses=Object.freeze([Object.freeze({to:202,id:445,x:169,y:214,arrival:[164,205],label:"須彌山石門",minLevel:150,kaemaSumi:true,walkingFee:10000})]);
 // Original #10/#11, Map5 ↔ Map6. Native coordinates in help text; walking markers are arena counterparts.
 const ridgeFreeWalkPasses=Object.freeze({
- 5:Object.freeze([{to:6,id:10,x:-338,y:205,arrival:[353,181],label:"斷崖山徑",minLevel:0,ridgeFree:true}]),
+ 5:Object.freeze([{to:6,id:10,x:-338,y:205,arrival:[353,181],label:"斷崖山徑",minLevel:0,ridgeFree:true},{to:7,id:12,x:340,y:205,arrival:[-302,205],label:"溪谷山徑",minLevel:0,ridgeFree:true}]),
+ 7:Object.freeze([{to:5,id:13,x:-340,y:205,arrival:[293,205],label:"大關嶺山徑",minLevel:0,ridgeFree:true}]),
  6:Object.freeze([{to:5,id:11,x:365,y:205,arrival:[-286,205],label:"大關嶺山徑",minLevel:0,ridgeFree:true}])
 })
 const originalFreeReturnPasses=Object.freeze({
@@ -4596,7 +4597,7 @@ function tickNightmarePass(dt) {
   ]);return true
  }
  panel((pass.ridgeFree?'大關嶺山徑 · ':pass.volcanoWalk?'火山山徑 · ':pass.returnPower?pass.label+' · ':pass.underworld?'幽冥界石門 · ':pass.ghostCastleReturn?'鬼曲城石門 · ':pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
-   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ridgeFree?(pass.id===10?'原作 #10，入口 13,29 → 83,31；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。':'原作 #11，入口 80,30 → 17,30；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。'):pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作未換算此門檻，暫未開放反向步道。':pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.ridgeFree?(pass.id===12?'原作 #12，入口 80,6 → 75,13；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===13?'原作 #13，入口 75,8 → 80,10；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===10?'原作 #10，入口 13,29 → 83,31；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。':'原作 #11，入口 80,30 → 17,30；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。'):pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作未換算此門檻，暫未開放反向步道。':pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&!fieldWalkLevelLocked(pass)&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -5613,6 +5614,8 @@ const nativeArmorRecipeIndex = [
   {id:'427',name:'舊笞刑斧',lv:76,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('427',back),materials:[['150','鐵',5],['147','銅',5],['154','金',5]]},
   {id:'759',name:'黃金投石索',lv:52,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('759',back),materials:[['150','鐵',6],['147','銅',6]]},
   {id:'777',name:'舊貓娃娃',lv:22,tools:'火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('777',back),materials:[['150','鐵',3],['147','銅',3]]},
+  {id:'393',name:'舊短槍',lv:6,tools:'火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('393',back),materials:[['150','鐵',1],['160','橡木板',1]]},
+  {id:'556',name:'舊蓮花木魚',lv:13,tools:'雕刻刀 #165',open:back=>nativeReadOnlyEquipmentRecipe('556',back),materials:[['157','松木板',2],['160','橡木板',1]]},
   {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
   {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
@@ -5886,7 +5889,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
-  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId)){
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId || id==='393' || id==='556')){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
      click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -8383,6 +8386,7 @@ function pause() {
   mode = 'paused'
   const active = upgradeCards.filter(card => run.upgrades[card.id]).map(card => card.label + ' ' + run.upgrades[card.id])
   const canReport = reportChoices().length > 0
+  const raccoonReady=isRaccoonTrainingRun()&&activeHunt()===run.hunt&&questStatus(run.hunt).done
   const ready = run.allies.filter(ally => { const route = trialPromotion(ally); return route && ally.battleLevel >= route.level })
   const practiceStatus = run.practice ? '輸出測試 · ' + (run.practice.type === 'air' ? '對空' : '地面') +
     ' · ' + Math.min(practiceSeconds, run.time).toFixed(1) + ' / ' + practiceSeconds + ' 秒\n' : ''
@@ -8411,7 +8415,10 @@ function pause() {
         if (profile.autoPromote) for (const ally of run.allies) { ally.promoteNotified = false; notifyPromotion(ally) }
         pause()
       }},
-    freeField || canReport ? {label: canReport ? '結算並覆命' : '撤退並結算',
+    raccoonReady ? {label:'狸貓討伐達標 · 結算返營',detail:'結束戰鬥後仍須步行向韓逸覆命。',click:()=>{
+      if(mode!=='paused'||!isRaccoonTrainingRun()||activeHunt()!==run.hunt||!questStatus(run.hunt).done)return
+      mode='play';confirmFieldReport()
+    }} : freeField || canReport ? {label: canReport ? '結算並覆命' : '撤退並結算',
       detail:isRaccoonTrainingRun()&&run.time<beginnerRetreatSeconds?'不足 20 秒離場不發本場經驗；擊殺記錄保留':undefined,click: () => complete(false, true)}
       : {label: '放棄本局並回城', click: confirmAbandonBattle}
   ])
@@ -8428,13 +8435,17 @@ function cancelFieldReport() {
   if (mode === 'confirmFieldReport' && run) resume()
 }
 function confirmFieldReport() {
-  if (mode !== 'play' || !run || (!run.questReady&&!canSettleTraining())) return
-  const training=!run.questReady&&canSettleTraining()
+  if (mode !== 'play' || !run) return
+  const raccoon=()=>isRaccoonTrainingRun()&&activeHunt()===run.hunt&&questStatus(run.hunt).done
+  const ready=()=>run.questReady||raccoon()
+  if(!ready()&&!canSettleTraining())return
+  const training=!ready()&&canSettleTraining(),lesson=raccoon()
   const reportingRun = run
   mode = 'confirmFieldReport'
-  panel(training?'完成北郊練習？':'結束戰鬥並回報？', training?'按本場實得經驗，結算後主角已可達五級。確認只會結束戰鬥，仍須步行回軍營向韓逸覆命。':'回報會結束本場戰鬥。若想留下繼續作戰，請選「繼續戰鬥」。', [
+  panel(lesson?'狸貓討伐達標 · 返營？':training?'完成北郊練習？':'結束戰鬥並回報？', lesson?
+    '已記錄二十隻狸貓。確認後結束戰鬥，再沿軍營道路向韓逸覆命。'+(run.time<beginnerRetreatSeconds?'未滿二十秒離場，不發本場戰鬥經驗；任務進度不變。':'尚未領取任務獎勵。'):training?'按本場實得經驗，結算後主角已可達五級。確認只會結束戰鬥，仍須步行回軍營向韓逸覆命。':'回報會結束本場戰鬥。若想留下繼續作戰，請選「繼續戰鬥」。', [
     {label:'繼續戰鬥', click:cancelFieldReport},
-    {label:'確認結束並回報', click:()=>{if(mode==='confirmFieldReport'&&run===reportingRun&&(training?canSettleTraining():run.questReady)){mode='play';complete(false,true)}}}
+    {label:'確認結束並回報', click:()=>{if(mode==='confirmFieldReport'&&run===reportingRun&&(lesson?raccoon():training?canSettleTraining():ready())){mode='play';complete(false,true)}}}
   ])
 }
 get('reportNow').addEventListener('click', confirmFieldReport)
@@ -9312,6 +9323,8 @@ const awakenedDevaTiming = {
 // E39 uses the dedicated native ANI_HEAL bank, not its coincident A1 / MAGIC1 bank.
 const tribalElderHealClip=Object.freeze([40,10,3,.745])
 const guardianBodyTiming=Object.freeze({
+ // Native KIND_ON_NANDADEVI MAGIC1 shares A1 art but releases at marker 2 rather than 5.
+ T44:{ORDER_SNAKE_BARRIER:[.620,2,8]},
  // T91 原作蛇石術共用普攻影格，但第 2 格施放；普攻仍在第 7 格命中。
  T91:{ORDER_SNAKESTONE_BARRIER:[.807,2,11]},
  // CharInfo #100282 ANI_HEAL=22 shares the A1 image strip but uses its own duration and hit marker.
@@ -17328,6 +17341,12 @@ window.addEventListener('blur', () => {
 // A hidden phone tab can skip the usual blur or pointerup before suspending.
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return
+  clearMovementInput()
+  if (mode === 'play') pause()
+})
+// A cached page may suspend before blur or visibilitychange delivers.
+window.addEventListener('pagehide', event => {
+  if (!event.persisted) return
   clearMovementInput()
   if (mode === 'play') pause()
 })
