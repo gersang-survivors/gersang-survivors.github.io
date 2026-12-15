@@ -2535,7 +2535,7 @@ const recruit121Station={...marketTowns[0],id:'hanyang-recruit-121',label:'漢�
 const recruit121Quest=()=>growth.quests[profile.journeyStep]?.id===50006&&profile.acceptedQuest===50006
 const marketStations=[...marketTowns,marketArrival]
 const market121Radius=()=>marketWalk?.errand==='recruit121'?26:36
-const marketSessionStations=()=>marketWalk?.errand==='recruit121'?[recruit121Station,marketArrival]:marketStations
+const marketSessionStations=()=>marketWalk?.errand==='recruit121'?[recruit121Station,marketArrival]:marketWalk?.errand==='bamboo'?[suwonArmsMarket,marketArrival]:marketStations
 let marketWalk=null
 function marketQuestActive(){return profile.acceptedQuest===50008&&growth.quests[profile.journeyStep]?.id===50008}
 const marketAllVisited=()=>profile.marketVisits.length===marketTowns.length
@@ -2572,7 +2572,7 @@ const marketWalkQuestValid=()=>marketWalk?.errand==='recruit121'?recruit121Quest
 function bambooMarketTravel(){
  if(!(bambooMarketPending()||bambooMarketReturn())||!marketClerkNearby()||marketWalk)return false
  mode='bambooMarketTravel'
- panel('敬辰 · 水原購槍',bambooMarketReturn()?'已保存水原交貨記錄。請由原位續行，步行回漢陽會合處，再返回軍營。':'原作列水原為竹槍的販售地。由漢陽下車，再步行至水原兵器店；買妥後須步行回漢陽會合，再向韓逸覆命。接應路線及免收車資為本作改編。',[
+ panel('敬辰 · 水原購槍',bambooMarketReturn()?'已保存水原交貨記錄。請由原位續行，步行回漢陽會合處，再返回軍營。':'原作列水原為竹槍的販售地。由漢陽下車，再步行至水原兵器店；買妥後先走回漢陽集合處，再回軍營沿路向韓逸覆命。城鎮與貨品見原作資料；步道、回程接應及免車資為本作改編。',[
   {label:bambooMarketReturn()?'續行 · 返回水原兵器店外':'乘接應前往漢陽',click:()=>enterMarketWalk('bamboo')},
   {label:'查看其他遠行',click:()=>expeditionDesk()},
   {label:'留在新手村',click:enterTown}
@@ -2607,7 +2607,7 @@ function marketHeader(){
 }
 function nearbyMarketStation(){
  if(mode!=='town'||!marketWalk||marketWalk.goal||!marketWalkQuestValid()||!get('scrim').hidden)return null
- const stops=marketWalk.errand==='bamboo'?[suwonArmsMarket,marketArrival]:marketSessionStations()
+ const stops=marketSessionStations()
  let nearest=null,best=Infinity
  for(const stop of stops){
    const gap=distance(town.player,stop)
@@ -2619,7 +2619,7 @@ function marketTownGuide(){
  if(!marketWalk||!marketWalkQuestValid())return
  mode='marketGuide'
  const bamboo=marketWalk.errand==='bamboo',recruit=marketWalk.errand==='recruit121'
- const choices=(bamboo?[suwonArmsMarket,marketArrival]:marketSessionStations()).map(q=>({label:q.label,detail:recruit?'步行抵達才可互動':bamboo?
+ const choices=marketSessionStations().map(q=>({label:q.label,detail:recruit?'步行抵達才可互動':bamboo?
    (q===marketArrival?'步行返回軍營接應處':'步行前往兵器店 · 抵達才可購買'):q===marketArrival
    ?(marketAllVisited()?'五冊齊備 · 步行會合':'步行前往接應處')
    :(profile.marketVisits.includes(q.id)?'已抄錄 · 步行重訪':'步行前往 · 到場方可抄錄'),
@@ -2650,6 +2650,16 @@ function compareSuwonSpears(walk,station,order){
     {label:'返回水原貨架',click:()=>{if(current()){resumeMarketWalk();marketInteract(station)}}}
   ],'storyTab')
 }
+// #50005: preserve the original single #391 hand-in. The relay is an OpenRoad adaptation.
+function bamboo124Handoff(walk){
+ if(marketWalk!==walk||!bambooMarketReturn()||get('scrim').hidden||distance(town.player,suwonArmsMarket)>36)return
+ const title='水原兵器店 · 竹槍交收'
+ const here=()=>marketWalk===walk&&bambooMarketReturn()&&!get('scrim').hidden&&get('panelTitle').textContent===title&&distance(town.player,suwonArmsMarket)<=36
+ panel(title,'已收取竹槍 #391 一把。本作已保存買槍記錄。請把槍帶回漢陽集合處；這裡不會交付給韓逸，也不會再扣款。',[
+  {label:'循路步行回漢陽集合處',click:()=>{if(here()){resumeMarketWalk();marketInteract(marketArrival)}}},
+  {label:'留在水原路上',click:()=>{if(here())resumeMarketWalk()}}
+ ],'storyTab')
+}
 function marketInteract(station){
  if(!marketWalk||!marketWalkQuestValid()||!marketSessionStations().includes(station)||!get('scrim').hidden)return
  if(distance(town.player,station)>market121Radius()){marketWalk.goal=station;syncTownRouteControl();return}
@@ -2667,9 +2677,11 @@ function marketInteract(station){
    if(station===marketArrival){
      return panel('漢陽會合處',profile.bamboo?'已備竹槍。返回軍營後，請根據道路指引向韓逸覆命。':'尚未購槍，仍可先回軍營，稍後再來。',[
        {label:'由接應返回',click:()=>{
-         if(marketWalk!==walk||!bambooMarketQuest()||distance(town.player,station)>36)return
+         if(marketWalk!==walk||!bambooMarketQuest()||get('scrim').hidden||get('panelTitle').textContent!=='漢陽會合處'||distance(town.player,station)>36)return
+         const ready=bambooMarketReturn()
          profile.bambooMarketReturn=false
-         enterTown();save()
+         if(ready)goToStation(0);else enterTown()
+         save()
        }},
        {label:'繼續步行',click:resumeMarketWalk}
      ],'storyTab')
@@ -2685,8 +2697,9 @@ function marketInteract(station){
        profile.silver-=bambooMarketPrice
        profile.bamboo+=1
        profile.bambooMarketReturn=true
-       save();resumeMarketWalk()
+       save();bamboo124Handoff(walk)
      }}]:[]),
+     ...(bambooMarketReturn()?[{label:'查看竹槍交收及回程',click:()=>{if(current())bamboo124Handoff(walk)}}]:[]),
      {label:'比較三種槍（可略）',detail:'查原作攻擊、重量、距離和所需等級；不會交易。',click:()=>{if(current())compareSuwonSpears(walk,station,'weight')}},
      {label:'返回商路',click:resumeMarketWalk}
    ],'storyTab')
@@ -4527,15 +4540,17 @@ const volcanoWalkPasses=Object.freeze({
  13:Object.freeze([{to:97,id:329,x:171,y:218,arrival:[-146,213],label:"火山山徑 · 前往火山",minLevel:0,volcanoWalk:true}]),
  97:Object.freeze([{to:13,id:330,x:-216,y:213,arrival:[118,215],label:"火山山徑 · 返回山區",minLevel:0,volcanoWalk:true}])
 })
+// Decoded MapPortal #445: Map93 126,155 → Map202 156,173; level 150, Need_Money 10000, no ticket or battle-power gate. The arena markers are adapted.
+const kaemaSumiWalkPasses=Object.freeze([Object.freeze({to:202,id:445,x:169,y:214,arrival:[164,205],label:"須彌山石門",minLevel:150,kaemaSumi:true,walkingFee:10000})]);
 const originalFreeReturnPasses=Object.freeze({
  31:Object.freeze([{to:30,id:79,x:-196,y:212,arrival:[-75,191],label:"大屯山石階 · 返回一層",minLevel:0,returnPower:8000},...hideoutWalkPasses[31]]),
  42:Object.freeze([{to:32,id:121,x:-216,y:211,arrival:[-92,194],label:"鬼哭城石階 · 返回一層",minLevel:0,returnPower:10000},...hideoutWalkPasses[42]])
 })
-const fieldWalkLevelLocked=pass=>(pass.ryungsan||pass.underworld)&&pass.minLevel>grade(growth.experience,profile.heroExperience)
+const fieldWalkLevelLocked=pass=>(pass.kaemaSumi||pass.ryungsan||pass.underworld)&&pass.minLevel>grade(growth.experience,profile.heroExperience)
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? volcanoWalkPasses[freeField.map] ?? originalFreeReturnPasses[freeField.map] ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? (freeField.map===93&&!freeField.zone?kaemaSumiWalkPasses:null) ?? volcanoWalkPasses[freeField.map] ?? originalFreeReturnPasses[freeField.map] ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -4563,6 +4578,18 @@ function tickNightmarePass(dt) {
  const arrival=pass.arrival??[entry.x,entry.y]
  old.nightPassLatch=true;old.nightPassHold=0
  mode='paused';keys.clear();clearPointerInput()
+ if(pass.kaemaSumi){
+  const fee=pass.walkingFee
+  const active=()=>mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&!fieldWalkLevelLocked(pass)&&availableHuntFields().includes(destination)
+  panel("石門步道 · "+fieldName(destination),"原作石門 #445 為蓋馬莊園通往須彌山的單向步道。主角須達 Lv.150；確認通過時扣除 10,000 銀兩。不需戰力或通行證，不增加討伐次數。\n原圖入口 126,155，出口 156,173；現場石門位置為生存地形的對應點。",[
+   {label:"付 10,000 銀兩並通過",field:destination,disabled:profile.silver<fee,click:()=>{
+    if(!active()||!Number.isSafeInteger(profile.silver)||profile.silver<fee)return
+    fieldStart(destination,origin.huntView,arrival)
+    if(run!==old&&freeField?.map===pass.to){profile.silver-=fee;save()}
+   }},
+   {label:"留在原地",click:()=>{if(mode==='paused'&&run===old)resume()}}
+  ]);return true
+ }
  panel((pass.volcanoWalk?'火山山徑 · ':pass.returnPower?pass.label+' · ':pass.underworld?'幽冥界石門 · ':pass.ghostCastleReturn?'鬼曲城石門 · ':pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
    (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作未換算此門檻，暫未開放反向步道。':pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&!fieldWalkLevelLocked(pass)&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
@@ -4592,7 +4619,7 @@ function drawNightmarePass() {
   if(run.nightPassHold>0&&run.nightPassId===p.id){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
   ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=ready?'#fff0c5':'#efb6aa'
   const label = p.label??(p.to===305?'石門 · 噩夢二層':'石門 · 噩夢一層')
-  ctx.fillText(label+(!ready&&(p.hubOut||p.guilinAbyss||p.erosionNightmare||p.hideout||p.ryungsan||p.underworld)?' · 需 Lv.'+(p.minLevel??200):''),x,y-40)
+  ctx.fillText(label+(!ready&&(p.kaemaSumi||p.hubOut||p.guilinAbyss||p.erosionNightmare||p.hideout||p.ryungsan||p.underworld)?' · 需 Lv.'+(p.minLevel??200):''),x,y-40)
   ctx.restore()
  }
 }
@@ -5578,6 +5605,8 @@ const nativeArmorRecipeIndex = [
   {id:'424',name:'巨月斧',lv:61,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('424',back),materials:[['150','鐵',5],['147','銅',4],['152','玉',4]]},
   {id:'464',name:'雙發鐵炮',lv:61,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('464',back),materials:[['160','橡木板',7],['150','鐵',7],['152','玉',4]]},
   {id:'406',name:'旗槍',lv:61,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('406',back),materials:[['150','鐵',7],['160','橡木板',7],['152','玉',4]]},
+  {id:'427',name:'舊笞刑斧',lv:76,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('427',back),materials:[['150','鐵',5],['147','銅',5],['154','金',5]]},
+  {id:'759',name:'黃金投石索',lv:52,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('759',back),materials:[['150','鐵',6],['147','銅',6]]},
   {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
   {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
@@ -5851,7 +5880,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
-  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId)){
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId)){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
      click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -9263,6 +9292,8 @@ const awakenedDevaTiming = {
 // E39 uses the dedicated native ANI_HEAL bank, not its coincident A1 / MAGIC1 bank.
 const tribalElderHealClip=Object.freeze([40,10,3,.745])
 const guardianBodyTiming=Object.freeze({
+ // CharInfo #100282 ANI_HEAL=22 shares the A1 image strip but uses its own duration and hit marker.
+ U73:{ORDER_HEAL:[.620,4,8]},
  // Native CharInfo #100225/#100233 ANI_HEAL bank 22 shares the MAGIC1 strip but has its own contact marker.
  U35:{ORDER_HEAL:[.620,4,8]},
  U43:{ORDER_HEAL:[.620,4,8]},
@@ -17269,15 +17300,16 @@ document.addEventListener('visibilitychange', () => {
   clearMovementInput()
   if (mode === 'play') pause()
 })
-// A native menu from long-press or right-click must not cover a live battle.
-// This field-only guard is inactive in camp and while paused.
+// Suppress native menus during a live battle or an active city touch drag.
 canvas.addEventListener('contextmenu', event => {
-  if (mode === 'play' && get('scrim').hidden) event.preventDefault()
+  if (get('scrim').hidden&&(mode === 'play' || mode === 'town' && pointer?.touchBounds)) event.preventDefault()
 })
 canvas.addEventListener('pointerdown', event => {
   if ((mode !== 'play' && mode !== 'town') || pointer || event.button !== 0) return
   // Touch and pen take over the town route before the player starts dragging.
   const directPointer = event.pointerType === 'touch' || event.pointerType === 'pen'
+  // While a HUD finger owns the gesture, do not let a second phone touch cancel the town route.
+  if (mode==='town' && event.pointerType==='touch' && event.isPrimary===false) return
   if (mode === 'town' && directPointer && (marketWalk?.goal || !marketWalk && town.goal)) {
     if (marketWalk) {marketWalk.goal = null; syncTownRouteControl()}
     else stopTownRoute('stopped')
