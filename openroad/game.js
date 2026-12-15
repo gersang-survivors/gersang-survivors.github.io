@@ -2398,12 +2398,15 @@ function syncTownRouteControl() {
   const control = get('stopTownRoute')
   if (!control) return
   const goal=marketWalk?.goal??town.goal
+  const returnTownFocus = !goal && document.activeElement === control
   control.hidden = !goal
   if (goal) {
     control.setAttribute('aria-label', '停止前往' + goal.label)
     control.setAttribute('aria-keyshortcuts', 'X')
     control.title = '停止行走（X）'
   } else {
+    if (returnTownFocus && mode === 'town' && get('scrim').hidden)
+      get('townGuide').focus({preventScroll: true})
     control.removeAttribute('aria-label')
     control.removeAttribute('aria-keyshortcuts')
     control.removeAttribute('title')
@@ -3238,6 +3241,31 @@ function advancedJournal() {
 }
 
 // #50014 QuestText 24301–24304: a lesson, not an actual application or investment.
+
+const guildDrillTitle='盧恩 · 商團資格演練'
+const guildDrillCases=[
+ {caseText:'一位商人在本城沒有加入其他商團，想加入已有的商團。應先走哪一步？',answers:['向大房提出入團申請','證明自己持有投資最高的城池','先把信用練到二十再創團'],right:0,out:'加入既有商團先申請，由大房審核；創團和投資是不同的途徑。'},
+ {caseText:'一位團員已是某座城池投資額最高的商人，但不想另創商團。他屬於哪一類？',answers:['大房','團員，最高投資沒有意義','行首'],right:2,out:'商團成員在至少一座村莊投資居首，可以成為行首。'},
+ {caseText:'一位商人已達三十等、信用二十等，但未在任何村莊投資居首。他現時可創立商團嗎？',answers:['可以，人物等級已達標','不可以，仍須在至少一村投資居首','可以，只需向別團大房申請'],right:1,out:'大房三項條件須同時符合：人物三十等、信用二十等、最少一座村莊投資居首。'}
+]
+let guildDrillSession=0
+function guildRoleDrill(quest,contact,choices,step=0,feedback=''){
+ const eligible=()=>quest.id===guildLessonId&&growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id&&!run&&distance(town.player,contact)<=39
+ if(!eligible())return
+ mode='guildRoleDrill'
+ const token=++guildDrillSession, current=()=>token===guildDrillSession&&mode==='guildRoleDrill'&&get('panelTitle').textContent===guildDrillTitle&&eligible()
+ const q=guildDrillCases[step]
+ const next=()=>{if(current())guildRoleDrill(quest,contact,choices,step+1)}
+ const back=()=>{if(current())guildRoleCheck(quest,contact,null,choices)}
+ panel(guildDrillTitle, (q?'案例 '+(step+1)+'/3 · '+q.caseText:'三項案例已辨清。這是演練，不會提交申請、投資或建立商團。')+(feedback?'\n\n'+feedback:''),[
+  ...(q&&!feedback?q.answers.map((answer,i)=>({label:answer,click:()=>{
+   if(current())guildRoleDrill(quest,contact,choices,step,i===q.right?'已核對。'+q.out:'再想一想。'+q.out)
+  }})):[]),
+  ...(q&&feedback?[{label:feedback.startsWith('已核對。')?'查看下一項案例':'重新作答',click:feedback.startsWith('已核對。')?next:()=>{if(current())guildRoleDrill(quest,contact,choices,step)}}]:[]),
+  {label:'返回三種商團身分',click:back}
+ ],'storyTab',contact.portrait)
+}
+
 function guildRoleCheck(quest,contact,choice,choices) {
   if(quest.id!==guildLessonId||growth.quests[profile.journeyStep]!==quest||profile.acceptedQuest!==quest.id||
     run||distance(town.player,contact)>39)return
@@ -3256,6 +3284,7 @@ function guildRoleCheck(quest,contact,choice,choices) {
     : ''
   panel('盧恩 · 商團身分查閱',(found?found[0]+'：'+found[1]+actual:'可選擇一種身分，查閱原作條件。')+
     '\n\n只供學習。此處不核實商團會籍或村莊投資，也不會提交申請或成立商團。',[
+      {label:'試做三項資格案例（可略）',detail:'團員、行首、大房；不費銀兩。',click:()=>{if(current())guildRoleDrill(quest,contact,choices)}},
       ...Object.entries(roles).map(([key,[name]])=>({label:'查閱'+name,disabled:choice===key,click:()=>{if(current())guildRoleCheck(quest,contact,key,choices)}})),
       {label:'返回盧恩課程',click:()=>{if(current()){mode='journey';guildLessonDesk(quest,contact,true,[...choices])}}},
       {label:'離開課程 · 返回村莊',click:()=>{if(current())enterTown()}}
@@ -5390,6 +5419,8 @@ const nativeArmorRecipeIndex = [
   {id:'2274',name:'惡靈靴',lv:150,tools:'剪刀 #179、雕刻刀 #165',open:back=>nativeReadOnlyEquipmentRecipe('2274',back),materials:[['195','黃龍鱗片',10],['1010','骷髏骨片（3）',30],['2284','破損的長靴',30],['2294','毒蜘蛛腳',50],['1110','匈奴的染料',100]]},
   {id:'1080',name:'鳳凰頭盔',lv:160,tools:'鐵鎚 #171、火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('1080',back),materials:[['3060','原文（封）모',1],['3066','原文（封）재',1],['3083','冰龍的碎片',10],['2560','追蹤者的血痕',30],['1006','幽靈海底王鱗片',100]]},
   {id:'5304',name:'天照的手套',lv:225,open:back=>nativeReadOnlyEquipmentRecipe('5304',back),materials:[['657','魂之手套',3],['5335','冰凍的骨片',200],['4721','天照大神的青銅鏡',30],['5338','雪女的淚之結晶',50],['4626','封印的力量碎片',50]]},
+  {id:'655',name:'金剛石戒指',lv:90,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('655',back),materials:[['152','玉',9],['148','大理石',5],['642','靈魂之鋼',5],['196','白色寶珠',1]]},
+  {id:'638',name:'天神佛珠',lv:79,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('638',back),materials:[['160','橡木板',10],['159','梧桐木板',8],['154','金',10]]},
   {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
   {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
@@ -5646,7 +5677,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
-  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId)){
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId)){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
      click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -8524,9 +8555,9 @@ function imjinHuntBasic(unit) {
 }
 // Source basic attack damage channels for ordinary Map171/306 and existing erosion hunts.
 // D178: CharInfo ATTACKATB_POISON uses magic; no duration/debuff is inferred.
-const nativeHuntBasicDamage = Object.freeze({"D178":[171,"magic"],"I10":[306,"magic"],"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
+const nativeHuntBasicDamage = Object.freeze({"D178":[171,"magic"],"I10":[306,"magic"],"E91":[97,"magic"],"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
 function huntNativeBasicKind(code,field,ordinary=true) {
-  if (!ordinary&&(code==='D178'||code==='I10')) return undefined
+  if (!ordinary&&(code==='D178'||code==='I10'||code==='E91')) return undefined
   if (!field || field.coast || field.variant || !Object.hasOwn(nativeHuntBasicDamage,code)) return undefined
   const [map,kind]=nativeHuntBasicDamage[code]
   return field.map===map ? kind : undefined
@@ -8547,6 +8578,7 @@ function nativeAbyssIce(unit) { return unit.enemy && unit.monsterCode === 'P98' 
 // Native CharInfo Map202 G42/G77 also resist forced pull; do not alter storm damage or authored encounters.
 function nativeWindPullImmune(unit) {
   return !!(unit.enemy && ((unit.monsterCode==='I38'||unit.monsterCode==='I45') ||
+    (freeField?.map===122 && !freeField.variant && !freeField.coast && (unit.monsterCode==='D61')) ||
     (freeField?.map===316 && !freeField.variant && !freeField.coast && (unit.monsterCode==='I100'||unit.monsterCode==='I99')) ||
     (freeField?.map===306 && !freeField.variant && !freeField.coast && (unit.monsterCode==='I09'||unit.monsterCode==='I10')) ||
     (freeField?.map===312 && !freeField.variant && !freeField.coast && (unit.monsterCode==='I35'||unit.monsterCode==='I36')) ||
