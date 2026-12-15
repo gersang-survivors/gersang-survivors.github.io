@@ -3489,9 +3489,10 @@ function lessonFoodActions(quest,source,returnTo) {
   return [
     {field:'soup',label:'飲用半雞湯',name:'碗',gain:quest.quantity/2},
     {field:'chicken',label:'食用雞肉',name:'份',gain:50}
-  ].flatMap(({field,label,name,gain})=>{
+  ].sort((a,b)=>quest.quantity-satiety<=50?a.gain-b.gain:b.gain-a.gain).flatMap(({field,label,name,gain})=>{
     const count=profile[field],recover=Math.min(gain,quest.quantity-satiety)
-    return count>0?[{label,detail:'恢復 '+recover+' 飽度 · 剩餘 '+count+' '+name,click:()=>{
+    const overflow=gain-recover
+    return count>0?[{label,detail:'恢復 '+recover+' 飽度 · 剩餘 '+count+' '+name+(overflow?' · 超出目標的 '+overflow+' 不會累積':'')+' · '+(satiety+recover===quest.quantity?'此份足夠，可回韓逸處覆命':'食用後仍欠 '+(quest.quantity-satiety-recover)+' 飽度'),click:()=>{
       if(!inPanel()||run||!foodLessonActive(quest)||profile[field]!==count||profile.satiety!==satiety)return
       profile[field]=count-1
       profile.satiety=satiety+recover
@@ -4541,6 +4542,7 @@ const volcanoWalkPasses=Object.freeze({
  97:Object.freeze([{to:13,id:330,x:-216,y:213,arrival:[118,215],label:"火山山徑 · 返回山區",minLevel:0,volcanoWalk:true}])
 })
 // Decoded MapPortal #445: Map93 126,155 → Map202 156,173; level 150, Need_Money 10000, no ticket or battle-power gate. The arena markers are adapted.
+const northSumiWalkPasses=Object.freeze([Object.freeze({to:202,id:444,x:205,y:214,arrival:[164,205],label:"須彌山石門",minLevel:150,kaemaSumi:true,walkingFee:10000})]);
 const kaemaSumiWalkPasses=Object.freeze([Object.freeze({to:202,id:445,x:169,y:214,arrival:[164,205],label:"須彌山石門",minLevel:150,kaemaSumi:true,walkingFee:10000})]);
 // Original #10/#11, Map5 ↔ Map6. Native coordinates in help text; walking markers are arena counterparts.
 const ridgeFreeWalkPasses=Object.freeze({
@@ -4556,7 +4558,7 @@ const fieldWalkLevelLocked=pass=>(pass.kaemaSumi||pass.ryungsan||pass.underworld
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? (freeField.map===93&&!freeField.zone?kaemaSumiWalkPasses:null) ?? (!freeField.zone?ridgeFreeWalkPasses[freeField.map]:null) ?? volcanoWalkPasses[freeField.map] ?? originalFreeReturnPasses[freeField.map] ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? (freeField.map===61&&!freeField.zone?northSumiWalkPasses:null) ?? (freeField.map===93&&!freeField.zone?kaemaSumiWalkPasses:null) ?? (!freeField.zone?ridgeFreeWalkPasses[freeField.map]:null) ?? volcanoWalkPasses[freeField.map] ?? originalFreeReturnPasses[freeField.map] ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -4587,7 +4589,7 @@ function tickNightmarePass(dt) {
  if(pass.kaemaSumi){
   const fee=pass.walkingFee
   const active=()=>mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&!fieldWalkLevelLocked(pass)&&availableHuntFields().includes(destination)
-  panel("石門步道 · "+fieldName(destination),"原作石門 #445 為蓋馬莊園通往須彌山的單向步道。主角須達 Lv.150；確認通過時扣除 10,000 銀兩。不需戰力或通行證，不增加討伐次數。\n原圖入口 126,155，出口 156,173；現場石門位置為生存地形的對應點。",[
+  panel("石門步道 · "+fieldName(destination),"原作石門 #"+pass.id+" 為"+fieldName(origin)+"通往須彌山的單向步道。主角須達 Lv.150；確認通過時扣除 10,000 銀兩。不需戰力或通行證，不增加討伐次數。\n原圖入口 "+(pass.id===444?"78,64":"126,155")+"，出口 156,173；現場石門位置為生存地形的對應點。",[
    {label:"付 10,000 銀兩並通過",field:destination,disabled:profile.silver<fee,click:()=>{
     if(!active()||!Number.isSafeInteger(profile.silver)||profile.silver<fee)return
     fieldStart(destination,origin.huntView,arrival)
@@ -5252,7 +5254,9 @@ function lootLedger(filter = bagFilter, view = null) {
   const foodReady=foodLesson?.id===50003 && profile.acceptedQuest===50003 && profile.satiety>=foodLesson.quantity
   panel('背包', counts.all ? '選擇道具查看用途、來源，或進行裝備及出售。' : '怪物掉落的道具會自動收入背包。', [
     ...foodActions, ...banditCharmRow,
-    ...(foodReady?[{label:'飽度已足 · 步行返回韓逸',click:()=>goToStation(0)}]:[]),
+    ...(foodReady?[{label:'飽度已足 · 步行返回韓逸',detail:'須到場覆命，不會自動領獎。',click:()=>{
+      if(mode==='gear'&&!run&&get('panelTitle').textContent==='背包'&&rationPracticeActive(foodLesson)&&profile.satiety>=foodLesson.quantity)goToStation(0)
+    }}]:[]),
     ...Object.entries(tabs).map(([key, label]) => ({label: label + (key === filter ? ' ✓' : ''), cardGroup: 'bag-tab',
       detail: counts[key] + ' 種', click: () => lootLedger(key, {query:search.value})})),
     {label: '返回村莊', click: enterTown}], 'bagTab')
@@ -5574,6 +5578,8 @@ function nativeReadOnlyEquipmentRecipe(id,back){
   const choices=materials.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
    detail:nativeRecipeMaterialStatus(free,need,equipped),
    click:()=>itemDetail(item,()=>nativeReadOnlyEquipmentRecipe(id,back),{recipeMaterialName:name})}));
+  for (const [item,name] of recipe.toolItems??[]) choices.push({label:'查看用具 · '+name,item,detail:'原作製作用具 · 只供查閱',
+    click:()=>itemDetail(item,()=>nativeReadOnlyEquipmentRecipe(id,back),{recipeMaterialName:name})});
   choices.push({label:'返回'+recipe.name,click:back});
   panel('原作配方 · '+recipe.name,[
    '裝備需求 Lv.'+(recipe.lv??160)+'；製作用具為'+(recipe.tools??'鐵砧 #172、鐵鎚 #171')+'。',
@@ -5597,12 +5603,12 @@ function nativeEmperorGlovesRecipe(back) {
 const nativeArmorRecipeIndex = [
   {id:'657',name:'魂之手套',open:nativeSoulGlovesRecipe,materials:[['196','白色寶珠',1],['642','靈魂之鋼',50],['63','絲綢',100],['152','玉',300]]},
   {id:'866',name:'海王盔甲',open:nativeSeaKingArmorRecipe,materials:[['642','靈魂之鋼',100],['195','黃龍鱗片',5],['206','火龍之火',3],['147','銅',100],['154','金',100]]},
-  {id:'2269',name:'惡靈面具',open:back=>nativeReadOnlyEquipmentRecipe('2269',back),materials:[['1006','幽靈海底王鱗片',30],['1118','龍形玉',20],['2279','破碎的頭盔',20],['2286','華麗的絲綢碎片',20],['1009','骷髏骨片（2）',100]]},
-  {id:'2270',name:'惡靈盔甲',open:back=>nativeReadOnlyEquipmentRecipe('2270',back),materials:[['1000','螭龍鱗片',20],['890','紫雲飛玉',20],['2280','損壞的鱗甲',20],['2287','黑鐵塊',40],['1008','骷髏骨片（1）',100]]},
+  {id:'2269',name:'惡靈面具',lv:160,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2269',back),materials:[['1006','幽靈海底王鱗片',30],['1118','龍形玉',20],['2279','破碎的頭盔',20],['2286','華麗的絲綢碎片',20],['1009','骷髏骨片（2）',100]]},
+  {id:'2270',name:'惡靈盔甲',lv:160,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2270',back),materials:[['1000','螭龍鱗片',20],['890','紫雲飛玉',20],['2280','損壞的鱗甲',20],['2287','黑鐵塊',40],['1008','骷髏骨片（1）',100]]},
   {id:'2273',name:'惡靈腰帶',lv:140,open:back=>nativeReadOnlyEquipmentRecipe('2273',back),materials:[['1003','綠柱石',50],['1002','翡翠',10],['2283','碎裂的腰帶',20],['2290','黃玉吊飾',20],['1115','八卦紋布',100]]},
   {id:'2274',name:'惡靈靴',lv:150,tools:'剪刀 #179、雕刻刀 #165',open:back=>nativeReadOnlyEquipmentRecipe('2274',back),materials:[['195','黃龍鱗片',10],['1010','骷髏骨片（3）',30],['2284','破損的長靴',30],['2294','毒蜘蛛腳',50],['1110','匈奴的染料',100]]},
   {id:'1080',name:'鳳凰頭盔',lv:160,tools:'鐵鎚 #171、火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('1080',back),materials:[['3060','原文（封）모',1],['3066','原文（封）재',1],['3083','冰龍的碎片',10],['2560','追蹤者的血痕',30],['1006','幽靈海底王鱗片',100]]},
-  {id:'5304',name:'天照的手套',lv:225,open:back=>nativeReadOnlyEquipmentRecipe('5304',back),materials:[['657','魂之手套',3],['5335','冰凍的骨片',200],['4721','天照大神的青銅鏡',30],['5338','雪女的淚之結晶',50],['4626','封印的力量碎片',50]]},
+  {id:'5304',name:'天照的手套',lv:225,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('5304',back),materials:[['657','魂之手套',3],['5335','冰凍的骨片',200],['4721','天照大神的青銅鏡',30],['5338','雪女的淚之結晶',50],['4626','封印的力量碎片',50]]},
   {id:'655',name:'金剛石戒指',lv:90,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('655',back),materials:[['152','玉',9],['148','大理石',5],['642','靈魂之鋼',5],['196','白色寶珠',1]]},
   {id:'638',name:'天神佛珠',lv:79,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('638',back),materials:[['160','橡木板',10],['159','梧桐木板',8],['154','金',10]]},
   {id:'82',name:'牛皮盔甲',lv:3,tools:'剪刀 #179',open:back=>nativeReadOnlyEquipmentRecipe('82',back),materials:[['69','牛皮',4]]},
@@ -5806,6 +5812,8 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
   if (!recipeMaterialName) {
     for (const recipe of nativeArmorRecipeIndex) {
       const row=recipe.materials.find(([material])=>material===id);
+      if(recipe.toolItems?.some(([tool])=>tool===id)) choices.push({label:'原作製作用具 · '+recipe.name,item:recipe.id,
+        detail:'用具不是消耗材料 · 只供查閱',click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
       if(row)choices.push({label:'原作用途 · '+recipe.name,item:recipe.id,
         detail:'需要 '+row[2]+' 個 · 只供查閱，不會消耗物品',
         click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -8918,6 +8926,8 @@ function canBasicAttack(unit, target) {
   if(target.airHeight&&nativeMercGroundBasic(unit))return false
   // CharInfo: only awakened Keurasumi (T55), not T7, carries ATB_ATTACKAIR.
   if(target.airHeight&&!unit.enemy&&unit.battleId==='T55')return true
+  // Both native Nandadevi forms carry ATB_ATTACKAIR; other budaFire users are unchanged.
+  if(target.airHeight&&!unit.enemy&&(unit.battleId==='T44'||unit.battleId==='T91'))return true
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
   if (target.airHeight && (earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
   if (target.airHeight) {
@@ -17366,7 +17376,7 @@ canvas.addEventListener('pointerdown', event => {
     setAction(town.player, 'idle')
   }
   canvas.setPointerCapture(event.pointerId)
-  pointer = {id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0}
+  pointer = {id: event.pointerId, type: event.pointerType, x: event.clientX, y: event.clientY, dx: 0, dy: 0}
   if (event.pointerType !== 'mouse') {
     const joystick = get('joystick')
     const bounds = canvas.getBoundingClientRect()
@@ -17380,6 +17390,9 @@ canvas.addEventListener('pointerdown', event => {
 })
 canvas.addEventListener('pointermove', event => {
   if (pointer?.id !== event.pointerId) return
+  // A mouse pointerup only arrives when the last held button is released.
+  // Ignore a right/middle chord after the movement button has been released.
+  if (event.pointerType === 'mouse' && !(event.buttons & 1)) {clearPointerInput();return}
   const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y
   // Ignore tiny touch drift while resting, then smoothly reach full throw at 33 CSS px.
   // Preserve desktop mouse precision and the intended direction past the ring.
@@ -17397,6 +17410,9 @@ canvas.addEventListener('pointermove', event => {
   const transform = x || y ? 'translate(' + x + 'px, ' + y + 'px)' : ''
   const knob = get('joystick').firstElementChild.style
   if (knob.transform !== transform) knob.transform = transform
+})
+canvas.addEventListener('mouseup', event => {
+  if (pointer?.type === 'mouse' && event.button === 0) clearPointerInput()
 })
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   canvas.addEventListener(type, event => {
