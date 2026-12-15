@@ -2582,6 +2582,16 @@ function marketHeader(){
  const value='京畿商路 · '+source+(marketWalk?.errand==='bamboo'?' · '+(profile.bamboo?'返回漢陽會合處':'前往水原兵器店'):' · 貨簿 '+n+'/5')
  if(get('routeName').textContent!==value)get('routeName').textContent=value
 }
+function nearbyMarketStation(){
+ if(mode!=='town'||!marketWalk||marketWalk.goal||!marketWalkQuestValid()||!get('scrim').hidden)return null
+ const stops=marketWalk.errand==='bamboo'?[suwonArmsMarket,marketArrival]:marketStations
+ let nearest=null,best=Infinity
+ for(const stop of stops){
+   const gap=distance(town.player,stop)
+   if(gap<=36&&gap<best){nearest=stop;best=gap}
+ }
+ return nearest
+}
 function marketTownGuide(){
  if(!marketWalk||!marketWalkQuestValid())return
  mode='marketGuide'
@@ -2592,7 +2602,7 @@ function marketTownGuide(){
    :(profile.marketVisits.includes(q.id)?'已抄錄 · 步行重訪':'步行前往 · 到場方可抄錄'),
    click:()=>{resumeMarketWalk();marketInteract(q)}}))
  choices.push({label:'返回商路',click:resumeMarketWalk})
- panel('京畿商路 · 步行導覽',bamboo?'這裡只標記步行目的地。須到水原才能購買竹槍；接應人在漢陽等候。':'這裡只標記步行目的地。人物抵達後才能查閱貨簿或與接應人會合。',choices,'storyTab')
+ panel('京畿商路 · 步行導覽',bamboo?'這裡只標記步行目的地。須到水原才能購買竹槍；接應人在漢陽等候。步行至目的地附近後，可按 E 互動。':'這裡只標記步行目的地。步行至目的地附近後，可按 E 查閱貨簿或與接應人會合。',choices,'storyTab')
 }
 // Native Map0 KY000002 stock + weapon.txt #391/#76/#312: Min.Dam, Max.Dam, Weight, Req.Lv., AttackRange.
 const suwonSpearRows=[
@@ -2673,8 +2683,10 @@ function marketInteract(station){
 }
 function resumeMarketWalk(){
  if(!marketWalk)return
+ const restoreGuide=panelKeyboardNavigation&&!get('scrim').hidden
  mode='town';canvas.closest('main').dataset.mode='town';setDock(null)
  get('scrim').hidden=true;get('townSpots').hidden=false;get('townHint').hidden=false;marketHeader();syncTownRouteControl()
+ if(restoreGuide)get('townGuide').focus({preventScroll:true})
 }
 function updateMarketWalk(dt){
  if(!get('scrim').hidden||mode!=='town')return
@@ -3011,18 +3023,21 @@ const originalMainChapters = [
 ]
 
 // Verified source: #50015, #53000, #50016; quest directions are not portals.
-// Read-only movement exercise. Only the two confirmed native doors transition; no rewards or item use.
+// Read-only movement exercise. Only native MapPortal #122–125 transition; no rewards or item use. #124–125 agree in gersang.gcs and HQ exports.
 function thousandLakePassage(back) {
   const world={id:0,left:1111,right:1120,top:854,bottom:859,name:'千年湖入口外'}
-  const cave={id:43,left:0,right:5,top:42,bottom:46,name:'千年湖洞窟入口'}
-  const enter={x:1112,y:856}, monk={x:1116,y:855}, leave={x:1,y:44}
+  const cave={id:43,left:0,right:60,top:3,bottom:46,name:'千年湖土窟'}
+  const peak={id:44,left:50,right:56,top:4,bottom:9,name:'千年湖最高峰'}
+  const enter={x:1112,y:856,name:'土窟入口'}, monk={x:1116,y:855}, leave={x:1,y:44,name:'湖外出口'}, up={x:58,y:5,name:'最高峰入口'}, down={x:53,y:5,name:'回土窟入口'}
   const actor={map:world,x:1119,y:858}
   let scrollScene=0,actionRevision=0
   const equal=(a,b)=>a.x===b.x&&a.y===b.y
-  function move(dx,dy){
-    const g=actor.map,x=actor.x+dx,y=actor.y+dy
-    if(x<g.left||x>g.right||y<g.top||y>g.bottom)return show('已抵達導覽範圍邊緣。')
-    actor.x=x;actor.y=y
+  function move(dx,dy,steps=1){
+    const g=actor.map
+    for(let i=0;i<steps;i++){
+      const x=actor.x+dx,y=actor.y+dy
+      if(x<g.left||x>g.right||y<g.top||y>g.bottom)return show('已抵達導覽範圍邊緣。')
+      actor.x=x;actor.y=y
     if(g===world&&equal(actor,enter)){
       Object.assign(actor,{map:cave,x:1,y:44})
       return show('由原作入口抵達洞窟（1, 44）。離開落點後，再走回出口即可返回。')
@@ -3031,10 +3046,19 @@ function thousandLakePassage(back) {
       Object.assign(actor,{map:world,x:1118,y:858})
       return show('已沿原作出口回到千年湖入口外（1118, 858）。')
     }
+      if(g===cave&&equal(actor,up)){
+        Object.assign(actor,{map:peak,x:53,y:7})
+        return show('沿原作入口抵達最高峰（53, 7）。向北走到回程入口即可下山。')
+      }
+      if(g===peak&&equal(actor,down)){
+        Object.assign(actor,{map:cave,x:58,y:5})
+        return show('已回到土窟（58, 5）。可往西南循湖外出口返回。')
+      }
+    }
     show(actor.map===world&&equal(actor,monk)?'已抵妙賢的位置。可停步聽取原作對話。':'')
   }
   function show(note=''){
-    const g=actor.map,m=g===world?enter:leave
+    const g=actor.map, doors=g===world?[enter]:g===cave?[leave,up]:[down]
     const revision=++actionRevision
     const live=(title='千年湖 · 入口走讀')=>actionRevision===revision&&get('panelTitle').textContent===title
     const atGuide=g===world&&equal(actor,monk)
@@ -3052,17 +3076,21 @@ function thousandLakePassage(back) {
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
       ...(atGuide?[{label:scrollScene===0?'問候妙賢':scrollScene===1?'再與妙賢交談':'重聽千年湖的傳說',detail:'原作兩次對話 · 不接取任務',click:openLegend}]:[]),
       ...steps.map(([dx,dy,label])=>({label:'向'+label+'走一格',detail:'移動一格',click:()=>{if(live())move(dx,dy)}})),
+      ...(g===cave?steps.map(([dx,dy,label])=>({label:'向'+label+'連走五格',detail:'逐格移動；經過入口或邊界即停',click:()=>{if(live())move(dx,dy,5)}})):[]),
       {label:'離開走讀',detail:'不用傳送符，不影響存檔',click:()=>{if(live()){++actionRevision;back()}}}
     ])
-    get('panelText').append(document.createTextNode(' 此為原作座標的局部示意，並非完整地形或戰場。'))
+    get('panelText').append(document.createTextNode(' 此為原作座標示意，格線不代表原作地形可通行範圍，也不是實際戰場。'))
+    if(g!==world)get('panelText').append(document.createTextNode(' 路標：'+doors.map(m=>m.name+'（'+m.x+', '+m.y+'）').join('；')+'。'))
+    const left=Math.max(g.left,Math.min(actor.x-4,g.right-9)),right=Math.min(left+9,g.right)
+    const top=Math.max(g.top,Math.min(actor.y-2,g.bottom-5)),bottom=Math.min(top+5,g.bottom)
     const field=document.createElement('div')
     field.setAttribute('aria-label','原作座標走讀示意圖')
     field.setAttribute('role','img')
-    field.style.cssText='display:grid;grid-template-columns:repeat('+(g.right-g.left+1)+',minmax(22px,1fr));gap:2px;max-width:340px;margin:8px auto;padding:4px'
-    for(let y=g.top;y<=g.bottom;y++)for(let x=g.left;x<=g.right;x++){
-      const tile=document.createElement('span'),pt={x,y},at=equal(actor,pt),door=equal(m,pt),guide=g===world&&equal(monk,pt)
-      tile.textContent=at?'行':door?'門':guide?'妙':'·'
-      tile.title=x+', '+y
+    field.style.cssText='display:grid;grid-template-columns:repeat('+(right-left+1)+',minmax(22px,1fr));gap:2px;max-width:340px;margin:8px auto;padding:4px'
+    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+      const tile=document.createElement('span'),pt={x,y},at=equal(actor,pt),door=doors.find(m=>equal(m,pt)),guide=g===world&&equal(monk,pt)
+      tile.textContent=at?'行':door?(door===up?'峰':'門'):guide?'妙':'·'
+      tile.title=x+', '+y+(door?' · '+door.name:'')
       tile.style.cssText='display:grid;place-items:center;min-height:24px;border-radius:4px;color:#fff2c7;background:'+(at?'#694017':door?'#7d3825':guide?'#493c75':'#263d3a')+';font-size:13px'
       field.append(tile)
     }
@@ -3075,9 +3103,9 @@ function thousandLakeFieldNotes(back = questJournal, page = 'index') {
   const returnRow={label:'返回入口指引',click:()=>thousandLakeFieldNotes(back)}
   if(page==='lake')return journalPanel('千年湖入口 · 原作路線',
     '千年湖位於朝鮮光州一帶。本頁有原作入口資料及局部走讀；目前不能由萬里商途正式前往戰場。',[
-      ...(profile.journeyStep>growth.quests.findIndex(q=>q.id===terrainLessonId)?[{label:'步行走讀千年湖入口',detail:'走到妙賢身邊重聽原作對話，或按原作座標走讀洞口及回程。只供導覽，不消耗道具。',click:()=>thousandLakePassage(()=>thousandLakeFieldNotes(back,'lake'))}]:[]),
+      ...(profile.journeyStep>growth.quests.findIndex(q=>q.id===terrainLessonId)?[{label:'步行走讀千年湖入口',detail:'到妙賢身邊聽故事，再循原作門位由土窟登上最高峰，沿原路返回。只供導覽，不消耗道具。',click:()=>thousandLakePassage(()=>thousandLakeFieldNotes(back,'lake'))}]:[]),
       {label:'見守湖人妙賢',detail:'入口外・朝鮮野外（1116, 855）／#53000「千年湖的傳說」',disabled:true},
-      {label:'徒步入口與回程',detail:'入口（1112, 856）進入千年湖洞窟；由洞窟原作出口返回（1118, 858）。洞窟另有通往山頂的原作入口。',disabled:true},
+      {label:'徒步入口與回程',detail:'入口（1112, 856）進入千年湖洞窟；由洞窟原作出口返回（1118, 858）。土窟（58, 5）上最高峰（53, 7）；最高峰（53, 5）回土窟（58, 5）。',disabled:true},
       {label:'傳送符的原作用途',detail:'獎勵 #11476 可將玩家送至入口外（1119, 858），原作使用一次即消失。本作只保留物品，不會扣除。',disabled:true},returnRow])
   if(page==='daily')return journalPanel('玄旭 · 每日村莊的和平',
     '這是軍營教官玄旭負責的兩項原作每日委託，不是妙賢的後續。請到軍營向他查問兩份委託口述。原作的狩獵點尚未在萬里商途開放。',[
@@ -5421,6 +5449,8 @@ const nativeArmorRecipeIndex = [
   {id:'5304',name:'天照的手套',lv:225,open:back=>nativeReadOnlyEquipmentRecipe('5304',back),materials:[['657','魂之手套',3],['5335','冰凍的骨片',200],['4721','天照大神的青銅鏡',30],['5338','雪女的淚之結晶',50],['4626','封印的力量碎片',50]]},
   {id:'655',name:'金剛石戒指',lv:90,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('655',back),materials:[['152','玉',9],['148','大理石',5],['642','靈魂之鋼',5],['196','白色寶珠',1]]},
   {id:'638',name:'天神佛珠',lv:79,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('638',back),materials:[['160','橡木板',10],['159','梧桐木板',8],['154','金',10]]},
+  {id:'82',name:'牛皮盔甲',lv:3,tools:'剪刀 #179',open:back=>nativeReadOnlyEquipmentRecipe('82',back),materials:[['69','牛皮',4]]},
+  {id:'639',name:'高級天神佛珠',lv:82,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('639',back),materials:[['160','橡木板',11],['159','梧桐木板',9],['154','金',10]]},
   {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
   {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
@@ -5677,7 +5707,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
-  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId)){
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639')){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
      click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -8555,6 +8585,8 @@ function imjinHuntBasic(unit) {
 }
 // Source basic attack damage channels for ordinary Map171/306 and existing erosion hunts.
 // D178: CharInfo ATTACKATB_POISON uses magic; no duration/debuff is inferred.
+// Map95 E94: CharInfo THROWSPEAR attack-air; no minimum-range or special emulation.
+function blackThrowerHuntBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E94'&&freeField?.map===95&&!freeField.variant&&!freeField.coast }
 const nativeHuntBasicDamage = Object.freeze({"D178":[171,"magic"],"I10":[306,"magic"],"E91":[97,"magic"],"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
 function huntNativeBasicKind(code,field,ordinary=true) {
   if (!ordinary&&(code==='D178'||code==='I10'||code==='E91')) return undefined
@@ -8578,6 +8610,9 @@ function nativeAbyssIce(unit) { return unit.enemy && unit.monsterCode === 'P98' 
 // Native CharInfo Map202 G42/G77 also resist forced pull; do not alter storm damage or authored encounters.
 function nativeWindPullImmune(unit) {
   return !!(unit.enemy && ((unit.monsterCode==='I38'||unit.monsterCode==='I45') ||
+    // CharInfo #12244 / #18664 / #18660: preserve A1, immunity applies to wind displacement only.
+    (freeField?.map===170 && !freeField.variant && !freeField.coast && unit.monsterCode==='D191') ||
+    (freeField?.map===304 && !freeField.variant && !freeField.coast && (unit.monsterCode==='J138'||unit.monsterCode==='J139')) ||
     (freeField?.map===122 && !freeField.variant && !freeField.coast && (unit.monsterCode==='D61')) ||
     (freeField?.map===316 && !freeField.variant && !freeField.coast && (unit.monsterCode==='I100'||unit.monsterCode==='I99')) ||
     (freeField?.map===306 && !freeField.variant && !freeField.coast && (unit.monsterCode==='I09'||unit.monsterCode==='I10')) ||
@@ -8636,6 +8671,7 @@ function canBasicAttack(unit, target) {
     const imjin = imjinHuntBasic(unit)
     if (imjin) return imjin[3]
   }
+  if (target.airHeight && blackThrowerHuntBasic(unit)) return true
   if (target.airHeight && ghostHuntBasic(unit)) return true
   if (target.airHeight && daidunHuntBasic(unit)) return !daidunGroundBasic(unit) // D52 includes ATB_ATTACKAIR; D65 does not.
   if (target.airHeight && sumiHuntBasic(unit)) return true // Both CharInfo rows specify ATB_ATTACKAIR.
@@ -16976,8 +17012,8 @@ window.addEventListener('keydown', event => {
     if (!event.repeat) keys.add(key)
   }
   if(key==='e'&&!event.repeat&&!event.defaultPrevented&&!event.shiftKey&&mode==='town'){
-    const station=nearbyCampStation()
-    if(station){event.preventDefault();panelKeyboardNavigation=true;visitStation(station);return}
+    const station=marketWalk?nearbyMarketStation():nearbyCampStation()
+    if(station){event.preventDefault();panelKeyboardNavigation=true;if(marketWalk)marketInteract(station);else visitStation(station);return}
   }
   if(key==='e'&&!event.repeat&&!event.shiftKey&&mode==='play'&&atPirateNotice()){event.preventDefault();panelKeyboardNavigation=true;pirateNoticeDesk();return}
   if (key === 'escape' && !event.repeat) {
