@@ -3298,6 +3298,15 @@ function originalQuestRouteHint(quest) {
     }
     return profile.wokouTrailSeen?'已記下山徑 · 找敬辰再入山，步行至望哨':'先找敬辰進入西北山地，再沿西岸山徑尋望哨'
   }
+  // Native #50011 QuestText 24257–24268 and #50012 → #50013 quest rows.
+  if((quest.id===50011||isShoreLesson(quest))&&growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id){
+    if(questStatus(quest).done)return '已完成討伐 · 沿軍營道路回盧恩處覆命'
+    if(quest.id===50013)return '步行找敬辰前往西岸前哨 · 沿岸走到岩灘尋找船長'
+    const missing=huntTargets(quest).filter(t=>(profile.huntCounts[t.code]??0)<t.quantity)
+    const next=missing.length===1?' · 尚欠'+missing[0].name:''
+    const destination=quest.id===50011?'軍營西面路口':'西岸海賊前哨'
+    return huntSummary(quest)+next+' · 步行找敬辰前往'+destination
+  }
   if(originalQuestHuntPending(quest))return quest.id===50010&&profile.wokouTrailSeen?'山徑已記 · 由敬辰出發，徒步往望哨':'待狩獵 · 先步行到傳送官'
   if(requiresInstructorVisit(quest) && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
   return quest.npc+' · '+originalQuestProgress(quest)
@@ -4577,13 +4586,14 @@ const tombWalkPasses=Object.freeze({
 const originalFreeReturnPasses=Object.freeze({
  30:Object.freeze([{to:31,id:78,x:-75,y:191,arrival:[-196,212],label:"大屯山石階 · 前往二層",minLevel:0,daidunUp:true}]),
  31:Object.freeze([{to:30,id:79,x:-196,y:212,arrival:[-75,191],label:"大屯山石階 · 返回一層",minLevel:0,returnPower:8000},...hideoutWalkPasses[31]]),
+ 32:Object.freeze([{to:42,id:120,x:-92,y:194,arrival:[-216,211],label:"鬼哭城石階 · 前往二層",minLevel:0,nativeUpPower:10000}]),
  42:Object.freeze([{to:32,id:121,x:-216,y:211,arrival:[-92,194],label:"鬼哭城石階 · 返回一層",minLevel:0,returnPower:10000},...hideoutWalkPasses[42]])
 })
 const fieldWalkLevelLocked=pass=>(pass.kaemaSumi||pass.ryungsan||pass.underworld||pass.tombWalk)&&pass.minLevel>grade(growth.experience,profile.heroExperience)
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? (freeField.map===61&&!freeField.zone?northSumiWalkPasses:null) ?? (freeField.map===93&&!freeField.zone?kaemaSumiWalkPasses:null) ?? (!freeField.zone?ridgeFreeWalkPasses[freeField.map]:null) ?? ((freeField.map===23?freeField.zone==="一層":!freeField.zone)?tombWalkPasses[freeField.map]:null) ?? volcanoWalkPasses[freeField.map] ?? (freeField.map===30&&freeField.zone?null:originalFreeReturnPasses[freeField.map]) ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? (freeField.map===61&&!freeField.zone?northSumiWalkPasses:null) ?? (freeField.map===93&&!freeField.zone?kaemaSumiWalkPasses:null) ?? (!freeField.zone?ridgeFreeWalkPasses[freeField.map]:null) ?? ((freeField.map===23?freeField.zone==="一層":!freeField.zone)?tombWalkPasses[freeField.map]:null) ?? volcanoWalkPasses[freeField.map] ?? ((freeField.map===30||freeField.map===32)&&freeField.zone?null:originalFreeReturnPasses[freeField.map]) ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -4624,7 +4634,7 @@ function tickNightmarePass(dt) {
   ]);return true
  }
  panel((pass.tombWalk?'武寧王陵石門 · ':pass.ridgeFree?'大關嶺山徑 · ':pass.volcanoWalk?'火山山徑 · ':pass.returnPower?pass.label+' · ':pass.underworld?'幽冥界石門 · ':pass.ghostCastleReturn?'鬼曲城石門 · ':pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
-   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.tombWalk?(pass.id===370?'原作 #370 · 72,100 → 12,34；主角須達 Lv.150，不收通行費。':'原作 #371 · 9,34 → 75,99；回程不收費，不設等級關口。'):pass.ridgeFree?(pass.id===12?'原作 #12，入口 80,6 → 75,13；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===13?'原作 #13，入口 75,8 → 80,10；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===10?'原作 #10，入口 13,29 → 83,31；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。':'原作 #11，入口 80,30 → 17,30；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。'):pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.daidunUp?"原作 #78 連接大屯山一層及二層，入口要求隊伍戰力 8,000，並無通行費。本作未換算原作戰力，保留步行通道；場內位置為生存地圖的對應點。":pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作未換算此門檻，暫未開放反向步道。':pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.tombWalk?(pass.id===370?'原作 #370 · 72,100 → 12,34；主角須達 Lv.150，不收通行費。':'原作 #371 · 9,34 → 75,99；回程不收費，不設等級關口。'):pass.ridgeFree?(pass.id===12?'原作 #12，入口 80,6 → 75,13；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===13?'原作 #13，入口 75,8 → 80,10；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===10?'原作 #10，入口 13,29 → 83,31；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。':'原作 #11，入口 80,30 → 17,30；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。'):pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.nativeUpPower?"原作 #120：入口 58,64 至二層 5,12，要求戰鬥力 10,000，不收通行費。本作未換算原作戰鬥力，因此只重現步行通道；標記是生存地圖的對應點。":pass.daidunUp?"原作 #78 連接大屯山一層及二層，入口要求隊伍戰力 8,000，並無通行費。本作未換算原作戰力，保留步行通道；場內位置為生存地圖的對應點。":pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作未換算此門檻，暫未開放反向步道。':pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&!fieldWalkLevelLocked(pass)&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -5631,19 +5641,19 @@ const nativeArmorRecipeIndex = [
   {id:'2274',name:'惡靈靴',lv:150,toolItems:[['179','剪刀'],['165','雕刻刀']],open:back=>nativeReadOnlyEquipmentRecipe('2274',back),materials:[['195','黃龍鱗片',10],['1010','骷髏骨片（3）',30],['2284','破損的長靴',30],['2294','毒蜘蛛腳',50],['1110','匈奴的染料',100]]},
   {id:'1080',name:'鳳凰頭盔',lv:160,toolItems:[['171','鐵鎚'],['162','火爐']],open:back=>nativeReadOnlyEquipmentRecipe('1080',back),materials:[['3060','原文（封）모',1],['3066','原文（封）재',1],['3083','冰龍的碎片',10],['2560','追蹤者的血痕',30],['1006','幽靈海底王鱗片',100]]},
   {id:'5304',name:'天照的手套',lv:225,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('5304',back),materials:[['657','魂之手套',3],['5335','冰凍的骨片',200],['4721','天照大神的青銅鏡',30],['5338','雪女的淚之結晶',50],['4626','封印的力量碎片',50]]},
-  {id:'655',name:'金剛石戒指',lv:90,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('655',back),materials:[['152','玉',9],['148','大理石',5],['642','靈魂之鋼',5],['196','白色寶珠',1]]},
-  {id:'638',name:'天神佛珠',lv:79,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('638',back),materials:[['160','橡木板',10],['159','梧桐木板',8],['154','金',10]]},
-  {id:'82',name:'牛皮盔甲',lv:3,tools:'剪刀 #179',open:back=>nativeReadOnlyEquipmentRecipe('82',back),materials:[['69','牛皮',4]]},
-  {id:'639',name:'高級天神佛珠',lv:82,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('639',back),materials:[['160','橡木板',11],['159','梧桐木板',9],['154','金',10]]},
-  {id:'247',name:'大力弓',lv:70,tools:'火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('247',back),materials:[['150','鐵',7],['151','銀',6]]},
-  {id:'424',name:'巨月斧',lv:61,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('424',back),materials:[['150','鐵',5],['147','銅',4],['152','玉',4]]},
-  {id:'464',name:'雙發鐵炮',lv:61,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('464',back),materials:[['160','橡木板',7],['150','鐵',7],['152','玉',4]]},
-  {id:'406',name:'旗槍',lv:61,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('406',back),materials:[['150','鐵',7],['160','橡木板',7],['152','玉',4]]},
-  {id:'427',name:'舊笞刑斧',lv:76,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('427',back),materials:[['150','鐵',5],['147','銅',5],['154','金',5]]},
-  {id:'759',name:'黃金投石索',lv:52,tools:'火爐 #162、鐵鎚 #171',open:back=>nativeReadOnlyEquipmentRecipe('759',back),materials:[['150','鐵',6],['147','銅',6]]},
-  {id:'777',name:'舊貓娃娃',lv:22,tools:'火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('777',back),materials:[['150','鐵',3],['147','銅',3]]},
-  {id:'393',name:'舊短槍',lv:6,tools:'火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('393',back),materials:[['150','鐵',1],['160','橡木板',1]]},
-  {id:'556',name:'舊蓮花木魚',lv:13,tools:'雕刻刀 #165',open:back=>nativeReadOnlyEquipmentRecipe('556',back),materials:[['157','松木板',2],['160','橡木板',1]]},
+  {id:'655',name:'金剛石戒指',lv:90,toolItems:[["165","雕刻刀"],["164","鑿"]],open:back=>nativeReadOnlyEquipmentRecipe('655',back),materials:[['152','玉',9],['148','大理石',5],['642','靈魂之鋼',5],['196','白色寶珠',1]]},
+  {id:'638',name:'天神佛珠',lv:79,toolItems:[["165","雕刻刀"],["164","鑿"]],open:back=>nativeReadOnlyEquipmentRecipe('638',back),materials:[['160','橡木板',10],['159','梧桐木板',8],['154','金',10]]},
+  {id:'82',name:'牛皮盔甲',lv:3,toolItems:[["179","剪刀"]],open:back=>nativeReadOnlyEquipmentRecipe('82',back),materials:[['69','牛皮',4]]},
+  {id:'639',name:'高級天神佛珠',lv:82,toolItems:[["165","雕刻刀"],["164","鑿"]],open:back=>nativeReadOnlyEquipmentRecipe('639',back),materials:[['160','橡木板',11],['159','梧桐木板',9],['154','金',10]]},
+  {id:'247',name:'大力弓',lv:70,toolItems:[["162","火爐"]],open:back=>nativeReadOnlyEquipmentRecipe('247',back),materials:[['150','鐵',7],['151','銀',6]]},
+  {id:'424',name:'巨月斧',lv:61,toolItems:[["162","火爐"],["171","鐵鎚"]],open:back=>nativeReadOnlyEquipmentRecipe('424',back),materials:[['150','鐵',5],['147','銅',4],['152','玉',4]]},
+  {id:'464',name:'雙發鐵炮',lv:61,toolItems:[["162","火爐"],["171","鐵鎚"]],open:back=>nativeReadOnlyEquipmentRecipe('464',back),materials:[['160','橡木板',7],['150','鐵',7],['152','玉',4]]},
+  {id:'406',name:'旗槍',lv:61,toolItems:[["162","火爐"],["171","鐵鎚"]],open:back=>nativeReadOnlyEquipmentRecipe('406',back),materials:[['150','鐵',7],['160','橡木板',7],['152','玉',4]]},
+  {id:'427',name:'舊笞刑斧',lv:76,toolItems:[["162","火爐"],["171","鐵鎚"]],open:back=>nativeReadOnlyEquipmentRecipe('427',back),materials:[['150','鐵',5],['147','銅',5],['154','金',5]]},
+  {id:'759',name:'黃金投石索',lv:52,toolItems:[["162","火爐"],["171","鐵鎚"]],open:back=>nativeReadOnlyEquipmentRecipe('759',back),materials:[['150','鐵',6],['147','銅',6]]},
+  {id:'777',name:'舊貓娃娃',lv:22,toolItems:[["162","火爐"]],open:back=>nativeReadOnlyEquipmentRecipe('777',back),materials:[['150','鐵',3],['147','銅',3]]},
+  {id:'393',name:'舊短槍',lv:6,toolItems:[["162","火爐"]],open:back=>nativeReadOnlyEquipmentRecipe('393',back),materials:[['150','鐵',1],['160','橡木板',1]]},
+  {id:'556',name:'舊蓮花木魚',lv:13,toolItems:[["165","雕刻刀"]],open:back=>nativeReadOnlyEquipmentRecipe('556',back),materials:[['157','松木板',2],['160','橡木板',1]]},
   {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
   {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,lv:225,toolItems:[['172','鐵砧'],['171','鐵鎚']],materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
@@ -9405,6 +9415,8 @@ const guardianBodyTiming=Object.freeze({
  T56:{ORDER_AROUSAL_OHENGI_EAGLE_ANGER:[1.620,2,8]}, // Awakened OHAENGGI MAGIC1; MAGIC2 link and basics unchanged.
  T2:{ORDER_IMAGINATION:[1.120,3,8]}, // Native SIHO MAGIC2 mana drain; Many Arrow keeps MAGIC1 marker 2.
  T54:{ORDER_RECALL_AROUSAL_ARCHER:[1.120,2,8]}, // Native GAKSIHO A3 summon; lightning remains on A2.
+ // T67 CharInfo A1 and MAGIC1 share the native 682ms strip, contact 4 of 9.
+ T67:{basic:[.682,4,9],ORDER_GRIDING_WIND:[.682,4,9]},
  T60:{ORDER_HIGH_TAEGEUK:[.557,4,7]}, // Native EUNA_UP skill bank 25; the existing basic bank is independent.
  T68:{ORDER_THUNDER_BALL:[.870,1,12]}, // Native GENERAL3T skill bank 25; the A1 basic stays independent.
  T78:{ORDER_BULLS_RUSH:[.620,1,8]}, // Native NARAYANA_UP rush uses the same marker before and after transformation.
@@ -17370,6 +17382,8 @@ function refitIfResized() {
   if (parent.clientWidth + 'x' + parent.clientHeight !== fittedSize) fitViewport()
 }
 window.addEventListener('keydown', event => {
+  // Drop held keyboard movement before the system shortcut; leave touch and browser actions alone.
+  if (['Control','Alt','Meta','AltGraph'].includes(event.key)) {keys.clear();return}
   // Leave browser shortcuts and IME/text entry to the focused control; never arm movement from them.
   if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.isComposing||event.keyCode===229||event.key==='Process') return
   if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return
