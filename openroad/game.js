@@ -2676,7 +2676,7 @@ function marketInteract(station){
  if(marketWalk.errand==='bamboo'){
    const walk=marketWalk
    if(station===marketArrival){
-     return panel('漢陽會合處',profile.bamboo?'已備竹槍。返回軍營後，請根據道路指引向韓逸覆命。':'尚未購槍，仍可先回軍營，稍後再來。',[
+     return panel('漢陽會合處',profile.bamboo?'已備竹槍一把（#391）。接應返回不收費、不交槍；須再步行至韓逸面前覆命。':'尚未購槍，仍可先回軍營，稍後再來。',[
        {label:'由接應返回',click:()=>{
          if(marketWalk!==walk||!bambooMarketQuest()||get('scrim').hidden||get('panelTitle').textContent!=='漢陽會合處'||distance(town.player,station)>36)return
          const ready=bambooMarketReturn()
@@ -2850,7 +2850,7 @@ function questStatus(quest) {
       const ready = profile.bamboo >= quantity
       return {text: instruction + '\n' + route + '\n' + (ready
         ? '已備竹槍，請回韓逸處交付一把。'
-        : '向軍營商人代購，或找敬辰前往漢陽後步行至水原買竹槍（原作物品 #391）；再步行回韓逸處。'),
+        : '找敬辰前往漢陽，步行至水原購買竹槍，再回漢陽集合處。也可向軍營商人代購。'),
         done:ready, station: ready?0:2}
     }
     case 50006: {
@@ -4830,7 +4830,7 @@ function bestiaryMonster(code, query, back = null) {
   const erosionFact = erosionKind ? '原作普通攻擊：'+(erosionKind==='magic'?'法術':'物理')+'（適用於對應侵蝕巡獵；不代表特殊技能）。' : ''
   const imjinFact = code==='D192'&&entry.fields.some(field=>field.map===170&&!field.variant&&!field.coast)
     ? '原作普攻為物理箭矢，可對空；本作巡獵採用共用遠程射程。' : ''
-  const resistanceText = [originalExpeditionResistanceText(code),huntResistanceProvenance(code),erosionFact,imjinFact].filter(Boolean).join('\n')
+  const resistanceText = [originalExpeditionResistanceText(code),huntResistanceProvenance(code),abyssResistanceBenchmarkText(code),erosionFact,imjinFact].filter(Boolean).join('\n')
   const facts = ['原作怪物等級：未核實', huntMonsterReferenceLabel(code,entry.level),
     Object.hasOwn(huntNativeExperience,code) ? '原作基礎經驗值：' + huntNativeExperience[code].toLocaleString('zh-HK') + '（資料參考，並非本作擊殺獎勵）。' : '',
     entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。', '原作元素：' + (entry.element ?? '未核實') + '（圖鑑資料，不代表戰鬥換算）。', resistanceText].filter(Boolean).join('\n')
@@ -5597,16 +5597,7 @@ function nativeReadOnlyEquipmentRecipe(id,back){
   ].join('\n'),choices,'bagTab');
 }
 function nativeEmperorGlovesRecipe(back) {
-  const rows=nativeArmorRecipeIndex.find(entry=>entry.id==='5298').materials.map(([id,name,need])=>({id,name,need,...nativeRecipeMaterialStock(id)}));
-  const choices=rows.map(({id,name,need,free,equipped})=>({label:'查看 · '+name,item:id,
-    detail:nativeRecipeMaterialStatus(free,need,equipped),
-    click:()=>itemDetail(id,()=>nativeEmperorGlovesRecipe(back),{recipeMaterialName:name})}));
-  choices.push({label:'返回黃帝的手套',click:back});
-  panel('原作配方 · 黃帝的手套',[
-    '原作裝備需求 Lv.225；製作用具為鐵砧 #172、鐵鎚 #171。',
-    '下列為總持有量；可用數量不包括已裝備的物品。此處只供查閱，不能製造，亦不會扣除材料。',
-    ...rows.map(({id,name,need,held,free,equipped})=>name+' #'+id+' · '+held+' / '+need+(equipped?'（未裝備可用 '+free+'；已裝備 '+equipped+'）':''))
-  ].join('\n'),choices,'bagTab');
+  return nativeReadOnlyEquipmentRecipe('5298',back);
 }
 // One source of truth for forward recipe lists and reverse links from collected materials.
 const nativeArmorRecipeIndex = [
@@ -5632,7 +5623,7 @@ const nativeArmorRecipeIndex = [
   {id:'393',name:'舊短槍',lv:6,tools:'火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('393',back),materials:[['150','鐵',1],['160','橡木板',1]]},
   {id:'556',name:'舊蓮花木魚',lv:13,tools:'雕刻刀 #165',open:back=>nativeReadOnlyEquipmentRecipe('556',back),materials:[['157','松木板',2],['160','橡木板',1]]},
   {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
-  {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
+  {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,lv:225,toolItems:[['172','鐵砧'],['171','鐵鎚']],materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
 ];
 function gearTargetSearchControl({query, count, total, apply}) {
@@ -9029,6 +9020,12 @@ function originalExpeditionResistanceText(code) {
   const rules = scaled ? '本作先扣除減抗，再將淨抗性除以 8 計算傷害。' : '本作沿用既有戰鬥換算，不等同原作減傷率。'
   return '原作抗性：物理 ' + stats.physical + '／法術 ' + stats.magic + '。' + rules
 }
+function abyssResistanceBenchmarkText(code) {
+  if (!/^P(?:9[7-9]|10[0-4])$/.test(code)) return ''
+  const defender = { monsterCode:code }
+  const percent = kind => (100 * monsterDamageMultiplier(defender, kind)).toFixed(1) + '%'
+  return '本作抗性比較（無減抗）：同等基礎傷害，物理保留 ' + percent('physical') + '，法術保留 ' + percent('magic') + '。僅比較抗性，並非原作公式或實際傷害預測。'
+}
 function monsterDamageMultiplier(target, kind) {
   const original=originalExpeditionResistance(target.monsterCode)
   const usesScaledOriginal=original&&Object.hasOwn(original,kind)
@@ -9359,6 +9356,7 @@ const guardianBodyTiming=Object.freeze({
  U35:{ORDER_HEAL:[.620,4,8]},
  U43:{ORDER_HEAL:[.620,4,8]},
  // Native CharInfo #8079/#15420 ANI_HEAL bank 22 shares the MAGIC1 strip but has its own contact marker.
+ T8:{ORDER_PERCENT_HEAL:[.870,2,12],ORDER_PEACE:[.870,2,12]}, // Native NOEGONG magic bank 25.
  T19:{ORDER_HEAL:[.620,3,8],ORDER_LIGHTNING_FIELD:[.620,4,8]}, // Native SUSAN ANI_MAGIC1 releases at marker 4.
  T58:{ORDER_HEAL:[.620,2,8]},
  E39:{ORDER_HEAL:[tribalElderHealClip[3],tribalElderHealClip[2],tribalElderHealClip[1]]},
@@ -17277,7 +17275,19 @@ function fit(recenter = true) {
     camera.y = town.player.y - canvas.height / 2
   }
 }
+const visualTouchFrame = () => {
+  const vv=window.visualViewport
+  return vv ? {x:vv.offsetLeft,y:vv.offsetTop,scale:vv.scale} : {x:0,y:0,scale:1}
+}
+function checkDirectPointerFrame() {
+  const anchor=pointer?.visualFrame
+  if (!anchor) return
+  const next=visualTouchFrame()
+  // Pinch or visual panning can move a CSS coordinate without moving the canvas layout.
+  if (Math.abs(next.x-anchor.x)>2 || Math.abs(next.y-anchor.y)>2 || Math.abs(next.scale-anchor.scale)>.005) clearPointerInput()
+}
 const fitViewport = () => {
+  checkDirectPointerFrame()
   // Preserve a live mobile drag through small toolbar-only height changes.
   // A real surface shift, rotation, or cropped guide still invalidates old coordinates.
   const anchor = pointer?.touchBounds
@@ -17300,6 +17310,7 @@ window.addEventListener('resize', fitViewport)
 // 手機轉橫／轉直：iOS 轉向時 resize 會早過版面更新，所以每幀檢查畫布外框有冇變，變咗就重新計，唔會變扁
 window.addEventListener('orientationchange', () => { clearMovementInput(); setTimeout(fitViewport, 250) })
 window.visualViewport?.addEventListener('resize', fitViewport)
+window.visualViewport?.addEventListener('scroll', checkDirectPointerFrame)
 // 用 ResizeObserver 睇住畫布外框，唔使每幀讀 clientWidth（會逼瀏覽器重排）
 let refitPending = false
 if (window.ResizeObserver) new ResizeObserver(() => { refitPending = true }).observe(canvas.parentElement)
@@ -17397,7 +17408,10 @@ canvas.addEventListener('pointerdown', event => {
   if (event.pointerType !== 'mouse') {
     const joystick = get('joystick')
     const bounds = canvas.getBoundingClientRect()
-    if (directPointer) pointer.touchBounds = {left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height}
+    if (directPointer) {
+      pointer.touchBounds = {left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height}
+      pointer.visualFrame = visualTouchFrame()
+    }
     joystick.hidden = false
     // Inset only the visual guide. Movement still starts at the actual finger position.
     const guide = (point, extent, half) => extent <= 2 * half ? extent / 2 : Math.max(half, Math.min(extent - half, point))
