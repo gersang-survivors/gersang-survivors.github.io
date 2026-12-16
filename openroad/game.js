@@ -2416,7 +2416,7 @@ function syncTownRouteControl() {
   control.hidden = !goal
   if (goal) {
     control.setAttribute('aria-label', '停止前往' + goal.label)
-    control.setAttribute('aria-keyshortcuts', 'X')
+    control.setAttribute('aria-keyshortcuts', 'X Escape')
     control.title = '停止行走（X）'
   } else {
     if (returnTownFocus && mode === 'town' && get('scrim').hidden)
@@ -3308,7 +3308,12 @@ function originalQuestRouteHint(quest) {
     return huntSummary(quest)+next+' · 步行找敬辰前往'+destination
   }
   if(originalQuestHuntPending(quest))return quest.id===50010&&profile.wokouTrailSeen?'山徑已記 · 由敬辰出發，徒步往望哨':'待狩獵 · 先步行到傳送官'
-  if(requiresInstructorVisit(quest) && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
+  // Native #50014–#50015: two conversations with Lu En, not an expedition.
+  if(requiresInstructorVisit(quest)&&growth.quests[profile.journeyStep]===quest){
+    const follow=profile.acceptedQuest===quest.id
+    if(quest.id===guildLessonId)return follow?'沿軍營道路回盧恩處 · 聽取團員、行首與大房的分別':'沿軍營道路找盧恩 · 先聽商團簡介'
+    return follow?'沿軍營道路回盧恩處 · 聽千年湖入口與妙賢的說明，無須前往湖區':'沿軍營道路找盧恩 · 先聽千年湖求助信'
+  }
   return quest.npc+' · '+originalQuestProgress(quest)
 }
 function walkToOriginalQuest(quest) {
@@ -4078,7 +4083,7 @@ function pirateNoticeDesk(){
         (q.id===71668?' · 古銅錢、勇氣的證明各一':'') ,
       disabled:finished||!!locked||!!(counts&&!ready),click:()=>pirateNoticeAction(q)}
   })
-  panel('海賊洞窟一層 · 告示板','此處是海賊洞窟的原作告示。依次討伐海賊、鐵鉤海賊和骷髏兵。須在本層擊退指定目標，再回告示板覆命。告示牌按原作相對位置配置，本作戰場為改編。',[
+  panel('海賊洞窟一層 · 告示板','此處是海賊洞窟的原作告示。依次討伐海賊、鐵鉤海賊和骷髏兵。須在本層擊退指定目標，再回告示板覆命。告示牌按原作相對位置配置，本作戰場為改編。\n返回時可沿南側通道尋找地上的告示板標記。骷髏兵的原作物理抗性與法術抗性皆為 50，普攻只對地；抗性數字並非原作減傷百分比。',[
     ...rows,{label:'繼續探索',click:resume}
   ])
 }
@@ -5016,6 +5021,7 @@ function expeditionDesk(filterQuest, section, view = null) {
     return {label: fieldName(field), field, detail: levelText + ' · ' + huntEntryLevelLabel(field,true) + ' · ' + codes.map(code => growth.expeditionMonsterNames[code]).join('、') +
       ' · ' + clockText(field.duration) + ' · 精英／首領' + (relevant || sideRelevant || boardRelevant ? ' · 有任務目標' : '') +
       (field.adaptation ? ' · ' + field.adaptation : '') +
+      (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5564,6 +5570,7 @@ function nativeSoulGlovesRecipe(back) {
     detail:owned>=need ? '數量已齊' : '尚欠 '+(need-owned)+' 個'+(itemSources(id).length?' · 有巡獵資料':' · 本作掉落尚未確認'),
     click:()=>itemDetail(id,()=>nativeSoulGlovesRecipe(back),{recipeMaterialName:name})
   }));
+  choices.push(...nativeRecipeToolChoices(nativeArmorRecipeIndex.find(r=>r.id==='657'),()=>nativeSoulGlovesRecipe(back)));
   choices.push({label:'返回魂之手套',click:back});
   panel('原作配方 · 魂之手套',[
     '原作裝備需求 Lv.70；製作用具為鐵砧 #172、鐵鎚 #171。',
@@ -5578,6 +5585,7 @@ function nativeSeaKingArmorRecipe(back) {
   const choices=rows.map(({id,name,need,owned})=>({label:'查看 · '+name,item:id,
     detail:owned>=need?'數量已齊':'尚欠 '+(need-owned)+' 個'+(itemSources(id).length?' · 有巡獵資料':' · 本作掉落尚未確認'),
     click:()=>itemDetail(id,()=>nativeSeaKingArmorRecipe(back),{recipeMaterialName:name})}));
+  choices.push(...nativeRecipeToolChoices(nativeArmorRecipeIndex.find(r=>r.id==='866'),()=>nativeSeaKingArmorRecipe(back)));
   choices.push({label:'返回海王盔甲',click:back});
   panel('原作配方 · 海王盔甲',[
     '原作裝備需求 Lv.140；製作用具為火爐 #162、鐵鎚 #171。',
@@ -5593,6 +5601,7 @@ function nativeSeaKingHelmRecipe(back){
   const choices=rows.map(({id,name,need,held})=>({label:'查看 · '+name,item:id,
    detail:held>=need?'持有量已齊':'尚欠 '+(need-held)+' 個',
    click:()=>itemDetail(id,()=>nativeSeaKingHelmRecipe(back),{recipeMaterialName:name})}));
+  choices.push(...nativeRecipeToolChoices(nativeArmorRecipeIndex.find(r=>r.id==='872'),()=>nativeSeaKingHelmRecipe(back)));
   choices.push({label:'返回海王頭盔',click:back});
   panel('原作配方 · 海王頭盔',[
    '原作裝備需求 Lv.140；製作用具為鐵砧 #172、鐵鎚 #171。',
@@ -5608,6 +5617,10 @@ function nativeRecipeMaterialStock(id){
 function nativeRecipeMaterialStatus(free,need,equipped){
   return (free>=need?'可用材料已足':'可用材料尚缺 '+(need-free)+' 個')+(equipped?' · 已裝備 '+equipped+' 件':'')
 }
+function nativeRecipeToolChoices(recipe,reopen){
+  return (recipe.toolItems??[]).map(([item,name])=>({label:'查看用具 · '+name,item,detail:'原作製作用具 · 只供查閱',
+    click:()=>itemDetail(item,reopen,{recipeMaterialName:name})}));
+}
 function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false){
   const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
   const materials=recipe.materials.map(([item,name,need])=>({item,name,need,...nativeRecipeMaterialStock(item)}));
@@ -5616,8 +5629,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false){
   const choices=visible.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
    detail:nativeRecipeMaterialStatus(free,need,equipped),
    click:()=>itemDetail(item,()=>nativeReadOnlyEquipmentRecipe(id,back,missingOnly),{recipeMaterialName:name})}));
-  for (const [item,name] of recipe.toolItems??[]) choices.push({label:'查看用具 · '+name,item,detail:'原作製作用具 · 只供查閱',
-    click:()=>itemDetail(item,()=>nativeReadOnlyEquipmentRecipe(id,back,missingOnly),{recipeMaterialName:name})});
+  choices.push(...nativeRecipeToolChoices(recipe,()=>nativeReadOnlyEquipmentRecipe(id,back,missingOnly)));
   choices.unshift({label:missingOnly?'顯示全部材料':'只顯示尚缺材料',detail:missing.length?'尚缺 '+missing.length+' 種':'所有材料均已備齊',click:()=>nativeReadOnlyEquipmentRecipe(id,back,!missingOnly)});
   choices.push({label:'返回'+recipe.name,click:back});
   panel('原作配方 · '+recipe.name,[
@@ -5633,8 +5645,8 @@ function nativeEmperorGlovesRecipe(back) {
 }
 // One source of truth for forward recipe lists and reverse links from collected materials.
 const nativeArmorRecipeIndex = [
-  {id:'657',name:'魂之手套',open:nativeSoulGlovesRecipe,materials:[['196','白色寶珠',1],['642','靈魂之鋼',50],['63','絲綢',100],['152','玉',300]]},
-  {id:'866',name:'海王盔甲',open:nativeSeaKingArmorRecipe,materials:[['642','靈魂之鋼',100],['195','黃龍鱗片',5],['206','火龍之火',3],['147','銅',100],['154','金',100]]},
+  {id:'657',name:'魂之手套',toolItems:[['172','鐵砧'],['171','鐵鎚']],open:nativeSoulGlovesRecipe,materials:[['196','白色寶珠',1],['642','靈魂之鋼',50],['63','絲綢',100],['152','玉',300]]},
+  {id:'866',name:'海王盔甲',toolItems:[['162','火爐'],['171','鐵鎚']],open:nativeSeaKingArmorRecipe,materials:[['642','靈魂之鋼',100],['195','黃龍鱗片',5],['206','火龍之火',3],['147','銅',100],['154','金',100]]},
   {id:'2269',name:'惡靈面具',lv:160,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2269',back),materials:[['1006','幽靈海底王鱗片',30],['1118','龍形玉',20],['2279','破碎的頭盔',20],['2286','華麗的絲綢碎片',20],['1009','骷髏骨片（2）',100]]},
   {id:'2270',name:'惡靈盔甲',lv:160,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2270',back),materials:[['1000','螭龍鱗片',20],['890','紫雲飛玉',20],['2280','損壞的鱗甲',20],['2287','黑鐵塊',40],['1008','骷髏骨片（1）',100]]},
   {id:'2273',name:'惡靈腰帶',lv:140,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2273',back),materials:[['1003','綠柱石',50],['1002','翡翠',10],['2283','碎裂的腰帶',20],['2290','黃玉吊飾',20],['1115','八卦紋布',100]]},
@@ -5654,7 +5666,7 @@ const nativeArmorRecipeIndex = [
   {id:'777',name:'舊貓娃娃',lv:22,toolItems:[["162","火爐"]],open:back=>nativeReadOnlyEquipmentRecipe('777',back),materials:[['150','鐵',3],['147','銅',3]]},
   {id:'393',name:'舊短槍',lv:6,toolItems:[["162","火爐"]],open:back=>nativeReadOnlyEquipmentRecipe('393',back),materials:[['150','鐵',1],['160','橡木板',1]]},
   {id:'556',name:'舊蓮花木魚',lv:13,toolItems:[["165","雕刻刀"]],open:back=>nativeReadOnlyEquipmentRecipe('556',back),materials:[['157','松木板',2],['160','橡木板',1]]},
-  {id:'872',name:'海王頭盔',open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
+  {id:'872',name:'海王頭盔',toolItems:[['172','鐵砧'],['171','鐵鎚']],open:nativeSeaKingHelmRecipe,materials:[['206','火龍之火',2],['643','堅硬的殼',100],['174','銅',300],['154','金',300]]},
   {id:'5298',name:'黃帝的手套',open:nativeEmperorGlovesRecipe,lv:225,toolItems:[['172','鐵砧'],['171','鐵鎚']],materials:[['3593','太皇的手套',5],['1011','黃帝的書信',200],['655','金剛石戒指',20],
     ['5979','黃金海星外殼',30],['4626','封印的力量碎片',50]]}
 ];
@@ -9417,6 +9429,8 @@ const guardianBodyTiming=Object.freeze({
  T54:{ORDER_RECALL_AROUSAL_ARCHER:[1.120,2,8]}, // Native GAKSIHO A3 summon; lightning remains on A2.
  // T67 CharInfo A1 and MAGIC1 share the native 682ms strip, contact 4 of 9.
  T67:{basic:[.682,4,9],ORDER_GRIDING_WIND:[.682,4,9]},
+ // T24 CharInfo A1 and MAGIC1 share original nine-frame art, with distinct timing.
+ T24:{basic:[1.245,6,9],ORDER_SAWTOOTH:[.682,1,9]},
  T60:{ORDER_HIGH_TAEGEUK:[.557,4,7]}, // Native EUNA_UP skill bank 25; the existing basic bank is independent.
  T68:{ORDER_THUNDER_BALL:[.870,1,12]}, // Native GENERAL3T skill bank 25; the A1 basic stays independent.
  T78:{ORDER_BULLS_RUSH:[.620,1,8]}, // Native NARAYANA_UP rush uses the same marker before and after transformation.
@@ -17388,7 +17402,7 @@ window.addEventListener('keydown', event => {
   if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.isComposing||event.keyCode===229||event.key==='Process') return
   if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return
   const key = event.key.toLowerCase()
-  if(key==='x' && !event.repeat && !event.defaultPrevented && !event.shiftKey && mode==='town' && (marketWalk ? marketWalk.goal : town.goal)){
+  if((key==='x'||key==='escape') && !event.repeat && !event.defaultPrevented && !event.shiftKey && mode==='town' && (marketWalk ? marketWalk.goal : town.goal)){
     event.preventDefault();get('stopTownRoute').click();return
   }
   if (key==='shift' && mode==='play' && !event.repeat) keys.add(key)
