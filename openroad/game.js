@@ -3319,6 +3319,11 @@ function originalQuestRouteHint(quest) {
     }
   }
   // Native #50011 QuestText 24257–24268 and #50012 → #50013 quest rows.
+  if(growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest!==quest.id){
+    if(quest.id===50011)return '尚未接取 · 沿軍營道路找盧恩，聽取西面路口的討伐命令'
+    if(quest.id===50012)return '尚未接取 · 沿軍營道路找盧恩，聽取西岸海賊的作戰計畫'
+    if(quest.id===50013)return '尚未接取 · 沿軍營道路找盧恩，聽取追查船長的指示'
+  }
   if((quest.id===50011||isShoreLesson(quest))&&growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id){
     if(questStatus(quest).done)return '已完成討伐 · 沿軍營道路回盧恩處覆命'
     if(quest.id===50013)return '步行找敬辰前往西岸前哨 · 沿岸走到岩灘尋找船長'
@@ -4666,7 +4671,7 @@ function tickNightmarePass(dt) {
   ]);return true
  }
  panel((pass.tombWalk?'武寧王陵石門 · ':pass.ridgeFree?'大關嶺山徑 · ':pass.volcanoWalk?'火山山徑 · ':pass.returnPower?pass.label+' · ':pass.underworld?'幽冥界石門 · ':(pass.ghostCastleReturn||pass.ghostCastleUp)?'鬼曲城石門 · ':(pass.villageReturn||pass.villageOut)?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
-   (pass.ghostCastleUp?'沿原作石門通往 ':pass.ghostCastleReturn?'沿原作石門返回 ':(pass.villageReturn||pass.villageOut)?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.tombWalk?(pass.id===370?'原作 #370 · 72,100 → 12,34；主角須達 Lv.150，不收通行費。':'原作 #371 · 9,34 → 75,99；回程不收費，不設等級關口。'):pass.ridgeFree?(pass.id===12?'原作 #12，入口 80,6 → 75,13；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===13?'原作 #13，入口 75,8 → 80,10；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===10?'原作 #10，入口 13,29 → 83,31；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。':'原作 #11，入口 80,30 → 17,30；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。'):pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.nativeUpPower?"原作 #120：入口 58,64 至二層 5,12，要求戰鬥力 10,000，不收通行費。本作未換算原作戰鬥力，因此只重現步行通道；標記是生存地圖的對應點。":pass.daidunUp?"原作 #78 連接大屯山一層及二層，入口要求隊伍戰力 8,000，並無通行費。本作未換算原作戰力，保留步行通道；場內位置為生存地圖的對應點。":pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作保留步道，不將原作戰力換算為等級。':pass.underworld?(pass.id===457?'原作 #457：一層 88,62 至二層 4,56，要求戰力 10,000，並無通行費。本作沿用目的地開放條件，不換算原作戰力。':pass.id===459?'原作 #459：二層 51,80 至三層 9,81，需角色達 70 級，無通行費。場內石門採用本作地形。':pass.id===460?'原作 #460：三層 9,81 至二層 51,80，無等級限制與通行費。場內石門採用本作地形。':pass.id===458?'原作 #458：二層 4,56 至一層 88,62，無等級或戰力門檻，亦無通行費。去程 #457 的原作要求為戰力 10,000；本作以目的地既有狩獵開放條件判定。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleUp?'原作 #233：入口 66,15 至三層 79,16，要求隊伍戰力 20,000，不收通行費。本作未換算原作戰力，僅按既有狩獵開放條件提供步道。':pass.ghostCastleReturn?'原作 #234：入口 79,16 至二層 67,15；回程不收費，不設等級或隊伍戰力門檻。':pass.villageOut?'原作 #231：溪谷 13,15 至山寨 60,7，要求戰力 20,000，不收通行費。本作未換算原作戰力，沿用目的地開放條件。':pass.villageReturn?'原作 #232：山寨 60,7 至溪谷 12,14。回程不收費，不設等級或戰力門檻。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   (pass.ghostCastleUp?'沿原作石門通往 ':pass.ghostCastleReturn?'沿原作石門返回 ':(pass.villageReturn||pass.villageOut)?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.tombWalk?(pass.id===370?'原作 #370 · 72,100 → 12,34；主角須達 Lv.150，不收通行費。':'原作 #371 · 9,34 → 75,99；回程不收費，不設等級關口。'):pass.ridgeFree?(pass.id===12?'原作 #12，入口 80,6 → 75,13；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===13?'原作 #13，入口 75,8 → 80,10；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===10?'原作 #10，入口 13,29 → 83,31；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。':'原作 #11，入口 80,30 → 17,30；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。'):pass.volcanoWalk?(pass.id===329?'原作 #329：漢拏山 58,46 至火山 10,15；步行不收費，亦無等級或戰力門檻。50 萬為通行證捷徑的原作費用。':'原作 #330：火山 10,14 至漢拏山 59,46；回程不收費，亦無等級或戰力門檻。'):pass.nativeUpPower?"原作 #120：入口 58,64 至二層 5,12，要求戰鬥力 10,000，不收通行費。本作未換算原作戰鬥力，因此只重現步行通道；標記是生存地圖的對應點。":pass.daidunUp?"原作 #78 連接大屯山一層及二層，入口要求隊伍戰力 8,000，並無通行費。本作未換算原作戰力，保留步行通道；場內位置為生存地圖的對應點。":pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作保留步道，不將原作戰力換算為等級。':pass.underworld?(pass.id===457?'原作 #457：一層 88,62 至二層 4,56，要求戰力 10,000，並無通行費。本作沿用目的地開放條件，不換算原作戰力。':pass.id===459?'原作 #459：二層 51,80 至三層 9,81，需角色達 70 級，無通行費。場內石門採用本作地形。':pass.id===460?'原作 #460：三層 9,81 至二層 51,80，無等級限制與通行費。場內石門採用本作地形。':pass.id===458?'原作 #458：二層 4,56 至一層 88,62，無等級或戰力門檻，亦無通行費。去程 #457 的原作要求為戰力 10,000；本作以目的地既有狩獵開放條件判定。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleUp?'原作 #233：入口 66,15 至三層 79,16，要求隊伍戰力 20,000，不收通行費。本作未換算原作戰力，僅按既有狩獵開放條件提供步道。':pass.ghostCastleReturn?'原作 #234：入口 79,16 至二層 67,15；回程不收費，不設等級或隊伍戰力門檻。':pass.villageOut?'原作 #231：溪谷 13,15 至山寨 60,7，要求戰力 20,000，不收通行費。本作未換算原作戰力，沿用目的地開放條件。':pass.villageReturn?'原作 #232：山寨 60,7 至溪谷 12,14。回程不收費，不設等級或戰力門檻。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&!fieldWalkLevelLocked(pass)&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -5436,6 +5441,22 @@ function lootLedger(filter = bagFilter, view = null) {
     refresh()
     search.focus({preventScroll:true})
   })
+  // The bag follows visible reading order, independent of the number of grid columns.
+  grid.addEventListener('keydown', event => {
+    if (composing || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const buttons = [...cells.values()].map(({cell}) => cell).filter(cell => !cell.hidden && cell.style.display !== 'none')
+    const current = buttons.indexOf(event.target)
+    if (current < 0) return
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      event.stopPropagation()
+      search.focus()
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault()
+      event.stopPropagation()
+      buttons[current + (event.key === 'ArrowRight' ? 1 : -1)]?.focus()
+    }
+  })
   const focusFirstBagMatch = () => {
     for (const {cell} of cells.values()) {
       if (cell.hidden || cell.style.display === 'none') continue
@@ -5648,6 +5669,22 @@ function nativeRecipeMaterialStock(id){
 function nativeRecipeMaterialStatus(free,need,equipped){
   return (free>=need?'可用材料已足':'可用材料尚缺 '+(need-free)+' 個')+(equipped?' · 已裝備 '+equipped+' 件':'')
 }
+// The decoded recipe records distinguish two same-name ingredients by native item ID.
+function nativeSeaKingCopperCompare(back){
+  const rows=['866','872'].map(id=>{
+    const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
+    const [item,name,need]=recipe.materials.find(([item])=>item==='147'||item==='174');
+    return {id:recipe.id,recipe:recipe.name,item,name,need,...nativeRecipeMaterialStock(item)};
+  });
+  panel('原作同名材料 · 銅',[
+    '兩種銅的原作道具編號不同，不能互換。本頁只供查閱，不會消耗材料。',
+    ...rows.map(({recipe,item,need,free})=>recipe+' · 銅 #'+item+' · 可用 '+free+' / '+need+' · '+nativeRecipeMaterialStatus(free,need,0))
+  ].join('\n'),[
+    ...rows.map(({id,recipe,item})=>({label:'查看'+recipe+'配方',item:id,detail:'使用銅 #'+item,
+      click:()=>nativeReadOnlyEquipmentRecipe(id,()=>nativeSeaKingCopperCompare(back))})),
+    {label:'返回原頁',click:back}
+  ],'bagTab');
+}
 function nativeRecipeToolChoices(recipe,reopen){
   return (recipe.toolItems??[]).map(([item,name])=>({label:'查看用具 · '+name,item,detail:'原作製作用具 · 只供查閱',
     click:()=>itemDetail(item,reopen,{recipeMaterialName:name})}));
@@ -5673,6 +5710,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
       detail:'只計算尚缺的 '+deficit+' 件 · 不包括已裝備成品',
       click:()=>nativeReadOnlyEquipmentRecipe(component.id,()=>reopen(),false,deficit,true)});
   }
+  if(id==='866'||id==='872')choices.push({label:'比較兩種同名銅材',detail:'對照原作道具編號、持有數量與配方需求',click:()=>nativeSeaKingCopperCompare(()=>reopen())});
   choices.push(...nativeRecipeToolChoices(recipe,()=>reopen()));
   if(batchTarget>1)choices.unshift({label:batch?'查看單件用量':'查看 '+batchTarget+' 件總用量',detail:'按上層配方的原作數量計算 · 不會製作',click:()=>reopen(missingOnly,!batch)});
   choices.unshift({label:missingOnly?'顯示全部材料':'只顯示尚缺材料',detail:missing.length?'尚缺 '+missing.length+' 種':'所有材料均已備齊',click:()=>reopen(!missingOnly)});
@@ -5919,6 +5957,8 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     }
   }
   if (recipeMaterialName && !sources.length) lines.push('暫未確認呢件材料喺本作嘅掉落來源。')
+  if(id==='147'||id==='174')choices.push({label:'比較兩種同名銅材',detail:'海王盔甲與頭盔使用不同編號',
+    click:()=>nativeSeaKingCopperCompare(()=>itemDetail(id,back,{gearPage,gearQuery,recipeMaterialName}))});
   const nativeMirrorPair=!recipeMaterialName&&nativeMirrorPairs.find(pair=>pair.ids.includes(id))
   if(nativeMirrorPair)choices.push({label:'比較修整前後數值',item:id,detail:'查閱原作基礎傷害與等級要求，不會進行修整',click:()=>nativeMirrorCompare(nativeMirrorPair,id,()=>itemDetail(id,back,{gearPage,gearQuery}))})
   if (id === princessMirrorId || id === oldPrincessMirrorId) {
@@ -9438,6 +9478,8 @@ const awakenedDevaTiming = {
 // E39 uses the dedicated native ANI_HEAL bank, not its coincident A1 / MAGIC1 bank.
 const tribalElderHealClip=Object.freeze([40,10,3,.745])
 const guardianBodyTiming=Object.freeze({
+ // Fernando T31 CharInfo #12586: ATB10 Buckshot uses 1245ms MAGIC1 and contact marker 2/18; unrelated attack banks unchanged.
+ T31:{ORDER_BUCKSHOT_BULLETS:[1.245,2,18]},
  // T4 CharInfo #6108: ATB5 Rush uses MAGIC1; ATB6 Summons uses MAGIC2. Timing only; original A1 art retained.
  T4:{ORDER_RUSH:[1.120,2,8],ORDER_SUMMONS:[.620,3,8]},
  // T1 native MAGIC1/MAGIC2 use the same 745ms/10-frame timing and marker 2; private cast strip not yet mapped.
