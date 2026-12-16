@@ -2567,6 +2567,7 @@ function marketTravelDesk(){
 const bambooMarketQuest=()=>growth.quests[profile.journeyStep]?.id===50005&&profile.acceptedQuest===50005
 const bambooMarketPending=()=>bambooMarketQuest()&&profile.bamboo<1
 const bambooMarketReturn=()=>bambooMarketQuest()&&profile.bambooMarketReturn===true&&profile.bamboo>0
+const bambooStoryRoute=q=>mode==='journey'&&get('panelTitle').textContent===q.title&&atRestoredBeginnerContact(q)&&bambooMarketQuest()
 const bambooMarketPrice=500 // OpenRoad price; native stock ID only, not a claim about historical market price.
 const marketWalkQuestValid=()=>marketWalk?.errand==='recruit121'?recruit121Quest():marketWalk?.errand==='bamboo'?bambooMarketQuest():marketQuestActive()
 function bambooMarketTravel(){
@@ -2850,7 +2851,7 @@ function questStatus(quest) {
       return {text: instruction + '\n' + route + '\n' + (ready
         ? '已備竹槍，請回韓逸處交付一把。'
         : '向軍營商人代購，或找敬辰前往漢陽後步行至水原買竹槍（原作物品 #391）；再步行回韓逸處。'),
-        done:ready, station: 2}
+        done:ready, station: ready?0:2}
     }
     case 50006: {
       const hired = recruitStock.soldier.filter(({id}) => Object.hasOwn(profile.roster,id)).length
@@ -3735,9 +3736,11 @@ function journeyDesk(station) {
      action={label:'步行往敬辰 · 前往北郊',click:()=>{if(mode==='journey'&&get('panelTitle').textContent===quest.title&&atRestoredBeginnerContact(quest)&&levelLessonNeedsHunt(quest))goToStation(1)}}
    } else if (quest.id === 50006) {
     action = {label:'步行前往敬辰',detail:'先沿軍營道路抵達傳送處；後備傭兵也會計入。',click:()=>{if(growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id&&!questStatus(quest).done)goToStation(1)}}
+  } else if (quest.id===50005 && bambooMarketReturn()) {
+    action={label:'步行找敬辰 · 續行水原回程',detail:'由水原原位續行，經漢陽會合後才可交槍。',click:()=>{if(bambooStoryRoute(quest)&&bambooMarketReturn())goToStation(1)}}
   } else if (quest.id===50005 && bambooMarketPending()) {
-    choices.unshift({label:'步行找敬辰 · 往水原買槍',detail:'先到漢陽，再步行至原作貨源水原；並非直接購買。',click:()=>{if(bambooMarketPending())goToStation(1)}})
-    action={label:'步行前往軍營商人 · 代購',detail:'保留舊版軍營路線。',click:()=>{if(bambooMarketPending())goToStation(2)}}
+    choices.unshift({label:'步行找敬辰 · 往水原買槍',detail:'先到漢陽，再步行至原作貨源水原；並非直接購買。',click:()=>{if(bambooStoryRoute(quest)&&bambooMarketPending())goToStation(1)}})
+    action={label:'步行前往軍營商人 · 代購',detail:'保留舊版軍營路線。',click:()=>{if(bambooStoryRoute(quest)&&bambooMarketPending())goToStation(2)}}
   } else if (status.station !== undefined) {
     action = {label: '步行前往' + townStops[status.station].label, click: () => goToStation(status.station)}
   }
@@ -5589,7 +5592,8 @@ function nativeReadOnlyEquipmentRecipe(id,back){
   panel('原作配方 · '+recipe.name,[
    '裝備需求 Lv.'+(recipe.lv??160)+'；製作用具為'+(recipe.toolItems?.map(([id,name])=>name+' #'+id).join('、')??recipe.tools??'鐵砧 #172、鐵鎚 #171')+'。',
    '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
-   ...materials.map(({item,name,need,held,free,equipped})=>name+' #'+item+' · '+held+' / '+need+(equipped?'（未裝備可用 '+free+'；已裝備 '+equipped+'）':''))
+   '未裝備材料已備齊 '+materials.filter(({free,need})=>free>=need).length+' / '+materials.length+' 種；需要製作用具另行查閱。',
+   ...materials.map(({item,name,need,held,free,equipped})=>name+' #'+item+' · '+held+' / '+need+(equipped?'（未裝備可用 '+free+'；已裝備 '+equipped+'）':'')+' · '+(free>=need?'已備齊':'尚缺 '+(need-free)))
   ].join('\n'),choices,'bagTab');
 }
 function nativeEmperorGlovesRecipe(back) {
@@ -8386,12 +8390,17 @@ function confirmPracticeRestart() {
 
 // Optional phone battle control. Session-only; no profile fields or changes to town controls.
 let wideBattleStick = false
+function closeBattleStick() {
+  if(mode !== 'battleStick' || !run) return
+  mode='play';pause()
+}
 function battleStickMenu() {
   if(mode !== 'paused' || !run) return
+  mode='battleStick'
   panel('戰鬥搖桿行程', '寬幅需要滑動較遠才會全速，方便在怪群旁以小幅移動走位。最大速度、鍵盤與城內操作不變；重新載入後恢復標準。使用鍵盤時可按住 Shift 慢行。', [
-    {label:'標準 · 33 像素', detail:wideBattleStick?'恢復一般行程':'目前使用', click:()=>{wideBattleStick=false;mode='play';pause()}},
-    {label:'寬幅 · 54 像素', detail:wideBattleStick?'目前使用':'小幅移動更慢', click:()=>{wideBattleStick=true;mode='play';pause()}},
-    {label:'返回暫停', click:()=>{mode='play';pause()}}
+    {label:'標準 · 33 像素', detail:wideBattleStick?'恢復一般行程':'目前使用', click:()=>{if(mode==='battleStick'){wideBattleStick=false;closeBattleStick()}}},
+    {label:'寬幅 · 54 像素', detail:wideBattleStick?'目前使用':'小幅移動更慢', click:()=>{if(mode==='battleStick'){wideBattleStick=true;closeBattleStick()}}},
+    {label:'返回暫停', click:closeBattleStick}
   ])
 }
 function pause() {
@@ -9350,7 +9359,7 @@ const guardianBodyTiming=Object.freeze({
  U35:{ORDER_HEAL:[.620,4,8]},
  U43:{ORDER_HEAL:[.620,4,8]},
  // Native CharInfo #8079/#15420 ANI_HEAL bank 22 shares the MAGIC1 strip but has its own contact marker.
- T19:{ORDER_HEAL:[.620,3,8]},
+ T19:{ORDER_HEAL:[.620,3,8],ORDER_LIGHTNING_FIELD:[.620,4,8]}, // Native SUSAN ANI_MAGIC1 releases at marker 4.
  T58:{ORDER_HEAL:[.620,2,8]},
  E39:{ORDER_HEAL:[tribalElderHealClip[3],tribalElderHealClip[2],tribalElderHealClip[1]]},
  // Akbar uses distinct native A2 launch timing for the sand soldier; its ten pulses are independent.
@@ -14354,8 +14363,8 @@ function updateHud() {
   // Resolve the priority before touching the visible HUD; the door prompt otherwise replaced the wave text every frame.
   const nearbyGate = !warning && !sweepWarning ? nightmarePass() : null
   const gateInRange = nearbyGate && Math.hypot(run.player.x-nearbyGate.x,run.player.y-nearbyGate.y) <= 79
-  const gateLocked = gateInRange && (nearbyGate.hideout || nearbyGate.ryungsan || nearbyGate.underworld) && nearbyGate.minLevel > grade(growth.experience,profile.heroExperience)
-  const doorHint = gateLocked ? (nearbyGate.underworld ? '幽冥界石門' : nearbyGate.ryungsan ? '隆山石門' : '藏身處石門') + ' · 主角需 Lv.' + nearbyGate.minLevel : gateInRange ?
+  const gateLocked = gateInRange && (nearbyGate.hideout || nearbyGate.ryungsan || nearbyGate.underworld || nearbyGate.tombWalk) && nearbyGate.minLevel > grade(growth.experience,profile.heroExperience)
+  const doorHint = gateLocked ? (nearbyGate.tombWalk ? "武寧王陵石門" : nearbyGate.underworld ? '幽冥界石門' : nearbyGate.ryungsan ? '隆山石門' : '藏身處石門') + ' · 主角需 Lv.' + nearbyGate.minLevel : gateInRange ?
     (run.nightPassLatch ? '石門 · 先走出圓圈再返回' : '石門 · 踏入標記片刻，再確認是否換層') : ''
   setHudText('hint', doorHint || (run.practice ? (run.practice.type==='air'?'對空靶':'地面靶') + ' · 累積傷害 ' + run.practice.damage.toLocaleString('zh-HK') : freeField
     ? (warning ? '頭目準備衝鋒' : sweepWarning ? '離開船長紅圈' :
@@ -17330,6 +17339,7 @@ window.addEventListener('keydown', event => {
       get('townGuide').focus({preventScroll:true})
     }
     else if (mode === 'upgrade') deferUpgrade()
+    else if (mode === 'battleStick') closeBattleStick()
     else if (mode === 'paused') resume()
     else if (mode === 'play') pause()
     else if (!run && mode !== 'town' && mode !== 'loading') enterTown()
