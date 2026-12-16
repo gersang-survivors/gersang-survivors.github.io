@@ -3310,13 +3310,13 @@ function originalQuestRouteHint(quest) {
     return status.done?'北郊山賊已討伐 · 步行回韓逸處覆命':'北郊 · '+huntSummary(quest)+' · 步行找敬辰'
   }
   if(isWokouLesson(quest)&&growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id){
+    if(quest.id===50010)return wokouLeaderRouteHint(quest)
     if(questStatus(quest).done)return '任務目標已完成 · 沿軍營道路回盧恩處覆命'
     if(quest.id===50009){
       const missing=huntTargets(quest).filter(t=>(profile.huntCounts[t.code]??0)<t.quantity)
       const next=missing.length===1?' · 尚欠'+wokouCrewNames[missing[0].code]:''
       return huntSummary(quest)+next+' · 步行找敬辰前往西北山地'
     }
-    return profile.wokouTrailSeen?'已記下山徑 · 找敬辰再入山，步行至望哨':'先找敬辰進入西北山地，再沿西岸山徑尋望哨'
   }
   // Native #50011 QuestText 24257–24268 and #50012 → #50013 quest rows.
   if((quest.id===50011||isShoreLesson(quest))&&growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id){
@@ -4407,6 +4407,12 @@ function wokouCrewPending(q,id){
  return q?.id===50009&&Object.hasOwn(wokouCrewNames,id)&&
    huntTargets(q).some(target=>target.code===id&&(profile.huntCounts[id]??0)<target.quantity)
 }
+// Native #50009 → #50010 → #50011. The trail and lookout are OpenRoad staging, not source coordinates.
+function wokouLeaderRouteHint(q){
+ if(questStatus(q).done)return '倭寇頭目已擊敗 · 回軍營找盧恩覆命，再聽取西面路口的下一道軍令'
+ if(profile.wokouTrailSeen)return '已記錄西岸山徑 · 從敬辰處返回同一倭寇地區，步行至望哨追蹤頭目'
+ return '盧恩命你追蹤倭寇頭目 · 步行找敬辰，由原入口進入倭寇地區'
+}
 function wokouLessonTravel(){
   const q=activeHunt(), near=()=>!run&&distance(town.player,townStops[1])<=39
   if(!near()||!wokouLessonPending())return
@@ -4415,7 +4421,7 @@ function wokouLessonTravel(){
   const leader=q.id===50010
   mode='wokouLessonTravel'
   panel('敬辰 · 西北山地',leader?(profile.wokouTrailSeen?'你的山徑記錄還在。由原入口進山，這次可直接沿步道尋望哨；並不傳送，也不保留先前的戰鬥。':'盧恩要你繼續向前追蹤。進入同一倭寇地區後，沿西岸山徑步行，到達望哨才會遭遇頭目。')+'望哨位於本作現有戰場，並非原作已核實的敵人座標。':'盧恩派你往軍營西北的山地。兩種倭寇分開記數，途中回營不會失去已記進度。\n'+huntSummary(q),[
-    {label:leader?'進入山地 · 步行追蹤頭目':'前往西北山地討伐倭寇',field:map,click:()=>{
+    {label:leader?'進入山地 · 步行追蹤頭目':'前往西北山地討伐倭寇',detail:leader?(profile.wokouTrailSeen?'由原入口出發 · 沿已記錄的山徑步行至望哨':'由原入口出發 · 先抵達西岸山徑，再步行到望哨'):undefined,field:map,click:()=>{
       if(mode==='wokouLessonTravel'&&get('panelTitle').textContent==='敬辰 · 西北山地'&&near()&&activeHunt()===q&&wokouLessonPending())fieldStart(map)
     }},
     ...Object.entries(wokouCrewNames).filter(([id])=>wokouCrewPending(q,id)).map(([id,name])=>({
@@ -4660,7 +4666,7 @@ function tickNightmarePass(dt) {
   ]);return true
  }
  panel((pass.tombWalk?'武寧王陵石門 · ':pass.ridgeFree?'大關嶺山徑 · ':pass.volcanoWalk?'火山山徑 · ':pass.returnPower?pass.label+' · ':pass.underworld?'幽冥界石門 · ':(pass.ghostCastleReturn||pass.ghostCastleUp)?'鬼曲城石門 · ':(pass.villageReturn||pass.villageOut)?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
-   (pass.ghostCastleUp?'沿原作石門通往 ':pass.ghostCastleReturn?'沿原作石門返回 ':(pass.villageReturn||pass.villageOut)?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.tombWalk?(pass.id===370?'原作 #370 · 72,100 → 12,34；主角須達 Lv.150，不收通行費。':'原作 #371 · 9,34 → 75,99；回程不收費，不設等級關口。'):pass.ridgeFree?(pass.id===12?'原作 #12，入口 80,6 → 75,13；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===13?'原作 #13，入口 75,8 → 80,10；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===10?'原作 #10，入口 13,29 → 83,31；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。':'原作 #11，入口 80,30 → 17,30；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。'):pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.nativeUpPower?"原作 #120：入口 58,64 至二層 5,12，要求戰鬥力 10,000，不收通行費。本作未換算原作戰鬥力，因此只重現步行通道；標記是生存地圖的對應點。":pass.daidunUp?"原作 #78 連接大屯山一層及二層，入口要求隊伍戰力 8,000，並無通行費。本作未換算原作戰力，保留步行通道；場內位置為生存地圖的對應點。":pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作保留步道，不將原作戰力換算為等級。':pass.underworld?(pass.id===457?'原作 #457：一層 88,62 至二層 4,56，要求戰力 10,000，並無通行費。本作沿用目的地開放條件，不換算原作戰力。':pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleUp?'原作 #233：入口 66,15 至三層 79,16，要求隊伍戰力 20,000，不收通行費。本作未換算原作戰力，僅按既有狩獵開放條件提供步道。':pass.ghostCastleReturn?'原作 #234：入口 79,16 至二層 67,15；回程不收費，不設等級或隊伍戰力門檻。':pass.villageOut?'原作 #231：溪谷 13,15 至山寨 60,7，要求戰力 20,000，不收通行費。本作未換算原作戰力，沿用目的地開放條件。':pass.villageReturn?'原作 #232：山寨 60,7 至溪谷 12,14。回程不收費，不設等級或戰力門檻。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   (pass.ghostCastleUp?'沿原作石門通往 ':pass.ghostCastleReturn?'沿原作石門返回 ':(pass.villageReturn||pass.villageOut)?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.tombWalk?(pass.id===370?'原作 #370 · 72,100 → 12,34；主角須達 Lv.150，不收通行費。':'原作 #371 · 9,34 → 75,99；回程不收費，不設等級關口。'):pass.ridgeFree?(pass.id===12?'原作 #12，入口 80,6 → 75,13；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===13?'原作 #13，入口 75,8 → 80,10；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===10?'原作 #10，入口 13,29 → 83,31；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。':'原作 #11，入口 80,30 → 17,30；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。'):pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.nativeUpPower?"原作 #120：入口 58,64 至二層 5,12，要求戰鬥力 10,000，不收通行費。本作未換算原作戰鬥力，因此只重現步行通道；標記是生存地圖的對應點。":pass.daidunUp?"原作 #78 連接大屯山一層及二層，入口要求隊伍戰力 8,000，並無通行費。本作未換算原作戰力，保留步行通道；場內位置為生存地圖的對應點。":pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作保留步道，不將原作戰力換算為等級。':pass.underworld?(pass.id===457?'原作 #457：一層 88,62 至二層 4,56，要求戰力 10,000，並無通行費。本作沿用目的地開放條件，不換算原作戰力。':pass.id===459?'原作 #459：二層 51,80 至三層 9,81，需角色達 70 級，無通行費。場內石門採用本作地形。':pass.id===460?'原作 #460：三層 9,81 至二層 51,80，無等級限制與通行費。場內石門採用本作地形。':pass.id===458?'原作 #458：二層 4,56 至一層 88,62，無等級或戰力門檻，亦無通行費。去程 #457 的原作要求為戰力 10,000；本作以目的地既有狩獵開放條件判定。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleUp?'原作 #233：入口 66,15 至三層 79,16，要求隊伍戰力 20,000，不收通行費。本作未換算原作戰力，僅按既有狩獵開放條件提供步道。':pass.ghostCastleReturn?'原作 #234：入口 79,16 至二層 67,15；回程不收費，不設等級或隊伍戰力門檻。':pass.villageOut?'原作 #231：溪谷 13,15 至山寨 60,7，要求戰力 20,000，不收通行費。本作未換算原作戰力，沿用目的地開放條件。':pass.villageReturn?'原作 #232：山寨 60,7 至溪谷 12,14。回程不收費，不設等級或戰力門檻。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&!fieldWalkLevelLocked(pass)&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -5430,6 +5436,20 @@ function lootLedger(filter = bagFilter, view = null) {
     refresh()
     search.focus({preventScroll:true})
   })
+  const focusFirstBagMatch = () => {
+    for (const {cell} of cells.values()) {
+      if (cell.hidden || cell.style.display === 'none') continue
+      cell.focus()
+      break
+    }
+  }
+  search.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' && !composing && !event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      event.preventDefault()
+      event.stopPropagation()
+      focusFirstBagMatch()
+    }
+  })
   apply()
   sheet.scrollTop = view?.scrollTop ?? 0
   const selected = cells.get(view?.id)?.cell
@@ -5645,9 +5665,13 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
   const componentId = id==='5298'?'655':id==='5304'?'657':null;
   if (componentId && visible.some(({item})=>item===componentId)) {
     const component=nativeArmorRecipeIndex.find(entry=>entry.id===componentId);
-    const required=recipe.materials.find(([item])=>item===componentId)[2];
+    const {need:required,free:componentFree}=materials.find(({item})=>item===componentId);
+    const deficit=Math.max(0,required-componentFree);
     choices.push({label:'查看材料配方 · '+component.name,item:componentId,detail:'本配方需要 '+required+' 件 · 返回時保留篩選',
       click:()=>nativeReadOnlyEquipmentRecipe(component.id,()=>reopen(),false,required)});
+    if(deficit>0&&deficit<required)choices.push({label:'查看缺少的成品用量 · '+component.name,item:componentId,
+      detail:'只計算尚缺的 '+deficit+' 件 · 不包括已裝備成品',
+      click:()=>nativeReadOnlyEquipmentRecipe(component.id,()=>reopen(),false,deficit,true)});
   }
   choices.push(...nativeRecipeToolChoices(recipe,()=>reopen()));
   if(batchTarget>1)choices.unshift({label:batch?'查看單件用量':'查看 '+batchTarget+' 件總用量',detail:'按上層配方的原作數量計算 · 不會製作',click:()=>reopen(missingOnly,!batch)});
@@ -9414,6 +9438,8 @@ const awakenedDevaTiming = {
 // E39 uses the dedicated native ANI_HEAL bank, not its coincident A1 / MAGIC1 bank.
 const tribalElderHealClip=Object.freeze([40,10,3,.745])
 const guardianBodyTiming=Object.freeze({
+ // T4 CharInfo #6108: ATB5 Rush uses MAGIC1; ATB6 Summons uses MAGIC2. Timing only; original A1 art retained.
+ T4:{ORDER_RUSH:[1.120,2,8],ORDER_SUMMONS:[.620,3,8]},
  // T1 native MAGIC1/MAGIC2 use the same 745ms/10-frame timing and marker 2; private cast strip not yet mapped.
  T1:{ORDER_PERFECT_DEFENSE:[.745,2,10],ORDER_SILENCE:[.745,2,10]},
  // V16 CharInfo ANI_READY starts the summon; ANI_MAGIC1 is the subsequent stationary loop.
