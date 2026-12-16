@@ -3285,6 +3285,10 @@ function originalQuestRouteHint(quest) {
   if(pendingMarketSurvey(quest))return marketAllVisited()?'五冊已齊 · 回漢陽會合處':'京畿查冊 '+profile.marketVisits.length+'/5 · 步行至轉送管理員'
   if(quest.id===50005&&bambooMarketReturn())return '已保存水原位置 · 找敬辰續行，從漢陽返回'
   if(pendingBeginnerSupply(quest))return quest.id===50001?'購買雞肉 · 步行往元泰':'購買竹槍 · 步行找敬辰，再前往水原（軍營仍可代購）'
+  if(quest.id===50007&&growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id){
+    const status=questStatus(quest)
+    return status.done?'北郊山賊已討伐 · 步行回韓逸處覆命':'北郊 · '+huntSummary(quest)+' · 步行找敬辰'
+  }
   if(originalQuestHuntPending(quest))return quest.id===50010&&profile.wokouTrailSeen?'山徑已記 · 由敬辰出發，徒步往望哨':'待狩獵 · 先步行到傳送官'
   if(requiresInstructorVisit(quest) && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
   return quest.npc+' · '+originalQuestProgress(quest)
@@ -4418,6 +4422,9 @@ function beginnerBanditTravel(){
     {label:'前往北郊討伐山賊',detail:'新手軍營 Map366 · 正常狩獵',field:map,click:()=>{
       if(mode==='beginnerBanditTravel'&&get('panelTitle').textContent==='敬辰 · 北郊山賊'&&near()&&beginnerBanditPending())fieldStart(map)
     }},
+    {label:'查看原作任務目標',detail:'北郊山賊（M07）二十名；完成後回軍營向韓逸覆命。',click:()=>{
+      if(mode==='beginnerBanditTravel'&&near()&&beginnerBanditPending())originalMainChapter(1)
+    }},
     {label:'返回軍營道路',click:enterTown}
   ],'travelTab',townStops[1].portrait)
 }
@@ -4830,7 +4837,7 @@ function bestiaryMonster(code, query, back = null) {
   const erosionFact = erosionKind ? '原作普通攻擊：'+(erosionKind==='magic'?'法術':'物理')+'（適用於對應侵蝕巡獵；不代表特殊技能）。' : ''
   const imjinFact = code==='D192'&&entry.fields.some(field=>field.map===170&&!field.variant&&!field.coast)
     ? '原作普攻為物理箭矢，可對空；本作巡獵採用共用遠程射程。' : ''
-  const resistanceText = [originalExpeditionResistanceText(code),huntResistanceProvenance(code),abyssResistanceBenchmarkText(code),erosionFact,imjinFact].filter(Boolean).join('\n')
+  const resistanceText = [originalExpeditionResistanceText(code),huntResistanceProvenance(code),expeditionResistanceBenchmarkText(code),erosionFact,imjinFact].filter(Boolean).join('\n')
   const facts = ['原作怪物等級：未核實', huntMonsterReferenceLabel(code,entry.level),
     Object.hasOwn(huntNativeExperience,code) ? '原作基礎經驗值：' + huntNativeExperience[code].toLocaleString('zh-HK') + '（資料參考，並非本作擊殺獎勵）。' : '',
     entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。', '原作元素：' + (entry.element ?? '未核實') + '（圖鑑資料，不代表戰鬥換算）。', resistanceText].filter(Boolean).join('\n')
@@ -5607,7 +5614,7 @@ const nativeArmorRecipeIndex = [
   {id:'2270',name:'惡靈盔甲',lv:160,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2270',back),materials:[['1000','螭龍鱗片',20],['890','紫雲飛玉',20],['2280','損壞的鱗甲',20],['2287','黑鐵塊',40],['1008','骷髏骨片（1）',100]]},
   {id:'2273',name:'惡靈腰帶',lv:140,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2273',back),materials:[['1003','綠柱石',50],['1002','翡翠',10],['2283','碎裂的腰帶',20],['2290','黃玉吊飾',20],['1115','八卦紋布',100]]},
   {id:'2274',name:'惡靈靴',lv:150,toolItems:[['179','剪刀'],['165','雕刻刀']],open:back=>nativeReadOnlyEquipmentRecipe('2274',back),materials:[['195','黃龍鱗片',10],['1010','骷髏骨片（3）',30],['2284','破損的長靴',30],['2294','毒蜘蛛腳',50],['1110','匈奴的染料',100]]},
-  {id:'1080',name:'鳳凰頭盔',lv:160,tools:'鐵鎚 #171、火爐 #162',open:back=>nativeReadOnlyEquipmentRecipe('1080',back),materials:[['3060','原文（封）모',1],['3066','原文（封）재',1],['3083','冰龍的碎片',10],['2560','追蹤者的血痕',30],['1006','幽靈海底王鱗片',100]]},
+  {id:'1080',name:'鳳凰頭盔',lv:160,toolItems:[['171','鐵鎚'],['162','火爐']],open:back=>nativeReadOnlyEquipmentRecipe('1080',back),materials:[['3060','原文（封）모',1],['3066','原文（封）재',1],['3083','冰龍的碎片',10],['2560','追蹤者的血痕',30],['1006','幽靈海底王鱗片',100]]},
   {id:'5304',name:'天照的手套',lv:225,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('5304',back),materials:[['657','魂之手套',3],['5335','冰凍的骨片',200],['4721','天照大神的青銅鏡',30],['5338','雪女的淚之結晶',50],['4626','封印的力量碎片',50]]},
   {id:'655',name:'金剛石戒指',lv:90,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('655',back),materials:[['152','玉',9],['148','大理石',5],['642','靈魂之鋼',5],['196','白色寶珠',1]]},
   {id:'638',name:'天神佛珠',lv:79,tools:'雕刻刀 #165、鑿 #164',open:back=>nativeReadOnlyEquipmentRecipe('638',back),materials:[['160','橡木板',10],['159','梧桐木板',8],['154','金',10]]},
@@ -9020,8 +9027,8 @@ function originalExpeditionResistanceText(code) {
   const rules = scaled ? '本作先扣除減抗，再將淨抗性除以 8 計算傷害。' : '本作沿用既有戰鬥換算，不等同原作減傷率。'
   return '原作抗性：物理 ' + stats.physical + '／法術 ' + stats.magic + '。' + rules
 }
-function abyssResistanceBenchmarkText(code) {
-  if (!/^P(?:9[7-9]|10[0-4])$/.test(code)) return ''
+function expeditionResistanceBenchmarkText(code) {
+  if (!originalExpeditionResistance(code)) return ''
   const defender = { monsterCode:code }
   const percent = kind => (100 * monsterDamageMultiplier(defender, kind)).toFixed(1) + '%'
   return '本作抗性比較（無減抗）：同等基礎傷害，物理保留 ' + percent('physical') + '，法術保留 ' + percent('magic') + '。僅比較抗性，並非原作公式或實際傷害預測。'
@@ -9104,7 +9111,10 @@ function afterShadowWallDamage(target, dealt, instantDeath = false) {
   if (target.shadowWallProtectedUntil > now) return 1
   const keeper = run.allies.find(friend =>
     friend.hp > 0 && friend.downedAt == null && (friend.shadowWallReadyAt ?? 0) <= now &&
-    (friend.nativeTraits?.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION ?? 0) > 0)
+    Number.isFinite(friend.nativeTraits?.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION) &&
+    friend.nativeTraits.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION > 0 &&
+    Number.isFinite(friend.nativeTraits.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION_COOLTIME) &&
+    friend.nativeTraits.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION_COOLTIME > 0)
   if (!keeper) return next
   const traits = keeper.nativeTraits
   const seconds = traits.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION / 1000
@@ -14381,8 +14391,11 @@ function updateHud() {
 function movement() {
   const x = +(keys.has('d') || keys.has('arrowright')) - +(keys.has('a') || keys.has('arrowleft'))
   const y = +(keys.has('s') || keys.has('arrowdown')) - +(keys.has('w') || keys.has('arrowup'))
-  // Normalize first so holding two directions cannot make precision movement faster.
-  if(mode==='play' && keys.has('shift') && !pointer && (x || y)){
+  // An active touch or pen must steer on its own instead of blending with a held keyboard key.
+  const direct=pointer?.type==='touch'||pointer?.type==='pen'
+  if(direct&&(pointer.dx||pointer.dy)) return [pointer.dx,pointer.dy]
+  // A touch resting in the dead zone does not suppress keyboard precision movement.
+  if(mode==='play' && keys.has('shift') && (!pointer||direct) && (x || y)){
     const pace=.55/Math.hypot(x,y)
     return [x*pace,y*pace]
   }
