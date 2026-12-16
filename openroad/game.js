@@ -3362,10 +3362,15 @@ function originalMainChapter(index) {
   const chapter=originalMainChapters[index]
   if(!chapter)return tutorialJournal()
   const quests=chapter.ids.map(id=>growth.quests.find(q=>q.id===id)).filter(Boolean)
+  const current=growth.quests[profile.journeyStep]
+  const nextIndex=originalMainChapters.findIndex(ch=>ch.ids.includes(current?.id))
+  const completed=quests.length>0&&quests.every(q=>growth.quests.indexOf(q)<profile.journeyStep)
   journalPanel('第 '+(index+1)+' 章 · '+chapter.title,chapter.summary,[
     ...quests.map((quest,i)=>({label:(i+1)+'　'+quest.title,detail:originalQuestRouteHint(quest)+
       (quest.id===50008?' · 沿京畿商路查閱五冊':''),disabled:quest!==growth.quests[profile.journeyStep],
       click:()=>walkToOriginalQuest(quest)})),
+    ...(completed&&nextIndex>index?[{label:'續讀目前主線章節',detail:originalMainChapters[nextIndex].title+' · '+current.title,
+      click:()=>growth.quests[profile.journeyStep]===current?originalMainChapter(nextIndex):tutorialJournal()}]:[]),
     ...(chapter.ids.includes(terrainLessonId)?[{label:'查閱原作入口指引',detail:'區分妙賢後續與玄旭每日委託',click:()=>thousandLakeFieldNotes(()=>originalMainChapter(index))}]:[]),
     {label:'返回原作主線',click:tutorialJournal},
     {label:'返回任務簿',click:questJournal}
@@ -4650,10 +4655,17 @@ function tickNightmarePass(dt) {
  if(!nightmarePassNear(43)){run.nightPassLatch=false;run.nightPassHold=0;return false}
  if(!nightmarePassNear()||run.nightPassLatch||fieldWalkLevelLocked(pass)){run.nightPassHold=0;return false}
  const destination=availableHuntFields().find(f=>f.map===pass.to&&!f.variant&&!f.coast)
- if(!destination)return false
+ const lockedHub=pass.hubOut&&grade(growth.experience,profile.heroExperience)<pass.minLevel
+ if(!destination&&!lockedHub)return false
  if(run.nightPassId!==pass.id){run.nightPassId=pass.id;run.nightPassHold=0}
  run.nightPassHold=(run.nightPassHold??0)+dt
  if(run.nightPassHold<.82)return false
+ if(lockedHub){
+  const old=run; old.nightPassLatch=true;old.nightPassHold=0
+  mode='paused';keys.clear();clearPointerInput()
+  const current=grade(growth.experience,profile.heroExperience), coords=pass.id===503?'106,143 至 13,79':'174,182 至 15,58'
+  panel(pass.label,'主角目前 Lv.'+current+'，須達 Lv.'+pass.minLevel+' 方可步行通過。原作 #'+pass.id+'：'+coords+'。步行免費，無須購買通行證。',[{label:'留在須彌山',click:()=>{if(mode==='paused'&&run===old)resume()}}]);return true
+ }
  const old=run,origin=freeField,entry=nightmarePasses[destination.map]
  const arrival=pass.arrival??[entry.x,entry.y]
  old.nightPassLatch=true;old.nightPassHold=0
@@ -5734,6 +5746,7 @@ const nativeArmorRecipeIndex = [
   {id:'866',lv:140,name:'海王盔甲',toolItems:[['162','火爐'],['171','鐵鎚']],open:nativeSeaKingArmorRecipe,materials:[['642','靈魂之鋼',100],['195','黃龍鱗片',5],['206','火龍之火',3],['147','銅',100],['154','金',100]]},
   {id:'2269',name:'惡靈面具',lv:160,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2269',back),materials:[['1006','幽靈海底王鱗片',30],['1118','龍形玉',20],['2279','破碎的頭盔',20],['2286','華麗的絲綢碎片',20],['1009','骷髏骨片（2）',100]]},
   {id:'2270',name:'惡靈盔甲',lv:160,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2270',back),materials:[['1000','螭龍鱗片',20],['890','紫雲飛玉',20],['2280','損壞的鱗甲',20],['2287','黑鐵塊',40],['1008','骷髏骨片（1）',100]]},
+  {id:'2271',name:'惡靈手套',lv:120,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2271',back),materials:[['1001','白金',20],['2281','污損的手套',50],['2288','堅韌的皮袋',30],['2292','發光的甲殼',50],['1117','原文（직성의봉도）',30]]},
   {id:'2273',name:'惡靈腰帶',lv:140,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2273',back),materials:[['1003','綠柱石',50],['1002','翡翠',10],['2283','碎裂的腰帶',20],['2290','黃玉吊飾',20],['1115','八卦紋布',100]]},
   {id:'2274',name:'惡靈靴',lv:150,toolItems:[['179','剪刀'],['165','雕刻刀']],open:back=>nativeReadOnlyEquipmentRecipe('2274',back),materials:[['195','黃龍鱗片',10],['1010','骷髏骨片（3）',30],['2284','破損的長靴',30],['2294','毒蜘蛛腳',50],['1110','匈奴的染料',100]]},
   {id:'1080',name:'鳳凰頭盔',lv:160,toolItems:[['171','鐵鎚'],['162','火爐']],open:back=>nativeReadOnlyEquipmentRecipe('1080',back),materials:[['3060','原文（封）모',1],['3066','原文（封）재',1],['3083','冰龍的碎片',10],['2560','追蹤者的血痕',30],['1006','幽靈海底王鱗片',100]]},
@@ -6028,7 +6041,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
-  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId || id==='393' || id==='556')){
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id==='2271' || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId || id==='393' || id==='556')){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
      click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -8535,7 +8548,7 @@ function pause() {
   const practiceStatus = run.practice ? '輸出測試 · ' + (run.practice.type === 'air' ? '對空' : '地面') +
     ' · ' + Math.min(practiceSeconds, run.time).toFixed(1) + ' / ' + practiceSeconds + ' 秒\n' : ''
   const recap = run.recentBattleNotices?.length ? '\n\n本場最近提示\n' + run.recentBattleNotices.join('\n') : ''
-  panel('暫停', practiceStatus + '本局卡片：' + (active.length ? active.join('、') : '未揀卡') + recap, [
+  panel('暫停', practiceStatus + '本局卡片：' + (active.length ? active.join('、') : '未揀卡') + shadowWallBattleStatus() + recap, [
     ...(atPirateNotice()?[{label:'查看海賊洞窟告示板',click:pirateNoticeDesk}]:[]),
     {label: '繼續', click: resume},
     {label: '戰鬥搖桿行程 · '+(wideBattleStick?'寬幅':'標準'), click:battleStickMenu},
@@ -9228,17 +9241,26 @@ function shadowWallRecovery(unit) {
   return (unit.nativeTraits?.AT_GS_YACHA_WALL_MANA_UP ?? 0) / 500
 }
 
+function shadowWallKeeper(friend) {
+  const t=friend.nativeTraits
+  return friend.hp>0 && friend.downedAt==null &&
+    Number.isFinite(t?.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION) && t.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION>0 &&
+    Number.isFinite(t.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION_COOLTIME) && t.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION_COOLTIME>0
+}
+function shadowWallBattleStatus() {
+  const now=run.time, keepers=run.allies.filter(shadowWallKeeper)
+  if (!keepers.length) return ''
+  const live=[run.player,...run.allies].filter(u=>u.hp>0 && (u.shadowWallProtectedUntil??0)>now)
+  const wait=Math.min(...keepers.map(u=>Math.max(0,(u.shadowWallReadyAt??0)-now)))
+  const shield=live.length ? ' · 保護中：'+live.length+' 人，最長 '+Math.ceil(Math.max(...live.map(u=>u.shadowWallProtectedUntil-now)))+' 秒' : ''
+  return '\n守護連結：'+(wait?'冷卻 '+Math.ceil(wait)+' 秒':'可觸發')+shield
+}
 function afterShadowWallDamage(target, dealt, instantDeath = false) {
   const next = target.hp - dealt
   if (next > 0 || instantDeath || !isShadowWallTeammate(target)) return next
   const now = run.time
   if (target.shadowWallProtectedUntil > now) return 1
-  const keeper = run.allies.find(friend =>
-    friend.hp > 0 && friend.downedAt == null && (friend.shadowWallReadyAt ?? 0) <= now &&
-    Number.isFinite(friend.nativeTraits?.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION) &&
-    friend.nativeTraits.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION > 0 &&
-    Number.isFinite(friend.nativeTraits.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION_COOLTIME) &&
-    friend.nativeTraits.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION_COOLTIME > 0)
+  const keeper = run.allies.find(friend => shadowWallKeeper(friend) && (friend.shadowWallReadyAt ?? 0) <= now)
   if (!keeper) return next
   const traits = keeper.nativeTraits
   const seconds = traits.AT_GS_YACHA_WALL_GUARDIAN_CONNECTION / 1000
@@ -17593,6 +17615,8 @@ canvas.addEventListener('pointerdown', event => {
 })
 canvas.addEventListener('pointermove', event => {
   if (pointer?.id !== event.pointerId) return
+  // A coalesced touch move may arrive before the visual viewport scroll/resize notification.
+  if (pointer.visualFrame) {checkDirectPointerFrame();if (!pointer) return}
   // A mouse pointerup only arrives when the last held button is released.
   // Do not steer via a held mouse side button or hovering pen barrel button.
   if ((event.pointerType === 'mouse' || event.pointerType === 'pen') && !(event.buttons & 1)) {clearPointerInput();return}
