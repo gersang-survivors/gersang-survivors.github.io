@@ -3289,6 +3289,15 @@ function originalQuestRouteHint(quest) {
     const status=questStatus(quest)
     return status.done?'北郊山賊已討伐 · 步行回韓逸處覆命':'北郊 · '+huntSummary(quest)+' · 步行找敬辰'
   }
+  if(isWokouLesson(quest)&&growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id){
+    if(questStatus(quest).done)return '任務目標已完成 · 沿軍營道路回盧恩處覆命'
+    if(quest.id===50009){
+      const missing=huntTargets(quest).filter(t=>(profile.huntCounts[t.code]??0)<t.quantity)
+      const next=missing.length===1?' · 尚欠'+wokouCrewNames[missing[0].code]:''
+      return huntSummary(quest)+next+' · 步行找敬辰前往西北山地'
+    }
+    return profile.wokouTrailSeen?'已記下山徑 · 找敬辰再入山，步行至望哨':'先找敬辰進入西北山地，再沿西岸山徑尋望哨'
+  }
   if(originalQuestHuntPending(quest))return quest.id===50010&&profile.wokouTrailSeen?'山徑已記 · 由敬辰出發，徒步往望哨':'待狩獵 · 先步行到傳送官'
   if(requiresInstructorVisit(quest) && growth.quests[profile.journeyStep]===quest && profile.acceptedQuest===quest.id)return '回盧恩處再談一次'
   return quest.npc+' · '+originalQuestProgress(quest)
@@ -4566,6 +4575,7 @@ const tombWalkPasses=Object.freeze({
  121:Object.freeze([{to:23,id:371,x:-205,y:214,arrival:[163,205],label:'武寧王陵回程',minLevel:0,tombWalk:true}])
 })
 const originalFreeReturnPasses=Object.freeze({
+ 30:Object.freeze([{to:31,id:78,x:-75,y:191,arrival:[-196,212],label:"大屯山石階 · 前往二層",minLevel:0,daidunUp:true}]),
  31:Object.freeze([{to:30,id:79,x:-196,y:212,arrival:[-75,191],label:"大屯山石階 · 返回一層",minLevel:0,returnPower:8000},...hideoutWalkPasses[31]]),
  42:Object.freeze([{to:32,id:121,x:-216,y:211,arrival:[-92,194],label:"鬼哭城石階 · 返回一層",minLevel:0,returnPower:10000},...hideoutWalkPasses[42]])
 })
@@ -4573,7 +4583,7 @@ const fieldWalkLevelLocked=pass=>(pass.kaemaSumi||pass.ryungsan||pass.underworld
 const noNightmarePasses=Object.freeze([])
 function nightmarePassList() {
  if(!freeField||freeField.coast||freeField.variant||!run||run.practice)return noNightmarePasses
- return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? (freeField.map===61&&!freeField.zone?northSumiWalkPasses:null) ?? (freeField.map===93&&!freeField.zone?kaemaSumiWalkPasses:null) ?? (!freeField.zone?ridgeFreeWalkPasses[freeField.map]:null) ?? ((freeField.map===23?freeField.zone==="一層":!freeField.zone)?tombWalkPasses[freeField.map]:null) ?? volcanoWalkPasses[freeField.map] ?? originalFreeReturnPasses[freeField.map] ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
+ return (freeField.map===55?daeguanVillageReturnPasses:null) ?? (freeField.map===56?ghostCastleReturnPasses:null) ?? (freeField.map===61&&!freeField.zone?northSumiWalkPasses:null) ?? (freeField.map===93&&!freeField.zone?kaemaSumiWalkPasses:null) ?? (!freeField.zone?ridgeFreeWalkPasses[freeField.map]:null) ?? ((freeField.map===23?freeField.zone==="一層":!freeField.zone)?tombWalkPasses[freeField.map]:null) ?? volcanoWalkPasses[freeField.map] ?? (freeField.map===30&&freeField.zone?null:originalFreeReturnPasses[freeField.map]) ?? underworldWalkPasses[freeField.map] ?? hideoutWalkPasses[freeField.map] ?? guilinAbyssWalkPasses[freeField.map] ?? sumiBranchWalkPasses[freeField.map] ?? ryungsanWalkPasses[freeField.map] ?? altarPassRoutes[freeField.map] ?? nightmareRoomWalkPasses[freeField.map] ?? (nightmarePasses[freeField.map]?[nightmarePasses[freeField.map]]:noNightmarePasses)
 }
 function nightmarePass() {
  const options=nightmarePassList()
@@ -4614,7 +4624,7 @@ function tickNightmarePass(dt) {
   ]);return true
  }
  panel((pass.tombWalk?'武寧王陵石門 · ':pass.ridgeFree?'大關嶺山徑 · ':pass.volcanoWalk?'火山山徑 · ':pass.returnPower?pass.label+' · ':pass.underworld?'幽冥界石門 · ':pass.ghostCastleReturn?'鬼曲城石門 · ':pass.villageReturn?'村口山徑 · ':pass.ryungsan?'隆山石門 · ':pass.guilinCity?'桂林城門 · ':pass.hideout?'藏身處石門 · ':'噩夢石門 · ')+fieldName(destination),
-   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.tombWalk?(pass.id===370?'原作 #370 · 72,100 → 12,34；主角須達 Lv.150，不收通行費。':'原作 #371 · 9,34 → 75,99；回程不收費，不設等級關口。'):pass.ridgeFree?(pass.id===12?'原作 #12，入口 80,6 → 75,13；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===13?'原作 #13，入口 75,8 → 80,10；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===10?'原作 #10，入口 13,29 → 83,31；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。':'原作 #11，入口 80,30 → 17,30；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。'):pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作未換算此門檻，暫未開放反向步道。':pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
+   (pass.ghostCastleReturn?'沿原作石門返回 ':pass.villageReturn?'沿原作山徑通往 ':pass.guilinCity?'沿原作城門通往 ':pass.hideout?'沿原作石門通往 ':'沿原作樓梯通往 ')+fieldName(destination)+'。轉場會結束此局，不發勝場或結算獎勵；已入背包的物品不受影響。新一局由原作對應入口開始（戰場位置為改編）。\n'+(pass.tombWalk?(pass.id===370?'原作 #370 · 72,100 → 12,34；主角須達 Lv.150，不收通行費。':'原作 #371 · 9,34 → 75,99；回程不收費，不設等級關口。'):pass.ridgeFree?(pass.id===12?'原作 #12，入口 80,6 → 75,13；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===13?'原作 #13，入口 75,8 → 80,10；步行不收費，不設等級或戰力門檻。地上標記為本作生存場對應點。':pass.id===10?'原作 #10，入口 13,29 → 83,31；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。':'原作 #11，入口 80,30 → 17,30；不收通行費、不設等級或戰力門檻。地上標記為生存地形對應點。'):pass.volcanoWalk?(pass.id===329?'原作步行沒有通行費，亦無等級或戰力門檻。50 萬為通行證捷徑費用，不是步行費。':'原作回程沒有通行費、等級或戰力門檻。'):pass.daidunUp?"原作 #78 連接大屯山一層及二層，入口要求隊伍戰力 8,000，並無通行費。本作未換算原作戰力，保留步行通道；場內位置為生存地圖的對應點。":pass.returnPower?'原作回程沒有通行費、等級或戰力門檻。反向入口要求原作戰力 '+pass.returnPower.toLocaleString('zh-HK')+'；本作未換算此門檻，暫未開放反向步道。':pass.underworld?(pass.id===458?'原作回程無通行費，亦沒有等級或戰力門檻。反向入口要求原作戰力 10,000；本作未換算此門檻，暫未開放反向步道。':pass.minLevel?'原作入口需主角 Lv.70，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.ghostCastleReturn?'原作回程不收費，不設等級或隊伍戰力門檻。反向上樓要求隊伍戰力 20,000；本作暫未換算此門檻，不開放反向步行。':pass.villageReturn?'原作回程不收費，亦不設等級或隊伍戰力門檻。反向入村的原作關口要求隊伍戰力 20,000；本作未換算這項門檻，暫未開放反向步行。':pass.id===261?'原作入口需主角 Lv.50，不收通行費。現場門位為生存地形改編。':pass.ryungsan||pass.guilinCity?'原作不另設等級或通行費。現場門位為生存地形改編。':pass.hideout?(pass.minLevel?'原作入口需主角 Lv.150，不收通行費。':'原作回程不收通行費，也沒有另設等級門檻。'):pass.guilinAbyss?'原作步行關口 Lv.251，不收費。通行證捷徑 250 萬，本作不使用捷徑。':pass.erosionNightmare?'原作步行關口不收費，也不另設等級門檻。本作狩獵保留 Lv.150 推進條件；原作 300 萬為通行證捷徑費，此路不使用捷徑。':pass.hubOut?'原作步行關口 Lv.200，不收費。地圖捷徑 100 萬、通行證捷徑 300 萬，本作不使用捷徑。':(pass.id===505||pass.id===516)?'原作 Lv.200，步行石階無通行費；300 萬是通行證捷徑的原作費用，本作不使用捷徑。':(pass.hubReturn||pass.id===526||pass.id===509)?'原作返回免收費，且沒有另設等級門檻。':'原作 Lv.200，免收通行費。'),
    [{label:'通過石門',field:destination,click:()=>{if(mode==='paused'&&run===old&&freeField===origin&&nightmarePass()===pass&&nightmarePassNear()&&!fieldWalkLevelLocked(pass)&&availableHuntFields().includes(destination))fieldStart(destination,origin.huntView,arrival)}},
     {label:'留在此層',click:()=>{if(mode==='paused'&&run===old)resume()}}])
  return true
@@ -5321,7 +5331,8 @@ function lootLedger(filter = bagFilter, view = null) {
     cells.set(id,{cell, key:norm(name+' '+id)})
     grid.append(cell)
   }
-  get('actions').children[Object.keys(tabs).length - 1].after(grid)
+  const bagTabs = get('actions').querySelectorAll('[data-card-group="bag-tab"]')
+  bagTabs[bagTabs.length - 1].after(grid)
   const apply = () => {
     const words = norm(search.value).trim().split(/\s+/).filter(Boolean)
     let visible = 0
@@ -5331,7 +5342,7 @@ function lootLedger(filter = bagFilter, view = null) {
       if (cell.style.display !== display) cell.style.display = display
       if (matches) visible++
     }
-    const summary = visible ? visible + ' 種道具' : '冇符合嘅道具，可以試下其他分類。'
+    const summary = visible ? visible + ' 種道具' : '沒有符合條件的道具，請試用其他分類或關鍵字。'
     if (status.textContent !== summary) status.textContent = summary
     const disabled = search.value.length === 0
     if (clear.disabled !== disabled) clear.disabled = disabled
@@ -5587,20 +5598,24 @@ function nativeRecipeMaterialStock(id){
 function nativeRecipeMaterialStatus(free,need,equipped){
   return (free>=need?'可用材料已足':'可用材料尚缺 '+(need-free)+' 個')+(equipped?' · 已裝備 '+equipped+' 件':'')
 }
-function nativeReadOnlyEquipmentRecipe(id,back){
+function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false){
   const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
   const materials=recipe.materials.map(([item,name,need])=>({item,name,need,...nativeRecipeMaterialStock(item)}));
-  const choices=materials.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
+  const missing=materials.filter(({free,need})=>free<need);
+  const visible=missingOnly?missing:materials;
+  const choices=visible.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
    detail:nativeRecipeMaterialStatus(free,need,equipped),
-   click:()=>itemDetail(item,()=>nativeReadOnlyEquipmentRecipe(id,back),{recipeMaterialName:name})}));
+   click:()=>itemDetail(item,()=>nativeReadOnlyEquipmentRecipe(id,back,missingOnly),{recipeMaterialName:name})}));
   for (const [item,name] of recipe.toolItems??[]) choices.push({label:'查看用具 · '+name,item,detail:'原作製作用具 · 只供查閱',
-    click:()=>itemDetail(item,()=>nativeReadOnlyEquipmentRecipe(id,back),{recipeMaterialName:name})});
+    click:()=>itemDetail(item,()=>nativeReadOnlyEquipmentRecipe(id,back,missingOnly),{recipeMaterialName:name})});
+  choices.unshift({label:missingOnly?'顯示全部材料':'只顯示尚缺材料',detail:missing.length?'尚缺 '+missing.length+' 種':'所有材料均已備齊',click:()=>nativeReadOnlyEquipmentRecipe(id,back,!missingOnly)});
   choices.push({label:'返回'+recipe.name,click:back});
   panel('原作配方 · '+recipe.name,[
    '裝備需求 Lv.'+(recipe.lv??160)+'；製作用具為'+(recipe.toolItems?.map(([id,name])=>name+' #'+id).join('、')??recipe.tools??'鐵砧 #172、鐵鎚 #171')+'。',
    '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
    '未裝備材料已備齊 '+materials.filter(({free,need})=>free>=need).length+' / '+materials.length+' 種；需要製作用具另行查閱。',
-   ...materials.map(({item,name,need,held,free,equipped})=>name+' #'+item+' · '+held+' / '+need+(equipped?'（未裝備可用 '+free+'；已裝備 '+equipped+'）':'')+' · '+(free>=need?'已備齊':'尚缺 '+(need-free)))
+   ...(missingOnly&&!missing.length?['目前沒有尚缺材料。']:[]),
+   ...visible.map(({item,name,need,held,free,equipped})=>name+' #'+item+' · '+held+' / '+need+(equipped?'（未裝備可用 '+free+'；已裝備 '+equipped+'）':'')+' · '+(free>=need?'已備齊':'尚缺 '+(need-free)))
   ].join('\n'),choices,'bagTab');
 }
 function nativeEmperorGlovesRecipe(back) {
@@ -15128,6 +15143,26 @@ function drawOriginalExpeditionBody(unit, x, y) {
   return true
 }
 
+function drawSandExposureCue(unit, x, groundY) {
+  if (profile.reducedVfx || !unit.enemy || unit.hp <= 0 ||
+    !(unit.sandExposure?.points > 0) || !(unit.sandExposure.until > run?.time)) return
+  const y = groundY + 13
+  ctx.save()
+  ctx.fillStyle = '#e5b779'
+  ctx.strokeStyle = '#382b21'
+  ctx.lineWidth = 1.5
+  for (const offset of [-5,5]) {
+    ctx.beginPath()
+    ctx.moveTo(x + offset - 4,y)
+    ctx.lineTo(x + offset + 4,y)
+    ctx.lineTo(x + offset,y + 4)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
 function drawActor(unit) {
   const x = unit.x - camera.x, groundY = unit.y - camera.y
   const altitude = unit.airHeight ?? 0
@@ -15252,6 +15287,7 @@ function drawActor(unit) {
       requestSkillArt('jigukOriginalBurn')
     }
   }
+  drawSandExposureCue(unit, x, groundY)
   if (unit.cargoCarrier && unit.hp > 0) {
     ctx.save()
     ctx.fillStyle = '#ffe19d'
