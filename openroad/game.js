@@ -2409,7 +2409,7 @@ function townWalkStatus(station=null, result='') {
   if (result && text) townWalkStatusTimer = setTimeout(() => {status.textContent = ''}, 3800)
 }
 
-function syncTownRouteControl() {
+function syncTownRouteControl(restoreFocus=true) {
   const control = get('stopTownRoute')
   if (!control) return
   const goal=marketWalk?.goal??town.goal
@@ -2420,7 +2420,7 @@ function syncTownRouteControl() {
     control.setAttribute('aria-keyshortcuts', 'X Escape')
     control.title = '停止行走（X）'
   } else {
-    if (returnTownFocus && mode === 'town' && get('scrim').hidden)
+    if (restoreFocus && returnTownFocus && mode === 'town' && get('scrim').hidden)
       get('townGuide').focus({preventScroll: true})
     control.removeAttribute('aria-label')
     control.removeAttribute('aria-keyshortcuts')
@@ -2428,28 +2428,31 @@ function syncTownRouteControl() {
   }
 }
 
-function stopTownRoute(result='') {
+function stopTownRoute(result='', restoreFocus=true) {
   if (result === 'stopped' || result === 'blocked') townWalkStatus(town.goal, result)
   else townWalkStatus()
   town.nativePeaceTravel = null
   town.questTravel = null
   town.goal = null
   town.route = []
-  syncTownRouteControl()
+  syncTownRouteControl(restoreFocus)
 }
 
-get('stopTownRoute')?.addEventListener('click', () => {
+get('stopTownRoute')?.addEventListener('click', event => {
+  // A phone tap should stop walking without focusing a different destination.
+  const directTap = event.pointerType === 'touch' || event.pointerType === 'pen' || event.sourceCapabilities?.firesTouchEvents === true
   if (mode==='town' && marketWalk?.goal) {
     marketWalk.goal=null
-    syncTownRouteControl()
+    syncTownRouteControl(false)
     setAction(town.player,'idle')
-    get('townGuide').focus({preventScroll:true})
+    if (!directTap) get('townGuide').focus({preventScroll:true})
     return
   }
   if (mode !== 'town' || !town.goal) return
   const index = townStops.indexOf(town.goal)
-  stopTownRoute('stopped')
+  stopTownRoute('stopped', false)
   setAction(town.player, 'idle')
+  if (directTap) return
   const destination = get('townSpots').children[index]
   const focusTarget = destination && !destination.hidden ? destination : get('townGuide')
   focusTarget.focus({preventScroll:true})
@@ -5155,6 +5158,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.adaptation ? ' · ' + field.adaptation : '') +
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
+      (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5795,6 +5799,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
     ...(recipe.fee?['原作工費欄：'+(recipe.fee*copies).toLocaleString('en-CA')+' · 本作不扣除']:[]),
    '裝備需求 Lv.'+(recipe.lv??160)+'；製作用具為'+(recipe.toolItems?.map(([id,name])=>name+' #'+id).join('、')??recipe.tools??'鐵砧 #172、鐵鎚 #171')+'。',
    '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
+   ...(recipe.toolItems?.length?['工具庫存（不列為消耗材料）：'+recipe.toolItems.map(([id,name])=>name+' #'+id+' '+nativeRecipeMaterialStock(id).held+' 件').join('、')+'。']:[]),
    ...(batchTarget>1?['用量基準：'+copies+' 件。已擁有的成品不從本表扣減。']:[]),
    '按未裝備材料估算：最多可備料 '+stockCapacity+' 件；未計製作用具與工費。',
    '未裝備材料已備齊 '+materials.filter(({free,need})=>free>=need).length+' / '+materials.length+' 種；需要製作用具另行查閱。',
@@ -9217,6 +9222,9 @@ function chooseMonsterDrop(rates) {
 
 // MonsterBook: audited native physical/magic columns for these specific expedition opponents.
 const scaledOriginalExpeditionResistances = Object.freeze({
+  // MonsterBook rows 130–131 (Map42, matching both hunt inhabitants).
+  M87:Object.freeze({physical:50,magic:80}),
+  M78:Object.freeze({physical:190,magic:180}),
   P97:Object.freeze({physical:445,magic:435}),
   P98:Object.freeze({physical:450,magic:440}),
   P99:Object.freeze({physical:445,magic:435}),
