@@ -3223,6 +3223,13 @@ function thousandLakePassage(back) {
     const steps=[[0,-1,'北'],[-1,0,'西'],[1,0,'東'],[0,1,'南']]
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
       ...(atGuide?[{label:scrollScene===0?'問候妙賢':scrollScene===1?'再與妙賢交談':'重聽千年湖的傳說',detail:'原作兩次對話 · 不接取任務',click:openLegend}]:[]),
+      ...(atGuide&&scrollScene>=2?[{label:'查閱妙賢兩項試驗',detail:'原作 #53001–#53002 · 主線而非每日公告',click:()=>{
+        if(!live())return
+        const ticket=++actionRevision,title='妙賢 · 兩項試驗'
+        journalPanel(title,'原作 #53001：討伐二十名赤賊，向妙賢覆命。\n\n原作 #53002：討伐二十名巫女，向妙賢覆命。這並非紫雲妃委託中的司令武女。\n\n完成兩項試驗後，原作才引薦至土窟（80, 80）的紫雲妃。從湖外土窟入口（1112, 856）步行入內。\n\n土窟每日公告另有任務，不能代替這兩項試驗。本頁只供查閱，並不開啟戰場、登記討伐或發放獎勵。',[
+          {label:'返回妙賢位置',click:()=>{if(ticket===actionRevision&&get('panelTitle').textContent===title)show()}}
+        ])
+      }}]:[]),
       ...(atResident?[{label:'聽'+resident.name+( (g===cave?sealScene:generalScene) ?'說明後續':'敘述原委'),click:archivalTalk}]:[]),
       ...(atResident&&g===cave&&sealScene>=2?[{label:'查閱封印委託前置',detail:'原作 #53003–#53005 · 討伐、石材與最高峰路線',click:()=>{
         if(!live())return
@@ -5178,7 +5185,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      ((field.map === 170 || field.map === 93) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...field.monsters,field.captain.code].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      ((field.map === 170 || field.map === 93 || field.map === 94) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...field.monsters,field.captain.code].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5569,6 +5576,20 @@ function lootLedger(filter = bagFilter, view = null) {
       focusFirstBagMatch()
     }
   })
+  // Enter moves to the first visible item on release, never activating it on a held key.
+  search.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !composing && !event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  })
+  search.addEventListener('keyup', event => {
+    if (event.key === 'Enter' && !composing && !event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      event.preventDefault()
+      event.stopPropagation()
+      focusFirstBagMatch()
+    }
+  })
   apply()
   sheet.scrollTop = view?.scrollTop ?? 0
   const selected = cells.get(view?.id)?.cell
@@ -5794,6 +5815,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
   const reopen=(only=missingOnly,multiple=batch)=>nativeReadOnlyEquipmentRecipe(id,back,only,batchTarget,multiple);
   const materials=recipe.materials.map(([item,name,need])=>({item,name,need:need*copies,...nativeRecipeMaterialStock(item)}));
   const missing=materials.filter(({free,need})=>free<need);
+  const missingTools=(recipe.toolItems??[]).filter(([item])=>nativeRecipeMaterialStock(item).held<1);
   const stockCapacity=Math.min(...materials.map(({free,need})=>Math.floor(free*copies/need)));
   const visible=missingOnly?missing:materials;
   const choices=visible.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
@@ -5820,6 +5842,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
    '裝備需求 Lv.'+(recipe.lv??160)+'；製作用具為'+(recipe.toolItems?.map(([id,name])=>name+' #'+id).join('、')??recipe.tools??'鐵砧 #172、鐵鎚 #171')+'。',
    '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
    ...(recipe.toolItems?.length?['工具庫存（不列為消耗材料）：'+recipe.toolItems.map(([id,name])=>name+' #'+id+' '+nativeRecipeMaterialStock(id).held+' 件').join('、')+'。']:[]),
+   ...(recipe.toolItems?.length?[missingTools.length?'尚缺原作用具：'+missingTools.map(([id,name])=>name+' #'+id).join('、')+'。':'原作用具已齊備，不會隨件數扣除。']:[]),
    ...(recipe.fee?[(profile.silver>=recipe.fee*copies?'\u5de5\u8cbb\u9810\u7b97\u5df2\u8db3':'\u5de5\u8cbb\u5c1a\u6b20 '+(recipe.fee*copies-profile.silver).toLocaleString('en-CA')+' \u9280\u5169')+'\uff1b\u6301\u6709 '+profile.silver.toLocaleString('en-CA')+' \u9280\u5169\uff08\u4e0d\u8a08\u6750\u6599\uff09\u3002']:[]),
    ...(recipe.fee?['\u53ef\u5099\u6599\u4e26\u652f\u4ed8\u5de5\u8cbb\u7684\u4e0a\u9650\uff1a'+Math.min(stockCapacity,Math.floor(profile.silver/recipe.fee))+' \u4ef6\uff08\u672a\u6838\u5c0d\u5de5\u5177\uff09\u3002']:[]),
    ...(batchTarget>1?['用量基準：'+copies+' 件。已擁有的成品不從本表扣減。']:[]),
@@ -9256,6 +9279,9 @@ function chooseMonsterDrop(rates) {
 
 // MonsterBook: audited native physical/magic columns for these specific expedition opponents.
 const scaledOriginalExpeditionResistances = Object.freeze({
+  // MonsterBook Map94 rows 227-230: three hunts and captain.
+  E86:Object.freeze({physical:230,magic:210}),E88:Object.freeze({physical:220,magic:240}),
+  E87:Object.freeze({physical:230,magic:220}),E49:Object.freeze({physical:240,magic:250}),
   // MonsterBook Map93 rows 14-16: two hunts and captain.
   E99:Object.freeze({physical:240,magic:230}),E100:Object.freeze({physical:235,magic:230}),
   E84:Object.freeze({physical:255,magic:255}),
