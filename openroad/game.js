@@ -3212,11 +3212,15 @@ function thousandLakePassage(back) {
   show()
 }
 
+function thousandLakeLessonComplete(){
+  const index=growth.quests.findIndex(q=>q.id===terrainLessonId)
+  return index>=0&&profile.journeyStep>index
+}
 function thousandLakeFieldNotes(back = questJournal, page = 'index') {
   const returnRow={label:'返回入口指引',click:()=>thousandLakeFieldNotes(back)}
   if(page==='lake')return journalPanel('千年湖入口 · 原作路線',
     '千年湖位於朝鮮光州一帶。本頁有原作入口資料及局部走讀；目前不能由萬里商途正式前往戰場。',[
-      ...(profile.journeyStep>growth.quests.findIndex(q=>q.id===terrainLessonId)?[{label:'步行走讀千年湖入口',detail:'循原作門位步行，依次走讀湖外妙賢、土窟紫雲妃和最高峰妃下郎的故事。只供導覽，不消耗道具。',click:()=>thousandLakePassage(()=>thousandLakeFieldNotes(back,'lake'))}]:[]),
+      ...(thousandLakeLessonComplete()?[{label:'步行走讀千年湖入口',detail:'循原作門位步行，依次走讀湖外妙賢、土窟紫雲妃和最高峰妃下郎的故事。只供導覽，不消耗道具。',click:()=>thousandLakePassage(()=>thousandLakeFieldNotes(back,'lake'))}]:[]),
       {label:'見守湖人妙賢',detail:'入口外・朝鮮野外（1116, 855）／#53000「千年湖的傳說」',disabled:true},
       {label:'徒步入口與回程',detail:'入口（1112, 856）進入千年湖洞窟；由洞窟原作出口返回（1118, 858）。土窟（58, 5）上最高峰（53, 7）；最高峰（53, 5）回土窟（58, 5）。',disabled:true},
       {label:'傳送符的原作用途',detail:'獎勵 #11476 可將玩家送至入口外（1119, 858），原作使用一次即消失。本作只保留物品，不會扣除。',disabled:true},returnRow])
@@ -3239,6 +3243,9 @@ function questJournal() {
   const ready = active.filter(row=>row.ready).length
   const rows = [
     ...(current?[{label:'繼續原作主線 · '+current.title, detail:originalQuestRouteHint(current), click:()=>walkToOriginalQuest(current)}]:[]),
+    ...(thousandLakeLessonComplete()?[{label:'地形課後續 · 步行走讀千年湖',
+      detail:'由湖外循原作座標尋妙賢 · 只供走讀，不接取任務、不使用傳送符',
+      click:()=>{if(thousandLakeLessonComplete()&&get('panelTitle').textContent==='任務簿')thousandLakePassage(questJournal)}}]:[]),
     ...(surveyedMarketEntryIds().length?[{label:'查閱已抄錄貨簿',detail:'京畿實際到訪紀錄 · 不交易',click:()=>marketNotebook(questJournal)}]:[]),
     {label:'原作主線 · 新手軍營', detail:Math.min(profile.journeyStep,growth.quests.length)+'／'+growth.quests.length+' 項完成 · '+originalMainChapters.length+' 章',click:tutorialJournal},
     ...(profile.journeyStep>=growth.quests.findIndex(q=>q.id===terrainLessonId)?[
@@ -4689,29 +4696,18 @@ function tickNightmarePass(dt) {
  return true
 }
 function drawNightmarePass() {
- if(freeField?.map===7&&!freeField.coast&&!freeField.variant&&run&&!run.practice){
-  const x=-373-camera.x,y=-204-camera.y
-  ctx.save();ctx.font='bold 13px sans-serif';ctx.textAlign='center'
-  ctx.fillStyle='rgba(28,24,19,.86)';ctx.fillRect(x-101,y-17,202,37)
-  ctx.fillStyle='#f1db9e';ctx.fillText('入村山徑 · 暫未開放步行',x,y-2)
-  ctx.fillStyle='#e0d2af';ctx.fillText('原作隊伍戰力需 20,000',x,y+13);ctx.restore()
- }
- if(freeField?.map===42&&!freeField.coast&&!freeField.variant&&run&&!run.practice){
-  const x=112-camera.x,y=-211-camera.y
-  ctx.save();ctx.font='bold 13px sans-serif';ctx.textAlign='center'
-  ctx.fillStyle='rgba(28,24,19,.86)';ctx.fillRect(x-103,y-17,206,37)
-  ctx.fillStyle='#f1db9e';ctx.fillText('鬼曲城三層 · 暫未開放步行',x,y-2)
-  ctx.fillStyle='#e0d2af';ctx.fillText('原作隊伍戰力需 20,000',x,y+13);ctx.restore()
- }
  const gates=nightmarePassList();if(!gates.length)return
+ const checkAdaptedGates=gates.some(p=>p.villageOut||p.ghostCastleUp)
+ const openedMaps=checkAdaptedGates?availableHuntFields():null
  for(const p of gates){
   const x=p.x-camera.x,y=p.y-camera.y,ready=grade(growth.experience,profile.heroExperience)>=(p.minLevel??(p.id===526?0:200))
-  ctx.save();ctx.strokeStyle=ready?'#e6bb75':'#a17e75';ctx.fillStyle='rgba(151,107,71,.24)';ctx.lineWidth=2
+  const pending=(p.villageOut||p.ghostCastleUp)&&!openedMaps.some(f=>f.map===p.to&&!f.variant&&!f.coast)
+  ctx.save();ctx.strokeStyle=ready&&!pending?'#e6bb75':'#a17e75';ctx.fillStyle='rgba(151,107,71,.24)';ctx.lineWidth=2
   ctx.beginPath();ctx.arc(x,y,32,0,Math.PI*2);ctx.fill();ctx.stroke()
   if(run.nightPassHold>0&&run.nightPassId===p.id){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
-  ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=ready?'#fff0c5':'#efb6aa'
+  ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=ready&&!pending?'#fff0c5':'#efb6aa'
   const label = p.label??(p.to===305?'石門 · 噩夢二層':'石門 · 噩夢一層')
-  ctx.fillText(label+(!ready&&(p.kaemaSumi||p.hubOut||p.guilinAbyss||p.erosionNightmare||p.hideout||p.ryungsan||p.underworld||p.tombWalk)?' · 需 Lv.'+(p.minLevel??200):''),x,y-40)
+  ctx.fillText(label+(pending?' · 目的地尚未開放':'')+(!ready&&(p.kaemaSumi||p.hubOut||p.guilinAbyss||p.erosionNightmare||p.hideout||p.ryungsan||p.underworld||p.tombWalk)?' · 需 Lv.'+(p.minLevel??200):''),x,y-40)
   ctx.restore()
  }
 }
@@ -5747,6 +5743,7 @@ const nativeArmorRecipeIndex = [
   {id:'2269',name:'惡靈面具',lv:160,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2269',back),materials:[['1006','幽靈海底王鱗片',30],['1118','龍形玉',20],['2279','破碎的頭盔',20],['2286','華麗的絲綢碎片',20],['1009','骷髏骨片（2）',100]]},
   {id:'2270',name:'惡靈盔甲',lv:160,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2270',back),materials:[['1000','螭龍鱗片',20],['890','紫雲飛玉',20],['2280','損壞的鱗甲',20],['2287','黑鐵塊',40],['1008','骷髏骨片（1）',100]]},
   {id:'2271',name:'惡靈手套',lv:120,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2271',back),materials:[['1001','白金',20],['2281','污損的手套',50],['2288','堅韌的皮袋',30],['2292','發光的甲殼',50],['1117','原文（직성의봉도）',30]]},
+  {id:'2272',name:'惡靈指環',lv:130,toolItems:[['164','鑿'],['165','雕刻刀']],open:back=>nativeReadOnlyEquipmentRecipe('2272',back),materials:[['1004','幽靈象牙',50],['2282','碎裂的玉戒指',30],['2289','尖銳的爪',30],['2293','黑玉珠',100],['890','紫雲飛玉',20]]},
   {id:'2273',name:'惡靈腰帶',lv:140,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2273',back),materials:[['1003','綠柱石',50],['1002','翡翠',10],['2283','碎裂的腰帶',20],['2290','黃玉吊飾',20],['1115','八卦紋布',100]]},
   {id:'2274',name:'惡靈靴',lv:150,toolItems:[['179','剪刀'],['165','雕刻刀']],open:back=>nativeReadOnlyEquipmentRecipe('2274',back),materials:[['195','黃龍鱗片',10],['1010','骷髏骨片（3）',30],['2284','破損的長靴',30],['2294','毒蜘蛛腳',50],['1110','匈奴的染料',100]]},
   {id:'1080',name:'鳳凰頭盔',lv:160,toolItems:[['171','鐵鎚'],['162','火爐']],open:back=>nativeReadOnlyEquipmentRecipe('1080',back),materials:[['3060','原文（封）모',1],['3066','原文（封）재',1],['3083','冰龍的碎片',10],['2560','追蹤者的血痕',30],['1006','幽靈海底王鱗片',100]]},
@@ -6041,7 +6038,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
-  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id==='2271' || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId || id==='393' || id==='556')){
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id==='2271' || id==='2272' || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId || id==='393' || id==='556')){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
      click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -7386,6 +7383,8 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   unit.nativeBasicAir = form.nativeBasicAir === true || (unit.attackType === 'budaFire' &&
     (unit.battleId === 'T8' || unit.battleId === 'T22' || unit.battleId === 'T60' || unit.battleId === 'T68'))
     // CharInfo #100607 / #14387: both native phoenix A1 basics carry ATB_ATTACKAIR.
+    // CharInfo T46 native CharInfo declare ATB_ATTACKAIR for the native thunder basic.
+    || (unit.attackType === 'thunder' && unit.battleId === 'T46')
     || (unit.attackType === 'phoenix' && (unit.battleId === 'U109' || unit.battleId === 'T47'))
   unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + ((unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) + (unit.nativeTraits.AT_SULTANA_ATK_RANGE ?? 0)) * 32
   unit.scale = form.scale
@@ -17588,15 +17587,10 @@ canvas.addEventListener('contextmenu', event => {
 })
 canvas.addEventListener('pointerdown', event => {
   if ((mode !== 'play' && mode !== 'town') || pointer || event.button !== 0) return
-  // Touch and pen take over the town route before the player starts dragging.
   const directPointer = event.pointerType === 'touch' || event.pointerType === 'pen'
   // While a HUD finger owns the gesture, do not let a second phone touch cancel the town route.
   if (mode==='town' && event.pointerType==='touch' && event.isPrimary===false) return
-  if (mode === 'town' && directPointer && (marketWalk?.goal || !marketWalk && town.goal)) {
-    if (marketWalk) {marketWalk.goal = null; syncTownRouteControl()}
-    else stopTownRoute('stopped')
-    setAction(town.player, 'idle')
-  }
+  // Town and market updates cancel the route only on actual movement past the touch dead zone.
   canvas.setPointerCapture(event.pointerId)
   pointer = {id: event.pointerId, type: event.pointerType, x: event.clientX, y: event.clientY, dx: 0, dy: 0}
   if (event.pointerType !== 'mouse') {
