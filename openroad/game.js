@@ -4620,6 +4620,11 @@ const sumiBranchWalkPasses=Object.freeze({
  {to:202,id:447,x:-145,y:-85,arrival:[-126,-178],label:'中庭石階 · 前往北臺',sourceCoords:'150,130 → 158,92',minLevel:0,sumiInner:true},
  {to:202,id:448,x:-126,y:-178,arrival:[-145,-85],label:'北臺石階 · 返回中庭',sourceCoords:'158,92 → 150,130',minLevel:0,sumiInner:true},
  {to:202,id:449,x:30,y:145,arrival:[247,-27],label:'山中石徑 · 往東',sourceCoords:'178,165 → 238,154',minLevel:0,sumiInner:true},
+ // Native Map202 pairs #451/#452 and #453/#454; public arena marker coordinates are adaptations.
+ {to:202,id:451,x:-4,y:196,arrival:[-153,193],label:'南側石徑 · 前往西南',sourceCoords:'148,190 → 136,242',minLevel:0,sumiInner:true},
+ {to:202,id:452,x:-153,y:193,arrival:[-4,196],label:'西南石徑 · 返回南側',sourceCoords:'136,242 → 148,190',minLevel:0,sumiInner:true},
+ {to:202,id:453,x:-250,y:-17,arrival:[-250,101],label:'西坡石徑 · 前往下坡',sourceCoords:'108,164 → 62,183',minLevel:0,sumiInner:true},
+ {to:202,id:454,x:-250,y:101,arrival:[-250,-17],label:'下坡石徑 · 返回西坡',sourceCoords:'62,183 → 108,164',minLevel:0,sumiInner:true},
  {to:202,id:450,x:247,y:-27,arrival:[30,145],label:'山中石徑 · 往西',sourceCoords:'238,154 → 178,165',minLevel:0,sumiInner:true}]),
  399:Object.freeze([{to:202,id:715,x:-226,y:157,arrival:[-2,-207],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}]),
  304:Object.freeze([nightmarePasses[304],{to:202,id:504,x:-267,y:169,arrival:[-258,-184],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}]),
@@ -6487,11 +6492,17 @@ function equipmentChoices(unitId, refresh, slot) {
     const action = equipped ? '卸下' : spare > 0 ? '裝備' : '買入並裝備'
     const active = equipped && equipmentApplies(profile,item,item.id,unitId)
     const availability = equipped ? (active ? '已裝備' : '已裝備，未生效') : spare > 0 ? '可用 ' + spare + ' 件' : item.cost + ' 銀兩'
+    const missingLevels = unitId && locked ? item.level - unitLevel(profile, unitId) : 0
+    const missingSilver = item.cost && spare <= 0 ? Math.max(0, item.cost - profile.silver) : 0
+    const blocker = equipped ? '' : [
+      missingLevels > 0 ? '尚差 ' + missingLevels + ' 級' : locked ? '目前轉職不適用' : '',
+      missingSilver > 0 ? '尚缺 ' + missingSilver.toLocaleString('en-US') + ' 兩' : ''
+    ].filter(Boolean).join(' · ')
     const currentId = loadout?.[item.slot]
     const worn = unitId ? growth.equipment[currentId] : heroGear.find(entry => entry.id === currentId)
     const current = equipmentApplies(profile,worn,currentId,unitId) ? worn : undefined
     return {label: item.name + ' · ' + action, item: item.id,
-      detail: [requirement, summary, availability, equipped ? '' : unitId ? troopEquipmentComparison(item,current,unitId) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
+      detail: [requirement, summary, availability, blocker, equipped ? '' : unitId ? troopEquipmentComparison(item,current,unitId) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
       disabled: !equipped && (locked || spare <= 0 && (!item.cost || profile.silver < item.cost)), click: () => {
         // Retired menu choices cannot replace a newer loadout or switch between equipping and purchasing.
         if (equippedLoadout(profile,unitId)?.[item.slot] !== currentId ||
@@ -16711,6 +16722,9 @@ function drawBattleLoot(camera) {
   if (saved) ctx.restore()
 }
 
+// One synchronous paint pass at a time. Reuse the painter buffer, not game state.
+const battlePainterBuffer = []
+const byBattleDepth = (a,b) => a.y - b.y
 function drawScene() {
   const chapter = activeChapter()
   drawGround(chapter)
@@ -16731,7 +16745,8 @@ function drawScene() {
     const {x,y,radius}=pirateNoticeSite;ctx.save();ctx.strokeStyle='#ffd487';ctx.fillStyle='#ffd487';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x-camera.x,y-camera.y,radius,0,Math.PI*2);ctx.stroke();ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText('洞窟告示板 · E／暫停',x-camera.x,y-camera.y-48);ctx.restore()
   }
   // Mission markers and examiners are per-run; never append them to shared scenery.
-  const scenery = staticBattleScenery(chapter), objects = []
+  const scenery = staticBattleScenery(chapter), objects = battlePainterBuffer
+  objects.length = 0
   if (run.escort) drawEscort(run.escort)
   if (chapter.contractLanterns) {
     const {posts,radius}=chapter.contractLanterns
@@ -17388,14 +17403,19 @@ function drawScene() {
     }
   }
   drawBattleGems(camera)
-  const actors = run ? [run.player, ...run.allies, ...run.summons, ...run.fallen, ...run.enemies]
-    : [makeActor('hero', 173, 38, {direction: 1})]
-  for (const actor of actors) objects.push(actor)
-  objects.sort((a, b) => a.y - b.y)
+  if (run) {
+    objects.push(run.player)
+    for (const actor of run.allies) objects.push(actor)
+    for (const actor of run.summons) objects.push(actor)
+    for (const actor of run.fallen) objects.push(actor)
+    for (const actor of run.enemies) objects.push(actor)
+  } else objects.push(makeActor('hero', 173, 38, {direction: 1}))
+  objects.sort(byBattleDepth)
   // Merge the two ordered streams in painter order. Cached scenery wins depth ties, as before.
   for (let ground = 0, live = 0; ground < scenery.length || live < objects.length;) {
     const useScenery = live >= objects.length || (ground < scenery.length && scenery[ground].y <= objects[live].y)
     const unit = useScenery ? scenery[ground++] : objects[live++]
+    if (!useScenery) objects[live - 1] = null // Drop references after drawing; next sort starts empty.
     if (unit.stealthUntil > run?.time) {
       ctx.save()
       ctx.globalAlpha = .38
