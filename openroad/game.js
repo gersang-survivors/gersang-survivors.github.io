@@ -4616,6 +4616,9 @@ const sumiBranchWalkPasses=Object.freeze({
                     {to:311,id:514,x:264,y:214,arrival:[-252,207],label:'東南山門 · 凶夢根源',minLevel:200,hubOut:true},
                     {to:399,id:710,x:-12,y:-224,arrival:[-242,170],label:'北嶺山門 · 前往被蠶食的噩夢',minLevel:150,erosionNightmare:true},
  // MapPortal #449/#450: two-way free passage within Map202. Arena positions are adapted.
+ // MapPortal #447/#448: no walking fee; optional TicketWarp_Money on #447 is not implemented.
+ {to:202,id:447,x:-145,y:-85,arrival:[-126,-178],label:'中庭石階 · 前往北臺',sourceCoords:'150,130 → 158,92',minLevel:0,sumiInner:true},
+ {to:202,id:448,x:-126,y:-178,arrival:[-145,-85],label:'北臺石階 · 返回中庭',sourceCoords:'158,92 → 150,130',minLevel:0,sumiInner:true},
  {to:202,id:449,x:30,y:145,arrival:[247,-27],label:'山中石徑 · 往東',sourceCoords:'178,165 → 238,154',minLevel:0,sumiInner:true},
  {to:202,id:450,x:247,y:-27,arrival:[30,145],label:'山中石徑 · 往西',sourceCoords:'238,154 → 178,165',minLevel:0,sumiInner:true}]),
  399:Object.freeze([{to:202,id:715,x:-226,y:157,arrival:[-2,-207],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}]),
@@ -4706,7 +4709,7 @@ function tickNightmarePass(dt) {
   const old=run,origin=freeField
   old.nightPassLatch=true;old.nightPassHold=0
   mode='paused';keys.clear();clearPointerInput()
-  panel(pass.label,'須彌山同一區域內的原作步道 #'+pass.id+'（'+pass.sourceCoords+'）。步行免費，不需通行證；現場標記按本作地形設置，通過後繼續原有戰鬥。',[
+  panel(pass.label,'須彌山同一區域內的原作步道 #'+pass.id+'（'+pass.sourceCoords+'）。步行免費，無須通行證；不提供原作的付費捷徑。現場標記為本作地形設置，通過後繼續原有戰鬥。',[
    {label:'步行通過石徑',click:()=>{
     if(mode!=='paused'||run!==old||freeField!==origin||nightmarePass()!==pass||!nightmarePassNear()||old.player.hp<=0)return
     ;[old.player.x,old.player.y]=pass.arrival
@@ -5896,6 +5899,16 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
   const lines = ['持有 ' + owned + ' 個' + (gear && spare < owned ? '（' + (owned - spare) + ' 個裝備緊）' : '')]
   if (gear) {
     lines.push(gearSlots[gear.slot] + ' · 需要 Lv. ' + gear.level + (gear.heroJob ? (hwarangGearIds.has(id) ? ' · 一轉獵人專用' : gear.heroJob === 'starter' ? ' · 未轉職主角專用' : gear.heroJob === 'divineArcher' ? ' · 神弓專用' : ' · 獵人／神弓可用') : gear.weaponType ? ' · 限' + gear.weaponType : ''))
+    // Decode slot, form name and eligibility from the same equipment table used by equipItem.
+    const heroLoadoutItem = heroGear.find(item => item.id === id)
+    const holders = []
+    if (heroLoadoutItem && profile.equippedGear?.[heroLoadoutItem.slot] === id)
+      holders.push('主角' + (equipmentApplies(profile, heroLoadoutItem, id) ? '' : '（未生效）'))
+    for (const [unitId, loadout] of Object.entries(profile.troopGear)) {
+      if (loadout?.[gear.slot] !== id || !growth.units[unitId]) continue
+      holders.push(growth.units[unitId].name + (equipmentApplies(profile, gear, id, unitId) ? '' : '（未生效）'))
+    }
+    if (holders.length) lines.push('裝備者：' + holders.join('、') + '。未裝備數量：' + spare + ' 個。')
     const inactiveTroops = Object.keys(profile.troopGear).filter(unitId => profile.troopGear[unitId]?.[gear.slot] === id && !equipmentApplies(profile,gear,id,unitId)).length
     const heroItem = heroGear.find(item => item.id === id)
     const inactiveHero = heroItem && profile.equippedGear?.[heroItem.slot] === id && !equipmentApplies(profile,heroItem,id)
@@ -17580,8 +17593,7 @@ function checkDirectPointerFrame() {
   // Pinch or visual panning can move a CSS coordinate without moving the canvas layout.
   if (Math.abs(next.x-anchor.x)>2 || Math.abs(next.y-anchor.y)>2 || Math.abs(next.scale-anchor.scale)>.005) clearPointerInput()
 }
-const fitViewport = () => {
-  checkDirectPointerFrame()
+function checkDirectPointerBounds() {
   // Preserve a live mobile drag through small toolbar-only height changes.
   // A real surface shift, rotation, or cropped guide still invalidates old coordinates.
   const anchor = pointer?.touchBounds
@@ -17598,6 +17610,10 @@ const fitViewport = () => {
       else clearPointerInput()
     }
   }
+ }
+const fitViewport = () => {
+  checkDirectPointerFrame()
+  checkDirectPointerBounds()
   fit(false)
 }
 window.addEventListener('resize', fitViewport)
@@ -17713,7 +17729,7 @@ canvas.addEventListener('pointerdown', event => {
 canvas.addEventListener('pointermove', event => {
   if (pointer?.id !== event.pointerId) return
   // A coalesced touch move may arrive before the visual viewport scroll/resize notification.
-  if (pointer.visualFrame) {checkDirectPointerFrame();if (!pointer) return}
+  if (pointer.visualFrame) {checkDirectPointerFrame();checkDirectPointerBounds();if (!pointer) return}
   // A mouse pointerup only arrives when the last held button is released.
   // Do not steer via a held mouse side button or hovering pen barrel button.
   if ((event.pointerType === 'mouse' || event.pointerType === 'pen') && !(event.buttons & 1)) {clearPointerInput();return}
