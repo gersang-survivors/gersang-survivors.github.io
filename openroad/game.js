@@ -3224,6 +3224,13 @@ function thousandLakePassage(back) {
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
       ...(atGuide?[{label:scrollScene===0?'問候妙賢':scrollScene===1?'再與妙賢交談':'重聽千年湖的傳說',detail:'原作兩次對話 · 不接取任務',click:openLegend}]:[]),
       ...(atResident?[{label:'聽'+resident.name+( (g===cave?sealScene:generalScene) ?'說明後續':'敘述原委'),click:archivalTalk}]:[]),
+      ...(atResident&&g===cave&&sealScene>=2?[{label:'查閱封印委託前置',detail:'原作 #53003–#53005 · 討伐、石材與最高峰路線',click:()=>{
+        if(!live())return
+        const ticket=++actionRevision,title='紫雲妃 · 封印委託前置'
+        journalPanel(title,'原作 #53003：完成妙賢的 #53001、#53002，向紫雲妃查問並討伐二十名死靈巫女（圖鑑：司令武女）。這不是妙賢委託中的巫女。\n\n原作 #53004：完成討伐後，取得千年石五個及赤色精氣石兩個，向紫雲妃覆命。\n\n原作 #53005：完成石材委託並達三十級後，沿土窟（58, 5）入口步行至最高峰，再於（50, 75）與妃下郎交談。\n\n此處只記錄原作次序，不登記討伐、不檢查或收取道具，也不完成委託。',[
+          {label:'返回紫雲妃身旁',click:()=>{if(ticket===actionRevision&&get('panelTitle').textContent===title)show()}}
+        ])
+      }}]:[]),
       ...(atResident&&g===peak&&generalScene>=2?[{label:'查閱神劍後續走讀',detail:'原作 #53006–#53011 · 四地試驗、最高峰決戰及回報',click:()=>{if(live())bladeNotebook()}}]:[]),
       ...(atBoard?[{label:'查看千年湖副本公告',detail:'原作每日委託，另列於妙賢故事之外',click:()=>{if(live())boardRead()}}]:[]),
       ...(boardApproach?[{label:traceDaily?'隱藏公告步線':'顯示公告步線',detail:'只標出已核對的格序，不會移動角色',click:()=>{if(live()){traceDaily=!traceDaily;show()}}}]:[]),
@@ -5171,7 +5178,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      (field.map === 170 ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...field.monsters,field.captain.code].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      ((field.map === 170 || field.map === 93) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...field.monsters,field.captain.code].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5814,6 +5821,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
    '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
    ...(recipe.toolItems?.length?['工具庫存（不列為消耗材料）：'+recipe.toolItems.map(([id,name])=>name+' #'+id+' '+nativeRecipeMaterialStock(id).held+' 件').join('、')+'。']:[]),
    ...(recipe.fee?[(profile.silver>=recipe.fee*copies?'\u5de5\u8cbb\u9810\u7b97\u5df2\u8db3':'\u5de5\u8cbb\u5c1a\u6b20 '+(recipe.fee*copies-profile.silver).toLocaleString('en-CA')+' \u9280\u5169')+'\uff1b\u6301\u6709 '+profile.silver.toLocaleString('en-CA')+' \u9280\u5169\uff08\u4e0d\u8a08\u6750\u6599\uff09\u3002']:[]),
+   ...(recipe.fee?['\u53ef\u5099\u6599\u4e26\u652f\u4ed8\u5de5\u8cbb\u7684\u4e0a\u9650\uff1a'+Math.min(stockCapacity,Math.floor(profile.silver/recipe.fee))+' \u4ef6\uff08\u672a\u6838\u5c0d\u5de5\u5177\uff09\u3002']:[]),
    ...(batchTarget>1?['用量基準：'+copies+' 件。已擁有的成品不從本表扣減。']:[]),
    '按未裝備材料估算：最多可備料 '+stockCapacity+' 件；未計製作用具與工費。',
    '未裝備材料已備齊 '+materials.filter(({free,need})=>free>=need).length+' / '+materials.length+' 種；需要製作用具另行查閱。',
@@ -5885,7 +5893,18 @@ function gearTargetSearchControl({query, count, total, apply}) {
     apply(field.value)
     if (refocus) get('gearTargetSearch')?.focus({preventScroll: true})
   })
-  clear.onclick = () => { apply(''); get('gearTargetSearch')?.focus({preventScroll: true}) }
+  let keepClearEditing = false
+  clear.addEventListener('pointerdown', event => {
+    keepClearEditing = event.button === 0 && document.activeElement === field
+    if (keepClearEditing) event.preventDefault()
+  })
+  clear.addEventListener('pointercancel', () => { keepClearEditing = false })
+  clear.onclick = event => {
+    const restore = event.detail === 0 || keepClearEditing
+    keepClearEditing = false
+    apply('')
+    if (restore) get('gearTargetSearch')?.focus({preventScroll: true})
+  }
   form.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
     event.preventDefault()
@@ -9195,7 +9214,8 @@ function nativeGroundOnlyBasic(unit) {
 
 // T37/T82 native DOUBLESHOT_CANNON does not include ATB_ATTACKAIR.
 // Playable H47 CharInfo A1 also lacks ATB_ATTACKAIR; skill checks remain separate.
-function nativeMercGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82'||unit.battleId==='H47'||unit.battleId==='H45'||unit.battleId==='T7')}
+// Native Kuvera vehicle #11235 and awakened #18625 lack ATB_ATTACKAIR; only A1 is scoped here.
+function nativeMercGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82'||unit.battleId==='H47'||unit.battleId==='H45'||unit.battleId==='T7'||unit.battleId==='T28'||unit.battleId==='T98')}
 function canBasicAttack(unit, target) {
   if (target.airHeight && unit.nativeDochulSpearContact) return false
   if(target.airHeight&&nativeMercGroundBasic(unit))return false
@@ -9236,6 +9256,9 @@ function chooseMonsterDrop(rates) {
 
 // MonsterBook: audited native physical/magic columns for these specific expedition opponents.
 const scaledOriginalExpeditionResistances = Object.freeze({
+  // MonsterBook Map93 rows 14-16: two hunts and captain.
+  E99:Object.freeze({physical:240,magic:230}),E100:Object.freeze({physical:235,magic:230}),
+  E84:Object.freeze({physical:255,magic:255}),
   // MonsterBook Map170 rows 45-48: three hunts and captain.
   D191:Object.freeze({physical:80,magic:80}),D192:Object.freeze({physical:120,magic:120}),
   D193:Object.freeze({physical:140,magic:150}),D194:Object.freeze({physical:175,magic:180}),
