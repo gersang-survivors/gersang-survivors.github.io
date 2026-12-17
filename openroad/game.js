@@ -3179,7 +3179,16 @@ function thousandLakePassage(back) {
       const configured=field?allFieldMonsters(field):[]
       const readiness=[['餓死鬼','M00'],['天狗','M68'],['妖術師','M69']].map(([label,code])=>label+'（'+code+'）三十隻：'+(configured.includes(code)?'鬼曲城試煉已有此怪，討伐暫不計入委託':'此戰場尚未配置此怪')).join('。\n')
       journalPanel(title,'原作 #53006 · 妃下郎的第一項試驗。\n'+readiness+'。\n\n'+(field?'若要先熟悉地形，請離開走讀，由狩獵地圖選擇「'+fieldName(field)+'」。鬼曲城內各層可沿石門步行；本頁不會移動隊伍。':'鬼曲城試煉暫不可用。')+'\n此委託尚未開放接取；不記次數、不發報酬。',[
+        {label:'查閱原作接取條件',detail:'原作等級、前置與報酬記錄',click:()=>{if(ticket===actionRevision&&get('panelTitle').textContent===title)bladePrerequisites()}},
         {label:'返回交友以信',click:()=>{if(ticket===actionRevision&&get('panelTitle').textContent===title)bladeNotebook(0)}}
+      ])
+    }
+    function bladePrerequisites(){
+      if(actor.map!==peak||!equal(actor,general)||generalScene<2)return
+      const ticket=++actionRevision,title='妃下郎 · 原作接取條件'
+      const current=()=>ticket===actionRevision&&get('panelTitle').textContent===title
+      journalPanel(title,'原作 #53005：角色須達三十級，先完成紫雲妃的 #53004（千年石五個、赤色精氣石兩個），再於最高峰與妃下郎交談。原作報酬：經驗 5,000、信用度 300、道具 #11461、#8774 各一件。\n\n原作 #53006：角色須達三十級，先完成 #53005，再討伐鬼曲城的餓死鬼、天狗、妖術師各三十隻。原作報酬：經驗 500,000、信用度 300、道具 #11462、#8775 各一件。\n\n讀完妃下郎的對話不等於完成原作 #53005。本作此頁僅供查閱，不可接取、交付或領賞。',[
+        {label:'返回鬼曲城戰場勘察',click:()=>{if(current())bladeFieldSurvey()}}
       ])
     }
     function bladeNotebook(page=0){
@@ -4861,11 +4870,14 @@ function bestiary(query = '', restore = null) {
   clearSearch.textContent = '清除'
   clearSearch.setAttribute('aria-label', '清除圖鑑搜尋')
   clearSearch.disabled = !search.value
-  clearSearch.addEventListener('click', () => {
+  clearSearch.addEventListener('pointerdown', event => {
+    if (document.activeElement === search && event.button === 0) event.preventDefault()
+  })
+  clearSearch.addEventListener('click', event => {
     search.value = ''
     composing=false
     refresh()
-    search.focus({preventScroll: true})
+    if (event.detail === 0) search.focus({preventScroll: true})
   })
   searchControls.append(search, clearSearch)
   const altitudeGroup = document.createElement('div')
@@ -5159,6 +5171,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
+      (field.map === 170 ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...field.monsters,field.captain.code].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5800,6 +5813,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
    '裝備需求 Lv.'+(recipe.lv??160)+'；製作用具為'+(recipe.toolItems?.map(([id,name])=>name+' #'+id).join('、')??recipe.tools??'鐵砧 #172、鐵鎚 #171')+'。',
    '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
    ...(recipe.toolItems?.length?['工具庫存（不列為消耗材料）：'+recipe.toolItems.map(([id,name])=>name+' #'+id+' '+nativeRecipeMaterialStock(id).held+' 件').join('、')+'。']:[]),
+   ...(recipe.fee?[(profile.silver>=recipe.fee*copies?'\u5de5\u8cbb\u9810\u7b97\u5df2\u8db3':'\u5de5\u8cbb\u5c1a\u6b20 '+(recipe.fee*copies-profile.silver).toLocaleString('en-CA')+' \u9280\u5169')+'\uff1b\u6301\u6709 '+profile.silver.toLocaleString('en-CA')+' \u9280\u5169\uff08\u4e0d\u8a08\u6750\u6599\uff09\u3002']:[]),
    ...(batchTarget>1?['用量基準：'+copies+' 件。已擁有的成品不從本表扣減。']:[]),
    '按未裝備材料估算：最多可備料 '+stockCapacity+' 件；未計製作用具與工費。',
    '未裝備材料已備齊 '+materials.filter(({free,need})=>free>=need).length+' / '+materials.length+' 種；需要製作用具另行查閱。',
@@ -9222,6 +9236,9 @@ function chooseMonsterDrop(rates) {
 
 // MonsterBook: audited native physical/magic columns for these specific expedition opponents.
 const scaledOriginalExpeditionResistances = Object.freeze({
+  // MonsterBook Map170 rows 45-48: three hunts and captain.
+  D191:Object.freeze({physical:80,magic:80}),D192:Object.freeze({physical:120,magic:120}),
+  D193:Object.freeze({physical:140,magic:150}),D194:Object.freeze({physical:175,magic:180}),
   // MonsterBook rows 130–131 (Map42, matching both hunt inhabitants).
   M87:Object.freeze({physical:50,magic:80}),
   M78:Object.freeze({physical:190,magic:180}),
@@ -9632,6 +9649,9 @@ const awakenedDevaTiming = {
 // E39 uses the dedicated native ANI_HEAL bank, not its coincident A1 / MAGIC1 bank.
 const tribalElderHealClip=Object.freeze([40,10,3,.745])
 const guardianBodyTiming=Object.freeze({
+ // T37 #12976 / T82 #17988 native MAGIC1 marker 1; A1 uses marker 4 in the same 870 ms, 12-frame bank.
+ T37:{basic:[.870,4,12],ORDER_SHUKRA_SHELLING:[.870,1,12]},
+ T82:{basic:[.870,4,12],ORDER_SHUKRA_SHELLING:[.870,1,12]},
  // T25 CharInfo #9817: STEALTH_ON uses MAGIC1 marker 1/12 over 870ms, not A1 marker 6.
  T25:{ORDER_STEALTH_ON:[.870,1,12]},
  // Fernando T31 CharInfo #12586: ATB10 Buckshot uses 1245ms MAGIC1 and contact marker 2/18; unrelated attack banks unchanged.
