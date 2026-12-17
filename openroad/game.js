@@ -3168,6 +3168,16 @@ function thousandLakePassage(back) {
       ['決戰，阿魯塔','千年湖最高峰','阿魯塔（M98）一名。','妃下郎會將神劍插回神木，壓住阿魯塔借來的不死之力。'],
       ['新羅的後裔','千年湖入口外','回到湖外（1116, 855），再與妙賢交談。','戰後由新羅後裔接手守護千年湖；來訪者把消息帶回給妙賢。']
     ]
+    function bladeFieldSurvey(){
+      if(actor.map!==peak||!equal(actor,general)||generalScene<2)return
+      const ticket=++actionRevision,title='交友以信 · 戰場勘察'
+      const field=availableHuntFields().find(f=>f.map===32)
+      const configured=field?allFieldMonsters(field):[]
+      const readiness=[['餓死鬼','M00'],['天狗','M68'],['妖術師','M69']].map(([label,code])=>label+'（'+code+'）三十隻：'+(configured.includes(code)?'鬼曲城試煉已有此怪，討伐暫不計入委託':'此戰場尚未配置此怪')).join('。\n')
+      journalPanel(title,'原作 #53006 · 妃下郎的第一項試驗。\n'+readiness+'。\n\n'+(field?'若要先熟悉地形，請離開走讀，由狩獵地圖選擇「'+fieldName(field)+'」。鬼曲城內各層可沿石門步行；本頁不會移動隊伍。':'鬼曲城試煉暫不可用。')+'\n此委託尚未開放接取；不記次數、不發報酬。',[
+        {label:'返回交友以信',click:()=>{if(ticket===actionRevision&&get('panelTitle').textContent===title)bladeNotebook(0)}}
+      ])
+    }
     function bladeNotebook(page=0){
       if(actor.map!==peak||!equal(actor,general)||generalScene<2)return
       const ticket=++actionRevision,[name,place,goal,story]=bladeArchive[page]
@@ -3176,6 +3186,7 @@ function thousandLakePassage(back) {
       journalPanel(title,'第 '+next+'／'+bladeArchive.length+' 節 · 原作 #'+ref+'（前置 #'+(ref-1)+'）\n'+place+'：'+goal+'\n\n'+story+'\n\n此為走讀；不開放戰場、不接取任務、不發放報酬。',[
         ...(page>0?[{label:'上一節 · '+bladeArchive[page-1][0],click:()=>{if(current())bladeNotebook(page-1)}}]:[]),
         ...(next<bladeArchive.length?[{label:'下一節 · '+bladeArchive[next][0],click:()=>{if(current())bladeNotebook(next)}}]:[]),
+        ...(page===0?[{label:'勘察鬼曲城的討伐目標',detail:'對照原作目標與本作戰場',click:()=>{if(current())bladeFieldSurvey()}}]:[]),
         {label:'返回最高峰走讀',click:()=>{if(current())show()}}
       ])
     }
@@ -4142,7 +4153,7 @@ function pirateNoticeDesk(){
         (q.id===71668?' · 古銅錢、勇氣的證明各一':'') ,
       disabled:finished||!!locked||!!(counts&&!ready),click:()=>pirateNoticeAction(q)}
   })
-  panel('海賊洞窟一層 · 告示板','此處是海賊洞窟的原作告示。依次討伐海賊、鐵鉤海賊和骷髏兵。須在本層擊退指定目標，再回告示板覆命。告示牌按原作相對位置配置，本作戰場為改編。\n返回時可沿南側通道尋找地上的告示板標記。骷髏兵的原作物理抗性與法術抗性皆為 50，普攻只對地；抗性數字並非原作減傷百分比。',[
+  panel('海賊洞窟一層 · 告示板','此處是海賊洞窟的原作告示。依次討伐海賊、鐵鉤海賊和骷髏兵。須在本層擊退指定目標，再回告示板覆命。告示牌按原作相對位置配置，本作戰場為改編。\n返回時可沿南側通道尋找地上的告示板標記。'+nativePirateResistanceNotice(),[
     ...rows,{label:'繼續探索',click:resume}
   ])
 }
@@ -5059,10 +5070,13 @@ function addHuntMapSearch(fields, choices, view = null) {
     event.preventDefault()
     next?.focus()
   })
-  clear.addEventListener('click', () => {
+  clear.addEventListener('pointerdown', event => {
+    if (document.activeElement === search && event.button === 0) event.preventDefault()
+  })
+  clear.addEventListener('click', event => {
     search.value = ''
     refresh()
-    search.focus({preventScroll:true})
+    if (event.detail === 0) search.focus({preventScroll:true})
   })
   controls.append(search, clear)
   row.append(label, controls, status)
@@ -5130,7 +5144,7 @@ function expeditionDesk(filterQuest, section, view = null) {
     return {label: fieldName(field), field, detail: levelText + ' · ' + huntEntryLevelLabel(field,true) + ' · ' + codes.map(code => growth.expeditionMonsterNames[code]).join('、') +
       ' · ' + clockText(field.duration) + ' · 精英／首領' + (relevant || sideRelevant || boardRelevant ? ' · 有任務目標' : '') +
       (field.adaptation ? ' · ' + field.adaptation : '') +
-      (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' : '') +
+      (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5746,6 +5760,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
   const reopen=(only=missingOnly,multiple=batch)=>nativeReadOnlyEquipmentRecipe(id,back,only,batchTarget,multiple);
   const materials=recipe.materials.map(([item,name,need])=>({item,name,need:need*copies,...nativeRecipeMaterialStock(item)}));
   const missing=materials.filter(({free,need})=>free<need);
+  const stockCapacity=Math.min(...materials.map(({free,need})=>Math.floor(free*copies/need)));
   const visible=missingOnly?missing:materials;
   const choices=visible.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
    detail:nativeRecipeMaterialStatus(free,need,equipped),
@@ -5756,7 +5771,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
     const {need:required,free:componentFree}=materials.find(({item})=>item===componentId);
     const deficit=Math.max(0,required-componentFree);
     choices.push({label:'查看材料配方 · '+component.name,item:componentId,detail:'本配方需要 '+required+' 件 · 返回時保留篩選',
-      click:()=>nativeReadOnlyEquipmentRecipe(component.id,()=>reopen(),false,required)});
+      click:()=>nativeReadOnlyEquipmentRecipe(component.id,()=>reopen(),false,required,required>1)});
     if(deficit>0&&deficit<required)choices.push({label:'查看缺少的成品用量 · '+component.name,item:componentId,
       detail:'只計算尚缺的 '+deficit+' 件 · 不包括已裝備成品',
       click:()=>nativeReadOnlyEquipmentRecipe(component.id,()=>reopen(),false,deficit,true)});
@@ -5771,6 +5786,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
    '裝備需求 Lv.'+(recipe.lv??160)+'；製作用具為'+(recipe.toolItems?.map(([id,name])=>name+' #'+id).join('、')??recipe.tools??'鐵砧 #172、鐵鎚 #171')+'。',
    '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
    ...(batchTarget>1?['用量基準：'+copies+' 件。已擁有的成品不從本表扣減。']:[]),
+   '按未裝備材料估算：最多可備料 '+stockCapacity+' 件；未計製作用具與工費。',
    '未裝備材料已備齊 '+materials.filter(({free,need})=>free>=need).length+' / '+materials.length+' 種；需要製作用具另行查閱。',
    ...(id==='872'?['海王頭盔採用銅 #174；海王盔甲採用同名材料 #147，兩者不可互換。']:[]),
    ...(missingOnly&&!missing.length?['目前沒有尚缺材料。']:[]),
@@ -7441,6 +7457,8 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
     // CharInfo #100607 / #14387: both native phoenix A1 basics carry ATB_ATTACKAIR.
     // CharInfo T46 native CharInfo declare ATB_ATTACKAIR for the native thunder basic.
     || (unit.attackType === 'thunder' && unit.battleId === 'T46')
+    // Awakened Ohaenggi T56 CharInfo #15152 retains native A1 ATB_ATTACKAIR; T6 #6110 does not.
+    || (unit.attackType === 'melee' && unit.battleId === 'T56')
     || (unit.attackType === 'phoenix' && (unit.battleId === 'U109' || unit.battleId === 'T47'))
   unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + ((unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) + (unit.nativeTraits.AT_SULTANA_ATK_RANGE ?? 0)) * 32
   unit.scale = form.scale
@@ -9209,7 +9227,15 @@ const scaledOriginalExpeditionResistances = Object.freeze({
 function originalExpeditionResistance(code) {
   return Object.hasOwn(scaledOriginalExpeditionResistances,code) ? scaledOriginalExpeditionResistances[code] : undefined
 }
+// MonsterBook Map45 rows 240–242. Read-only reference; the combat engine is unchanged.
+const nativePirateResistanceBook=Object.freeze({
+ M57:Object.freeze({physical:0,magic:0}),M63:Object.freeze({physical:0,magic:0}),M90:Object.freeze({physical:50,magic:50})
+})
+function nativePirateResistanceNotice(){
+ return '原作圖鑑抗性（物理／法術）：'+Object.entries(nativePirateResistanceBook).map(([code,r])=>growth.expeditionMonsterNames[code]+' '+r.physical+'／'+r.magic).join('、')+'。三者普攻僅對地；抗性不是原作減傷百分比。'
+}
 function bestiaryOriginalResistance(code) {
+    if(Object.hasOwn(nativePirateResistanceBook,code))return nativePirateResistanceBook[code]
   return originalExpeditionResistance(code) ?? (Object.hasOwn(growth.monsterResists, code) ? growth.monsterResists[code] : undefined)
 }
 function originalExpeditionResistanceText(code) {
