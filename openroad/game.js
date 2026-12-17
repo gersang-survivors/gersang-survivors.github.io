@@ -3158,6 +3158,27 @@ function thousandLakePassage(back) {
         {label:'先返回走讀',click:()=>{if(live(title))show()}}
       ])
     }
+    // #53006–53011: gersang.gcs quest table (structured counts) and Traditional Chinese QuestText 23531–23586.
+    // Journal prose, not hunt progress: free-text Korean summaries have competing older counts.
+    const bladeArchive=[
+      ['交友以信','日本鬼曲城','餓死鬼（M00）、天狗（M68）及妖術師（M69）各三十隻。','妃下郎以信義相待，請來訪者先往異國收聚神劍失去的靈力。'],
+      ['殺生有擇','台灣大屯山','毒蠍（M66）、馬面人（M64）及狂牛（M72）各三十隻。','妃下郎提醒，出手是為了制止傷害，而不是為斬殺本身。'],
+      ['臨戰無退','幽冥界','殭屍（M29）、幽靈骷髏兵（M134）及幽靈戰士（M135）各三十隻。','亡者徘徊於幽冥界。此節考驗來訪者面對危機仍能前行。'],
+      ['重鑄的神劍','武寧王陵','武官之魂（M39）及神劍之魂（M40）各三十隻。','妃下郎承認百濟的鑄鐵本領，盼借王陵之力完成重鑄。'],
+      ['決戰，阿魯塔','千年湖最高峰','阿魯塔（M98）一名。','妃下郎會將神劍插回神木，壓住阿魯塔借來的不死之力。'],
+      ['新羅的後裔','千年湖入口外','回到湖外（1116, 855），再與妙賢交談。','戰後由新羅後裔接手守護千年湖；來訪者把消息帶回給妙賢。']
+    ]
+    function bladeNotebook(page=0){
+      if(actor.map!==peak||!equal(actor,general)||generalScene<2)return
+      const ticket=++actionRevision,[name,place,goal,story]=bladeArchive[page]
+      const title='神劍走讀 · '+name,current=()=>ticket===actionRevision&&get('panelTitle').textContent===title
+      const next=page+1,ref=53006+page
+      journalPanel(title,'第 '+next+'／'+bladeArchive.length+' 節 · 原作 #'+ref+'（前置 #'+(ref-1)+'）\n'+place+'：'+goal+'\n\n'+story+'\n\n此為走讀；不開放戰場、不接取任務、不發放報酬。',[
+        ...(page>0?[{label:'上一節 · '+bladeArchive[page-1][0],click:()=>{if(current())bladeNotebook(page-1)}}]:[]),
+        ...(next<bladeArchive.length?[{label:'下一節 · '+bladeArchive[next][0],click:()=>{if(current())bladeNotebook(next)}}]:[]),
+        {label:'返回最高峰走讀',click:()=>{if(current())show()}}
+      ])
+    }
     const traceNotes=[
       {name:'妙賢 · 傳說與試驗',ref:'#53000–#53002',done:scrollScene>=2,loc:'湖外（1116, 855）',note:'相傳朴赫居世將阿魯塔封在千年湖。如今封印鬆動，妙賢先請來訪者分別討伐二十名赤賊及二十名巫女，才引薦至土窟。'},
       {name:'紫雲妃 · 封印與石材',ref:'#53003–#53004',done:sealScene>=2,loc:'土窟（80, 80）',note:'看守封印的巫女受到咒術侵蝕。紫雲妃先請來訪者討伐二十名司令武女，再尋五個千年石與兩個赤色精氣石穩固封印。'},
@@ -3179,6 +3200,7 @@ function thousandLakePassage(back) {
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
       ...(atGuide?[{label:scrollScene===0?'問候妙賢':scrollScene===1?'再與妙賢交談':'重聽千年湖的傳說',detail:'原作兩次對話 · 不接取任務',click:openLegend}]:[]),
       ...(atResident?[{label:'聽'+resident.name+( (g===cave?sealScene:generalScene) ?'說明後續':'敘述原委'),click:archivalTalk}]:[]),
+      ...(atResident&&g===peak&&generalScene>=2?[{label:'查閱神劍後續走讀',detail:'原作 #53006–#53011 · 四地試驗、最高峰決戰及回報',click:()=>{if(live())bladeNotebook()}}]:[]),
       ...(atBoard?[{label:'查看千年湖副本公告',detail:'原作每日委託，另列於妙賢故事之外',click:()=>{if(live())boardRead()}}]:[]),
       ...(boardApproach?[{label:traceDaily?'隱藏公告步線':'顯示公告步線',detail:'只標出已核對的格序，不會移動角色',click:()=>{if(live()){traceDaily=!traceDaily;show()}}}]:[]),
       ...steps.map(([dx,dy,label])=>({label:'向'+label+'走一格',detail:'移動一格',click:()=>{if(live())move(dx,dy)}})),
@@ -4580,7 +4602,10 @@ const nightmareRoomWalkPasses=Object.freeze({
 const sumiBranchWalkPasses=Object.freeze({
  202:Object.freeze([{to:304,id:503,x:-268,y:-192,arrival:[-278,177],label:'西北山門 · 惡夢裂縫',minLevel:200,hubOut:true},
                     {to:311,id:514,x:264,y:214,arrival:[-252,207],label:'東南山門 · 凶夢根源',minLevel:200,hubOut:true},
-                    {to:399,id:710,x:-12,y:-224,arrival:[-242,170],label:'北嶺山門 · 前往被蠶食的噩夢',minLevel:150,erosionNightmare:true}]),
+                    {to:399,id:710,x:-12,y:-224,arrival:[-242,170],label:'北嶺山門 · 前往被蠶食的噩夢',minLevel:150,erosionNightmare:true},
+ // MapPortal #449/#450: two-way free passage within Map202. Arena positions are adapted.
+ {to:202,id:449,x:30,y:145,arrival:[247,-27],label:'山中石徑 · 往東',sourceCoords:'178,165 → 238,154',minLevel:0,sumiInner:true},
+ {to:202,id:450,x:247,y:-27,arrival:[30,145],label:'山中石徑 · 往西',sourceCoords:'238,154 → 178,165',minLevel:0,sumiInner:true}]),
  399:Object.freeze([{to:202,id:715,x:-226,y:157,arrival:[-2,-207],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}]),
  304:Object.freeze([nightmarePasses[304],{to:202,id:504,x:-267,y:169,arrival:[-258,-184],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}]),
  311:Object.freeze([...rootFloorForward,{to:202,id:515,x:-233,y:199,arrival:[274,224],label:'山道出口 · 返回須彌山',minLevel:0,hubReturn:true}])
@@ -4661,6 +4686,23 @@ function tickNightmarePass(dt) {
  if(!pass||run.player.hp<=0)return false
  if(!nightmarePassNear(43)){run.nightPassLatch=false;run.nightPassHold=0;return false}
  if(!nightmarePassNear()||run.nightPassLatch||fieldWalkLevelLocked(pass)){run.nightPassHold=0;return false}
+ // Same-map foot routes retain the battle, timers, enemies and pickups.
+ if(pass.sumiInner){
+  if(run.nightPassId!==pass.id){run.nightPassId=pass.id;run.nightPassHold=0}
+  run.nightPassHold=(run.nightPassHold??0)+dt
+  if(run.nightPassHold<.82)return false
+  const old=run,origin=freeField
+  old.nightPassLatch=true;old.nightPassHold=0
+  mode='paused';keys.clear();clearPointerInput()
+  panel(pass.label,'須彌山同一區域內的原作步道 #'+pass.id+'（'+pass.sourceCoords+'）。步行免費，不需通行證；現場標記按本作地形設置，通過後繼續原有戰鬥。',[
+   {label:'步行通過石徑',click:()=>{
+    if(mode!=='paused'||run!==old||freeField!==origin||nightmarePass()!==pass||!nightmarePassNear()||old.player.hp<=0)return
+    ;[old.player.x,old.player.y]=pass.arrival
+    resume()
+   }},
+   {label:'留在原處',click:()=>{if(mode==='paused'&&run===old)resume()}}
+  ]);return true
+ }
  const destination=availableHuntFields().find(f=>f.map===pass.to&&!f.variant&&!f.coast)
  const lockedHub=pass.hubOut&&grade(growth.experience,profile.heroExperience)<pass.minLevel
  if(!destination&&!lockedHub)return false
@@ -5651,6 +5693,7 @@ function nativeHeavenlyRingRecipe(bookId, back) {
       detail:(missing ? '欠 ' + missing + ' 個' : '已齊') + (hasSource ? '' : ' · 未確認本作掉落'),
       click:() => itemDetail(id,() => nativeHeavenlyRingRecipe(bookId,back),{recipeMaterialName:name})}
   })
+  choices.push({label:'查看材料配方 · 蚩尤天王指環',item:'4990',detail:'每件天王戒指需要 3 枚 · 可查看三件總用量',click:()=>nativeReadOnlyEquipmentRecipe('4990',()=>nativeHeavenlyRingRecipe(bookId,back),false,3)});
   choices.push({label:'比較製造版及不可交易版',item:recipe.reward,click:()=>nativeHeavenlyRingCompare(bookId,()=>nativeHeavenlyRingRecipe(bookId,back),false)})
   choices.push({label:'返回',click:back})
   panel('原作配方 · ' + recipe.name, [
@@ -5707,7 +5750,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
   const choices=visible.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
    detail:nativeRecipeMaterialStatus(free,need,equipped),
    click:()=>itemDetail(item,()=>reopen(),{recipeMaterialName:name})}));
-  const componentId = id==='5298'?'655':id==='5304'?'657':null;
+  const componentId = id==='5298'?'655':id==='5304'?'657':id==='4990'?'2272':null;
   if (componentId && visible.some(({item})=>item===componentId)) {
     const component=nativeArmorRecipeIndex.find(entry=>entry.id===componentId);
     const {need:required,free:componentFree}=materials.find(({item})=>item===componentId);
@@ -5724,6 +5767,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
   choices.unshift({label:missingOnly?'顯示全部材料':'只顯示尚缺材料',detail:missing.length?'尚缺 '+missing.length+' 種':'所有材料均已備齊',click:()=>reopen(!missingOnly)});
   choices.push({label:'返回'+recipe.name,click:back});
   panel('原作配方 · '+recipe.name,[
+    ...(recipe.fee?['原作工費欄：'+(recipe.fee*copies).toLocaleString('en-CA')+' · 本作不扣除']:[]),
    '裝備需求 Lv.'+(recipe.lv??160)+'；製作用具為'+(recipe.toolItems?.map(([id,name])=>name+' #'+id).join('、')??recipe.tools??'鐵砧 #172、鐵鎚 #171')+'。',
    '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
    ...(batchTarget>1?['用量基準：'+copies+' 件。已擁有的成品不從本表扣減。']:[]),
@@ -5744,6 +5788,7 @@ const nativeArmorRecipeIndex = [
   {id:'2270',name:'惡靈盔甲',lv:160,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2270',back),materials:[['1000','螭龍鱗片',20],['890','紫雲飛玉',20],['2280','損壞的鱗甲',20],['2287','黑鐵塊',40],['1008','骷髏骨片（1）',100]]},
   {id:'2271',name:'惡靈手套',lv:120,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2271',back),materials:[['1001','白金',20],['2281','污損的手套',50],['2288','堅韌的皮袋',30],['2292','發光的甲殼',50],['1117','原文（직성의봉도）',30]]},
   {id:'2272',name:'惡靈指環',lv:130,toolItems:[['164','鑿'],['165','雕刻刀']],open:back=>nativeReadOnlyEquipmentRecipe('2272',back),materials:[['1004','幽靈象牙',50],['2282','碎裂的玉戒指',30],['2289','尖銳的爪',30],['2293','黑玉珠',100],['890','紫雲飛玉',20]]},
+  {id:'4990',name:'蚩尤天王指環',lv:225,fee:300000,toolItems:[['165','雕刻刀'],['164','鑿']],open:back=>nativeReadOnlyEquipmentRecipe('4990',back),materials:[['662','孔明戒指',3],['2272','惡靈指環',3],['5167','神之金屬',30],['5318','時間的銀幣',300],['4626','封印的力量碎片',100]]},
   {id:'2273',name:'惡靈腰帶',lv:140,toolItems:[['172','鐵砧'],['171','鐵鎚']],open:back=>nativeReadOnlyEquipmentRecipe('2273',back),materials:[['1003','綠柱石',50],['1002','翡翠',10],['2283','碎裂的腰帶',20],['2290','黃玉吊飾',20],['1115','八卦紋布',100]]},
   {id:'2274',name:'惡靈靴',lv:150,toolItems:[['179','剪刀'],['165','雕刻刀']],open:back=>nativeReadOnlyEquipmentRecipe('2274',back),materials:[['195','黃龍鱗片',10],['1010','骷髏骨片（3）',30],['2284','破損的長靴',30],['2294','毒蜘蛛腳',50],['1110','匈奴的染料',100]]},
   {id:'1080',name:'鳳凰頭盔',lv:160,toolItems:[['171','鐵鎚'],['162','火爐']],open:back=>nativeReadOnlyEquipmentRecipe('1080',back),materials:[['3060','原文（封）모',1],['3066','原文（封）재',1],['3083','冰龍的碎片',10],['2560','追蹤者的血痕',30],['1006','幽靈海底王鱗片',100]]},
@@ -5827,7 +5872,7 @@ function nativeMirrorCompare(pair,id,back){
 function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResult = false, gearPage = 0, gearQuery = ""} = {}) {
   const names = {...growth.dropNames, ...fusionItems}
   const gear = growth.equipment[id]
-  const name = names[id] ?? gear?.name ?? recipeMaterialName ?? id
+  const name = names[id] ?? gear?.name ?? recipeMaterialName ?? (id==='4990'?'蚩尤天王指環':id)
   const owned = gear ? ownedEquipmentCount(id) : fusionItemCount(profile, id)
   const spare = gear ? spareGear(profile, id) : owned
   const lines = ['持有 ' + owned + ' 個' + (gear && spare < owned ? '（' + (owned - spare) + ' 個裝備緊）' : '')]
@@ -6038,7 +6083,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
       save(); itemDetail(id, back)
     }})
-  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id==='2271' || id==='2272' || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId || id==='393' || id==='556')){
+  if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id==='2271' || id==='2272' || id==='4990' || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId || id==='393' || id==='556')){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
      click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -6716,14 +6761,21 @@ function addRosterSearch(rows, query) {
   // Preserve the last committed results while a Chinese input method assembles its text.
   let composing = false
   search.addEventListener('input', event => { if (!composing && !event.isComposing) filter() })
-  search.setAttribute('aria-keyshortcuts', 'Enter Escape')
+  search.setAttribute('aria-keyshortcuts', 'ArrowDown ArrowUp Enter Escape')
   let rosterEnter = false
   search.addEventListener('blur', () => { rosterEnter = false })
   search.addEventListener('compositionstart', () => { composing = true; rosterEnter = false })
   search.addEventListener('compositionend', () => { composing = false; filter() })
   search.addEventListener('keydown', event => {
     if (composing || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-    if (event.key === 'Enter') {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (event.repeat || !search.value.trim()) return
+      const matches = cards.filter(card => !card.disabled && card.style.display !== 'none')
+      if (!matches.length) return
+      event.preventDefault();event.stopPropagation()
+      rosterEnter = false
+      matches[event.key === 'ArrowUp' ? matches.length - 1 : 0].focus()
+    } else if (event.key === 'Enter') {
       event.preventDefault();event.stopPropagation()
       if (!event.repeat) rosterEnter = true
     } else if (event.key === 'Escape' && search.value && !event.repeat) {
@@ -6739,10 +6791,14 @@ function addRosterSearch(rows, query) {
     const first = cards.find(card => !card.disabled && card.style.display !== 'none')
     if (first) first.focus()
   })
-  clear.addEventListener('click', () => {
+  clear.addEventListener('pointerdown', event => {
+    // Keep an open keyboard only when the player was already editing this search.
+    if (document.activeElement === search && event.button === 0) event.preventDefault()
+  })
+  clear.addEventListener('click', event => {
     search.value = ''
     filter()
-    search.focus({preventScroll:true})
+    if (event.detail === 0) search.focus({preventScroll:true})
   })
   controls.append(search, clear)
   row.append(label, controls, status)
@@ -9499,6 +9555,8 @@ const awakenedDevaTiming = {
 // E39 uses the dedicated native ANI_HEAL bank, not its coincident A1 / MAGIC1 bank.
 const tribalElderHealClip=Object.freeze([40,10,3,.745])
 const guardianBodyTiming=Object.freeze({
+ // T25 CharInfo #9817: STEALTH_ON uses MAGIC1 marker 1/12 over 870ms, not A1 marker 6.
+ T25:{ORDER_STEALTH_ON:[.870,1,12]},
  // Fernando T31 CharInfo #12586: ATB10 Buckshot uses 1245ms MAGIC1 and contact marker 2/18; unrelated attack banks unchanged.
  T31:{ORDER_BUCKSHOT_BULLETS:[1.245,2,18]},
  // T4 CharInfo #6108: ATB5 Rush uses MAGIC1; ATB6 Summons uses MAGIC2. Timing only; original A1 art retained.
