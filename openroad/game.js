@@ -2219,15 +2219,16 @@ document.addEventListener('keydown', event => {
   const selector = 'button, a[href], input:not([type=hidden]), select, textarea, [tabindex]'
   const targets = [scrim, ...(!dock.hidden ? [dock] : [])].flatMap(root =>
     [...root.querySelectorAll(selector)].filter(el => el.tabIndex >= 0 &&
-      !el.matches(':disabled') && !el.closest('[hidden], [inert]') &&
+      !el.matches(':disabled') && !el.closest('[hidden], [inert], [aria-hidden=true]') &&
       el.getClientRects().length && getComputedStyle(el).visibility === 'visible'))
   if (!targets.length) return
   const current = targets.indexOf(document.activeElement)
-  const edge = event.shiftKey ? 0 : targets.length - 1
-  if (current >= 0 && current !== edge) return
-  // Keep game shortcuts behind the overlay out of the Tab order; the visible camp dock belongs to the panel.
+  // Follow the same filtered order at every step, not just at either edge.
+  // Native Tab can otherwise reach a still-focusable element inside an accessibility-hidden region.
+  const step = event.shiftKey ? -1 : 1
+  const next = current < 0 ? (event.shiftKey ? targets.length - 1 : 0) : (current + step + targets.length) % targets.length
   event.preventDefault()
-  targets[event.shiftKey ? targets.length - 1 : 0].focus()
+  targets[next].focus()
 }, true)
 document.addEventListener('pointerdown', () => { panelKeyboardNavigation = false }, true)
 document.addEventListener('click', event => {
@@ -4947,7 +4948,7 @@ function dragonPondBasicReference(code,field) {
   return "";
 }
 
-function bestiaryMonster(code, query, back = null) {
+function bestiaryMonster(code, query, back = null, directBack = false) {
   const entry = huntIndex().find(mob => mob.code === code)
   if (!entry) return bestiary(query, back)
   mode = 'expedition'
@@ -4961,7 +4962,7 @@ function bestiaryMonster(code, query, back = null) {
     entry.flying ? '飛行怪物，需要對空攻擊。' : '地面怪物。', '原作元素：' + (entry.element ?? '未核實') + '（圖鑑資料，不代表戰鬥換算）。', resistanceText].filter(Boolean).join('\n')
   panel(entry.name, facts + '\n\n一般擊殺掉落：' + (entry.drops.length ? entry.drops.join('、') : '沒有獨立掉落表。') +
     '\n以下為可前往的狩獵地點。\n' + huntLevelExplanation, [
-    {label: '返回狩獵圖鑑', click: () => bestiary(query, back)},
+    {label:directBack?'返回物品資料':'返回狩獵圖鑑',click:directBack&&back?back:()=>bestiary(query,back)},
     ...entry.fields.map(field => {
       const [low, high] = fieldLevel(field)
       const bossCode = field.captain?.code ?? [...field.monsters].sort((a, b) => (monsterLevels[a] ?? 1) - (monsterLevels[b] ?? 1)).at(-1)
@@ -5145,6 +5146,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       ' · ' + clockText(field.duration) + ' · 精英／首領' + (relevant || sideRelevant || boardRelevant ? ' · 有任務目標' : '') +
       (field.adaptation ? ' · ' + field.adaptation : '') +
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
+      (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -6000,6 +6002,12 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
   }
   const choices = []
   let targetSearch = null
+  const namedSource=id===azureDragonRingId?'P100':id===vermilionBirdRingId?'P97':id===blackTortoiseRingId?'P98':null;
+  for (const source of sources.filter(entry=>entry.code!==namedSource).slice(0,5)) {
+    choices.push({label:'查看掉落來源 · '+source.name,monster:source.code,
+      detail:'查閱怪物圖鑑與巡獵地點，不會開始戰鬥',
+      click:()=>bestiaryMonster(source.code,'',()=>itemDetail(id,back,{recipeMaterialName,gearPage,gearQuery}),true)});
+  }
   if (id === azureDragonRingId && sources.some(source => source.code === 'P100')) choices.push({label:'查看美室掉落 · 野獸林幕舍',monster:'P100',
     detail:'查看單次掉落率與巡獵入口',click:() => bestiaryMonster('P100','',() => itemDetail(id,back,{recipeMaterialName}))})
   if (id === vermilionBirdRingId && sources.some(source => source.code === 'P97')) choices.push({label:'查看本願寺掉落 · 毒蛇之巢',monster:'P97',
@@ -7459,6 +7467,8 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
     || (unit.attackType === 'thunder' && unit.battleId === 'T46')
     // Awakened Ohaenggi T56 CharInfo #15152 retains native A1 ATB_ATTACKAIR; T6 #6110 does not.
     || (unit.attackType === 'melee' && unit.battleId === 'T56')
+    // T88 CharInfo #18111 native A1 has ATB_ATTACKAIR; keep existing art and contact timing.
+    || (unit.attackType === 'melee' && unit.battleId === 'T88')
     || (unit.attackType === 'phoenix' && (unit.battleId === 'U109' || unit.battleId === 'T47'))
   unit.reach = form.reach + bowRank * 22 + meleeRank * 13 + ((unit.nativeTraits.AT_GS_YACHA_ANGER_RANGE_UP ?? 0) + (unit.nativeTraits.AT_SULTANA_ATK_RANGE ?? 0)) * 32
   unit.scale = form.scale
@@ -9234,7 +9244,16 @@ const nativePirateResistanceBook=Object.freeze({
 function nativePirateResistanceNotice(){
  return '原作圖鑑抗性（物理／法術）：'+Object.entries(nativePirateResistanceBook).map(([code,r])=>growth.expeditionMonsterNames[code]+' '+r.physical+'／'+r.magic).join('、')+'。三者普攻僅對地；抗性不是原作減傷百分比。'
 }
+// Matched MonsterBook rows 626–629 and the MapIndex 47 expedition roster.
+const nativeUnderworldResistanceBook=Object.freeze({
+ M29:Object.freeze({physical:150,magic:150}),M134:Object.freeze({physical:130,magic:160}),
+ M135:Object.freeze({physical:140,magic:120}),M136:Object.freeze({physical:120,magic:140})
+})
+function nativeUnderworldResistanceNotice(){
+ return '原作抗性（物理／法術）：'+Object.entries(nativeUnderworldResistanceBook).map(([code,r])=>growth.expeditionMonsterNames[code]+' '+r.physical+'／'+r.magic).join('、')+'。此為原作資料，並非本作傷害減免百分比。'
+}
 function bestiaryOriginalResistance(code) {
+  if(Object.hasOwn(nativeUnderworldResistanceBook,code))return nativeUnderworldResistanceBook[code]
     if(Object.hasOwn(nativePirateResistanceBook,code))return nativePirateResistanceBook[code]
   return originalExpeditionResistance(code) ?? (Object.hasOwn(growth.monsterResists, code) ? growth.monsterResists[code] : undefined)
 }
@@ -9246,7 +9265,7 @@ function originalExpeditionResistanceText(code) {
   return '原作抗性：物理 ' + stats.physical + '／法術 ' + stats.magic + '。' + rules
 }
 function expeditionResistanceBenchmarkText(code) {
-  if (!originalExpeditionResistance(code)) return ''
+  if (!originalExpeditionResistance(code) && !Object.hasOwn(nativeUnderworldResistanceBook,code)) return ''
   const defender = { monsterCode:code }
   const percent = kind => (100 * monsterDamageMultiplier(defender, kind)).toFixed(1) + '%'
   return '本作抗性比較（無減抗）：同等基礎傷害，物理保留 ' + percent('physical') + '，法術保留 ' + percent('magic') + '。僅比較抗性，並非原作公式或實際傷害預測。'
