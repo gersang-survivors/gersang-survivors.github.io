@@ -5187,7 +5187,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      ((field.map === 5 || field.map === 6 || field.map === 7 || field.map === 366 || field.map === 1 || field.map === 13 || field.map === 19 || field.map === 22 || field.map === 23 || field.map === 121 || field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      ((field.map === 55 || field.map === 56 || field.map === 5 || field.map === 6 || field.map === 7 || field.map === 366 || field.map === 1 || field.map === 13 || field.map === 19 || field.map === 22 || field.map === 23 || field.map === 121 || field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code,field.wildResident?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -6100,29 +6100,30 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
   }
   const choices = []
   let targetSearch = null
+  const returnToItem = () => itemDetail(id,back,{recipeMaterialName,fromResult,gearPage,gearQuery})
   const namedSource=id===azureDragonRingId?'P100':id===vermilionBirdRingId?'P97':id===blackTortoiseRingId?'P98':null;
   for (const source of sources.filter(entry=>entry.code!==namedSource).slice(0,5)) {
     choices.push({label:'查看掉落來源 · '+source.name,monster:source.code,
       detail:'查閱怪物圖鑑與巡獵地點，不會開始戰鬥',
-      click:()=>bestiaryMonster(source.code,'',()=>itemDetail(id,back,{recipeMaterialName,gearPage,gearQuery}),true)});
+      click:()=>bestiaryMonster(source.code,'',returnToItem,true)});
   }
   if (id === azureDragonRingId && sources.some(source => source.code === 'P100')) choices.push({label:'查看美室掉落 · 野獸林幕舍',monster:'P100',
-    detail:'查看單次掉落率與巡獵入口',click:() => bestiaryMonster('P100','',() => itemDetail(id,back,{recipeMaterialName}))})
+    detail:'查看單次掉落率與巡獵入口',click:() => bestiaryMonster('P100','',returnToItem,true)})
   if (id === vermilionBirdRingId && sources.some(source => source.code === 'P97')) choices.push({label:'查看本願寺掉落 · 毒蛇之巢',monster:'P97',
-    detail:'查看單次掉落率與巡獵入口',click:() => bestiaryMonster('P97','',() => itemDetail(id,back,{recipeMaterialName}))})
+    detail:'查看單次掉落率與巡獵入口',click:() => bestiaryMonster('P97','',returnToItem,true)})
   if (id === blackTortoiseRingId && sources.some(source => source.code === 'P98')) choices.push({label:'查看劉邦掉落 · 冰宮內城',monster:'P98',
-    detail:'原作掉落機率同巡獵資料',click:() => bestiaryMonster('P98','',() => itemDetail(id,back,{recipeMaterialName}))})
-  if(rewardRingBook)choices.push({label:'比較製造版及不可交易版',item:id,click:()=>nativeHeavenlyRingCompare(rewardRingBook,()=>itemDetail(id,back,{gearPage,gearQuery}),true)})
+    detail:'原作掉落機率同巡獵資料',click:() => bestiaryMonster('P98','',returnToItem,true)})
+  if(rewardRingBook)choices.push({label:'比較製造版及不可交易版',item:id,click:()=>nativeHeavenlyRingCompare(rewardRingBook,returnToItem,true)})
   if (nativeRingBook && !recipeMaterialName) choices.push({label:'查看原作配方同材料',item:id,
-    click:() => nativeHeavenlyRingRecipe(id,() => itemDetail(id,back))})
+    click:() => nativeHeavenlyRingRecipe(id,returnToItem)})
   if (!recipeMaterialName) {
     for (const recipe of nativeArmorRecipeIndex) {
       const row=recipe.materials.find(([material])=>material===id);
       if(recipe.toolItems?.some(([tool])=>tool===id)) choices.push({label:'原作製作用具 · '+recipe.name,item:recipe.id,
-        detail:'用具不是消耗材料 · 只供查閱',click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
+        detail:'用具不是消耗材料 · 只供查閱',click:()=>recipe.open(returnToItem)});
       if(row)choices.push({label:'原作用途 · '+recipe.name,item:recipe.id,
         detail:'需要 '+row[2]+' 個 · 只供查閱，不會消耗物品',
-        click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
+        click:()=>recipe.open(returnToItem)});
     }
   }
   if (!recipeMaterialName && !nativeRingBook) {
@@ -6130,14 +6131,14 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       const material = nativeHeavenlyRingMaterials(bookId).find(row => row.id === id)
       if (!material) continue
       choices.push({label:'原作配方 · ' + recipe.name,item:bookId,detail:'需要 ' + material.need + ' 個',
-        click:() => nativeHeavenlyRingRecipe(bookId,() => itemDetail(id,back))})
+        click:() => nativeHeavenlyRingRecipe(bookId,returnToItem)})
     }
   }
   if (recipeMaterialName && !sources.length) lines.push('暫未確認呢件材料喺本作嘅掉落來源。')
   if(id==='147'||id==='174')choices.push({label:'比較兩種同名銅材',detail:'海王盔甲與頭盔使用不同編號',
-    click:()=>nativeSeaKingCopperCompare(()=>itemDetail(id,back,{gearPage,gearQuery,recipeMaterialName}))});
+    click:()=>nativeSeaKingCopperCompare(returnToItem)});
   const nativeMirrorPair=!recipeMaterialName&&nativeMirrorPairs.find(pair=>pair.ids.includes(id))
-  if(nativeMirrorPair)choices.push({label:'比較修整前後數值',item:id,detail:'查閱原作基礎傷害與等級要求，不會進行修整',click:()=>nativeMirrorCompare(nativeMirrorPair,id,()=>itemDetail(id,back,{gearPage,gearQuery}))})
+  if(nativeMirrorPair)choices.push({label:'比較修整前後數值',item:id,detail:'查閱原作基礎傷害與等級要求，不會進行修整',click:()=>nativeMirrorCompare(nativeMirrorPair,id,returnToItem)})
   if (id === princessMirrorId || id === oldPrincessMirrorId) {
     const blocked = princessMirrorStatus()
     choices.push({label:'修整成善化公主之鏡',item:princessMirrorId,
@@ -9257,7 +9258,7 @@ function nativeGroundOnlyBasic(unit) {
 // T37/T82 native DOUBLESHOT_CANNON does not include ATB_ATTACKAIR.
 // Playable H47 CharInfo A1 also lacks ATB_ATTACKAIR; skill checks remain separate.
 // Native Kuvera vehicle #11235 and awakened #18625 lack ATB_ATTACKAIR; only A1 is scoped here.
-function nativeMercGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82'||unit.battleId==='H47'||unit.battleId==='H45'||unit.battleId==='T7'||unit.battleId==='T28'||unit.battleId==='T98'||unit.battleId==='T43') /* CharInfo #13869 T43: no ATB_ATTACKAIR. */}
+function nativeMercGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82'||unit.battleId==='H47'||unit.battleId==='H45'||unit.battleId==='T7'||unit.battleId==='T28'||unit.battleId==='T98'||unit.battleId==='T43'||['T24','T40','T41','T48','T67','T114'].includes(unit.battleId)) /* CharInfo #13869 T43: no ATB_ATTACKAIR. */}
 function canBasicAttack(unit, target) {
   if (target.airHeight && unit.nativeDochulSpearContact) return false
   if(target.airHeight&&nativeMercGroundBasic(unit))return false
@@ -17765,6 +17766,14 @@ function checkDirectPointerBounds() {
     }
   }
  }
+// A CSS-only shift may move the surface without any viewport/resize or finger event.
+let lastSteeringBoundsCheck = 0
+function checkHeldDirectSteering(now) {
+  if (!pointer?.touchBounds || (!pointer.dx && !pointer.dy) || now-lastSteeringBoundsCheck < 120) return
+  lastSteeringBoundsCheck = now
+  checkDirectPointerFrame()
+  checkDirectPointerBounds()
+}
 const fitViewport = () => {
   checkDirectPointerFrame()
   checkDirectPointerBounds()
@@ -18247,6 +18256,7 @@ async function ready() {
       const elapsed = (now - previous) / 1000
       const dt = Math.min(.045, elapsed)
       refitIfResized()
+      checkHeldDirectSteering(now)
       previous = now
       if (mode === 'play') stepBattleFrame(elapsed)
       else if (mode === 'result' && run) animateHitsAndDeaths(dt)
