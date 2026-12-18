@@ -5187,7 +5187,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      ((field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...field.monsters,field.captain.code].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      ((field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...field.monsters,field.captain.code].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5826,6 +5826,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
   const stockCapacity=Math.min(...materials.map(({free,need})=>Math.floor(free*copies/need)));
   const silverCapacity=recipe.fee?Math.floor(profile.silver/recipe.fee):null;
   const bindingInputs=recipe.fee&&recipe.toolItems?.length?(missingTools.length?['尚缺製作用具']:[...(silverCapacity<=stockCapacity?['工費預算']:[]),...(stockCapacity<=silverCapacity?['未裝備材料']:[])]):[];
+  const limitingMaterials=materials.filter(({free,need})=>Math.floor(free*copies/need)===stockCapacity);
   const visible=missingOnly?missing:materials;
   const choices=visible.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
    detail:nativeRecipeMaterialStatus(free,need,equipped),
@@ -5854,6 +5855,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
    ...(recipe.toolItems?.length?[missingTools.length?'尚缺原作用具：'+missingTools.map(([id,name])=>name+' #'+id).join('、')+'。':'原作用具已齊備，不會隨件數扣除。']:[]),
    ...(recipe.fee?[(profile.silver>=recipe.fee*copies?'\u5de5\u8cbb\u9810\u7b97\u5df2\u8db3':'\u5de5\u8cbb\u5c1a\u6b20 '+(recipe.fee*copies-profile.silver).toLocaleString('en-CA')+' \u9280\u5169')+'\uff1b\u6301\u6709 '+profile.silver.toLocaleString('en-CA')+' \u9280\u5169\uff08\u4e0d\u8a08\u6750\u6599\uff09\u3002']:[]),
    ...(recipe.fee&&recipe.toolItems?.length?['材料、工費與工具齊備上限：'+(missingTools.length?0:Math.min(stockCapacity,Math.floor(profile.silver/recipe.fee)))+' 件（不含等級條件）。']:[]),
+   ...(limitingMaterials.length&&!missingTools.length&&(silverCapacity===null||stockCapacity<=silverCapacity)?['庫存瓶頸：'+limitingMaterials.map(({name,item})=>name+' #'+item).join('、')+'。此項僅計材料庫存。']:[]),
    ...(bindingInputs.length?['數量限制：'+bindingInputs.join('、')+'。']:[]),
    ...(recipe.fee?['\u53ef\u5099\u6599\u4e26\u652f\u4ed8\u5de5\u8cbb\u7684\u4e0a\u9650\uff1a'+Math.min(stockCapacity,Math.floor(profile.silver/recipe.fee))+' \u4ef6\uff08\u672a\u6838\u5c0d\u5de5\u5177\uff09\u3002']:[]),
    ...(batchTarget>1?['用量基準：'+copies+' 件。已擁有的成品不從本表扣減。']:[]),
@@ -9257,6 +9259,8 @@ function canBasicAttack(unit, target) {
   if(target.airHeight&&!unit.enemy&&(unit.battleId==='T62'||unit.battleId==='V26'))return true
   // CharInfo #42081: awakened Yamantaka V27 native A1 carries ATB_ATTACKAIR.
   if(target.airHeight&&!unit.enemy&&unit.battleId==='V27')return true
+  // CharInfo #30277: T112 native A1 carries ATB_ATTACKAIR.
+  if(target.airHeight&&!unit.enemy&&unit.battleId==='T112')return true
   // CharInfo: only awakened Keurasumi (T55), not T7, carries ATB_ATTACKAIR.
   if(target.airHeight&&!unit.enemy&&unit.battleId==='T55')return true
   // Both native Nandadevi forms carry ATB_ATTACKAIR; other budaFire users are unchanged.
@@ -9294,6 +9298,9 @@ function chooseMonsterDrop(rates) {
 
 // MonsterBook: audited native physical/magic columns for these specific expedition opponents.
 const scaledOriginalExpeditionResistances = Object.freeze({
+  // MonsterBook Map97 native rows: two active hunts and captain.
+  E89:Object.freeze({physical:220,magic:240}),E91:Object.freeze({physical:200,magic:230}),
+  E81:Object.freeze({physical:240,magic:255}),
   // MonsterBook Map96 native rows: two active hunts and captain.
   E96:Object.freeze({physical:200,magic:230}),E97:Object.freeze({physical:220,magic:210}),
   E83:Object.freeze({physical:250,magic:250}),
@@ -17739,6 +17746,8 @@ window.addEventListener('resize', fitViewport)
 window.addEventListener('orientationchange', () => { clearMovementInput(); setTimeout(fitViewport, 250) })
 window.visualViewport?.addEventListener('resize', fitViewport)
 window.visualViewport?.addEventListener('scroll', checkDirectPointerFrame)
+// Layout scrolling may move the canvas before the next touch event.
+window.addEventListener('scroll', checkDirectPointerBounds, {capture:true,passive:true})
 // 用 ResizeObserver 睇住畫布外框，唔使每幀讀 clientWidth（會逼瀏覽器重排）
 let refitPending = false
 if (window.ResizeObserver) new ResizeObserver(() => { refitPending = true }).observe(canvas.parentElement)
