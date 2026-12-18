@@ -5187,7 +5187,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      ((field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      ((field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5830,7 +5830,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
   const limitingMaterials=materials.filter(({free,need})=>Math.floor(free*copies/need)===stockCapacity);
   const visible=missingOnly?missing:materials;
   const choices=visible.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
-   detail:nativeRecipeMaterialStatus(free,need,equipped),
+   detail:nativeRecipeMaterialStatus(free,need,equipped)+(free<need&&equipped?' \u00b7 \u82e5\u5378\u4e0b '+Math.min(equipped,need-free)+' \u4ef6\uff0c\u53e6\u9700\u4ee5\u65b0\u6750\u6599\u88dc '+Math.max(0,need-free-equipped)+' \u4ef6':'') ,
    click:()=>itemDetail(item,()=>reopen(),{recipeMaterialName:name})}));
   const componentId = id==='5298'?'655':id==='5304'?'657':id==='4990'?'2272':null;
   if (componentId && visible.some(({item})=>item===componentId)) {
@@ -9263,6 +9263,8 @@ function canBasicAttack(unit, target) {
   if(target.airHeight&&!unit.enemy&&unit.battleId==='V27')return true
   // CharInfo #30277: T112 native A1 carries ATB_ATTACKAIR.
   if(target.airHeight&&!unit.enemy&&unit.battleId==='T112')return true
+  // CharInfo T35 #12821 normal A1 explicitly supports airborne targets.
+  if(target.airHeight&&!unit.enemy&&unit.battleId==='T35')return true
   // CharInfo: only awakened Keurasumi (T55), not T7, carries ATB_ATTACKAIR.
   if(target.airHeight&&!unit.enemy&&unit.battleId==='T55')return true
   // Both native Nandadevi forms carry ATB_ATTACKAIR; other budaFire users are unchanged.
@@ -9300,6 +9302,9 @@ function chooseMonsterDrop(rates) {
 
 // MonsterBook: audited native physical/magic columns for these specific expedition opponents.
 const scaledOriginalExpeditionResistances = Object.freeze({
+  // MonsterBook Maps30–31 rows 210–212: native physical/magic resistance.
+  M66:Object.freeze({physical:0,magic:0}),M85:Object.freeze({physical:0,magic:0}),
+  M79:Object.freeze({physical:20,magic:20}),
   // MonsterBook Map32 rows 128-129: native physical/magic resistance.
   M69:Object.freeze({physical:50,magic:80}),M68:Object.freeze({physical:50,magic:50}),
   // MonsterBook Map52 (U6) rows 634-636: native physical/magic resistance.
@@ -17897,6 +17902,8 @@ canvas.addEventListener('mouseup', event => {
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   canvas.addEventListener(type, event => {
     if (pointer?.id !== event.pointerId) return
+    // A previous gesture can lose capture after this pointer ID is captured again.
+    if (type === 'lostpointercapture' && canvas.hasPointerCapture(event.pointerId)) return
     clearPointerInput()
   })
 }
