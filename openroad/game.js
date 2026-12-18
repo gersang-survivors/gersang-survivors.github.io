@@ -5525,8 +5525,9 @@ function lootLedger(filter = bagFilter, view = null) {
   const apply = () => {
     const words = norm(search.value).trim().split(/\s+/).filter(Boolean)
     let visible = 0
-    for (const {cell,key} of cells.values()) {
-      const matches = words.every(word => key.includes(word))
+    const exactId = words.length === 1 && /^[0-9]+$/.test(words[0]) && cells.has(words[0]) ? words[0] : null
+    for (const [id,{cell,key}] of cells) {
+      const matches = exactId ? id === exactId : words.every(word => key.includes(word))
       const display = matches ? '' : 'none'
       if (cell.style.display !== display) cell.style.display = display
       if (matches) visible++
@@ -9338,6 +9339,8 @@ const scaledOriginalExpeditionResistances = Object.freeze({
   // MonsterBook Map97 native rows: two active hunts and captain.
   E89:Object.freeze({physical:220,magic:240}),E91:Object.freeze({physical:200,magic:230}),
   E81:Object.freeze({physical:240,magic:255}),
+  // MonsterBook Map61 rows 620-621: E54/E112 wild aliases E33/E34.
+  E33:Object.freeze({physical:190,magic:160}),E34:Object.freeze({physical:210,magic:240}),
   // MonsterBook Map96 native rows: two active hunts and captain.
   E96:Object.freeze({physical:200,magic:230}),E97:Object.freeze({physical:220,magic:210}),
   E83:Object.freeze({physical:250,magic:250}),
@@ -12734,6 +12737,7 @@ function tickTroopEffects() {
         distance(enemy, center) > pulseRadius ||
         ((effect.kind==='nahanFirewall'||effect.kind==='damunFrostShock') && (Math.abs(enemy.x-center.x)>effect.halfWidth ||
           Math.abs(enemy.y-center.y)>effect.halfDepth))) continue
+      if (effect.kind === 'sandSoldier' && enemy.invulnerableUntil > run.time) continue
       effect.hit?.add(enemy)
       effect.onHit?.(enemy)
       if (effect.vulnerable) {
@@ -17901,8 +17905,11 @@ canvas.addEventListener('pointerdown', event => {
     joystick.hidden = false
     // Inset only the visual guide. Movement still starts at the actual finger position.
     const guide = (point, extent, half) => extent <= 2 * half ? extent / 2 : Math.max(half, Math.min(extent - half, point))
-    joystick.style.left = guide(event.clientX - bounds.left, bounds.width, joystick.offsetWidth / 2 + 2) + 'px'
-    joystick.style.top = guide(event.clientY - bounds.top, bounds.height, joystick.offsetHeight / 2 + 2) + 'px'
+    // The ring is positioned against the playfield, not the sibling canvas.
+    const parent = joystick.offsetParent
+    const frame = parent.getBoundingClientRect()
+    joystick.style.left = (bounds.left-frame.left-parent.clientLeft+guide(event.clientX-bounds.left,bounds.width,joystick.offsetWidth/2+2))+'px'
+    joystick.style.top = (bounds.top-frame.top-parent.clientTop+guide(event.clientY-bounds.top,bounds.height,joystick.offsetHeight/2+2))+'px'
   }
 })
 canvas.addEventListener('pointermove', event => {
