@@ -5187,7 +5187,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      ((field.map === 1 || field.map === 13 || field.map === 19 || field.map === 22 || field.map === 23 || field.map === 121 || field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      ((field.map === 5 || field.map === 6 || field.map === 7 || field.map === 366 || field.map === 1 || field.map === 13 || field.map === 19 || field.map === 22 || field.map === 23 || field.map === 121 || field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5828,6 +5828,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
   const bindingInputs=recipe.fee&&recipe.toolItems?.length?(missingTools.length?['尚缺製作用具']:[...(silverCapacity<=stockCapacity?['工費預算']:[]),...(stockCapacity<=silverCapacity?['未裝備材料']:[])]):[];
   const targetShortfalls=[...(missing.length?['材料 '+missing.length+' 種']:[]),...(missingTools.length?['用具 '+missingTools.length+' 種']:[]),...(silverCapacity!==null&&silverCapacity<copies?['工費 '+(recipe.fee*copies-profile.silver).toLocaleString('en-CA')+' 銀兩']:[])];
   const limitingMaterials=materials.filter(({free,need})=>Math.floor(free*copies/need)===stockCapacity);
+  const nextStockGaps=materials.map(({item,name,need,free})=>({item,name,gap:need/copies*(stockCapacity+1)-free})).filter(({gap})=>gap>0);
   const visible=missingOnly?missing:materials;
   const choices=visible.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
    detail:nativeRecipeMaterialStatus(free,need,equipped)+(free<need&&equipped?' \u00b7 \u82e5\u5378\u4e0b '+Math.min(equipped,need-free)+' \u4ef6\uff0c\u53e6\u9700\u4ee5\u65b0\u6750\u6599\u88dc '+Math.max(0,need-free-equipped)+' \u4ef6':'') ,
@@ -5863,6 +5864,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
    ...(recipe.fee?['\u53ef\u5099\u6599\u4e26\u652f\u4ed8\u5de5\u8cbb\u7684\u4e0a\u9650\uff1a'+Math.min(stockCapacity,Math.floor(profile.silver/recipe.fee))+' \u4ef6\uff08\u672a\u6838\u5c0d\u5de5\u5177\uff09\u3002']:[]),
    ...(batchTarget>1?['用量基準：'+copies+' 件。已擁有的成品不從本表扣減。']:[]),
    '按未裝備材料估算：最多可備料 '+stockCapacity+' 件；未計製作用具與工費。',
+   ...(nextStockGaps.length?['若要備料至 '+(stockCapacity+1)+' 件，尚缺：'+nextStockGaps.map(({item,name,gap})=>name+' #'+item+' ×'+gap).join('、')+'。僅計未裝備材料，不含用具與工費。']:[]),
    '未裝備材料已備齊 '+materials.filter(({free,need})=>free>=need).length+' / '+materials.length+' 種；需要製作用具另行查閱。',
    ...(id==='872'?['海王頭盔採用銅 #174；海王盔甲採用同名材料 #147，兩者不可互換。']:[]),
    ...(missingOnly&&!missing.length?['目前沒有尚缺材料。']:[]),
@@ -9255,7 +9257,7 @@ function nativeGroundOnlyBasic(unit) {
 // T37/T82 native DOUBLESHOT_CANNON does not include ATB_ATTACKAIR.
 // Playable H47 CharInfo A1 also lacks ATB_ATTACKAIR; skill checks remain separate.
 // Native Kuvera vehicle #11235 and awakened #18625 lack ATB_ATTACKAIR; only A1 is scoped here.
-function nativeMercGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82'||unit.battleId==='H47'||unit.battleId==='H45'||unit.battleId==='T7'||unit.battleId==='T28'||unit.battleId==='T98')}
+function nativeMercGroundBasic(unit){return !unit.enemy&&(unit.battleId==='T37'||unit.battleId==='T82'||unit.battleId==='H47'||unit.battleId==='H45'||unit.battleId==='T7'||unit.battleId==='T28'||unit.battleId==='T98'||unit.battleId==='T43') /* CharInfo #13869 T43: no ATB_ATTACKAIR. */}
 function canBasicAttack(unit, target) {
   if (target.airHeight && unit.nativeDochulSpearContact) return false
   if(target.airHeight&&nativeMercGroundBasic(unit))return false
@@ -9308,6 +9310,8 @@ function chooseMonsterDrop(rates) {
 
 // MonsterBook: audited native physical/magic columns for these specific expedition opponents.
 const scaledOriginalExpeditionResistances = Object.freeze({
+  // MonsterBook physical/magic columns: countryside (Map0) and native Maps5/7.
+  M01:Object.freeze({physical:0,magic:0}),M02:Object.freeze({physical:0,magic:0}),M08:Object.freeze({physical:0,magic:0}),M07:Object.freeze({physical:0,magic:0}),M18:Object.freeze({physical:0,magic:0}),M25:Object.freeze({physical:0,magic:0}),M26:Object.freeze({physical:0,magic:0}),M27:Object.freeze({physical:0,magic:0}),M57:Object.freeze({physical:0,magic:0}),M63:Object.freeze({physical:0,magic:0}),
   // MonsterBook cols 8/9/32. Starter map native physical and magic resistance.
   M20:Object.freeze({physical:0,magic:30}),M13:Object.freeze({physical:0,magic:0}),
   M30:Object.freeze({physical:40,magic:0}),M41:Object.freeze({physical:30,magic:30}),
@@ -17824,10 +17828,10 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()), true)
 // An IME can start on the current focus, without a focusin to release held movement.
 window.addEventListener('compositionstart', () => keys.clear(), true)
-// Keyboard focus entering a text control releases movement without cancelling touch.
+// Keyboard focus entering a text control releases movement before an overlay consumes focusin, without cancelling touch.
 window.addEventListener('focusin', event => {
   if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) keys.clear()
-})
+}, true)
 function clearPointerInput() {
   const id = pointer?.id
   pointer = null
