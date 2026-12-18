@@ -4331,7 +4331,7 @@ function boardProgressText() {
 
 // These two original flyers are free-hunt opponents only; preserve their scripted story versions.
 const nativeHuntFlyerMaps=Object.freeze({E83:96,E81:97})
-const airborneHuntMonsters = new Set(['E83', 'E81', 'M20', 'G194', 'G77', 'J138', 'J134', 'I38', 'I36', 'I99', 'P98', 'P102'])
+const airborneHuntMonsters = new Set(['E83', 'E81', 'E34', 'M20', 'G194', 'G77', 'J138', 'J134', 'I38', 'I36', 'I99', 'P98', 'P102'])
 const huntAirSearchTerms = new Set(['飛行', '空中', 'airborne', 'flying'])
 // A complete flight keyword filters by combat altitude, even for ground monsters named 飛行刺蝟.
 function huntSearchWordMatches(word, text, flies) { return huntAirSearchTerms.has(word) ? flies : text.includes(word) }
@@ -6578,9 +6578,12 @@ function equipmentChoices(unitId, refresh, slot) {
     const locked = unitId ? unitLevel(profile, unitId) < item.level : !heroGearFits(profile, item)
     const summary = item.summary ?? Object.entries(item.stats).filter(([stat]) => attributeNames[stat])
       .map(([stat, value]) => attributeNames[stat] + (value > 0 ? ' +' : ' ') + value).join(' · ')
-    const action = equipped ? '卸下' : spare > 0 ? '裝備' : '買入並裝備'
+    const unavailable = !equipped && spare <= 0 && !item.cost
+    const action = unavailable ? '\u7121\u53ef\u7528\u5eab\u5b58' : equipped ? '卸下' : spare > 0 ? '裝備' : '買入並裝備'
     const active = equipped && equipmentApplies(profile,item,item.id,unitId)
-    const availability = equipped ? (active ? '已裝備' : '已裝備，未生效') : spare > 0 ? '可用 ' + spare + ' 件' : item.cost + ' 銀兩'
+    const occupied = unavailable ? ownedEquipmentCount(item.id) : 0
+    const wearers = unavailable ? Object.keys(profile.roster).filter(id => Object.values(equippedLoadout(profile,id)??{}).includes(item.id)).map(id=>growth.units[id]?.name).filter(Boolean) : []
+    const availability = unavailable ? (occupied ? '\u5df2\u914d\u7f6e ' + occupied + ' \u4ef6' + (wearers.length ? ' \u00b7 ' + wearers.join('\u3001') : '') : '\u5546\u5e97\u672a\u4f9b\u61c9') : equipped ? (active ? '已裝備' : '已裝備，未生效') : spare > 0 ? '可用 ' + spare + ' 件' : item.cost + ' 銀兩'
     const missingLevels = unitId && locked ? item.level - unitLevel(profile, unitId) : 0
     const missingSilver = item.cost && spare <= 0 ? Math.max(0, item.cost - profile.silver) : 0
     const blocker = equipped ? '' : [
@@ -9920,6 +9923,7 @@ const yachaProvocation=order=>order==='ORDER_DARKKING_PROVOCATION'||order==='ORD
 const yachaTransferOrder = 'ORDER_GS_YACHA_TRANSFER'
 function yachaTransferLanding(target) {
   return !!target && Number.isFinite(target.x) && Number.isFinite(target.y) &&
+    Math.abs(target.x) <= bounds.x && Math.abs(target.y + 10) <= bounds.y &&
     !blocked(activeChapter(), target.x, target.y + 10, 8)
 }
 function troopSkillTarget(unit, ability) {
@@ -13067,7 +13071,7 @@ function spawn(chapter, boss = false, formation = null) {
       scale: finalBoss ? 1.9 : undefined, rushAt: finalBoss ? run.time + 3 : run.time + 1.9,
       damageKind: selected === 'D63' ? 'magic' : 'physical',
       basicDamageKind: huntNativeBasicKind(selected,freeField,!boss&&!finalBoss),
-      airHeight: huntMonsterFlies(selected) && (!Object.hasOwn(nativeHuntFlyerMaps,selected)||nativeFlyerHere) ? 52 : 0,
+      airHeight: huntMonsterFlies(selected) && (selected === 'E34' ? freeField?.map === 61 && !freeField.variant && !boss && !finalBoss : !Object.hasOwn(nativeHuntFlyerMaps,selected)||nativeFlyerHere) ? 52 : 0,
       nativeBasicAir: nativeFlyerHere || (selected === 'M20' && freeField?.map === 1 && !freeField.variant) || (!freeField?.variant && ((selected === 'D54' && freeField?.map === 121) || (selected === 'D62' && freeField?.map === 23))) || (!freeField?.variant && ((selected === 'D192' && freeField?.map === 170) || (selected === 'E96' && freeField?.map === 96))),
       canRush: (boss && !!chapter.wall) || Boolean(finalBoss),
       attackType: imjinArcher ? 'arrow' : ({chief: 'arrow', gunPirate: 'shot'})[sprite],
@@ -17807,8 +17811,11 @@ function refitIfResized() {
   if (parent.clientWidth + 'x' + parent.clientHeight !== fittedSize) fitViewport()
 }
 window.addEventListener('keydown', event => {
+  if (['Control','Alt','Meta','AltGraph'].includes(event.key)) keys.clear()
+}, true)
+window.addEventListener('keydown', event => {
   // Drop held keyboard movement before the system shortcut; leave touch and browser actions alone.
-  if (['Control','Alt','Meta','AltGraph'].includes(event.key)) {keys.clear();return}
+  if (['Control','Alt','Meta','AltGraph'].includes(event.key)) return
   // Leave browser shortcuts and IME/text entry to the focused control; never arm movement from them.
   if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.isComposing||event.keyCode===229||event.key==='Process') return
   if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return
