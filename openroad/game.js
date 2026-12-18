@@ -5187,7 +5187,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      ((field.map === 23 || field.map === 121 || field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      ((field.map === 1 || field.map === 13 || field.map === 19 || field.map === 22 || field.map === 23 || field.map === 121 || field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5812,8 +5812,8 @@ function nativeSeaKingCopperCompare(back){
     {label:'返回原頁',click:back}
   ],'bagTab');
 }
-function nativeRecipeToolChoices(recipe,reopen){
-  return (recipe.toolItems??[]).map(([item,name])=>({item,name,held:nativeRecipeMaterialStock(item).held})).sort((a,b)=>Number(a.held>0)-Number(b.held>0)).map(({item,name,held})=>({label:'查看用具 · '+name,item,detail:'原作製作用具 · '+(held>0?'已持有 '+held+' 件':'尚缺 1 件')+' · 不消耗',
+function nativeRecipeToolChoices(recipe,reopen,missingOnly=false){
+  return (recipe.toolItems??[]).map(([item,name])=>({item,name,held:nativeRecipeMaterialStock(item).held})).filter(({held})=>!missingOnly||held<1).sort((a,b)=>Number(a.held>0)-Number(b.held>0)).map(({item,name,held})=>({label:'查看用具 · '+name,item,detail:'原作製作用具 · '+(held>0?'已持有 '+held+' 件':'尚缺 1 件')+' · 不消耗',
     click:()=>itemDetail(item,reopen,{recipeMaterialName:name})}));
 }
 function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,batch=false){
@@ -5844,9 +5844,9 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
       click:()=>nativeReadOnlyEquipmentRecipe(component.id,()=>reopen(),true,deficit,true)});
   }
   if(id==='866'||id==='872')choices.push({label:'比較兩種同名銅材',detail:'對照原作道具編號、持有數量與配方需求',click:()=>nativeSeaKingCopperCompare(()=>reopen())});
-  choices.push(...nativeRecipeToolChoices(recipe,()=>reopen()));
+  choices.push(...nativeRecipeToolChoices(recipe,()=>reopen(),missingOnly));
   if(batchTarget>1)choices.unshift({label:batch?'查看單件用量':'查看 '+batchTarget+' 件總用量',detail:'按上層配方的原作數量計算 · 不會製作',click:()=>reopen(missingOnly,!batch)});
-  choices.unshift({label:missingOnly?'顯示全部材料':'只顯示尚缺材料',detail:missing.length?'尚缺 '+missing.length+' 種':'所有材料均已備齊',click:()=>reopen(!missingOnly)});
+  choices.unshift({label:missingOnly?'顯示全部材料':'只顯示尚缺材料',detail:'材料尚缺 '+missing.length+' 種'+(recipe.toolItems?.length?' · 用具尚缺 '+missingTools.length+' 種':''),click:()=>reopen(!missingOnly)});
   choices.push({label:'返回'+recipe.name,click:back});
   panel('原作配方 · '+recipe.name,[
     ...(recipe.fee?['原作工費欄：'+(recipe.fee*copies).toLocaleString('en-CA')+' · 本作不扣除']:[]),
@@ -5866,6 +5866,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
    '未裝備材料已備齊 '+materials.filter(({free,need})=>free>=need).length+' / '+materials.length+' 種；需要製作用具另行查閱。',
    ...(id==='872'?['海王頭盔採用銅 #174；海王盔甲採用同名材料 #147，兩者不可互換。']:[]),
    ...(missingOnly&&!missing.length?['目前沒有尚缺材料。']:[]),
+   ...(missingOnly&&recipe.toolItems?.length?['篩選清單只列尚缺材料及用具；上方庫存仍列全部用具。']:[]),
    ...visible.map(({item,name,need,held,free,equipped})=>name+' #'+item+' · '+held+' / '+need+(equipped?'（未裝備可用 '+free+'；已裝備 '+equipped+'）':'')+' · '+(free>=need?'已備齊':'尚缺 '+(need-free)))
   ].join('\n'),choices,'bagTab');
 }
@@ -9268,6 +9269,8 @@ function canBasicAttack(unit, target) {
   if(target.airHeight&&!unit.enemy&&unit.battleId==='T35')return true
   // CharInfo #18405 / #18487: T93 and T96 native basic attacks carry ATB_ATTACKAIR.
   if(target.airHeight&&!unit.enemy&&(unit.battleId==='T93'||unit.battleId==='T96'))return true
+  // CharInfo #12587/#13979/#18192/#32737/#37941/#39744: original basic attack supports air.
+  if(target.airHeight&&!unit.enemy&&['T36','T45','T92','T119','V5','V14'].includes(unit.battleId))return true
   // CharInfo: only awakened Keurasumi (T55), not T7, carries ATB_ATTACKAIR.
   if(target.airHeight&&!unit.enemy&&unit.battleId==='T55')return true
   // Both native Nandadevi forms carry ATB_ATTACKAIR; other budaFire users are unchanged.
@@ -9305,6 +9308,10 @@ function chooseMonsterDrop(rates) {
 
 // MonsterBook: audited native physical/magic columns for these specific expedition opponents.
 const scaledOriginalExpeditionResistances = Object.freeze({
+  // MonsterBook cols 8/9/32. Starter map native physical and magic resistance.
+  M20:Object.freeze({physical:0,magic:30}),M13:Object.freeze({physical:0,magic:0}),
+  M30:Object.freeze({physical:40,magic:0}),M41:Object.freeze({physical:30,magic:30}),
+  M43:Object.freeze({physical:10,magic:10}),M33:Object.freeze({physical:20,magic:10}),
   // MonsterBook map column 32; rows 84-86 and 88, native physical/magic resistance.
   M40:Object.freeze({physical:160,magic:150}),D63:Object.freeze({physical:230,magic:220}),
   D62:Object.freeze({physical:235,magic:240}),D54:Object.freeze({physical:255,magic:260}),
@@ -17813,7 +17820,8 @@ window.addEventListener('keydown', event => {
     else if (!run && mode !== 'town' && mode !== 'loading') enterTown()
   }
 })
-window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()))
+// Release movement before a focused control or overlay can consume keyup.
+window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()), true)
 // An IME can start on the current focus, without a focusin to release held movement.
 window.addEventListener('compositionstart', () => keys.clear(), true)
 // Keyboard focus entering a text control releases movement without cancelling touch.
