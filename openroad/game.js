@@ -3228,7 +3228,7 @@ function thousandLakePassage(back) {
       ...(atGuide&&scrollScene>=2?[{label:'查閱妙賢兩項試驗',detail:'原作 #53001–#53002 · 主線而非每日公告',click:()=>{
         if(!live())return
         const ticket=++actionRevision,title='妙賢 · 兩項試驗'
-        journalPanel(title,'原作 #53001：完成 #53000 且達到 10 級後，前往千年湖土窟（Map 43）討伐二十名赤賊，再到湖外向妙賢覆命。\n\n原作 #53002：完成 #53001 後，在同一土窟討伐二十名巫女，再向妙賢覆命。巫女並非紫雲妃委託中的司令武女。\n\n原作由湖外入口（1112, 856）步行進入土窟（1, 44），入口要求戰力 100。完成兩項試驗後，才引薦至土窟（80, 80）的紫雲妃。\n\n土窟每日公告另有任務，不能代替這兩項試驗。本頁只供查閱，並不開啟戰場、登記討伐或發放獎勵。',[
+        journalPanel(title,'原作 #53001：完成 #53000 且達到 10 級後，前往千年湖土窟（Map 43）討伐二十名赤賊，再到湖外向妙賢覆命。\n\n原作 #53002：完成 #53001 後，在同一土窟討伐二十名巫女，再向妙賢覆命。巫女並非紫雲妃委託中的司令武女。\n\n原作往返路線：從湖外入口（1112, 856）進入土窟（1, 44），入口要求戰力 100。每項試驗都須回到湖外覆命：沿土窟出口（1, 44）回到湖外（1118, 858），再步行至妙賢（1116, 855）。\n\n完成兩項後才引薦至土窟（80, 80）的紫雲妃，續接封印委託。土窟（58, 5）通往最高峰，並非這兩項試驗的去處。\n\n土窟每日公告另有任務，不能代替這兩項試驗。本頁只供查閱，並不開啟戰場、登記討伐或發放獎勵。',[
           {label:'返回妙賢位置',click:()=>{if(ticket===actionRevision&&get('panelTitle').textContent===title)show()}}
         ])
       }}]:[]),
@@ -5187,7 +5187,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      ((field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...field.monsters,field.captain.code].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      ((field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5837,11 +5837,11 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
     const component=nativeArmorRecipeIndex.find(entry=>entry.id===componentId);
     const {need:required,free:componentFree}=materials.find(({item})=>item===componentId);
     const deficit=Math.max(0,required-componentFree);
-    choices.push({label:'查看材料配方 · '+component.name,item:componentId,detail:'本配方需要 '+required+' 件 · 返回時保留篩選',
-      click:()=>nativeReadOnlyEquipmentRecipe(component.id,()=>reopen(),false,required,required>1)});
+    choices.push({label:'查看材料配方 · '+component.name,item:componentId,detail:'需要 '+required+' 件 · 可用 '+componentFree+' 件 · '+(deficit?'尚缺 '+deficit+' 件':'已備齊')+' · 返回時保留篩選',
+      click:()=>nativeReadOnlyEquipmentRecipe(component.id,()=>reopen(),missingOnly&&deficit===required,required,required>1)});
     if(deficit>0&&deficit<required)choices.push({label:'查看缺少的成品用量 · '+component.name,item:componentId,
       detail:'只計算尚缺的 '+deficit+' 件 · 不包括已裝備成品',
-      click:()=>nativeReadOnlyEquipmentRecipe(component.id,()=>reopen(),false,deficit,true)});
+      click:()=>nativeReadOnlyEquipmentRecipe(component.id,()=>reopen(),true,deficit,true)});
   }
   if(id==='866'||id==='872')choices.push({label:'比較兩種同名銅材',detail:'對照原作道具編號、持有數量與配方需求',click:()=>nativeSeaKingCopperCompare(()=>reopen())});
   choices.push(...nativeRecipeToolChoices(recipe,()=>reopen()));
@@ -9300,6 +9300,8 @@ function chooseMonsterDrop(rates) {
 
 // MonsterBook: audited native physical/magic columns for these specific expedition opponents.
 const scaledOriginalExpeditionResistances = Object.freeze({
+  // MonsterBook Map32 rows 128-129: native physical/magic resistance.
+  M69:Object.freeze({physical:50,magic:80}),M68:Object.freeze({physical:50,magic:50}),
   // MonsterBook Map52 (U6) rows 634-636: native physical/magic resistance.
   M128:Object.freeze({physical:170,magic:190}),M130:Object.freeze({physical:180,magic:200}),
   M127:Object.freeze({physical:200,magic:220}),
@@ -17801,6 +17803,8 @@ window.addEventListener('keydown', event => {
   }
 })
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()))
+// An IME can start on the current focus, without a focusin to release held movement.
+window.addEventListener('compositionstart', () => keys.clear(), true)
 // Keyboard focus entering a text control releases movement without cancelling touch.
 window.addEventListener('focusin', event => {
   if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) keys.clear()
