@@ -3228,7 +3228,7 @@ function thousandLakePassage(back) {
       ...(atGuide&&scrollScene>=2?[{label:'查閱妙賢兩項試驗',detail:'原作 #53001–#53002 · 主線而非每日公告',click:()=>{
         if(!live())return
         const ticket=++actionRevision,title='妙賢 · 兩項試驗'
-        journalPanel(title,'原作 #53001：完成 #53000 且達到 10 級後，前往千年湖土窟（Map 43）討伐二十名赤賊，再到湖外向妙賢覆命。\n\n原作 #53002：完成 #53001 後，在同一土窟討伐二十名巫女，再向妙賢覆命。巫女並非紫雲妃委託中的司令武女。\n\n原作往返路線：從湖外入口（1112, 856）進入土窟（1, 44），入口要求戰力 100。每項試驗都須回到湖外覆命：沿土窟出口（1, 44）回到湖外（1118, 858），再步行至妙賢（1116, 855）。\n\n完成兩項後才引薦至土窟（80, 80）的紫雲妃，續接封印委託。土窟（58, 5）通往最高峰，並非這兩項試驗的去處。\n\n土窟每日公告另有任務，不能代替這兩項試驗。本頁只供查閱，並不開啟戰場、登記討伐或發放獎勵。',[
+        journalPanel(title,'原作 #53001：完成 #53000 且達到 10 級後，前往千年湖土窟（Map 43）討伐二十名赤賊，再到湖外向妙賢覆命。\n\n原作 #53002：完成 #53001 且達到 10 級後，在同一土窟討伐二十名巫女，再向妙賢覆命。巫女並非紫雲妃委託中的司令武女。\n\n原作往返路線：從湖外入口（1112, 856）進入土窟（1, 44），入口要求戰力 100。每項試驗都須回到湖外覆命：沿土窟出口（1, 44）回到湖外（1118, 858），再步行至妙賢（1116, 855）。\n\n完成兩項後才引薦至土窟（80, 80）的紫雲妃，續接封印委託。土窟（58, 5）通往最高峰，並非這兩項試驗的去處。\n\n兩項原作試驗的獎勵各自結算：赤賊試驗為經驗 150,000、信用度 150、道具 #8727；巫女試驗為經驗 200,000、信用度 200、道具 #8728 與 #11489。\n\n土窟每日公告另有任務，不能代替這兩項試驗。本頁只供查閱，並不開啟戰場、登記討伐或發放獎勵。',[
           {label:'返回妙賢位置',click:()=>{if(ticket===actionRevision&&get('panelTitle').textContent===title)show()}}
         ])
       }}]:[]),
@@ -5187,7 +5187,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      ((field.map === 42 || field.map === 49 || field.map === 55 || field.map === 56 || field.map === 5 || field.map === 6 || field.map === 7 || field.map === 366 || field.map === 1 || field.map === 13 || field.map === 19 || field.map === 22 || field.map === 23 || field.map === 121 || field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code,field.wildResident?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      (!field.nativePirateNotice && field !== underworldStoryField && [...field.monsters,field.captain?.code,field.wildResident?.code].some(code=> code && originalExpeditionResistance(code)) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code,field.wildResident?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5440,6 +5440,7 @@ function lootLedger(filter = bagFilter, view = null) {
   const materials = new Set(Object.values(trainingRules).flatMap(rule => rule.items?.map(item => item.id) ?? []))
   // Consumable materials in the native equipment index also belong in Materials; reusable tools do not.
   for (const recipe of nativeArmorRecipeIndex) for (const [id] of recipe.materials) materials.add(String(id))
+  for (const bookId of Object.keys(nativeHeavenlyRingBooks)) for (const [id] of nativeHeavenlyRingIngredientRows(bookId)) materials.add(id)
   const shown = []
   for (const [id, name] of Object.entries(names)) {
     const gear = growth.equipment[id]
@@ -5722,12 +5723,16 @@ const nativeHeavenlyRingBooks = Object.freeze({
   '7802': {id:'6526', name:'增長天王的戒指', stats:'敏捷 +400 · 體質 +50 · 智力 +50', heart:'8625', heartName:'閃電的守護神之心', reward:'12563'}
 })
 
-function nativeHeavenlyRingMaterials(bookId) {
+function nativeHeavenlyRingIngredientRows(bookId) {
   const recipe = nativeHeavenlyRingBooks[bookId]
   return [
     [bookId,growth.dropNames[bookId],1], ['4990','蚩尤天王指環',3], [recipe.heart,recipe.heartName,30],
     ['6852','元氣丹',20], ['4626','封印之力碎片',200]
-  ].map(([id,name,need]) => {
+  ]
+}
+
+function nativeHeavenlyRingMaterials(bookId) {
+  return nativeHeavenlyRingIngredientRows(bookId).map(([id,name,need]) => {
     const owned = growth.equipment[id] ? spareGear(profile,id) : fusionItemCount(profile,id)
     return {id,name,need,owned,missing:Math.max(0,need-owned)}
   })
@@ -11583,12 +11588,12 @@ function squadAuras() {
   for (const ally of run.allies) {
     // 保留光環來源；每次出手檢查存活狀態，倒下/復起唔需要等下一次快取。
     if (ally.nativeTraits?.[awakenedKingCommonTrait] > 0) awakenedKings.push(ally)
-    if (ally.hp <= 0 || ally.downedAt != null) continue
-    const skills = growth.units[ally.battleId]?.skills ?? []
-    const level = ally.rosterLevel ?? 1
     if (ally.nativeTraits?.AT_AKBAR_SAND_BUFF > 0) {
       fortune.push({ally, points: ally.nativeTraits.AT_AKBAR_SAND_BUFF})
     }
+    if (ally.hp <= 0 || ally.downedAt != null) continue
+    const skills = growth.units[ally.battleId]?.skills ?? []
+    const level = ally.rosterLevel ?? 1
     if (skills.includes('ORDER_COURAGE') && level >= 100) global *= 1 + Math.min(16, 8 + Math.floor((level - 100) / 10)) / 100
     if (skills.includes('ORDER_AROUSAL') && level >= 100) {
       global *= 1 + (5 + Math.floor((level - 100) / 10) * .5 + (ally.nativeTraits?.AT_AROUSAL_POWER_UP ?? 0)) / 100
@@ -17771,7 +17776,7 @@ function checkDirectPointerBounds() {
 // A CSS-only shift may move the surface without any viewport/resize or finger event.
 let lastSteeringBoundsCheck = 0
 function checkHeldDirectSteering(now) {
-  if (!pointer?.touchBounds || (!pointer.dx && !pointer.dy) || now-lastSteeringBoundsCheck < 120) return
+  if (!pointer?.touchBounds || now-lastSteeringBoundsCheck < 120) return
   lastSteeringBoundsCheck = now
   checkDirectPointerFrame()
   checkDirectPointerBounds()
