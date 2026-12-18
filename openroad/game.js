@@ -5187,7 +5187,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      ((field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...field.monsters,field.captain.code].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      ((field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...field.monsters,field.captain.code].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5813,7 +5813,7 @@ function nativeSeaKingCopperCompare(back){
   ],'bagTab');
 }
 function nativeRecipeToolChoices(recipe,reopen){
-  return (recipe.toolItems??[]).map(([item,name])=>({label:'查看用具 · '+name,item,detail:'原作製作用具 · 只供查閱',
+  return (recipe.toolItems??[]).map(([item,name])=>({item,name,held:nativeRecipeMaterialStock(item).held})).sort((a,b)=>Number(a.held>0)-Number(b.held>0)).map(({item,name,held})=>({label:'查看用具 · '+name,item,detail:'原作製作用具 · '+(held>0?'已持有 '+held+' 件':'尚缺 1 件')+' · 不消耗',
     click:()=>itemDetail(item,reopen,{recipeMaterialName:name})}));
 }
 function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,batch=false){
@@ -5826,6 +5826,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
   const stockCapacity=Math.min(...materials.map(({free,need})=>Math.floor(free*copies/need)));
   const silverCapacity=recipe.fee?Math.floor(profile.silver/recipe.fee):null;
   const bindingInputs=recipe.fee&&recipe.toolItems?.length?(missingTools.length?['尚缺製作用具']:[...(silverCapacity<=stockCapacity?['工費預算']:[]),...(stockCapacity<=silverCapacity?['未裝備材料']:[])]):[];
+  const targetShortfalls=[...(missing.length?['材料 '+missing.length+' 種']:[]),...(missingTools.length?['用具 '+missingTools.length+' 種']:[]),...(silverCapacity!==null&&silverCapacity<copies?['工費 '+(recipe.fee*copies-profile.silver).toLocaleString('en-CA')+' 銀兩']:[])];
   const limitingMaterials=materials.filter(({free,need})=>Math.floor(free*copies/need)===stockCapacity);
   const visible=missingOnly?missing:materials;
   const choices=visible.map(({item,name,need,free,equipped})=>({label:'查看 · '+name,item,
@@ -5851,6 +5852,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
     ...(recipe.fee?['原作工費欄：'+(recipe.fee*copies).toLocaleString('en-CA')+' · 本作不扣除']:[]),
    '裝備需求 Lv.'+(recipe.lv??160)+'；製作用具為'+(recipe.toolItems?.map(([id,name])=>name+' #'+id).join('、')??recipe.tools??'鐵砧 #172、鐵鎚 #171')+'。',
    '材料以原作編號區分；本頁只供查閱，不會製作或扣除材料。',
+   ...(targetShortfalls.length?['目標 '+copies+' 件尚缺：'+targetShortfalls.join('、')+'。用具只需各一件。']:[]),
    ...(recipe.toolItems?.length?['工具庫存（不列為消耗材料）：'+recipe.toolItems.map(([id,name])=>name+' #'+id+' '+nativeRecipeMaterialStock(id).held+' 件').join('、')+'。']:[]),
    ...(recipe.toolItems?.length?[missingTools.length?'尚缺原作用具：'+missingTools.map(([id,name])=>name+' #'+id).join('、')+'。':'原作用具已齊備，不會隨件數扣除。']:[]),
    ...(recipe.fee?[(profile.silver>=recipe.fee*copies?'\u5de5\u8cbb\u9810\u7b97\u5df2\u8db3':'\u5de5\u8cbb\u5c1a\u6b20 '+(recipe.fee*copies-profile.silver).toLocaleString('en-CA')+' \u9280\u5169')+'\uff1b\u6301\u6709 '+profile.silver.toLocaleString('en-CA')+' \u9280\u5169\uff08\u4e0d\u8a08\u6750\u6599\uff09\u3002']:[]),
@@ -9298,6 +9300,9 @@ function chooseMonsterDrop(rates) {
 
 // MonsterBook: audited native physical/magic columns for these specific expedition opponents.
 const scaledOriginalExpeditionResistances = Object.freeze({
+  // MonsterBook Map52 (U6) rows 634-636: native physical/magic resistance.
+  M128:Object.freeze({physical:170,magic:190}),M130:Object.freeze({physical:180,magic:200}),
+  M127:Object.freeze({physical:200,magic:220}),
   // MonsterBook Map97 native rows: two active hunts and captain.
   E89:Object.freeze({physical:220,magic:240}),E91:Object.freeze({physical:200,magic:230}),
   E81:Object.freeze({physical:240,magic:255}),
@@ -17796,6 +17801,10 @@ window.addEventListener('keydown', event => {
   }
 })
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()))
+// Keyboard focus entering a text control releases movement without cancelling touch.
+window.addEventListener('focusin', event => {
+  if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) keys.clear()
+})
 function clearPointerInput() {
   const id = pointer?.id
   pointer = null
