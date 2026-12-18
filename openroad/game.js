@@ -5187,7 +5187,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      ((field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      ((field.map === 23 || field.map === 121 || field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5858,6 +5858,7 @@ function nativeReadOnlyEquipmentRecipe(id,back,missingOnly=false,batchTarget=1,b
    ...(recipe.fee?[(profile.silver>=recipe.fee*copies?'\u5de5\u8cbb\u9810\u7b97\u5df2\u8db3':'\u5de5\u8cbb\u5c1a\u6b20 '+(recipe.fee*copies-profile.silver).toLocaleString('en-CA')+' \u9280\u5169')+'\uff1b\u6301\u6709 '+profile.silver.toLocaleString('en-CA')+' \u9280\u5169\uff08\u4e0d\u8a08\u6750\u6599\uff09\u3002']:[]),
    ...(recipe.fee&&recipe.toolItems?.length?['材料、工費與工具齊備上限：'+(missingTools.length?0:Math.min(stockCapacity,Math.floor(profile.silver/recipe.fee)))+' 件（不含等級條件）。']:[]),
    ...(limitingMaterials.length&&!missingTools.length&&(silverCapacity===null||stockCapacity<=silverCapacity)?['庫存瓶頸：'+limitingMaterials.map(({name,item})=>name+' #'+item).join('、')+'。此項僅計材料庫存。']:[]),
+   ...(recipe.fee===undefined?['原作工費未收錄，不代表免費。庫存可備料數量不等於可製作數量。']:[]),
    ...(bindingInputs.length?['數量限制：'+bindingInputs.join('、')+'。']:[]),
    ...(recipe.fee?['\u53ef\u5099\u6599\u4e26\u652f\u4ed8\u5de5\u8cbb\u7684\u4e0a\u9650\uff1a'+Math.min(stockCapacity,Math.floor(profile.silver/recipe.fee))+' \u4ef6\uff08\u672a\u6838\u5c0d\u5de5\u5177\uff09\u3002']:[]),
    ...(batchTarget>1?['用量基準：'+copies+' 件。已擁有的成品不從本表扣減。']:[]),
@@ -9265,6 +9266,8 @@ function canBasicAttack(unit, target) {
   if(target.airHeight&&!unit.enemy&&unit.battleId==='T112')return true
   // CharInfo T35 #12821 normal A1 explicitly supports airborne targets.
   if(target.airHeight&&!unit.enemy&&unit.battleId==='T35')return true
+  // CharInfo #18405 / #18487: T93 and T96 native basic attacks carry ATB_ATTACKAIR.
+  if(target.airHeight&&!unit.enemy&&(unit.battleId==='T93'||unit.battleId==='T96'))return true
   // CharInfo: only awakened Keurasumi (T55), not T7, carries ATB_ATTACKAIR.
   if(target.airHeight&&!unit.enemy&&unit.battleId==='T55')return true
   // Both native Nandadevi forms carry ATB_ATTACKAIR; other budaFire users are unchanged.
@@ -9302,6 +9305,9 @@ function chooseMonsterDrop(rates) {
 
 // MonsterBook: audited native physical/magic columns for these specific expedition opponents.
 const scaledOriginalExpeditionResistances = Object.freeze({
+  // MonsterBook map column 32; rows 84-86 and 88, native physical/magic resistance.
+  M40:Object.freeze({physical:160,magic:150}),D63:Object.freeze({physical:230,magic:220}),
+  D62:Object.freeze({physical:235,magic:240}),D54:Object.freeze({physical:255,magic:260}),
   // MonsterBook Maps30–31 rows 210–212: native physical/magic resistance.
   M66:Object.freeze({physical:0,magic:0}),M85:Object.freeze({physical:0,magic:0}),
   M79:Object.freeze({physical:20,magic:20}),
