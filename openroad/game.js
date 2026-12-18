@@ -2231,7 +2231,7 @@ document.addEventListener('keydown', event => {
   const next = current < 0 ? (event.shiftKey ? targets.length - 1 : 0) : (current + step + targets.length) % targets.length
   event.preventDefault()
   targets[next].focus()
-}, true)
+})
 document.addEventListener('pointerdown', () => { panelKeyboardNavigation = false }, true)
 document.addEventListener('click', event => {
   if (event.target instanceof Element && event.target.closest('button')) panelKeyboardNavigation = event.detail === 0
@@ -5187,7 +5187,7 @@ function expeditionDesk(filterQuest, section, view = null) {
       (field.nativePirateNotice ? ' · 由入口向南步行至洞窟告示板，按 E 或暫停查閱當日討伐。' + nativePirateResistanceNotice() : '') +
       (field === underworldStoryField ? ' · ' + nativeUnderworldResistanceNotice() : '') +
       (field.map === 42 ? ' · 原作抗性（物理／法術）：' + ['M87','M78'].map(code=>{const r=originalExpeditionResistance(code);return (code==='M87'?'妖術師靈':'天草四郎')+' '+r.physical+'／'+r.magic}).join('、')+'。戰鬥採本作換算。' : '') +
-      ((field.map === 55 || field.map === 56 || field.map === 5 || field.map === 6 || field.map === 7 || field.map === 366 || field.map === 1 || field.map === 13 || field.map === 19 || field.map === 22 || field.map === 23 || field.map === 121 || field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code,field.wildResident?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
+      ((field.map === 42 || field.map === 49 || field.map === 55 || field.map === 56 || field.map === 5 || field.map === 6 || field.map === 7 || field.map === 366 || field.map === 1 || field.map === 13 || field.map === 19 || field.map === 22 || field.map === 23 || field.map === 121 || field.map === 30 || field.map === 31 || field.map === 32 || field.map === 52 || field.map === 170 || field.map === 93 || field.map === 94 || field.map === 95 || field.map === 96 || field.map === 97) ? ' \u00b7 \u539f\u4f5c\u6297\u6027\uff08\u7269\u7406\uff0f\u6cd5\u8853\uff09\uff1a' + [...new Set([...field.monsters,field.captain?.code,field.wildResident?.code].filter(code=>code && originalExpeditionResistance(code)))].map(code=>{const r=originalExpeditionResistance(code);return growth.expeditionMonsterNames[code]+' '+r.physical+'\uff0f'+r.magic}).join('\u3001')+'\u3002\u6230\u9b25\u63a1\u7528\u672c\u4f5c\u63db\u7b97\u3002' : '') +
       (field.fires ? ' · 有火場' : '') +
       (codes.some(huntMonsterFlies) ? ' · 有飛行怪物' : '') +
       (codes.some(code => growth.monsterDrops[code]?.includes(4533)) ? ' · 掉落兇獸之魂' : '') +
@@ -5438,6 +5438,8 @@ function lootLedger(filter = bagFilter, view = null) {
   for (const item of gearStock) names[item.id] ??= item.name
   const counts = {all:0, gear:0, material:0, other:0}
   const materials = new Set(Object.values(trainingRules).flatMap(rule => rule.items?.map(item => item.id) ?? []))
+  // Consumable materials in the native equipment index also belong in Materials; reusable tools do not.
+  for (const recipe of nativeArmorRecipeIndex) for (const [id] of recipe.materials) materials.add(String(id))
   const shown = []
   for (const [id, name] of Object.entries(names)) {
     const gear = growth.equipment[id]
@@ -9505,8 +9507,8 @@ function shadowWallKeeper(friend) {
 }
 function shadowWallBattleStatus() {
   const now=run.time, keepers=run.allies.filter(shadowWallKeeper)
-  if (!keepers.length) return ''
   const live=[run.player,...run.allies].filter(u=>u.hp>0 && (u.shadowWallProtectedUntil??0)>now)
+  if (!keepers.length) return live.length ? '\n守護連結：保護中 '+live.length+' 人，最長 '+Math.ceil(Math.max(...live.map(u=>u.shadowWallProtectedUntil-now)))+' 秒（守護者已倒下）' : ''
   const wait=Math.min(...keepers.map(u=>Math.max(0,(u.shadowWallReadyAt??0)-now)))
   const shield=live.length ? ' · 保護中：'+live.length+' 人，最長 '+Math.ceil(Math.max(...live.map(u=>u.shadowWallProtectedUntil-now)))+' 秒' : ''
   return '\n守護連結：'+(wait?'冷卻 '+Math.ceil(wait)+' 秒':'可觸發')+shield
