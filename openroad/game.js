@@ -2315,6 +2315,7 @@ function enterTown() {
   const townReturnTarget = panelReturnFocus
   panelReturnFocus = null
   town.questTravel = null
+  terrainLessonTrail = null
   guildLessonVisit = null
   hanWelcomeVisit = null
   if (marketWalk) {
@@ -2445,6 +2446,7 @@ function stopTownRoute(result='', restoreFocus=true) {
   else townWalkStatus()
   town.nativePeaceTravel = null
   town.questTravel = null
+  terrainLessonTrail = null
   town.goal = null
   town.route = []
   syncTownRouteControl(restoreFocus)
@@ -2506,7 +2508,7 @@ function nearbyCampStation() {
 
 function visitStation(station) {
   if (mode !== 'town') return
-  if(station!==townStops[1])town.questTravel=null
+  if(station!==townStops[1]){town.questTravel=null;terrainLessonTrail=null}
   if(station!==townStops[4])town.nativePeaceTravel=null
   if (distance(town.player, station) > 39) {
     town.route = findTownRoute(town.player, station)
@@ -2517,7 +2519,9 @@ function visitStation(station) {
   }
   const quest=town.questTravel
   const peace=town.nativePeaceTravel
+  const terrain=terrainLessonTrail
   stopTownRoute()
+  if(station===townStops[1]&&terrain&&terrainLessonActive(terrain)){terrainLessonClerk(terrain);return}
   if(station===townStops[4]&&peace){nativePeaceDesk(peace.page);return}
    if(station===townStops[1]&&raccoonLessonPending())raccoonLessonTravel()
   else if(station===townStops[1]&&beginnerBanditPending())beginnerBanditTravel()
@@ -3526,6 +3530,34 @@ function advancedJournal() {
   ])
 }
 
+// Optional OpenRoad camp walk for native #50015. This is advice, not a quest objective.
+let terrainLessonTrail=null
+function terrainLessonActive(quest){
+ return quest?.id===terrainLessonId&&growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id&&!run&&!marketWalk
+}
+function walkTerrainLessonClerk(quest,visit){
+ if(!terrainLessonActive(quest)||!canFinishGuildLesson(quest,visit)||get('panelTitle').textContent!==quest.title)return
+ enterTown();terrainLessonTrail=quest;visitStation(townStops[1])
+ if(mode==='town'&&!town.goal)terrainLessonTrail=null
+}
+function terrainLessonClerk(quest){
+ const clerk=townStops[1],title='敬辰 · 千年湖路線見習'
+ const near=()=>terrainLessonActive(quest)&&distance(town.player,clerk)<=39
+ if(mode!=='town'||!near())return
+ mode='terrainLessonClerk'
+ function show(side){
+  const current=()=>mode==='terrainLessonClerk'&&get('panelTitle').textContent===title&&near()
+  const notes=side==='in'?'原作入湖：往朝鮮光州附近，先在湖外（1116, 855）尋妙賢；土窟入口（1112, 856）接到洞內（1, 44）。':side==='out'?'原作回程：出土窟時由洞內（1, 44）回湖外（1118, 858）。這不是傳送符落點（1119, 858）。':'敬辰：「彼處的入口、回程出口與傳送符落點並不相同。先把路線看清，再循軍營道路回盧恩處。」'
+  panel(title,notes+'\n\n本作軍營見習，只供查閱；不會離開軍營、使用傳送符或改變原作課程進度。',[
+   {label:'核對入湖路線',disabled:side==='in',click:()=>{if(current())show('in')}},
+   {label:'核對土窟回程',disabled:side==='out',click:()=>{if(current())show('out')}},
+   {label:'步行回盧恩處繼續課程',click:()=>{if(current())goToStation(3)}},
+   {label:'返回軍營道路',click:()=>{if(current())enterTown()}}
+  ],'storyTab',clerk.portrait)
+ }
+ show()
+}
+
 // #50014 QuestText 24301–24304: a lesson, not an actual application or investment.
 
 const guildDrillTitle='盧恩 · 商團資格演練'
@@ -3600,6 +3632,7 @@ function guildLessonDesk(quest, contact, physical, choices) {
       guildRoleCheck(quest,contact,null,lessonChoices)
     }})
   }
+  if(followUp&&terrain)choices.unshift({label:'步行找敬辰核對路線（可略）',detail:'循軍營道路往傳送官；仍由盧恩完成課程。',click:()=>walkTerrainLessonClerk(quest,visit)})
   if(followUp)choices.unshift({label:terrain?'聽畢並結束地形課程':'聽畢並交回商團課程',click:()=>finishJourney(quest,visit)})
   else choices.unshift({label:terrain?'聽完千年湖來信':'聽完商團簡介',click:()=>{
     if(growth.quests[profile.journeyStep]!==quest || profile.acceptedQuest ||
@@ -6393,7 +6426,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       click: () => {
         if (profile.equippedGear[gear.slot] !== renderedSlot ||
             !equipped && (!heroGearFits(profile,gear) || spareGear(profile,id) <= 0)) return
-        if (equipItem(profile,id)) { save();itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery,gearPage}) }
+        if (commitManualGear(id)) { itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery,gearPage}) }
       }})
   }
   if (gear && !gear.heroJob && owned > 0) {
@@ -6405,7 +6438,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     for (const unit of wearing) choices.push({
       label: '從' + growth.units[unit].name + '卸下', unit, detail:'已裝備 · 卸下後可重新分配 · ' + equipmentRemovalPreview(gear,id,unit),
       click: () => {
-        if (profile.troopGear[unit]?.[gear.slot] === id && equipItem(profile,id,unit)) { save();returnToItem() }
+        if (profile.troopGear[unit]?.[gear.slot] === id && commitManualGear(id,unit)) { returnToItem() }
       }})
     const compatible = spare > 0 ? squadFirst.filter(unit => !wearing.includes(unit) && gearFits(unit,gear)) : []
     const ready = compatible.filter(unit => unitLevel(profile,unit) >= gear.level)
@@ -6438,7 +6471,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
           // A retired comparison may not silently replace equipment added after it was opened.
           if (profile.troopGear[unit]?.[gear.slot] !== previous) { browse(page); return }
           if (spareGear(profile,id) > 0 && previous !== id &&
-              equipItem(profile,id,unit)) { save();browse(page) }
+              commitManualGear(id,unit)) { browse(page) }
         }})
     }
     if (lastPage > 0) {
@@ -6733,6 +6766,31 @@ function equipmentWearerNames(item) {
   }
   return names
 }
+// A failed manual swap must not spend silver or leave a misleading in-memory loadout.
+function commitManualGear(id,unitId) {
+  const notice=message=>{get('panelText').textContent+='\n'+message;return false}
+  let expected
+  try { expected=localStorage.getItem(profileKey) }
+  catch { return notice('未能讀取本機存檔；裝備及銀兩未有改動。') }
+  if(expected!==nativeResetSaveBase)
+    return notice('本機存檔已在其他分頁更新；請重新載入後再換裝。')
+  const candidate={...profile,gearInventory:{...profile.gearInventory},equippedGear:{...profile.equippedGear},troopGear:{...profile.troopGear}}
+  if(unitId&&candidate.troopGear[unitId])candidate.troopGear[unitId]={...candidate.troopGear[unitId]}
+  if(!equipItem(candidate,id,unitId))return false
+  try {
+    if(localStorage.getItem(profileKey)!==expected)
+      return notice('本機存檔已有更新；請重新載入後再換裝。')
+  } catch { return notice('未能讀取本機存檔；裝備及銀兩未有改動。') }
+  if(!writeNativeTraitRecord(candidate))
+    return notice('未能保存換裝；裝備及銀兩未有改動。')
+  profile.silver=candidate.silver
+  profile.gearInventory=candidate.gearInventory
+  profile.equippedGear=candidate.equippedGear
+  profile.troopGear=candidate.troopGear
+  get('silver').textContent='銀兩 '+profile.silver
+  return true
+}
+
 function equipmentChoices(unitId, refresh, slot) {
   const loadout = equippedLoadout(profile, unitId)
   const stock = unitId ? gearStock.filter(item => item.slot === slot && gearFits(unitId, item) &&
@@ -6768,7 +6826,7 @@ function equipmentChoices(unitId, refresh, slot) {
         // Retired menu choices cannot replace a newer loadout or switch between equipping and purchasing.
         if (equippedLoadout(profile,unitId)?.[item.slot] !== currentId ||
             !equipped && (spareGear(profile,item.id) > 0) !== (spare > 0)) return
-        if (equipItem(profile, item.id, unitId)) { save(); refresh(item.id) }
+        if (commitManualGear(item.id,unitId)) { refresh(item.id) }
       }}
   })
 }
@@ -9670,17 +9728,22 @@ function originalExpeditionResistanceText(code) {
   const scaled = originalExpeditionResistance(code)
   const stats = bestiaryOriginalResistance(code)
   if (!stats) return '未有可核對的原作抗性數值。'
-  const rules = scaled ? '本作先扣除減抗，再將淨抗性除以 8 計算傷害。' : '本作沿用既有戰鬥換算，不等同原作減傷率。'
+  const rules = Object.hasOwn(nativeUnderworldResistanceBook,code) ? '本作只在幽冥界一層一般巡獵套用，先扣除降抗，再將淨抗性除以 8；首領不變。' : scaled ? '本作先扣除減抗，再將淨抗性除以 8 計算傷害。' : '本作沿用既有戰鬥換算，不等同原作減傷率。'
   return '原作抗性：物理 ' + stats.physical + '／法術 ' + stats.magic + '。' + rules
 }
 function expeditionResistanceBenchmarkText(code) {
   if (!originalExpeditionResistance(code) && !Object.hasOwn(nativeUnderworldResistanceBook,code)) return ''
-  const defender = { monsterCode:code }
-  const percent = kind => (100 * monsterDamageMultiplier(defender, kind)).toFixed(1) + '%'
+  const defender = { enemy:true, monsterCode:code }
+  const field = Object.hasOwn(nativeUnderworldResistanceBook,code)?{map:47}:undefined
+  const percent = kind => (100 * monsterDamageMultiplier(defender, kind, field)).toFixed(1) + '%'
   return '本作抗性比較（無減抗）：同等基礎傷害，物理保留 ' + percent('physical') + '，法術保留 ' + percent('magic') + '。僅比較抗性，並非原作公式或實際傷害預測。'
 }
-function monsterDamageMultiplier(target, kind) {
-  const original=originalExpeditionResistance(target.monsterCode)
+function regularUnderworld47Resistance(target, field=freeField) {
+  // Apply the verified native numbers only to active regular Map47 hunt enemies.
+  return target.enemy&&!target.boss&&field?.map===47&&!field.variant&&!field.coast&&!field.zone&&Object.hasOwn(nativeUnderworldResistanceBook,target.monsterCode)?nativeUnderworldResistanceBook[target.monsterCode]:undefined;
+}
+function monsterDamageMultiplier(target, kind, field=freeField) {
+  const original=originalExpeditionResistance(target.monsterCode)??regularUnderworld47Resistance(target,field)
   const usesScaledOriginal=original&&Object.hasOwn(original,kind)
   const base = usesScaledOriginal ? original[kind] : (growth.monsterResists[target.monsterCode]?.[kind] ?? 0)
   let reduction = 0
@@ -9783,11 +9846,15 @@ function afterShadowWallDamage(target, dealt, instantDeath = false) {
   return 1
 }
 
+function blocksDamageContact(target) {
+  return target.hp <= 0 || target.sultanaClone === true || (target.storySealGuard && !run.lureSeal?.broken) ||
+    (run?.riftCoil && target === run.storyBoss && !run.riftCoil.sealed.every(Boolean)) ||
+    (run?.wards && target === run.storyBoss && run.wards.some(ward => !ward.spent)) ||
+    target.invulnerableUntil > run.time
+}
+
 function damage(target, amount, critical = false, label = '', effect = 'hit', damageKind = 'physical', element = '', instantDeath = false, fixed = 0) {
-  if (target.hp <= 0 || target.sultanaClone === true || (target.storySealGuard && !run.lureSeal?.broken)) return
-  if (run?.riftCoil && target === run.storyBoss && !run.riftCoil.sealed.every(Boolean)) return
-  if (run?.wards && target === run.storyBoss && run.wards.some(ward => !ward.spent)) return
-  if (target.invulnerableUntil > run.time) return
+  if (blocksDamageContact(target)) return
   if (target.mystery && Math.random() < .15) return
   const armor = run?.reactiveArmor
   if (armor && armor.guard === target && (damageKind === 'magic' || damageKind === 'physical') && (amount > 0 || fixed > 0)) {
@@ -13003,9 +13070,9 @@ function tickTroopEffects() {
         distance(enemy, center) > pulseRadius ||
         ((effect.kind==='nahanFirewall'||effect.kind==='damunFrostShock') && (Math.abs(enemy.x-center.x)>effect.halfWidth ||
           Math.abs(enemy.y-center.y)>effect.halfDepth))) continue
-      // OpenRoad: explicit invulnerability denies both damage and hit-triggered traits.
-      // Keep casting, telegraphs and pulse timing intact; a later vulnerable pulse may still connect.
-      if ((effect.requireVulnerableContact || effect.kind === 'sandSoldier') && enemy.invulnerableUntil > run.time) continue
+      // OpenRoad: use the same deterministic contact protection for damage and these hit traits.
+      // Do not roll Mystery here; casting, pulse timing, or a later eligible hit are unchanged.
+      if ((effect.requireVulnerableContact || effect.kind === 'sandSoldier') && blocksDamageContact(enemy)) continue
       effect.hit?.add(enemy)
       effect.onHit?.(enemy)
       if (effect.vulnerable) {
@@ -18585,7 +18652,7 @@ async function ready() {
     loadHeroPortraits()
     fit()
     enterTown()
-    let previous = performance.now()
+    let previous = performance.now(), lastPausedPaint = null
     const tick = now => {
       const elapsed = (now - previous) / 1000
       const dt = Math.min(.045, elapsed)
@@ -18595,7 +18662,20 @@ async function ready() {
       if (mode === 'play') stepBattleFrame(elapsed)
       else if (mode === 'result' && run) animateHitsAndDeaths(dt)
       else if (mode === 'town') updateTown(dt)
-      draw()
+      if (mode === 'paused' && run) {
+        // A frozen battle does not need one full scene paint per animation frame.
+        // Keep a low-rate heartbeat for asynchronously loaded art; resize and visual settings paint immediately.
+        const last = lastPausedPaint
+        const vfx = !!profile.reducedVfx
+        if (!last || last.run !== run || last.width !== canvas.width || last.height !== canvas.height ||
+            last.x !== camera.x || last.y !== camera.y || last.vfx !== vfx || now - last.at >= 250) {
+          draw()
+          lastPausedPaint = {run, width:canvas.width, height:canvas.height, x:camera.x, y:camera.y, vfx, at:now}
+        }
+      } else {
+        lastPausedPaint = null
+        draw()
+      }
       requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)
