@@ -2271,11 +2271,12 @@ function panel(title, text, options = [], tab = null, speaker = null) {
     surface.clearRect(0, 0, 80, 80)
     frame('beginnerNpcPortraits', speaker, 40, 80, 1, false, surface)
   }
-  get('actions').replaceChildren(...options.map(({label, detail, unit, item, glyph, field, cardGroup, click, disabled}) => {
+  get('actions').replaceChildren(...options.map(({label, detail, unit, item, glyph, field, cardGroup, actionKey, click, disabled}) => {
     const button = document.createElement('button')
     button.type = 'button'
     const text = document.createElement('span')
     if (cardGroup) button.dataset.cardGroup = cardGroup
+    if (actionKey) button.dataset.actionKey = actionKey
     text.append(label)
     if (detail) {
       const meta = document.createElement('small')
@@ -4467,6 +4468,9 @@ function raccoonLessonTravel(){
 // Native quest.txt rows #50012 -> #50013: M57 and M63 (30 each), then N43 (1).
 const shoreCrewPhase=()=>run?.hunt?.id===50012&&!run.isolated&&westShoreField(freeField)
 const shoreLessonPending=()=>isShoreLesson(activeHunt())&&!questStatus(activeHunt()).done
+// Native #50012 has two independent 30-count targets; first contact selection is an OpenRoad route aid.
+const shoreCrewChoicePending=(q,id)=>q?.id===50012&&['M57','M63'].includes(id)&&
+ huntTargets(q).some(t=>t.code===id&&(profile.huntCounts[id]??0)<t.quantity)
 function shoreLessonTravel(){
  const q=activeHunt(),near=()=>!run&&distance(town.player,townStops[1])<=39
  if(!near()||!shoreLessonPending())return
@@ -4474,12 +4478,21 @@ function shoreLessonTravel(){
  if(!map)return
  const captain=q.id===50013
  mode='westShoreLesson'
- panel('敬辰 · 西岸海賊前哨',captain
+ const shoreTitle='敬辰 · 西岸海賊前哨'
+ panel(shoreTitle,captain
    ?'船長登岸查點戰損。沿岸走近岩灘，和候在那裡的船長交戰，不必等待巡獵時計。本作使用既有戰場的岩灘位置，非原作精確座標。'
    :'原作指示可由移動管理員前往西岸前哨。抵達後分別討伐海賊與鐵鉤海賊；其他海賊地點不計。\n'+'　兩類船員皆須達標後，才向盧恩領取下一課。'+huntSummary(q),[
    {label:captain?'前往西岸 · 尋找船長':'由敬辰前往西岸前哨',field:map,click:()=>{
      if(mode==='westShoreLesson'&&get('panelTitle').textContent==='敬辰 · 西岸海賊前哨'&&near()&&activeHunt()===q&&shoreLessonPending())fieldStart(map)
    }},
+   ...huntTargets(q).filter(t=>shoreCrewChoicePending(q,t.code)).map(t=>({
+     label:'班船優先截擊：'+t.name,
+     detail:'僅安排首名普通敵人；兩項討伐數量及交付條件不變。',
+     field:map,click:()=>{
+       if(mode==='westShoreLesson'&&get('panelTitle').textContent===shoreTitle&&near()&&activeHunt()===q&&shoreCrewChoicePending(q,t.code))
+         fieldStart(map,null,null,null,null,null,null,t.code)
+     }
+   })),
    {label:'返回軍營道路',click:enterTown}
  ],'travelTab',townStops[1].portrait)
 }
@@ -4849,9 +4862,10 @@ function drawNightmarePass() {
   ctx.restore()
  }
 }
-function fieldStart(field, huntView = null, arrival = null, rationQuest = null, westRoadChoice = null, wokouCrewChoice = null, levelLesson = null) {
+function fieldStart(field, huntView = null, arrival = null, rationQuest = null, westRoadChoice = null, wokouCrewChoice = null, levelLesson = null, shoreCrewChoice = null) {
   if (!availableHuntFields().includes(field)) return
   const next = {...field, name:fieldName(field), markers:[], huntView}
+  if(westShoreField(field)&&shoreCrewChoicePending(activeHunt(),shoreCrewChoice))next.shoreCrewChoice=shoreCrewChoice
   if(arrival)next.spawn=arrival
   if(rationPracticeActive(rationQuest)&&northBanditField(field))next.rationQuest=rationQuest
   if(westRoadField(field)&&westRoadChoicePending(activeHunt(),westRoadChoice))next.westRoadChoice=westRoadChoice
@@ -6631,10 +6645,23 @@ function jigukRingDesk() {
     (owned ? '已領取' : !fields.length ? '未解鎖合資格巡獵地圖' : eligible ? '已安排合資格天王出戰' : '先喺陣容加入合資格嘅持國'),choices,'squadTab')
 }
 
+function equipmentWearerNames(item) {
+  const id = item.id
+  const names = []
+  const hero = heroGear.find(entry => entry.id === id)
+  const inactive = '\uff08\u672a\u751f\u6548\uff09'
+  if (hero && profile.equippedGear?.[item.slot] === id)
+    names.push('\u4e3b\u89d2' + (equipmentApplies(profile,hero,id) ? '' : inactive))
+  for (const [unitId, loadout] of Object.entries(profile.troopGear)) {
+    if (loadout?.[item.slot] !== id || !growth.units[unitId]) continue
+    names.push(growth.units[unitId].name + (equipmentApplies(profile,item,id,unitId) ? '' : inactive))
+  }
+  return names
+}
 function equipmentChoices(unitId, refresh, slot) {
   const loadout = equippedLoadout(profile, unitId)
   const stock = unitId ? gearStock.filter(item => item.slot === slot && gearFits(unitId, item) &&
-    (item.cost || spareGear(profile, item.id) > 0 || loadout?.[slot] === item.id))
+    (item.cost || ownedEquipmentCount(item.id) > 0 || loadout?.[slot] === item.id))
     .sort((a, b) => a.level - b.level) : heroGear.filter(item => (sharedHeroGearIds.has(item.id) || item.id === oldCatDollId || hwarangGearIds.has(item.id))
       ? (!slot || slot === item.slot) && ownedEquipmentCount(item.id) > 0
       : !item.heroJob || profile.gearInventory[item.id] > 0)
@@ -6649,7 +6676,7 @@ function equipmentChoices(unitId, refresh, slot) {
     const action = unavailable ? '\u7121\u53ef\u7528\u5eab\u5b58' : equipped ? '卸下' : spare > 0 ? '裝備' : '買入並裝備'
     const active = equipped && equipmentApplies(profile,item,item.id,unitId)
     const occupied = unavailable ? ownedEquipmentCount(item.id) : 0
-    const wearers = unavailable ? Object.keys(profile.roster).filter(id => Object.values(equippedLoadout(profile,id)??{}).includes(item.id)).map(id=>growth.units[id]?.name).filter(Boolean) : []
+    const wearers = occupied ? equipmentWearerNames(item) : []
     const availability = unavailable ? (occupied ? '\u5df2\u914d\u7f6e ' + occupied + ' \u4ef6' + (wearers.length ? ' \u00b7 ' + wearers.join('\u3001') : '') : '\u5546\u5e97\u672a\u4f9b\u61c9') : equipped ? (active ? '已裝備' : '已裝備，未生效') : spare > 0 ? '可用 ' + spare + ' 件' : item.cost + ' 銀兩'
     const missingLevels = unitId && locked ? item.level - unitLevel(profile, unitId) : 0
     const missingSilver = item.cost && spare <= 0 ? Math.max(0, item.cost - profile.silver) : 0
@@ -8240,6 +8267,8 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
   if(freeField?.westRoadChoice)delete freeField.westRoadChoice
   const wokouCrewChoice=!isolated&&wokouField(freeField)&&wokouCrewPending(activeHunt(),freeField?.wokouCrewChoice)?freeField.wokouCrewChoice:null
   if(freeField?.wokouCrewChoice)delete freeField.wokouCrewChoice
+  const shoreCrewChoice=!isolated&&westShoreField(freeField)&&shoreCrewChoicePending(activeHunt(),freeField?.shoreCrewChoice)?freeField.shoreCrewChoice:null
+  if(freeField?.shoreCrewChoice)delete freeField.shoreCrewChoice
   const levelLesson=!isolated&&northBanditField(freeField)&&levelLessonNeedsHunt(freeField?.levelLesson)?freeField.levelLesson:null
   if(freeField?.levelLesson)delete freeField.levelLesson
   const offsets = deployed.map((_, i) => {
@@ -8249,7 +8278,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     return [Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius * .78)]
   })
   run = {
-    questStart, hunterTrial, secondTrial, coastMission, isolated, rationCost, westRoadChoice, wokouCrewChoice, levelLesson,
+    questStart, hunterTrial, secondTrial, coastMission, isolated, rationCost, westRoadChoice, wokouCrewChoice, levelLesson, shoreCrewChoice,
     practice: practiceType ? {type:practiceType, damage:0, hits:new Map()} : null,
     time: 0, nextWave: practiceType || chapter.studyDrill ? Infinity : .5, bossSpawned: false, bossBeaten: false, kills: 0,
     hunt: isolated || !huntFieldFits(activeHunt(),freeField) ? null : activeHunt(),
@@ -8821,6 +8850,17 @@ function battleStickMenu() {
     {label:'返回暫停', click:closeBattleStick}
   ])
 }
+function refreshPauseSetting(actionKey) {
+  const sheet = get('actions').closest('.sheet')
+  const top = sheet.scrollTop
+  mode = 'play'
+  pause()
+  sheet.scrollTop = top
+  if (panelKeyboardNavigation) {
+    const button = get('actions').querySelector('[data-action-key="' + actionKey + '"]')
+    button?.focus({preventScroll:true})
+  }
+}
 function pause() {
   if (mode !== 'play') return
   mode = 'paused'
@@ -8839,21 +8879,21 @@ function pause() {
       {label:'結束測試睇結果',click:()=>complete(false,true)},
       {label:'重新開始同一測試',click:confirmPracticeRestart}
     ] : []),
-    {label: profile.reducedVfx ? '切換完整特效' : '切換精簡特效',
+    {actionKey:'reduced-vfx', label: profile.reducedVfx ? '切換完整特效' : '切換精簡特效',
       detail: profile.reducedVfx ? '目前：精簡 · 無閃屏同震鏡' : '目前：完整 · 精簡模式會保留危險警示',
-      click: () => { profile.reducedVfx = !profile.reducedVfx; save(); mode = 'play'; pause() }},
+      click: () => { profile.reducedVfx = !profile.reducedVfx; save(); refreshPauseSetting('reduced-vfx') }},
     ...(run.pendingUpgrades ? [{label: '揀強化（待選 ' + run.pendingUpgrades + ' 張）', click: () => openUpgrade(true)}] : []),
     ...ready.map(ally => ({label: '可轉職 · ' + growth.units[ally.battleId].name, detail: '戰 Lv. ' + ally.battleLevel + ' · 撳入去逐個確認',
       click: () => openTroop(ally, true)})),
-    {label: profile.deferUpgrades ? '升級時彈出揀卡' : '升級自動暫存', detail: profile.deferUpgrades ? '而家：升級唔截停，有空先揀' : '而家：每次升級即刻揀',
-      click: () => { profile.deferUpgrades = !profile.deferUpgrades; save(); mode = 'play'; pause() }},
-    {label: profile.autoPromote ? '改返手動轉職' : '夠級自動轉職', detail: profile.autoPromote ? '而家：傭兵夠級即刻自動轉職' : '而家：要自己撳頭像轉職',
+    {actionKey:'defer-upgrades', label: profile.deferUpgrades ? '升級時彈出揀卡' : '升級自動暫存', detail: profile.deferUpgrades ? '而家：升級唔截停，有空先揀' : '而家：每次升級即刻揀',
+      click: () => { profile.deferUpgrades = !profile.deferUpgrades; save(); refreshPauseSetting('defer-upgrades') }},
+    {actionKey:'auto-promote', label: profile.autoPromote ? '改返手動轉職' : '夠級自動轉職', detail: profile.autoPromote ? '而家：傭兵夠級即刻自動轉職' : '而家：要自己撳頭像轉職',
       click: () => {
         profile.autoPromote = !profile.autoPromote
         save()
         mode = 'play'
         if (profile.autoPromote) for (const ally of run.allies) { ally.promoteNotified = false; notifyPromotion(ally) }
-        pause()
+        refreshPauseSetting('auto-promote')
       }},
     raccoonReady ? {label:'狸貓討伐達標 · 結算返營',detail:'結束戰鬥後仍須步行向韓逸覆命。',click:()=>{
       if(mode!=='paused'||!isRaccoonTrainingRun()||activeHunt()!==run.hunt||!questStatus(run.hunt).done)return
@@ -9261,6 +9301,9 @@ function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Ob
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
 const earlyCoastGroundHunts=Object.freeze({E89:[97,1.320,7,8],E91:[97,.840,7,8],M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10],M66:[30,.720,6,8],M87:[42,1.080,7,10],M57:[45,.720,4,8],M63:[45,.960,11,12],M26:[366,.720,4,8],M08:[366,.960,7,12]});
+// MonsterBook #192–193 and CharInfo #12192/12199, #12217/12225: Blue Dragon Pond regular A1.
+const blueDragonPondBasic=Object.freeze({E96:[1.320,5,8,true],E97:[1.140,7,8,false]});
+function blueDragonPondHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===96&&!freeField.variant&&!freeField.coast&&Object.hasOwn(blueDragonPondBasic,unit.monsterCode)?blueDragonPondBasic[unit.monsterCode]:null;}
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
 // CharInfo Map170 ordinary hunt A1 only: duration, contact frame, frame count, attack-air.
 const imjin170Basic=Object.freeze({D191:[.960,5,12,false],D192:[1.080,7,12,true],D193:[1.080,8,12,false]})
@@ -9376,6 +9419,7 @@ function canBasicAttack(unit, target) {
   // Both native Nandadevi forms carry ATB_ATTACKAIR; other budaFire users are unchanged.
   if(target.airHeight&&!unit.enemy&&(unit.battleId==='T44'||unit.battleId==='T91'))return true
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
+  if (target.airHeight) { const source=blueDragonPondHuntBasic(unit); if(source)return source[3] }
   if (target.airHeight && (earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
   if (target.airHeight) {
     const imjin = imjinHuntBasic(unit)
@@ -9926,7 +9970,7 @@ const guardianBodyTiming=Object.freeze({
  T50:{basic:[1.100,6,8],ORDER_AVALANCHE:[.240,1,2],ORDER_RECALL_HEUKGWI:[.240,1,2]}
 })
 function startAttack(unit, target, skill = null) {
-  if (!skill && (earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
+  if (!skill && (blueDragonPondHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
   const actions = unit.sprite === 'hero' ? null : art[unit.sprite].actions
@@ -9974,7 +10018,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? (earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? (blueDragonPondHuntBasic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -12645,15 +12689,23 @@ function ironwallCounter(unit) {
     damageKind: wall.damageKind, label: wall.label, kind: 'seonmuMeteor'})
 }
 
+function eligibleShareAlly(unit) {
+  return unit.hp > 0 && unit.downedAt == null
+}
+
 function tickMyeongwangShares() {
-  if (run.time < (run.nextMyeongwangShare ?? 0)) return
+  const prior = run.myeongwangShareRoster
+  if (prior && run.time < (run.nextMyeongwangShare ?? 0) && prior.length === run.allies.length &&
+      run.allies.every((unit,index) => prior[index].unit === unit &&
+        prior[index].form === unit.battleId && prior[index].alive === eligibleShareAlly(unit))) return
   run.nextMyeongwangShare = run.time + .25
+  run.myeongwangShareRoster = run.allies.map(unit => ({unit,form:unit.battleId,alive:eligibleShareAlly(unit)}))
   for (const ally of run.allies) ally.passiveAttributes = null
   for (const king of run.allies) {
     const baseFire = king.battleId === 'T89', baseWater = king.battleId === 'T87', baseThunder = king.battleId === 'T86'
     const baseWind = king.battleId === 'T88', awakeWind = king.battleId==='V27'
     const awakenedThunder = king.battleId === 'V29'
-    if (king.hp <= 0 || (!awakenedThunder && !king.destroyBlast && !king.mystery && !baseFire && !baseWater && !baseThunder && !baseWind && !awakeWind)) continue
+    if (!eligibleShareAlly(king) || (!awakenedThunder && !king.destroyBlast && !king.mystery && !baseFire && !baseWater && !baseThunder && !baseWind && !awakeWind)) continue
     const fire = king.destroyBlast || baseFire
     const stat = (baseWind || awakeWind) ? 'Vital' : baseThunder || awakenedThunder ? 'Dexterity' : fire ? 'Strength' : 'Intelligence'
     const devaForms = awakeWind ? ['T52','V07'] : baseWind ? ['T49','T50','T51','T52','V06','V07','V08','V09'] : awakenedThunder ? ['T51','V09'] : baseFire || baseWater || baseThunder ? [] : fire ? ['T49', 'V06'] : ['T50', 'V08']
@@ -12664,7 +12716,7 @@ function tickMyeongwangShares() {
     if (!points) continue
     let target = null, best = -Infinity
     for (const ally of run.allies) {
-      if (ally === king || ally.hp <= 0 || !ally.skillInputs) continue
+      if (ally === king || !eligibleShareAlly(ally) || !ally.skillInputs) continue
       const preferred = devaForms.includes(ally.battleId)
       const score = ally.skillInputs[stat] ?? 0
       if (!target || (preferred && !devaForms.includes(target.battleId)) ||
@@ -13345,7 +13397,9 @@ function updateSurvivalWaves(chapter) {
     const heading = rotation + (n % wave.fronts) * 2 * Math.PI / wave.fronts
     const code=phase===0&&!eliteDue&&run.westRoadChoice&&westRoadChoicePending(activeHunt(),run.westRoadChoice)?run.westRoadChoice:undefined
     const crew=phase===0&&!eliteDue&&run.wokouCrewChoice&&wokouCrewPending(activeHunt(),run.wokouCrewChoice)?run.wokouCrewChoice:undefined
-    if (spawn(chapter, false, {heading, elite: Boolean(eliteDue), wave, code:code??crew})) {
+    const shore=phase===0&&!eliteDue&&shoreCrewPhase()&&shoreCrewChoicePending(activeHunt(),run.shoreCrewChoice)?run.shoreCrewChoice:undefined
+    if (spawn(chapter, false, {heading, elite: Boolean(eliteDue), wave, code:code??crew??shore})) {
+      if(shore)run.shoreCrewChoice=null
       if(crew)run.wokouCrewChoice=null
       if(code)run.westRoadChoice=null
       if(eliteDue){
@@ -15031,14 +15085,17 @@ function update(dt) {
     setAction(ally, 'idle')
     showBattleToast(growth.units[ally.battleId].name + ' 倒下', '12 秒後歸隊')
   }
+  let allyReturned = false
   for (const ally of allies) {
     if (ally.downedAt == null || run.time < ally.downedAt + 12) continue
     ally.downedAt = null
+    allyReturned = true
     ally.hp = Math.round(ally.maxHp * .6)
     ally.x = player.x + (Math.random() - .5) * 60
     ally.y = player.y + (Math.random() - .5) * 40
     run.skillBursts.push({x: ally.x, y: ally.y, radius: 40, kind: 'promotion', start: run.time, duration: .6})
   }
+  if (allyReturned) tickMyeongwangShares()
   for (const ally of [...allies.filter(unit => unit.downedAt == null), ...run.summons]) {
     if (ally.hp <= 0) continue
     tickTraitPurification(ally)
