@@ -5747,13 +5747,13 @@ function ownedEquipmentCount(id) {
 }
 
 function heroEquipmentComparison(item, current) {
-  if (item.slot !== 'ring') return equipmentComparison(item,current)
+  if ((item?.slot ?? current?.slot) !== 'ring') return equipmentComparison(item,current)
   const before = heroRingEffects(current), after = heroRingEffects(item)
   const values = [
     ['基礎攻擊',after.damage-before.damage,''],
     ['攻速',(after.haste-before.haste)*100,' 百分點'],
     ['體力',after.health-before.health,''],
-    ['冷卻縮短',(after.cooldownReduction-before.cooldownReduction)*100,' 百分點']
+    ['獵人／神弓技能冷卻縮短',profile.heroJob === 'hunter' || profile.heroJob === 'divineArcher' ? (after.cooldownReduction-before.cooldownReduction)*100 : 0,' 百分點']
   ]
   const changes = values.flatMap(([label,delta,unit]) => {
     const number=Math.round(delta*100)/100
@@ -5769,18 +5769,25 @@ function nativeSpearContactMode(attackType, id, explicitKind) {
 
 function troopEquipmentComparison(item, current, unitId, itemId, currentId) {
   const form=growth.units[unitId]
-  const weaponBase=item?.slot==='weapon'&&Number.isFinite(form?.weaponDamage)?form.weaponDamage:null
+  const slot=item?.slot ?? current?.slot
+  const weaponBase=slot==='weapon'&&Number.isFinite(form?.weaponDamage)?form.weaponDamage:null
   const comparison=equipmentComparison(item,current,weaponBase)
   const base=form?.damageKind
-  if(item?.slot!=='weapon'||!['physical','magic'].includes(base))return comparison
-  const before=current?.basicDamageKind??base, after=item.basicDamageKind??base
+  if(slot!=='weapon'||!['physical','magic'].includes(base))return comparison
+  const before=current?.basicDamageKind??base, after=item?.basicDamageKind??base
   const usedContact=nativeSpearContactMode(form.attack,currentId,current?.basicDamageKind)
-  const usesContact=nativeSpearContactMode(form.attack,itemId,item.basicDamageKind)
+  const usesContact=nativeSpearContactMode(form.attack,itemId,item?.basicDamageKind)
   const modeHint=usedContact===usesContact ? '' : '普攻方式：'+(usesContact?'改為長槍接觸攻擊（僅對地）':'恢復原有普攻方式')
   const details=[comparison,modeHint].filter(Boolean).join(" · ")
   if(before===after||!['physical','magic'].includes(before)||!['physical','magic'].includes(after))return details
   const channel=kind=>kind==='magic'?'法術':'物理'
   return [details,'普攻傷害類型：'+channel(before)+' → '+channel(after)+'（技能不變）'].filter(Boolean).join(' · ')
+}
+
+function equipmentRemovalPreview(item,id,unitId) {
+  if (!equipmentApplies(profile,item,id,unitId)) return '卸下預覽：此裝備尚未生效，不會失去目前加成'
+  const values = unitId ? troopEquipmentComparison(undefined,item,unitId,undefined,id) : heroEquipmentComparison(undefined,item)
+  return '卸下預覽：' + values
 }
 
 function equipmentComparison(item, current, weaponBase = null) {
@@ -6382,7 +6389,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     const renderedSlot = profile.equippedGear[gear.slot]
     const equipped = current?.id === id
     choices.push({label: equipped ? '卸下' + gear.name : '裝備畀主角', disabled: !equipped && (!heroGearFits(profile, gear) || spare <= 0),
-      detail: equipped ? '' : [current ? '換走 ' + current.name : '空位', heroEquipmentComparison(gear, equipmentApplies(profile,current,current?.id) ? current : undefined)].join(' · '),
+      detail: equipped ? equipmentRemovalPreview(current,id) : [current ? '換走 ' + current.name : '空位', heroEquipmentComparison(gear, equipmentApplies(profile,current,current?.id) ? current : undefined)].join(' · '),
       click: () => {
         if (profile.equippedGear[gear.slot] !== renderedSlot ||
             !equipped && (!heroGearFits(profile,gear) || spareGear(profile,id) <= 0)) return
@@ -6396,7 +6403,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     // Listing an unequip must not depend on the equip level or current weapon classification.
     const wearing = squadFirst.filter(unit => profile.troopGear[unit]?.[gear.slot] === id)
     for (const unit of wearing) choices.push({
-      label: '從' + growth.units[unit].name + '卸下', unit, detail:'已裝備 · 卸下後可重新分配',
+      label: '從' + growth.units[unit].name + '卸下', unit, detail:'已裝備 · 卸下後可重新分配 · ' + equipmentRemovalPreview(gear,id,unit),
       click: () => {
         if (profile.troopGear[unit]?.[gear.slot] === id && equipItem(profile,id,unit)) { save();returnToItem() }
       }})
@@ -6756,7 +6763,7 @@ function equipmentChoices(unitId, refresh, slot) {
     const worn = unitId ? growth.equipment[currentId] : heroGear.find(entry => entry.id === currentId)
     const current = equipmentApplies(profile,worn,currentId,unitId) ? worn : undefined
     return {label: item.name + ' · ' + action, item: item.id,
-      detail: [requirement, summary, availability, blocker, equipped ? '' : unitId ? troopEquipmentComparison(item,current,unitId,item.id,currentId) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
+      detail: [requirement, summary, availability, blocker, equipped ? equipmentRemovalPreview(item,item.id,unitId) : unitId ? troopEquipmentComparison(item,current,unitId,item.id,currentId) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
       disabled: !equipped && (locked || spare <= 0 && (!item.cost || profile.silver < item.cost)), click: () => {
         // Retired menu choices cannot replace a newer loadout or switch between equipping and purchasing.
         if (equippedLoadout(profile,unitId)?.[item.slot] !== currentId ||
@@ -9466,6 +9473,11 @@ function forestGroundHuntBasic(unit) {
   if (freeField?.map === 7 && freeField.variant === 'creekSnake' && unit.monsterCode === 'E56') return [1.620,3,8]
   return null
 }
+// MonsterBook Map61 rows 620/621 (wild E54/E112, models 6805/6806) and CharInfo A1 rows 9309/12373.
+const northWild61A1 = Object.freeze({E33:Object.freeze([.960,6,12]),E34:Object.freeze([.720,6,8])});
+function northWild61Basic(unit){
+ return unit.enemy&&!unit.boss&&freeField?.map===61&&!freeField.variant&&!freeField.coast&&!freeField.zone&&Object.hasOwn(northWild61A1,unit.monsterCode)?northWild61A1[unit.monsterCode]:null;
+}
 // Scope this targeting correction to the actual Map61 wild hunt, not recruit or story actors.
 function northWildAirFlag(unit) {
  if(freeField?.map!==61||freeField.variant||!unit.enemy)return undefined
@@ -10116,7 +10128,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? northWild61Basic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -12659,7 +12671,7 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
         nativeBaseYacha:nativeBase?'baseYachaBlizzard':null})
       pulse({pulses: Array(8).fill(unit), attach: unit, at: run.time + .5, interval: 1, radius: nativeBase ? 3*32 : 110,
         damage: (nativeBase?power:normal*1.2) * (1 + (unit.nativeTraits?.AT_DARKKING_PROTECT_DAMAGE ?? 0) / 100),
-        damageKind: 'magic', kind: 'darkProtect', onHit: freezeChance(.05, 1.5)})
+        damageKind: 'magic', kind: 'darkProtect', requireVulnerableContact: true, onHit: freezeChance(.05, 1.5)})
       return true
     }
     case 'ORDER_GS_YACHA_TRANSFER': {
@@ -12671,7 +12683,7 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
       cleanse(unit)
       tauntAround(unit, radius, 10, false, true)
       run.skillBursts.push({x: unit.x, y: unit.y, kind: 'thunderExplosion', start: run.time, duration: .8})
-      pulse({pulses: [{x: unit.x, y: unit.y}], at: run.time + .1, radius, airborne: 'both', kind: 'yachaStep', onHit: freezeChance(.2, 1)})
+      pulse({pulses: [{x: unit.x, y: unit.y}], at: run.time + .1, radius, airborne: 'both', kind: 'yachaStep', requireVulnerableContact: true, onHit: freezeChance(.2, 1)})
       return true
     }
   }
@@ -13437,9 +13449,20 @@ function drawWokouTrail(){
 // Beach survey post is an OpenRoad waypoint; the original quest verifies the shore/losses, not these coordinates.
 const shoreCrewLedger=Object.freeze({x:294,y:-115,r:20})
 const captainBeach=Object.freeze({x:273,y:-14,r:66}) // Clear beach beside this battlefield's original integration marker.
+// Existing shore terrain only. Guide marks are optional; no waypoint is a quest condition.
+const shoreRidge=Object.freeze({x:309,y:-83,r:14,name:'沙脊轉角'}), shoreRockApproach=Object.freeze({x:296,y:-64,r:8,name:'岩灘近岸'})
+function shoreRouteGoal(task, player) {
+ const past=task.ridgePassed || player.x>=285 && player.y>=shoreRidge.y && distance(player,shoreRockApproach)<47
+ return past?shoreRockApproach:shoreRidge
+}
+function shoreRouteClear(chapter, a, b) {
+ const n=Math.max(1,Math.ceil(distance(a,b)/12))
+ for(let k=0;k<=n;k++)if(blocked(chapter,a.x+(b.x-a.x)*k/n,a.y+(b.y-a.y)*k/n,8))return false
+ return true
+}
 function tickShoreCaptain(chapter,wave){
  const task=run.shoreCaptain
- if(!task||task.engaged||!westShoreField(freeField))return
+ if(!task||task.engaged||!westShoreField(freeField)||run.player.hp<=0)return
  if(!task.readLedger&&run.player.hp>0&&distance(run.player,shoreCrewLedger)<=shoreCrewLedger.r){
    task.readLedger=true
    // Optional OpenRoad field notes; the original never requires a ledger step.
@@ -13448,6 +13471,7 @@ function tickShoreCaptain(chapter,wave){
    }
    showBattleToast('已記錄岸上路標','循標線由沙灘步行至清點處。即使回營，沿岸記錄仍保留。')
  }
+ if(task.readLedger&&!task.ridgePassed&&distance(run.player,shoreRidge)<=shoreRidge.r&&!blocked(chapter,run.player.x,run.player.y,8))task.ridgePassed=true
  if(distance(run.player,captainBeach)>captainBeach.r)return
  spawnFinalBoss(chapter,wave,[captainBeach.x,captainBeach.y])
  if(run.finalBoss?.monsterCode==='N43')task.engaged=true
@@ -13455,7 +13479,12 @@ function tickShoreCaptain(chapter,wave){
 function shoreCaptainHint(){
  if(run.shoreCaptain.engaged)return run.finalBoss?.hp>0?'岩灘 · 擊退海賊船長':'海賊船長已敗 · 回軍營找盧恩'
  const dx=captainBeach.x-run.player.x,dy=captainBeach.y-run.player.y
- if(run.shoreCaptain.readLedger)return '依已記錄的路線前往岩灘 · 相距 '+Math.ceil(Math.max(0,Math.hypot(dx,dy)-captainBeach.r)/32)+' 步'
+ if(run.shoreCaptain.readLedger){
+   const player=run.player, chapter=activeChapter(), next=shoreRouteGoal(run.shoreCaptain,player)
+   if(!shoreRouteClear(chapter,player,next))return '已記錄路標 · 請循乾地繞過障礙，再靠近'+next.name
+   const sx=next.x-player.x,sy=next.y-player.y,dir=(Math.abs(sy)>8?(sy<0?'北':'南'):'')+(Math.abs(sx)>8?(sx<0?'西':'東'):'')
+   return '已記錄路標 · '+next.name+(dir?' · 向'+dir:'')+' · 尚餘 '+Math.max(1,Math.ceil((distance(player,next)-next.r)/32))+' 步'
+ }
  const dir=(Math.abs(dy)>42?(dy<0?'北':'南'):'')+(Math.abs(dx)>42?(dx<0?'西':'東'):'')
  return '沿西岸走向岩灘'+(dir?' · 向'+dir:' · 靠近查點戰損的船長')
 }
@@ -13467,7 +13496,14 @@ function drawShoreCaptain(){
  ctx.fillText('岩灘 · 船長在岸上',x,y-captainBeach.r-6);
  const q=shoreCrewLedger,sx=q.x-camera.x,sy=q.y-camera.y
  if(!run.shoreCaptain.readLedger){ctx.setLineDash([4,6]);ctx.beginPath();ctx.arc(sx,sy,q.r,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.fillText('岸上清點處 · 可略',sx,sy-q.r-6)}
- else {ctx.setLineDash([3,9]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(x,y);ctx.stroke();ctx.setLineDash([])}
+ else {
+   const player=run.player,chapter=activeChapter(),next=shoreRouteGoal(run.shoreCaptain,player)
+   const nx=next.x-camera.x,ny=next.y-camera.y
+   if(shoreRouteClear(chapter,player,next)){
+     ctx.setLineDash([3,9]);ctx.beginPath();ctx.moveTo(player.x-camera.x,player.y-camera.y);ctx.lineTo(nx,ny);ctx.stroke();ctx.setLineDash([])
+   }
+   ctx.beginPath();ctx.arc(nx,ny,next.r,0,Math.PI*2);ctx.stroke();ctx.fillText(next.name,nx,ny-next.r-5)
+ }
  ctx.restore()
 }
 function valleyNativeResident() {
@@ -18075,7 +18111,10 @@ function refitIfResized() {
   if (parent.clientWidth + 'x' + parent.clientHeight !== fittedSize) fitViewport()
 }
 window.addEventListener('keydown', event => {
-  if (['Control','Alt','Meta','AltGraph'].includes(event.key)) keys.clear()
+  // A modifier can be held before the game receives focus, or its own keydown can be intercepted.
+  // Release only keyboard movement for modified/IME events, before a focused control can consume them.
+  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.keyCode === 229 ||
+      event.getModifierState?.('AltGraph') || ['Control','Alt','Meta','AltGraph','Process'].includes(event.key)) keys.clear()
 }, true)
 window.addEventListener('keydown', event => {
   // Drop held keyboard movement before the system shortcut; leave touch and browser actions alone.
@@ -18108,7 +18147,7 @@ window.addEventListener('keydown', event => {
     if(station){event.preventDefault();panelKeyboardNavigation=true;if(marketWalk)marketInteract(station);else visitStation(station);return}
   }
   if(key==='e'&&!event.repeat&&!event.shiftKey&&mode==='play'&&atPirateNotice()){event.preventDefault();panelKeyboardNavigation=true;pirateNoticeDesk();return}
-  if (key === 'escape' && !event.repeat) {
+  if (key === 'escape' && !event.repeat && !event.shiftKey) {
     if (mode === 'confirmFieldReport') cancelFieldReport()
     else if (mode === 'confirmAbandon') cancelAbandonBattle()
     else if (mode === 'confirmPracticeRestart') cancelPracticeRestart()
