@@ -2054,6 +2054,7 @@ function loadProfile() {
   const journey = readJourney(saved)
   const progress = readGrowth(saved)
   const recruit121Return = saved?.recruit121Return===true&&journey.acceptedQuest===50006&&growth.quests[journey.journeyStep]?.id===50006&&recruit121MusterCount(progress.roster)>=3
+  const shoreSurveyed = saved?.shoreSurveyed===true&&journey.acceptedQuest===50013&&growth.quests[journey.journeyStep]?.id===50013
   const windWalkStarted = Number.isSafeInteger(saved?.windWalkStarted) && saved.windWalkStarted > 0 &&
     Number.isSafeInteger(saved.windWalkStarted + 86400000) ? saved.windWalkStarted : 0
   const finished = progress.claimed.findLastIndex(Boolean)
@@ -2062,7 +2063,7 @@ function loadProfile() {
   const mall = {}
   for (const entry of mallCatalog) mall[entry.key] = Number.isSafeInteger(saved?.mall?.[entry.key]) && saved.mall[entry.key] > 0
     ? Math.min(entry.max ?? 999, saved.mall[entry.key]) : 0
-  return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...journey, ...(recruit121Return?{recruit121Return:true}:{}), ...(windWalkStarted ? {windWalkStarted} : {}), mall, board: readBoard(saved),
+  return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...journey, ...(shoreSurveyed?{shoreSurveyed:true}:{}), ...(recruit121Return?{recruit121Return:true}:{}), ...(windWalkStarted ? {windWalkStarted} : {}), mall, board: readBoard(saved),
     deferUpgrades: saved?.deferUpgrades === true, autoPromote: saved?.autoPromote === true, seenPromoteTip: saved?.seenPromoteTip === true,
     seenTutorial: saved?.seenTutorial === true, reducedVfx: saved?.reducedVfx === true, compactSquadHud: saved?.compactSquadHud === true,
     coast: readCoastStory(saved, progress.claimed), seals: readSealContracts(saved?.seals, progress.roster), divine: readDivine(saved?.divine, progress.roster),
@@ -2923,6 +2924,7 @@ function finishJourney(quest, visit=null) {
   if (quest.id === 50002) profile.soup += 10
   if (quest.id === 50003) profile.foodLessonRelief=false
   if (quest.id === 50010) profile.wokouTrailSeen=false
+  if (quest.id === 50013) delete profile.shoreSurveyed
   profile.silver += quest.rewards.Money ?? 0
   profile.heroExperience += quest.rewards.Exp ?? 0
   profile.creditPoints += quest.rewards.Credit ?? 0
@@ -3423,7 +3425,7 @@ function originalQuestRouteHint(quest) {
   }
   if((quest.id===50011||isShoreLesson(quest))&&growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id){
     if(questStatus(quest).done)return '已完成討伐 · 沿軍營道路回盧恩處覆命'
-    if(quest.id===50013)return '步行找敬辰前往西岸前哨 · 沿岸走到岩灘尋找船長'
+    if(quest.id===50013)return profile.shoreSurveyed?'已記錄沙灘路標 · 由敬辰從原入口出發，循岸線步行至岩灘':'步行找敬辰前往西岸前哨 · 可先到岸上清點處，或直接往岩灘尋找船長'
     const missing=huntTargets(quest).filter(t=>(profile.huntCounts[t.code]??0)<t.quantity)
     const next=missing.length===1?' · 尚欠'+missing[0].name:''
     const destination=quest.id===50011?'軍營西面路口':'西岸海賊前哨'
@@ -4486,7 +4488,7 @@ function shoreLessonTravel(){
  mode='westShoreLesson'
  const shoreTitle='敬辰 · 西岸海賊前哨'
  panel(shoreTitle,captain
-   ?'船長登岸查點戰損。沿岸走近岩灘，和候在那裡的船長交戰，不必等待巡獵時計。本作使用既有戰場的岩灘位置，非原作精確座標。'
+   ? (profile.shoreSurveyed?'岸上記錄仍在。仍從原入口出發，可循已記下的岸線前往岩灘。記錄不保留戰鬥，也不代替親自到場。':'船長登岸查點戰損。沿岸走近岩灘，可直接交戰，也可先到岸上清點處記錄沿岸路線。須親自到場，不必等待巡獵時計。')+'本作使用既有戰場的岩灘位置，非原作精確座標。'
    :'原作指示可由移動管理員前往西岸前哨。抵達後分別討伐海賊與鐵鉤海賊；其他海賊地點不計。\n'+'　兩類船員皆須達標後，才向盧恩領取下一課。'+huntSummary(q),[
    {label:captain?'前往西岸 · 尋找船長':'由敬辰前往西岸前哨',field:map,click:()=>{
      if(mode==='westShoreLesson'&&get('panelTitle').textContent==='敬辰 · 西岸海賊前哨'&&near()&&activeHunt()===q&&shoreLessonPending())fieldStart(map)
@@ -5760,16 +5762,25 @@ function heroEquipmentComparison(item, current) {
   return '比較主角實效：' + (changes.length ? changes.join(' · ') : '冇變化')
 }
 
-function troopEquipmentComparison(item, current, unitId) {
+function nativeSpearContactMode(attackType, id, explicitKind) {
+  return explicitKind === "physical" && (["4127","397","403","409","390","4033"].includes(id) ||
+    attackType === "stab" && growth.equipment[id]?.weaponType === "spear")
+}
+
+function troopEquipmentComparison(item, current, unitId, itemId, currentId) {
   const form=growth.units[unitId]
   const weaponBase=item?.slot==='weapon'&&Number.isFinite(form?.weaponDamage)?form.weaponDamage:null
   const comparison=equipmentComparison(item,current,weaponBase)
   const base=form?.damageKind
   if(item?.slot!=='weapon'||!['physical','magic'].includes(base))return comparison
   const before=current?.basicDamageKind??base, after=item.basicDamageKind??base
-  if(before===after||!['physical','magic'].includes(before)||!['physical','magic'].includes(after))return comparison
+  const usedContact=nativeSpearContactMode(form.attack,currentId,current?.basicDamageKind)
+  const usesContact=nativeSpearContactMode(form.attack,itemId,item.basicDamageKind)
+  const modeHint=usedContact===usesContact ? '' : '普攻方式：'+(usesContact?'改為長槍接觸攻擊（僅對地）':'恢復原有普攻方式')
+  const details=[comparison,modeHint].filter(Boolean).join(" · ")
+  if(before===after||!['physical','magic'].includes(before)||!['physical','magic'].includes(after))return details
   const channel=kind=>kind==='magic'?'法術':'物理'
-  return [comparison,'普攻傷害類型：'+channel(before)+' → '+channel(after)+'（技能不變）'].filter(Boolean).join(' · ')
+  return [details,'普攻傷害類型：'+channel(before)+' → '+channel(after)+'（技能不變）'].filter(Boolean).join(' · ')
 }
 
 function equipmentComparison(item, current, weaponBase = null) {
@@ -6043,8 +6054,25 @@ function gearTargetSearchControl({query, count, total, apply}) {
   const summary = document.createElement('p')
   summary.setAttribute('role', 'status')
   summary.textContent = '符合 ' + count + ' / ' + total + ' 位相容傭兵（含未達等級）'
+  // A single IME confirmation can end composition and cause a form submit.
+  // Keep that Enter owned by the input method until the key is released.
+  let composing = false, imeEnter = false
+  const imeKey = event => composing || event.isComposing || event.keyCode === 229 || event.key === 'Process'
+  field.addEventListener('compositionstart', () => { composing = true; imeEnter = false })
+  field.addEventListener('compositionend', () => { composing = false })
+  field.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.keyCode === 13) {
+      if (imeKey(event)) imeEnter = true
+      else if (!event.repeat) imeEnter = false
+    }
+  })
+  field.addEventListener('keyup', event => {
+    if (event.key === 'Enter' || event.keyCode === 13) imeEnter = false
+  })
+  field.addEventListener('blur', () => { imeEnter = false })
   form.addEventListener('submit', event => {
     event.preventDefault()
+    if (composing || imeEnter) return
     const refocus = document.activeElement === field
     apply(field.value)
     if (refocus) get('gearTargetSearch')?.focus({preventScroll: true})
@@ -6062,7 +6090,7 @@ function gearTargetSearchControl({query, count, total, apply}) {
     if (restore) get('gearTargetSearch')?.focus({preventScroll: true})
   }
   form.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || imeKey(event) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
     event.preventDefault()
     event.stopPropagation()
     const first = get('actions').querySelector('button[data-card-group="gear-target"]:not([disabled])')
@@ -6398,7 +6426,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       const previous = profile.troopGear[unit]?.[gear.slot]
       const current = growth.equipment[previous]
       choices.push({label:'裝備至' + growth.units[unit].name, unit, cardGroup:'gear-target',
-        detail:[current ? '替換' + current.name : '空位',troopEquipmentComparison(gear,equipmentApplies(profile,current,previous,unit) ? current : undefined,unit)].join(' · '),
+        detail:[current ? '替換' + current.name : '空位',troopEquipmentComparison(gear,equipmentApplies(profile,current,previous,unit) ? current : undefined,unit,id,previous)].join(' · '),
         click: () => {
           // A retired comparison may not silently replace equipment added after it was opened.
           if (profile.troopGear[unit]?.[gear.slot] !== previous) { browse(page); return }
@@ -6728,7 +6756,7 @@ function equipmentChoices(unitId, refresh, slot) {
     const worn = unitId ? growth.equipment[currentId] : heroGear.find(entry => entry.id === currentId)
     const current = equipmentApplies(profile,worn,currentId,unitId) ? worn : undefined
     return {label: item.name + ' · ' + action, item: item.id,
-      detail: [requirement, summary, availability, blocker, equipped ? '' : unitId ? troopEquipmentComparison(item,current,unitId) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
+      detail: [requirement, summary, availability, blocker, equipped ? '' : unitId ? troopEquipmentComparison(item,current,unitId,item.id,currentId) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
       disabled: !equipped && (locked || spare <= 0 && (!item.cost || profile.silver < item.cost)), click: () => {
         // Retired menu choices cannot replace a newer loadout or switch between equipping and purchasing.
         if (equippedLoadout(profile,unitId)?.[item.slot] !== currentId ||
@@ -6761,6 +6789,8 @@ function autoEquip(unitId) {
     const weaponFloor = unitId && slot === 'weapon' ? (current ? current.stats.damage ?? 0 : growth.units[unitId]?.weaponDamage) : null
     const baseKind = unitId && slot === 'weapon' ? growth.units[unitId]?.damageKind : null
     const currentKind = current?.basicDamageKind ?? baseKind
+    const attackType = unitId && slot === 'weapon' ? growth.units[unitId]?.attack : null
+    const currentContact = nativeSpearContactMode(attackType,currentId,current?.basicDamageKind)
     let best = null
     for (const item of pool) {
       if (item.slot !== slot || item.id === loadout[slot] || spareGear(profile, item.id) <= 0) continue
@@ -6768,6 +6798,7 @@ function autoEquip(unitId) {
       if (Number.isFinite(weaponFloor) && (item.stats.damage ?? 0) < weaponFloor) continue
       // Damage channel is tactical, not a numerical upgrade. Manual equipping still permits a switch.
       if (['physical','magic'].includes(currentKind) && (item.basicDamageKind ?? baseKind) !== currentKind) continue
+      if (unitId && slot === 'weapon' && nativeSpearContactMode(attackType,item.id,item.basicDamageKind) !== currentContact) continue
       if (unitId ? !gearFits(unitId, item) || unitLevel(profile, unitId) < item.level : !heroGearFits(profile, item)) continue
       if (!best || gearScore(item) > gearScore(best)) best = item
     }
@@ -7729,8 +7760,7 @@ function updateTroopStats(unit, upgrades = run.upgrades, might = Boolean(run?.bu
   unit.basicDamageKind = gear.weaponBasicDamageKind ?? form.damageKind
   const spearContactId = profile.troopGear[unit.unitId ?? unit.battleId]?.weapon
   // A verified equipped spear supplies ordinary ground contact, not the unarmed flame-sting adapter.
-  unit.nativeDochulSpearContact = gear.weaponBasicDamageKind === "physical" && (["4127","397","403","409","390","4033"].includes(spearContactId) ||
-    unit.attackType === 'stab' && growth.equipment[spearContactId]?.weaponType === "spear")
+  unit.nativeDochulSpearContact = nativeSpearContactMode(unit.attackType,spearContactId,gear.weaponBasicDamageKind)
   // CharInfo: both East Silver and Thunder Lord forms share the native MAGIC2 attack-air flag.
   unit.nativeBasicAir = form.nativeBasicAir === true || (unit.attackType === 'budaFire' &&
     (unit.battleId === 'T8' || unit.battleId === 'T22' || unit.battleId === 'T60' || unit.battleId === 'T68'))
@@ -8329,7 +8359,7 @@ function start(hunterTrial = false, coastMission = null, secondTrial = false, pr
     hunt: isolated || !huntFieldFits(activeHunt(),freeField) ? null : activeHunt(),
     banditCharmPack:!isolated&&northBanditField(freeField)&&banditCharmIsOn(),
     wokouTrail:!isolated&&wokouField(freeField)&&activeHunt()?.id===50010&&!questStatus(activeHunt()).done ? {step:profile.wokouTrailSeen?1:0} : null,
-    shoreCaptain:!isolated&&westShoreField(freeField)&&activeHunt()?.id===50013&&!questStatus(activeHunt()).done ? {engaged:false} : null, survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
+    shoreCaptain:!isolated&&westShoreField(freeField)&&activeHunt()?.id===50013&&!questStatus(activeHunt()).done ? {engaged:false,readLedger:profile.shoreSurveyed===true} : null, survival: freeField ? {wave: -1, nextElite: 0, elites: 0, spawnCursor: 0} : null,
     sideHunt: !isolated && profile.sideState === 'accepted',
     trainingOrder: freeField ? profile.trainingOrder : null,
     level: 1, xp: 0, nextLevel: 8, haste: 1 + (hwarang.dexterity ?? 0) * .004 + ring.haste, gather: 92,
@@ -9452,7 +9482,8 @@ const villageRootGroundHuntMaps=Object.freeze({M47:55,I45:311,M89:6,M33:6})
 function villageRootGroundHuntBasic(unit) {
   return !!(unit.enemy&&freeField&&!freeField.coast&&!freeField.variant&&villageRootGroundHuntMaps[unit.monsterCode]===freeField.map)
 }
-// Map95 ordinary E92: CharInfo BIGSWORD/ground-only; author-controlled captain and other maps keep existing AI.
+// Map95 ordinary E92: MonsterBook #322, model #7574; CharInfo #12142/12149 verifies ground-only A1, 840 ms, impact 7/10.
+const northIceHydraA1=Object.freeze([.840,7,10]);
 function northIceHydraGroundBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E92'&&freeField?.map===95&&!freeField.variant&&!freeField.coast&&!freeField.zone }
 function nativeGroundOnlyBasic(unit) {
   if (northIceHydraGroundBasic(unit) || whiteTigerHuntBasic(unit)) return true
@@ -10037,7 +10068,7 @@ const guardianBodyTiming=Object.freeze({
  T50:{basic:[1.100,6,8],ORDER_AVALANCHE:[.240,1,2],ORDER_RECALL_HEUKGWI:[.240,1,2]}
 })
 function startAttack(unit, target, skill = null) {
-  if (!skill && (whiteTigerHuntBasic(unit) || blueDragonPondHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
+  if (!skill && (northIceHydraGroundBasic(unit) || whiteTigerHuntBasic(unit) || blueDragonPondHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
   const actions = unit.sprite === 'hero' ? null : art[unit.sprite].actions
@@ -10085,7 +10116,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? (whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -10590,7 +10621,7 @@ function performTroopSkill(unit, target, ability) {
     run.skillBursts.push({...center,kind:'celestialRing',original:'jigukAwakenedFire',color:ability.color,radius:ability.radius,
       start:run.time,duration:1.438})
     run.troopEffects.push({pulses:[center,center], next:0, at:run.time+.2, interval:1, radius:ability.radius, damage:power, damageKind,
-      label:ability.name, element:'火', airborne:false, stunPercent:stats.AT_GS_JIGUK_BOUNDARY_STUN??0,
+      label:ability.name, element:'火', airborne:false, requireVulnerableContact:true, stunPercent:stats.AT_GS_JIGUK_BOUNDARY_STUN??0,
       amountFor:enemy=>{
         if (!hitBefore.has(enemy)) {
           const burn=enemy.awakenedJigukBurn
@@ -10611,7 +10642,7 @@ function performTroopSkill(unit, target, ability) {
     const raw=power*(1+(t.AT_GS_JUNGJANG_ELECTRIC_SHOCK??0)/100)
     run.skillBursts.push({...center,kind:'jungjangStrike',radius:ability.radius,color:ability.color,start:run.time,duration:1.438})
     run.troopEffects.push({pulses:[center,center],next:0,at:run.time+.25,interval:.5,radius:ability.radius,damage:raw,damageKind,
-      airborne:'both',label:ability.name,element:'雷',stunPercent:10,stunDuration:.65,
+      airborne:'both',label:ability.name,element:'雷',requireVulnerableContact:true,stunPercent:10,stunDuration:.65,
       criticalFor:()=>Math.random()*100<(t.AT_GS_JUNGJANG_SHOCK_DAMAGE??0) ? 3*(1+(t.AT_GS_JUNGJANG_REMOTE_CRITICAL_DMG??0)/100) : false,
       amountFor:enemy=>raw*(enemy.airHeight?(t.AT_GS_JUNGJANG_REMOTE_AIR_DMG??1):1),
       afterHit:enemy=>{
@@ -10631,7 +10662,7 @@ function performTroopSkill(unit, target, ability) {
     const t=unit.nativeTraits ?? {}
     const angle=Math.atan2(center.y-unit.y,center.x-unit.x)
     const effect={pulses:[center,center,center,center],next:0,at:run.time+.26,interval:.5,radius:ability.radius,damage:power,
-      damageKind,label:ability.name,element:'水',airborne:false,freezePercent:5,freezeDuration:.7,
+      damageKind,label:ability.name,element:'水',airborne:false,requireVulnerableContact:true,freezePercent:5,freezeDuration:.7,
       onPulse:()=>{
         const count=Math.max(1,run.enemies.filter(e=>e.hp>0&&!e.airHeight&&distance(e,center)<=ability.radius).length)
         const low=t.AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE??0, high=t.AT_AWAKE_DAMUN_WHOLEHEARTEDLY_DAMAGE_MAX??0
@@ -10664,7 +10695,7 @@ function performTroopSkill(unit, target, ability) {
     run.skillBursts.push({...center,kind:'celestialWind',original:'gwangmokWind',angle,color:ability.color,
       radius:ability.radius,start:run.time,duration:1.5})
     run.troopEffects.push({pulses:[center,center,center],next:0,at:run.time+.25,interval:.5,radius:ability.radius,
-      damage:power*(1+bonus/100),fixedDamage:fixed,damageKind,label:ability.name,element:'風',airborne:false,
+      damage:power*(1+bonus/100),fixedDamage:fixed,damageKind,label:ability.name,element:'風',airborne:false,requireVulnerableContact:true,
       onHit:impact ? enemy => {
         const current=enemy.resistanceShreds?.physical?.windDragon
         if (!(current?.until > run.time) || current.points <= impact)
@@ -12040,7 +12071,7 @@ function frostTigerHit(unit,target) {
   const half=80
   run.troopEffects.push({kind:'damunFrostShock',pulses:[center],next:0,at:run.time+.18,interval:0,
     radius:Math.hypot(half,half),halfWidth:half,halfDepth:half,damage:unit.shockDamage,
-    damageKind:'magic',label:'寒霜衝擊',element:'水',airborne:'both',freezePercent:30,freezeDuration:.85,
+    damageKind:'magic',label:'寒霜衝擊',element:'水',airborne:'both',requireVulnerableContact:true,freezePercent:30,freezeDuration:.85,
     afterHit:enemy=>{
       const current=enemy.frostExposure
       if(unit.shockExposure&&(!(current?.until>run.time)||current.rate<=unit.shockExposure/100))
@@ -12960,7 +12991,9 @@ function tickTroopEffects() {
         distance(enemy, center) > pulseRadius ||
         ((effect.kind==='nahanFirewall'||effect.kind==='damunFrostShock') && (Math.abs(enemy.x-center.x)>effect.halfWidth ||
           Math.abs(enemy.y-center.y)>effect.halfDepth))) continue
-      if (effect.kind === 'sandSoldier' && enemy.invulnerableUntil > run.time) continue
+      // OpenRoad: explicit invulnerability denies both damage and hit-triggered traits.
+      // Keep casting, telegraphs and pulse timing intact; a later vulnerable pulse may still connect.
+      if ((effect.requireVulnerableContact || effect.kind === 'sandSoldier') && enemy.invulnerableUntil > run.time) continue
       effect.hit?.add(enemy)
       effect.onHit?.(enemy)
       if (effect.vulnerable) {
@@ -13225,7 +13258,7 @@ function tickAttack(unit, dt) {
       }
     } else if (swing.projectile) {
       // D65 can lose its ground target between windup and the arrow launch.
-      if ((!whiteTigerHuntBasic(unit) && !daidunGroundBasic(unit) && !nativeAbyssNightmare(unit)) || canBasicAttack(unit,swing.target)) launchRangedAttack(unit, swing)
+      if ((!northIceHydraGroundBasic(unit) && !whiteTigerHuntBasic(unit) && !daidunGroundBasic(unit) && !nativeAbyssNightmare(unit)) || canBasicAttack(unit,swing.target)) launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
       const before = swing.target.hp
       if(unit.frostTiger) frostTigerHit(unit,swing.target)
@@ -13407,7 +13440,14 @@ const captainBeach=Object.freeze({x:273,y:-14,r:66}) // Clear beach beside this 
 function tickShoreCaptain(chapter,wave){
  const task=run.shoreCaptain
  if(!task||task.engaged||!westShoreField(freeField))return
- if(!task.readLedger&&distance(run.player,shoreCrewLedger)<=shoreCrewLedger.r){task.readLedger=true;showBattleToast('岸上清點處','循標線沿沙灘接近船長。')}
+ if(!task.readLedger&&run.player.hp>0&&distance(run.player,shoreCrewLedger)<=shoreCrewLedger.r){
+   task.readLedger=true
+   // Optional OpenRoad field notes; the original never requires a ledger step.
+   if(!run.isolated&&!run.practice&&activeHunt()?.id===50013&&!profile.shoreSurveyed){
+     profile.shoreSurveyed=true;save()
+   }
+   showBattleToast('已記錄岸上路標','循標線由沙灘步行至清點處。即使回營，沿岸記錄仍保留。')
+ }
  if(distance(run.player,captainBeach)>captainBeach.r)return
  spawnFinalBoss(chapter,wave,[captainBeach.x,captainBeach.y])
  if(run.finalBoss?.monsterCode==='N43')task.engaged=true
@@ -13415,7 +13455,7 @@ function tickShoreCaptain(chapter,wave){
 function shoreCaptainHint(){
  if(run.shoreCaptain.engaged)return run.finalBoss?.hp>0?'岩灘 · 擊退海賊船長':'海賊船長已敗 · 回軍營找盧恩'
  const dx=captainBeach.x-run.player.x,dy=captainBeach.y-run.player.y
- if(run.shoreCaptain.readLedger)return '沿沙灘前往船長清點處 · 相距 '+Math.ceil(Math.max(0,Math.hypot(dx,dy)-captainBeach.r)/32)+' 步'
+ if(run.shoreCaptain.readLedger)return '依已記錄的路線前往岩灘 · 相距 '+Math.ceil(Math.max(0,Math.hypot(dx,dy)-captainBeach.r)/32)+' 步'
  const dir=(Math.abs(dy)>42?(dy<0?'北':'南'):'')+(Math.abs(dx)>42?(dx<0?'西':'東'):'')
  return '沿西岸走向岩灘'+(dir?' · 向'+dir:' · 靠近查點戰損的船長')
 }
