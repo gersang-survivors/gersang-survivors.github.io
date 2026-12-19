@@ -638,7 +638,8 @@ const monsterLevels = {M90:grade(growth.experience,280),M25: 1, M07: 1, M26: 1, 
 // Native MonsterBook and Character List agree on base experience for these five maps.
 // MonsterBook Maps47/52 rows 626-629, 634-636 and matching Character List base experience.
 // MonsterBook Map55 row 78, Map56 row 132, Map60 rows 615-616 and matching Character List base experience.
-const huntNativeExperience = Object.freeze({"M47":3700,"M81":3400,"D18":630,"D19":475,"M29":710,"M134":620,"M135":1000,"M136":950,"M128":3700,"M130":4100,"M127":8000,"E99":18000,"E100":17000,"E84":50000,"E86":15000,"E88":16000,"E87":16500,"E49":40000,"E92":15500,"E94":17500,"E82":50000,"E96":17000,"E97":17500,"E83":50000,"E89":17500,"E91":18000,"E81":50000})
+// MonsterBook lines 128-131 and Character List lines 113/115/123/142 give matching base EXP. Map32 and Map42 only as references here.
+const huntNativeExperience = Object.freeze({"M69":340,"M68":350,"M87":575,"M78":3500,"M47":3700,"M81":3400,"D18":630,"D19":475,"M29":710,"M134":620,"M135":1000,"M136":950,"M128":3700,"M130":4100,"M127":8000,"E99":18000,"E100":17000,"E84":50000,"E86":15000,"E88":16000,"E87":16500,"E49":40000,"E92":15500,"E94":17500,"E82":50000,"E96":17000,"E97":17500,"E83":50000,"E89":17500,"E91":18000,"E81":50000})
 function huntReferenceLevel(code) {
   return Object.hasOwn(huntNativeExperience,code)
     ? grade(growth.experience,huntNativeExperience[code]) : monsterLevels[code] ?? null
@@ -3437,6 +3438,8 @@ function walkToOriginalQuest(quest) {
   if(levelLessonNeedsHunt(quest))return goToStation(1)
   if(foodLessonActive(quest)&&!profile.soup&&!profile.chicken)return goToStation(2)
   if(pendingMarketSurvey(quest))return goToStation(1)
+  // #50006 recruits in Hanyang via the existing corridor; report to the instructor after the third recruit.
+  if(quest.id===50006&&profile.acceptedQuest===quest.id&&!questStatus(quest).done)return goToStation(1)
   if(originalQuestHuntPending(quest)){
     enterTown()
     town.questTravel=quest
@@ -6191,13 +6194,13 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     const blocked = princessMirrorStatus()
     choices.push({label:'修整成善化公主之鏡',item:princessMirrorId,
       detail:blocked || '1 件未裝備舊鏡 + 120 銀兩 · 普攻傷害平均 +2.5',
-      disabled:Boolean(blocked),click:() => { if (restorePrincessMirror()) itemDetail(princessMirrorId, back) }})
+      disabled:Boolean(blocked),click:() => { if (restorePrincessMirror()) itemDetail(princessMirrorId, back, {fromResult,gearPage,gearQuery}) }})
   }
   if (id === iltahongMirrorId || id === oldIltahongMirrorId) {
     const blocked = iltahongMirrorStatus()
     choices.push({label:'整修成一朵紅之鏡臺',item:iltahongMirrorId,
       detail:blocked || '消耗 1 件未裝備舊鏡臺 + 450 銀兩 · 武器攻擊 +2',
-      disabled:Boolean(blocked),click:() => { if (restoreIltahongMirror()) itemDetail(iltahongMirrorId, back) }})
+      disabled:Boolean(blocked),click:() => { if (restoreIltahongMirror()) itemDetail(iltahongMirrorId, back, {fromResult,gearPage,gearQuery}) }})
   }
   if (id === evilSpiritArmorId) {
     const inStock = () => profile.claimed[3] && profile.coast.step >= evilSpiritArmorGateStep
@@ -11933,7 +11936,10 @@ function chargeIceGhost(ghost,lost) {
 }
 // Summons may leave the battlefield at positive HP (expiry or replacement).
 function activeTauntSource(unit) {
-  return !!unit && unit.hp > 0 && (!unit.summoner || (run.time < unit.until && run.summons.includes(unit)))
+  if (!unit || !(unit.hp > 0) || unit.downedAt != null) return false
+  return unit.summoner
+    ? run.time < unit.until && run.summons.includes(unit)
+    : unit === run.player || run.allies.includes(unit)
 }
 function tauntAround(unit, radius, duration, basicOnly = false, airborne = false) {
   if (!activeTauntSource(unit)) return
@@ -17904,7 +17910,14 @@ window.addEventListener('keydown', event => {
   if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return
   // A market counter can show a modal without changing town mode.
   // Do not consume dialog arrow keys or let them carry into the resumed walk.
-  if (mode === 'town' && marketWalk && !get('scrim').hidden) return
+  if (mode === 'town' && marketWalk && !get('scrim').hidden) {
+    if (event.key === 'Escape' && !event.repeat && !event.shiftKey) {
+      event.preventDefault()
+      panelKeyboardNavigation = true
+      resumeMarketWalk()
+    }
+    return
+  }
   const key = event.key.toLowerCase()
   if((key==='x'||key==='escape') && !event.repeat && !event.defaultPrevented && !event.shiftKey && mode==='town' && (marketWalk ? marketWalk.goal : town.goal)){
     event.preventDefault();get('stopTownRoute').click();return
