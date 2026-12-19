@@ -2051,7 +2051,9 @@ function loadProfile() {
       if (Number.isSafeInteger(saved?.[key]) && saved[key] >= 0) profile[key] = saved[key]
     }
   } catch {}
+  const journey = readJourney(saved)
   const progress = readGrowth(saved)
+  const recruit121Return = saved?.recruit121Return===true&&journey.acceptedQuest===50006&&growth.quests[journey.journeyStep]?.id===50006&&recruit121MusterCount(progress.roster)>=3
   const windWalkStarted = Number.isSafeInteger(saved?.windWalkStarted) && saved.windWalkStarted > 0 &&
     Number.isSafeInteger(saved.windWalkStarted + 86400000) ? saved.windWalkStarted : 0
   const finished = progress.claimed.findLastIndex(Boolean)
@@ -2060,7 +2062,7 @@ function loadProfile() {
   const mall = {}
   for (const entry of mallCatalog) mall[entry.key] = Number.isSafeInteger(saved?.mall?.[entry.key]) && saved.mall[entry.key] > 0
     ? Math.min(entry.max ?? 999, saved.mall[entry.key]) : 0
-  return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), ...(windWalkStarted ? {windWalkStarted} : {}), mall, board: readBoard(saved),
+  return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...journey, ...(recruit121Return?{recruit121Return:true}:{}), ...(windWalkStarted ? {windWalkStarted} : {}), mall, board: readBoard(saved),
     deferUpgrades: saved?.deferUpgrades === true, autoPromote: saved?.autoPromote === true, seenPromoteTip: saved?.seenPromoteTip === true,
     seenTutorial: saved?.seenTutorial === true, reducedVfx: saved?.reducedVfx === true, compactSquadHud: saved?.compactSquadHud === true,
     coast: readCoastStory(saved, progress.claimed), seals: readSealContracts(saved?.seals, progress.roster), divine: readDivine(saved?.divine, progress.roster),
@@ -2545,6 +2547,9 @@ const suwonArmsMarket=marketTowns.find(t=>t.id==='KY000002')
 const marketArrival={id:'return',label:'漢陽集合處',...marketProject(1106,625)}
 // #50006 QuestText 24198–24199; KY000001 (1098,624) is the city marker, not an exact hall door.
 const recruit121Station={...marketTowns[0],id:'hanyang-recruit-121',label:'漢陽 · 訓練所'}
+function recruit121MusterCount(roster){return recruitStock.soldier.filter(({id})=>Object.hasOwn(roster,id)).length}
+// The actual Hanyang walk is an OpenRoad adaptation of the original recruit-and-report order.
+const recruit121ReturnPending=()=>profile.recruit121Return===true&&recruit121Quest()&&recruit121MusterCount(profile.roster)>=3
 const recruit121Quest=()=>growth.quests[profile.journeyStep]?.id===50006&&profile.acceptedQuest===50006
 const marketStations=[...marketTowns,marketArrival]
 const market121Radius=()=>marketWalk?.errand==='recruit121'?26:36
@@ -2596,7 +2601,7 @@ function bambooMarketTravel(){
 function enterMarketWalk(errand='survey'){
  const bamboo=errand==='bamboo', recruit=errand==='recruit121'
  if(marketWalk||!marketClerkNearby()||(recruit?mode!=='expedition'||!recruit121Quest()||questStatus(growth.quests[profile.journeyStep]).done:bamboo?mode!=='bambooMarketTravel'||!(bambooMarketPending()||bambooMarketReturn()):!marketQuestActive()||marketQuestDone()))return
- const checkpoint = bamboo&&bambooMarketReturn()?suwonArmsMarket:!bamboo&&!recruit&&profile.marketSurveyAway
+ const checkpoint = recruit&&recruit121ReturnPending()?recruit121Station:bamboo&&bambooMarketReturn()?suwonArmsMarket:!bamboo&&!recruit&&profile.marketSurveyAway
    ? marketTowns.find(t=>t.id===profile.marketVisits.at(-1))??marketArrival : marketArrival
  if(!bamboo&&!recruit)profile.marketSurveyAway=true
  const spots=get('townSpots');spots.replaceChildren()
@@ -2682,7 +2687,7 @@ function marketInteract(station){
    if(station===recruit121Station)return recruitHall('soldier',cityHalls[0].nation)
    const walk=marketWalk
    return panel('漢陽會合處','沿接應路線返回新手軍營。招募名冊會保留；這裡不交任務。',[
-    {label:'由接應返回軍營',click:()=>{if(marketWalk===walk&&recruit121Quest()&&!get('scrim').hidden&&distance(town.player,marketArrival)<=market121Radius())goToStation(0)}},
+    {label:'由接應返回軍營',click:()=>{if(marketWalk===walk&&recruit121Quest()&&!get('scrim').hidden&&distance(town.player,marketArrival)<=market121Radius()&&get('panelTitle').textContent==='漢陽會合處'){delete profile.recruit121Return;save();goToStation(0)}}},
     {label:'繼續沿路步行',click:resumeMarketWalk}
    ],'storyTab')
  }
@@ -2759,7 +2764,7 @@ function updateMarketWalk(dt){
    p.direction=directionFor(vx,vy);setAction(p,'move')
  }else setAction(p,'idle')
  if(marketWalk.goal&&distance(p,marketWalk.goal)<=market121Radius())marketInteract(marketWalk.goal)
- const next=marketWalk.goal||(marketWalk.errand==='recruit121'?(questStatus(growth.quests[profile.journeyStep]).done?marketArrival:recruit121Station):null)||(marketWalk.errand==='bamboo'?(profile.bamboo?marketArrival:suwonArmsMarket):null)||marketTowns.filter(t=>!profile.marketVisits.includes(t.id)).sort((a,b)=>distance(a,p)-distance(b,p))[0]||marketArrival
+ const next=marketWalk.goal||(marketWalk.errand==='recruit121'?((recruit121ReturnPending()||questStatus(growth.quests[profile.journeyStep]).done)?marketArrival:recruit121Station):null)||(marketWalk.errand==='bamboo'?(profile.bamboo?marketArrival:suwonArmsMarket):null)||marketTowns.filter(t=>!profile.marketVisits.includes(t.id)).sort((a,b)=>distance(a,p)-distance(b,p))[0]||marketArrival
  const compass=(next.y<p.y-35?'北':next.y>p.y+35?'南':'')+(next.x<p.x-35?'西':next.x>p.x+35?'東':'')
  const hint='商路指引 · '+next.label+(compass?'（'+compass+'）':'')
  if(get('townGuide').textContent!==hint)get('townGuide').textContent=hint
@@ -2868,9 +2873,9 @@ function questStatus(quest) {
         done:ready, station: ready?0:2}
     }
     case 50006: {
-      const hired = recruitStock.soldier.filter(({id}) => Object.hasOwn(profile.roster,id)).length
-      const ready=hired>=quantity
-      return {text: '韓逸：「一個人守不住整支商隊。到都城的訓練所，請 ' + quantity + ' 名傭兵加入，再來見我。」\n名冊已有 '+Math.min(hired,quantity)+'／'+quantity+' 名合資格傭兵，後備也計算在內。\n'+(ready?'名冊已齊，請親自返回韓逸處覆命。':'步行找敬辰，再乘現有傳送前往漢陽訓練所。'), done:ready,station:ready?0:1}
+      const hired=recruit121MusterCount(profile.roster),returning=recruit121ReturnPending()
+      const ready=hired>=quantity&&!returning
+      return {text: '韓逸：「一個人守不住整支商隊。到都城的訓練所，請 ' + quantity + ' 名傭兵加入，再來見我。」\n名冊已有 '+Math.min(hired,quantity)+'／'+quantity+' 名合資格傭兵，後備也計算在內。\n'+(returning?'名冊已齊，請由訓練所步行返回漢陽會合處，才回軍營報到。':ready?'名冊已齊，請親自返回韓逸處覆命。':'步行找敬辰，再乘現有傳送前往漢陽訓練所。'), done:ready,station:ready?0:1}
     }
     case terrainLessonId: return {text:profile.acceptedQuest===terrainLessonId
       ? '已聽過求助信及特殊地形的介紹。請再與盧恩交談，聽取千年湖入口與妙賢的說明。'
@@ -3394,6 +3399,7 @@ function originalQuestRouteHint(quest) {
   if(levelLessonNeedsHunt(quest))return '升至 Lv. 5 · 先步行往敬辰，再往北郊'
   if(foodLessonActive(quest)&&!profile.soup&&!profile.chicken)return '沒有食糧 · 沿路往元泰的糧食櫃'
   if(pendingMarketSurvey(quest))return marketAllVisited()?'五冊已齊 · 回漢陽會合處':'京畿查冊 '+profile.marketVisits.length+'/5 · 步行至轉送管理員'
+  if(quest.id===50006&&recruit121ReturnPending())return '名冊已齊 · 找敬辰回到漢陽訓練所，步行返回會合處'
   if(quest.id===50005&&bambooMarketReturn())return '已保存水原位置 · 找敬辰續行，從漢陽返回'
   if(pendingBeginnerSupply(quest))return quest.id===50001?'購買雞肉 · 步行往元泰':'購買竹槍 · 步行找敬辰，再前往水原（軍營仍可代購）'
   if(quest.id===50007&&growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id){
@@ -3435,7 +3441,7 @@ function originalQuestRouteHint(quest) {
 function walkToOriginalQuest(quest) {
   if(growth.quests[profile.journeyStep]!==quest)return tutorialJournal()
   if(marketWalk&&marketWalkQuestValid()){
-    if(marketWalk.errand==='recruit121')marketWalk.goal=questStatus(quest).done?marketArrival:recruit121Station
+    if(marketWalk.errand==='recruit121')marketWalk.goal=(recruit121ReturnPending()||questStatus(quest).done)?marketArrival:recruit121Station
     else if(marketWalk.errand==='bamboo')marketWalk.goal=profile.bamboo?marketArrival:suwonArmsMarket
     else marketWalk.goal=marketQuestDone()?marketArrival:
       marketTowns.filter(t=>!profile.marketVisits.includes(t.id)).sort((a,b)=>distance(a,town.player)-distance(b,town.player))[0]||marketArrival
@@ -3707,7 +3713,7 @@ function recruitLessonTravel(){
   if(q?.id!==50006||profile.acceptedQuest!==q.id||!near()||questStatus(q).done)return false
   mode='expedition'
   panel('敬辰 · 前往漢陽訓練所', '敬辰：「沿軍營道路來找我就對了。原作可由移動管理員前往本國都城。這次抵達漢陽會合處後，請沿路步行至城標旁的招募處。會合路線為本作改編。」\n'+questStatus(q).text.split('\n')[1], [
-    {label:'搭乘接應至漢陽 · 再步行往訓練所',click:()=>{if(mode==='expedition'&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===q.id&&near()&&!questStatus(q).done)enterMarketWalk('recruit121')}},
+    {label:recruit121ReturnPending()?'續行漢陽回程 · 回到訓練所':'搭乘接應至漢陽 · 再步行往訓練所',click:()=>{if(mode==='expedition'&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===q.id&&near()&&!questStatus(q).done)enterMarketWalk('recruit121')}},
     {label:'查看其他傳送地點',click:()=>expeditionDesk()},
     {label:'返回軍營道路',click:enterTown}
   ],'travelTab',townStops[1].portrait)
@@ -3892,7 +3898,7 @@ function journeyDesk(station) {
   } else if (levelLessonNeedsHunt(quest)) {
      action={label:'步行往敬辰 · 前往北郊',click:()=>{if(mode==='journey'&&get('panelTitle').textContent===quest.title&&atRestoredBeginnerContact(quest)&&levelLessonNeedsHunt(quest))goToStation(1)}}
    } else if (quest.id === 50006) {
-    action = {label:'步行前往敬辰',detail:'先沿軍營道路抵達傳送處；後備傭兵也會計入。',click:()=>{if(growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id&&!questStatus(quest).done)goToStation(1)}}
+    action = {label:recruit121ReturnPending()?'步行前往敬辰 · 續行漢陽回程':'步行前往敬辰',detail:recruit121ReturnPending()?'不需重新招募；先沿路返回漢陽會合處。':'先沿軍營道路抵達傳送處；後備傭兵也會計入。',click:()=>{if(growth.quests[profile.journeyStep]===quest&&profile.acceptedQuest===quest.id&&!questStatus(quest).done)goToStation(1)}}
   } else if (quest.id===50005 && bambooMarketReturn()) {
     action={label:'步行找敬辰 · 續行水原回程',detail:'由水原原位續行，經漢陽會合後才可交槍。',click:()=>{if(bambooStoryRoute(quest)&&bambooMarketReturn())goToStation(1)}}
   } else if (quest.id===50005 && bambooMarketPending()) {
@@ -4920,7 +4926,7 @@ function bestiary(query = '', restore = null) {
   const facts = new Map(entries.map(entry => [entry.code, bestiaryOriginalResistance(entry.code)]))
   panel('狩獵圖鑑', '可查閱怪物、掉落道具及出沒地點。只列出已開放的巡獵地圖。', [
     {label: '返回傳送地圖', click: () => expeditionDesk()},
-    ...entries.map(entry => ({label: entry.name,
+    ...entries.map(entry => ({label: entry.name, actionKey: entry.code,
       detail: [huntMonsterReferenceLabel(entry.code,entry.level), entry.flying ? '飛行' : '地面', entry.element !== null ? '元素 ' + entry.element : '',
         facts.get(entry.code) ? '物抗 ' + facts.get(entry.code).physical + '／法抗 ' + facts.get(entry.code).magic : '',
         entry.fields.length + ' 個地點', entry.drops.length + ' 種一般掉落'].filter(Boolean).join(' · '),
@@ -5033,12 +5039,46 @@ function bestiary(query = '', restore = null) {
     filter(lastQuery)
     sheet.scrollTop=0
   }
-  search.addEventListener('compositionstart',()=>{composing=true})
+  let bestiaryEnter = false
+  const blockedKey = event => event.defaultPrevented || composing || event.isComposing || event.keyCode === 229 ||
+    event.ctrlKey || event.metaKey || event.altKey || event.shiftKey
+  const visibleRows = () => rows.filter(row => row.style.display !== 'none' && !row.disabled)
+  const chooseKeyFocus = node => {
+    if (!node) return
+    panelKeyboardNavigation = true
+    node.focus()
+  }
+  search.addEventListener('compositionstart',()=>{composing=true;bestiaryEnter=false})
   search.addEventListener('compositionend',()=>{composing=false;refresh()})
   search.addEventListener('input',event=>{if(!composing&&!event.isComposing)refresh()})
+  search.addEventListener('blur',()=>{bestiaryEnter=false})
+  search.addEventListener('keydown',event=>{
+    if(blockedKey(event))return
+    if(event.key==='Enter'){
+      event.preventDefault()
+      if(!event.repeat)bestiaryEnter=true
+    }else if(event.key==='ArrowDown'&&!event.repeat){
+      const first=visibleRows()[0]
+      if(first){event.preventDefault();chooseKeyFocus(first)}
+    }
+  })
+  search.addEventListener('keyup',event=>{
+    if(event.key!=='Enter'||!bestiaryEnter)return
+    bestiaryEnter=false
+    if(blockedKey(event))return
+    event.preventDefault()
+    chooseKeyFocus(visibleRows()[0])
+  })
+  for(const row of rows)row.addEventListener('keydown',event=>{
+    if(blockedKey(event)||!['ArrowUp','ArrowDown'].includes(event.key))return
+    const visible=visibleRows(),index=visible.indexOf(row)
+    if(index<0)return
+    event.preventDefault()
+    chooseKeyFocus(event.key==='ArrowUp'?(visible[index-1]??search):visible[index+1])
+  })
   filter(lastQuery)
   sheet.scrollTop = restore?.scrollTop ?? 0
-  if (restore?.code) rows[entries.findIndex(entry => entry.code === restore.code)]?.focus({preventScroll:true})
+  if (restore?.code && panelKeyboardNavigation) rows[entries.findIndex(entry => entry.code === restore.code)]?.focus({preventScroll:true})
 }
 
 // MonsterBook rows E96/E97 list Map96; CharInfo A1 and AttackAtbInfo ARROW/SWORD give the ordinary attack references only.
@@ -6719,11 +6759,15 @@ function autoEquip(unitId) {
     const worn = currentId && (unitId ? growth.equipment[loadout[slot]] : heroGear.find(entry => entry.id === loadout[slot]))
     const current = equipmentApplies(profile,worn,currentId,unitId) ? worn : undefined
     const weaponFloor = unitId && slot === 'weapon' ? (current ? current.stats.damage ?? 0 : growth.units[unitId]?.weaponDamage) : null
+    const baseKind = unitId && slot === 'weapon' ? growth.units[unitId]?.damageKind : null
+    const currentKind = current?.basicDamageKind ?? baseKind
     let best = null
     for (const item of pool) {
       if (item.slot !== slot || item.id === loadout[slot] || spareGear(profile, item.id) <= 0) continue
       // Automatic gear selection must not downgrade weapon power. Manual swaps still allow tactical tradeoffs.
       if (Number.isFinite(weaponFloor) && (item.stats.damage ?? 0) < weaponFloor) continue
+      // Damage channel is tactical, not a numerical upgrade. Manual equipping still permits a switch.
+      if (['physical','magic'].includes(currentKind) && (item.basicDamageKind ?? baseKind) !== currentKind) continue
       if (unitId ? !gearFits(unitId, item) || unitLevel(profile, unitId) < item.level : !heroGearFits(profile, item)) continue
       if (!best || gearScore(item) > gearScore(best)) best = item
     }
@@ -6846,7 +6890,7 @@ function gearShop() {
     {label:'防具 · 海王盔甲',item:seaKingArmorId,detail:'Lv.140 · 打擊同法術抗性各 +40',click:() => itemDetail(seaKingArmorId)})
   // 背包有未裝嘅裝備先顯示自動裝備
   const spare = [...gearStock, ...heroGear].some(item => spareGear(profile, item.id) > 0)
-  if (spare) choices.unshift({label: '全隊自動裝備', detail: '只用背包已有嘅裝備，唔會自動買',
+  if (spare) choices.unshift({label: '全隊自動裝備', detail: '只使用已有裝備，不購買；保留傭兵目前的普攻傷害類型。手動換裝不受此限',
     click: () => autoEquipAll([null, ...profile.squad, ...Object.keys(profile.roster).filter(id => !profile.squad.includes(id))], gearShop)})
   if(hanWelcomePending()&&distance(town.player,townStops[2])<=39)questItems.unshift({label:'查看軍營店面 · 入門巡覽',detail:'只查看，不交易。',click:hanMarketPreview})
   choices.unshift(...questItems)
@@ -6949,16 +6993,17 @@ function recruitHall(group, nation) {
         profile.silver -= cost
         profile.roster[id] = 0
         if (profile.squad.length < squadLimitFor(profile)) profile.squad.push(id)
+        if(group==='soldier'&&marketWalk?.errand==='recruit121'&&recruit121Quest()&&distance(town.player,recruit121Station)<=market121Radius()&&recruit121MusterCount(profile.roster)>=3)profile.recruit121Return=true
         save()
         recruitHall(group, nation)
       }}
   })
   if (profile.acceptedQuest === 50002) choices.push({label: '返回任務', detail: '募齊隊員後，前往北郊討伐狸貓。', click: () => journeyDesk()})
   const hireLesson=growth.quests[profile.journeyStep]
-  const hireReady=hireLesson?.id===50006&&profile.acceptedQuest===50006&&group==='soldier'&&questStatus(hireLesson).done
+  const hireReady=hireLesson?.id===50006&&profile.acceptedQuest===50006&&group==='soldier'&&recruit121MusterCount(profile.roster)>=hireLesson.quantity
   if(marketWalk?.errand==='recruit121'&&group==='soldier'){
    const walk=marketWalk;choices.push({label:'回到漢陽道路',detail:hireReady?'名冊已齊 · 循路往會合處':'名冊會保留 · 可先走回會合處',click:()=>{if(marketWalk===walk&&recruit121Quest()&&!get('scrim').hidden)resumeMarketWalk()}})
-  }else if(hireReady)choices.push({label:'步行返回韓逸',detail:'三人已入名冊；返回軍營後仍須沿路走到韓逸面前。',click:()=>{if(profile.acceptedQuest===50006&&questStatus(hireLesson).done)goToStation(0)}})
+  }else if(hireReady&&!recruit121ReturnPending())choices.push({label:'步行返回韓逸',detail:'三人已入名冊；返回軍營後仍須沿路走到韓逸面前。',click:()=>{if(profile.acceptedQuest===50006&&questStatus(hireLesson).done)goToStation(0)}})
   if(marketWalk?.errand!=='recruit121')choices.push({label: '出戰陣容', click: barracks}, {label: '返回訓練所', click: () => trainingHall()})
   panel(group === 'soldier' ? troopNations[nation] + ' · 招募傭兵' : '招募怪物',
     '銀兩 ' + profile.silver + ' · 出戰 ' + profile.squad.length + '/' + squadLimitFor(profile) +
@@ -7487,7 +7532,7 @@ function troopEquipment(id, slot, returnToRoster = barracks, restore = null) {
     click: () => troopEquipment(id, key, returnToRoster)
   }))
   panel(growth.units[id].name + ' · 裝備', '銀兩 ' + profile.silver,
-    [{label: '自動裝備', detail: '用背包入面最好又合用嘅裝備', click: () => autoEquipAll([id], () => troopEquipment(id, null, returnToRoster))},
+    [{label: '自動裝備', detail: '選用已有的合適裝備，保留傭兵目前的普攻傷害類型。手動換裝不受此限', click: () => autoEquipAll([id], () => troopEquipment(id, null, returnToRoster))},
       ...(inactive.length?[{label:'卸下未生效裝備',detail:inactive.length+' 件 · 可先查閱，唔會自動卸下',
         click:()=>inactiveTroopGearDesk(id,()=>troopEquipment(id,null,returnToRoster))}]:[]),
       ...slots, {label: '返回傭兵資料', click: () => unitDetail(id, returnToRoster)}], 'squadTab')
@@ -9210,8 +9255,27 @@ function shift(unit, dx, dy, chapter, turn = true) {
   } else setAction(unit, 'idle')
 }
 
+function activeMovementSlow(unit, now) {
+  const regular = unit.slowedUntil > now ? unit.slowFactor : 1
+  const sand = unit.akbarSandSlow?.until > now ? unit.akbarSandSlow.factor : 1
+  return Math.min(regular, sand)
+}
+
+function applyPulseMovementSlow(enemy, effect) {
+  const factor = 1 - effect.slowPercent / 100
+  if (effect.kind === 'sandSoldier') {
+    // Preserve the original ground-only sand slow. In OpenRoad, overlapping
+    // control uses the strongest currently active slow without extending its timer.
+    const prior = enemy.akbarSandSlow
+    enemy.akbarSandSlow = {factor, until: Math.max(prior?.until ?? 0, effect.expires)}
+    if (enemy.slowedUntil > run.time) return
+  }
+  enemy.slowFactor = factor
+  enemy.slowedUntil = effect.expires
+}
+
 function steer(unit, target, speed, dt, chapter) {
-  if (unit.slowedUntil > (run?.time ?? 0)) speed *= unit.slowFactor
+  speed *= activeMovementSlow(unit, run?.time ?? 0)
   if (unit.celestialShockUntil > (run?.time ?? 0)) speed *= .8
   let x = target.x, y = target.y
   if (chapter.river && Math.sign(unit.x) !== Math.sign(x)) {
@@ -9304,6 +9368,9 @@ const earlyCoastGroundHunts=Object.freeze({E89:[97,1.320,7,8],E91:[97,.840,7,8],
 // MonsterBook #192–193 and CharInfo #12192/12199, #12217/12225: Blue Dragon Pond regular A1.
 const blueDragonPondBasic=Object.freeze({E96:[1.320,5,8,true],E97:[1.140,7,8,false]});
 function blueDragonPondHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===96&&!freeField.variant&&!freeField.coast&&Object.hasOwn(blueDragonPondBasic,unit.monsterCode)?blueDragonPondBasic[unit.monsterCode]:null;}
+// Map94 ordinary A1 only: MonsterBook E86/E87 map and IDs, CharInfo #11958/11964 and #12017/12024.
+const whiteTigerHuntA1=Object.freeze({E86:[.720,7,8],E87:[.720,7,8]});
+function whiteTigerHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===94&&!freeField.variant&&!freeField.coast&&!freeField.zone&&Object.hasOwn(whiteTigerHuntA1,unit.monsterCode)?whiteTigerHuntA1[unit.monsterCode]:null;}
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
 // CharInfo Map170 ordinary hunt A1 only: duration, contact frame, frame count, attack-air.
 const imjin170Basic=Object.freeze({D191:[.960,5,12,false],D192:[1.080,7,12,true],D193:[1.080,8,12,false]})
@@ -9388,7 +9455,7 @@ function villageRootGroundHuntBasic(unit) {
 // Map95 ordinary E92: CharInfo BIGSWORD/ground-only; author-controlled captain and other maps keep existing AI.
 function northIceHydraGroundBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E92'&&freeField?.map===95&&!freeField.variant&&!freeField.coast&&!freeField.zone }
 function nativeGroundOnlyBasic(unit) {
-  if (northIceHydraGroundBasic(unit)) return true
+  if (northIceHydraGroundBasic(unit) || whiteTigerHuntBasic(unit)) return true
   return imjinHuntBasic(unit)?.[3]===false || !!earlyCoastHuntBasic(unit) || !!swordSoulHuntBasic(unit) || villageRootGroundHuntBasic(unit) || ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
     unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
@@ -9420,7 +9487,7 @@ function canBasicAttack(unit, target) {
   if(target.airHeight&&!unit.enemy&&(unit.battleId==='T44'||unit.battleId==='T91'))return true
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
   if (target.airHeight) { const source=blueDragonPondHuntBasic(unit); if(source)return source[3] }
-  if (target.airHeight && (earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
+  if (target.airHeight && (whiteTigerHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
   if (target.airHeight) {
     const imjin = imjinHuntBasic(unit)
     if (imjin) return imjin[3]
@@ -9970,7 +10037,7 @@ const guardianBodyTiming=Object.freeze({
  T50:{basic:[1.100,6,8],ORDER_AVALANCHE:[.240,1,2],ORDER_RECALL_HEUKGWI:[.240,1,2]}
 })
 function startAttack(unit, target, skill = null) {
-  if (!skill && (blueDragonPondHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
+  if (!skill && (whiteTigerHuntBasic(unit) || blueDragonPondHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
   const actions = unit.sprite === 'hero' ? null : art[unit.sprite].actions
@@ -10018,7 +10085,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? (blueDragonPondHuntBasic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? (whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -12901,7 +12968,7 @@ function tickTroopEffects() {
         enemy.vulnerableUntil = Math.max(enemy.vulnerableUntil ?? 0, run.time + effect.vulnerableFor)
       }
       if (effect.noDamage) {
-        if (effect.slowPercent) { enemy.slowFactor = 1 - effect.slowPercent / 100; enemy.slowedUntil = effect.expires }
+        if (effect.slowPercent) applyPulseMovementSlow(enemy, effect)
         continue
       }
       if (effect.kind === 'bind' && !enemy.boss) {
@@ -12929,10 +12996,7 @@ function tickTroopEffects() {
         stopEnemy(enemy, effect.freezeDuration ?? .7)
       }
       if (!enemy.boss && effect.stunPercent && Math.random() * 100 < effect.stunPercent) stopEnemy(enemy, effect.stunDuration ?? .7)
-      if (effect.slowPercent) {
-        enemy.slowFactor = 1 - effect.slowPercent / 100
-        enemy.slowedUntil = effect.expires
-      }
+      if (effect.slowPercent) applyPulseMovementSlow(enemy, effect)
       if (effect.manaDrain) {
         const mana = enemy.mana ?? growth.monsterMana[enemy.monsterCode] ?? 0
         enemy.mana = Math.max(0, mana - effect.manaDrain)
@@ -13161,7 +13225,7 @@ function tickAttack(unit, dt) {
       }
     } else if (swing.projectile) {
       // D65 can lose its ground target between windup and the arrow launch.
-      if ((!daidunGroundBasic(unit) && !nativeAbyssNightmare(unit)) || canBasicAttack(unit,swing.target)) launchRangedAttack(unit, swing)
+      if ((!whiteTigerHuntBasic(unit) && !daidunGroundBasic(unit) && !nativeAbyssNightmare(unit)) || canBasicAttack(unit,swing.target)) launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
       const before = swing.target.hp
       if(unit.frostTiger) frostTigerHit(unit,swing.target)
