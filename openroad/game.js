@@ -3433,6 +3433,13 @@ function originalQuestRouteHint(quest) {
 }
 function walkToOriginalQuest(quest) {
   if(growth.quests[profile.journeyStep]!==quest)return tutorialJournal()
+  if(marketWalk&&marketWalkQuestValid()){
+    if(marketWalk.errand==='recruit121')marketWalk.goal=questStatus(quest).done?marketArrival:recruit121Station
+    else if(marketWalk.errand==='bamboo')marketWalk.goal=profile.bamboo?marketArrival:suwonArmsMarket
+    else marketWalk.goal=marketQuestDone()?marketArrival:
+      marketTowns.filter(t=>!profile.marketVisits.includes(t.id)).sort((a,b)=>distance(a,town.player)-distance(b,town.player))[0]||marketArrival
+    return resumeMarketWalk()
+  }
   if(quest.id===50005&&bambooMarketReturn())return goToStation(1)
   if(pendingBeginnerSupply(quest))return goToStation(quest.id===50005?1:2)
   if(levelLessonNeedsHunt(quest))return goToStation(1)
@@ -5588,10 +5595,14 @@ function lootLedger(filter = bagFilter, view = null) {
   search.addEventListener('compositionstart', () => { composing = true })
   search.addEventListener('compositionend', () => { composing = false; refresh() })
   search.addEventListener('input', e => { if (!composing && !e.isComposing) refresh() })
-  clear.addEventListener('click', () => {
+  clear.addEventListener('pointerdown', event => {
+    // Keep editing when the search already owns focus, without reopening the phone keyboard.
+    if (document.activeElement === search && event.button === 0) event.preventDefault()
+  })
+  clear.addEventListener('click', event => {
     search.value = ''
     refresh()
-    search.focus({preventScroll:true})
+    if (event.detail === 0) search.focus({preventScroll:true})
   })
   // The bag follows visible reading order, independent of the number of grid columns.
   grid.addEventListener('keydown', event => {
@@ -6390,7 +6401,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       profile.silver += price * amount
       save()
       const left = gear ? ownedEquipmentCount(id) : fusionItemCount(profile, id)
-      left > 0 ? itemDetail(id, back) : back()
+      left > 0 ? returnToItem() : back()
     }
     choices.push({label: '賣 1 個', detail: '+' + price + ' 銀兩' + (uses.length ? ' · 留意：合成要用' : ''), click: () => sell(1)})
     if (spare > 1) choices.push({label: '賣晒（' + spare + ' 個）', detail: '+' + price * spare + ' 銀兩', click: () => {
@@ -9249,7 +9260,7 @@ const sumi202Basic = Object.freeze({G42:[1.320,4,8],G77:[1.140,2,8]})
 function sumiHuntBasic(unit) { return freeField?.map === 202 && unit.enemy && Object.hasOwn(sumi202Basic,unit.monsterCode) ? sumi202Basic[unit.monsterCode] : null }
 const swordSoul23Basic=Object.freeze({M40:[1.680,9,10],D63:[.840,9,10]});
 function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant&&!freeField.coast&&unit.enemy&&Object.hasOwn(swordSoul23Basic,unit.monsterCode)?swordSoul23Basic[unit.monsterCode]:null;}
-const earlyCoastGroundHunts=Object.freeze({M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10],M66:[30,.720,6,8],M87:[42,1.080,7,10],M57:[45,.720,4,8],M63:[45,.960,11,12],M26:[366,.720,4,8],M08:[366,.960,7,12]});
+const earlyCoastGroundHunts=Object.freeze({E89:[97,1.320,7,8],E91:[97,.840,7,8],M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10],M66:[30,.720,6,8],M87:[42,1.080,7,10],M57:[45,.720,4,8],M63:[45,.960,11,12],M26:[366,.720,4,8],M08:[366,.960,7,12]});
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
 // CharInfo Map170 ordinary hunt A1 only: duration, contact frame, frame count, attack-air.
 const imjin170Basic=Object.freeze({D191:[.960,5,12,false],D192:[1.080,7,12,true],D193:[1.080,8,12,false]})
@@ -11664,7 +11675,9 @@ function castBatchFive(unit, ability, target, center, power, damageKind) {
 // 全隊被動光環（勇猛、精密、主人的領域）：每秒重算一次
 function squadAuras() {
   if (!run) return {global: 1, domains: [], fortune: [], awakenedKings: []}
-  if (run.auraCache && run.time - run.auraCache.at < 1) return run.auraCache
+  const cached = run.auraCache
+  if (cached && run.time - cached.at < 1 && cached.members.length === run.allies.length &&
+    run.allies.every((ally,i) => cached.members[i] === ally && cached.living[i] === (ally.hp > 0 && ally.downedAt == null))) return cached
   let global = 1
   const domains = [], fortune = [], awakenedKings = []
   for (const ally of run.allies) {
@@ -11711,7 +11724,8 @@ function squadAuras() {
       domains.push({ally, element, range, damage})
     }
   }
-  run.auraCache = {at: run.time, global, domains, fortune, awakenedKings}
+  run.auraCache = {at: run.time, global, domains, fortune, awakenedKings,
+    members: run.allies.slice(), living: run.allies.map(ally => ally.hp > 0 && ally.downedAt == null)}
   return run.auraCache
 }
 
