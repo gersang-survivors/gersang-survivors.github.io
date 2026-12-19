@@ -637,7 +637,8 @@ const monsterLevels = {M90:grade(growth.experience,280),M25: 1, M07: 1, M26: 1, 
   ...Object.fromEntries(['E86', 'E88', 'E87', 'E49', 'E92', 'E94', 'E82', 'E96', 'E97', 'E83', 'E89', 'E91', 'E81', 'E99', 'E100', 'E84'].map(code => [code, 120]))}
 // Native MonsterBook and Character List agree on base experience for these five maps.
 // MonsterBook Maps47/52 rows 626-629, 634-636 and matching Character List base experience.
-const huntNativeExperience = Object.freeze({"M29":710,"M134":620,"M135":1000,"M136":950,"M128":3700,"M130":4100,"M127":8000,"E99":18000,"E100":17000,"E84":50000,"E86":15000,"E88":16000,"E87":16500,"E49":40000,"E92":15500,"E94":17500,"E82":50000,"E96":17000,"E97":17500,"E83":50000,"E89":17500,"E91":18000,"E81":50000})
+// MonsterBook Map55 row 78, Map56 row 132, Map60 rows 615-616 and matching Character List base experience.
+const huntNativeExperience = Object.freeze({"M47":3700,"M81":3400,"D18":630,"D19":475,"M29":710,"M134":620,"M135":1000,"M136":950,"M128":3700,"M130":4100,"M127":8000,"E99":18000,"E100":17000,"E84":50000,"E86":15000,"E88":16000,"E87":16500,"E49":40000,"E92":15500,"E94":17500,"E82":50000,"E96":17000,"E97":17500,"E83":50000,"E89":17500,"E91":18000,"E81":50000})
 function huntReferenceLevel(code) {
   return Object.hasOwn(huntNativeExperience,code)
     ? grade(growth.experience,huntNativeExperience[code]) : monsterLevels[code] ?? null
@@ -4533,24 +4534,38 @@ const banditQuest=()=>growth.quests.find(q=>q.id===50007)
 const beginnerBanditPending=()=>activeHunt()?.id===50007&&!questStatus(activeHunt()).done
 const banditCharmLifetime=3*24*60*60*1000
 const banditCharmUnlocked=()=>profile.journeyStep>growth.quests.indexOf(banditQuest())
-function banditCharmRemaining(now=Date.now()){
- const started=profile.banditCharmStarted
- return Number.isSafeInteger(started)&&started>0&&started<=now?Math.max(0,started+banditCharmLifetime-now):0
+function timedConsumableRemaining(started,lifetime,now){
+ if(!Number.isSafeInteger(started)||started<=0||!Number.isSafeInteger(lifetime)||lifetime<=0||
+    !Number.isSafeInteger(now)||now<started||!Number.isSafeInteger(started+lifetime))return 0
+ return Math.max(0,started+lifetime-now)
 }
+function useTimedConsumable(slot,item,startKey,lifetime,now){
+ const started=slot[startKey],have=slot.loot?.[item]
+ if(!Number.isSafeInteger(now)||now<=0||!Number.isSafeInteger(lifetime)||lifetime<=0||!Number.isSafeInteger(now+lifetime)||
+    !Number.isSafeInteger(have)||have<1||
+    (Number.isSafeInteger(started)&&started>now)||timedConsumableRemaining(started,lifetime,now)>0)return false
+ slot.loot[item]=have-1
+ slot[startKey]=now
+ return true
+}
+function banditCharmRemaining(now=Date.now()){return timedConsumableRemaining(profile.banditCharmStarted,banditCharmLifetime,now)}
 const banditCharmIsOn=()=>banditCharmUnlocked()&&profile.banditCharmEnabled===true&&banditCharmRemaining()>0
+let banditCharmDeskSerial=0
 function banditCharmDesk(back){
  if(run||!banditCharmUnlocked())return
  mode='banditCharmDesk'
+ const serial=++banditCharmDeskSerial
+ const savedStart=profile.banditCharmStarted, clockBehind=Number.isSafeInteger(savedStart)&&savedStart>Date.now()
  const left=banditCharmRemaining(), enabled=banditCharmIsOn(), have=profile.loot[8777]??0
- const current=()=>!run&&mode==='banditCharmDesk'&&get('panelTitle').textContent==='訓練生的挑釁符'&&banditCharmUnlocked()
+ const current=()=>serial===banditCharmDeskSerial&&!run&&mode==='banditCharmDesk'&&get('panelTitle').textContent==='訓練生的挑釁符'&&banditCharmUnlocked()
  panel('訓練生的挑釁符','原作道具 #8777：使用一張後有效三日，開戰多一隊。本站先在新手軍營北郊實作：首波額外出現一隊三名山賊，依正常規則作戰。此處停用不會暫停有效期，也不影響已開戰的場次。\n'+
-  (left?'剩餘約 '+Math.ceil(left/3600000)+' 小時 · '+(enabled?'已啟用':'已停用'):'尚未啟用 · 現有 '+have+' 張'),[
+  (clockBehind?'\u88dd\u7f6e\u6642\u9593\u65e9\u65bc\u4e0a\u6b21\u555f\u7528\u6642\u9593\uff0c\u8acb\u5148\u6821\u6b63\u6642\u9593\u3002':left?'剩餘約 '+Math.ceil(left/3600000)+' 小時 · '+(enabled?'已啟用':'已停用'):'尚未啟用 · 現有 '+have+' 張'),[
    ...(left?[{label:enabled?'停用北郊挑釁符':'重新啟用北郊挑釁符',click:()=>{
      if(!current()||!banditCharmRemaining()||banditCharmIsOn()!==enabled)return
      profile.banditCharmEnabled=!enabled;save();banditCharmDesk(back)
-   }}]:[{label:'消耗一張 · 啟用三日',disabled:!have,click:()=>{
-     if(!current()||banditCharmRemaining()||!profile.loot[8777])return
-     profile.loot[8777]-=1;profile.banditCharmStarted=Date.now();profile.banditCharmEnabled=true
+   }}]:[{label:'消耗一張 · 啟用三日',disabled:!have||clockBehind,click:()=>{
+     if(!current()||!useTimedConsumable(profile,8777,'banditCharmStarted',banditCharmLifetime,Date.now()))return
+     profile.banditCharmEnabled=true
      save();banditCharmDesk(back)
    }}]),
    {label:'返回',click:back}
@@ -5081,22 +5096,22 @@ function addHuntMapSearch(fields, choices, view = null) {
     const disabled = !search.value
     if (clear.disabled !== disabled) clear.disabled = disabled
   }
-  let composing = false, lastQuery = search.value
+  let composing = false, lastQuery = search.value, huntEnter = false
   const refresh = () => {
     if (search.value === lastQuery) return
     lastQuery = search.value
     apply()
     sheet.scrollTop = 0
   }
-  search.addEventListener('compositionstart', () => { composing = true })
+  search.addEventListener('compositionstart', () => { composing = true; huntEnter = false })
   search.addEventListener('compositionend', () => { composing = false; refresh() })
   search.addEventListener('input', e => { if (!composing && !e.isComposing) refresh() })
-  let huntEnter = false
   const firstVisibleField = () => cards.find(card => card.style.display !== 'none' && !card.disabled)
   search.addEventListener('blur', () => { huntEnter = false })
   search.addEventListener('keydown', event => {
-    if (composing || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey) return
-    if (event.key === 'Enter' && !event.shiftKey) {
+    // Leave modified caret and IME commands to the search input.
+    if (composing || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    if (event.key === 'Enter') {
       event.preventDefault()
       if (!event.repeat) huntEnter = true
       return
@@ -7350,14 +7365,17 @@ function releaseInactiveTroopGear(id, expected) {
 function inactiveTroopGearDesk(id, back){
   const expected=inactiveTroopSlots(id);
   if(!expected.length)return back();
-  const title='卸下未生效裝備';
+  const title='卸下未生效裝備'+' \u00b7 '+growth.units[id].name;
+  let confirmationButton;
   panel(title,expected.map(([slot,,name])=>gearSlots[slot]+' · '+name).join('\n')+
     '\n只卸下呢啲未生效嘅裝備，放返做可用存貨；唔會出售，亦唔會改動其他裝備。',
     [{label:'先保留裝備',click:back},{label:'確認卸下 '+expected.length+' 件',click:()=>{
-      if(mode!=='roster'||get('panelTitle').textContent!==title)return;
+      if(mode!=='roster'||get('scrim').hidden||get('panelTitle').textContent!==title||
+        !confirmationButton||get('actions').lastElementChild!==confirmationButton)return;
       if(releaseInactiveTroopGear(id,expected)){back();return}
       panel('未有卸下裝備','裝備或本機存檔已更新。請先核對目前狀態。',[{label:'返回裝備欄',click:back}],'squadTab');
     }}],'squadTab');
+  confirmationButton=get('actions').lastElementChild;
 }
 function troopEquipment(id, slot, returnToRoster = barracks, restore = null) {
   mode = 'roster'
@@ -12940,6 +12958,8 @@ function tickHunterTrap(unit) {
   run.troopEffects.push({kind: 'hunterTrap', pulses: Array.from({length: duration}, () => point), next: 0,
     at: run.time + .25, interval: 1, radius: divine ? 140 : 120, damage: attackPower(unit) * (divine ? .8 * (1 + (buffs?.damage ?? 0) / 100) : .52), damageKind: 'magic',
     element: divine ? '火' : '', airborne: false, label: divine ? '設伏' : '設置陷阱', onHit: foe => {
+      // A blocked pulse must not stun or spend this target's first catch.
+      if (foe.invulnerableUntil > run.time) return
       if (!caught.has(foe)) {
         caught.add(foe)
         if (!foe.boss) stopEnemy(foe, 1)
