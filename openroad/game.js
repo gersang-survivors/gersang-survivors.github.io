@@ -2051,13 +2051,15 @@ function loadProfile() {
     }
   } catch {}
   const progress = readGrowth(saved)
+  const windWalkStarted = Number.isSafeInteger(saved?.windWalkStarted) && saved.windWalkStarted > 0 &&
+    Number.isSafeInteger(saved.windWalkStarted + 86400000) ? saved.windWalkStarted : 0
   const finished = progress.claimed.findLastIndex(Boolean)
   profile.unlocked = Math.max(profile.unlocked, finished + 1)
   profile.unlocked = clamp(profile.unlocked, 0, chapters.length - 1)
   const mall = {}
   for (const entry of mallCatalog) mall[entry.key] = Number.isSafeInteger(saved?.mall?.[entry.key]) && saved.mall[entry.key] > 0
     ? Math.min(entry.max ?? 999, saved.mall[entry.key]) : 0
-  return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), mall, board: readBoard(saved),
+  return {...profile, ...progress, ...readEquipment(saved, progress.roster), ...readJourney(saved), ...(windWalkStarted ? {windWalkStarted} : {}), mall, board: readBoard(saved),
     deferUpgrades: saved?.deferUpgrades === true, autoPromote: saved?.autoPromote === true, seenPromoteTip: saved?.seenPromoteTip === true,
     seenTutorial: saved?.seenTutorial === true, reducedVfx: saved?.reducedVfx === true, compactSquadHud: saved?.compactSquadHud === true,
     coast: readCoastStory(saved, progress.claimed), seals: readSealContracts(saved?.seals, progress.roster), divine: readDivine(saved?.divine, progress.roster),
@@ -2103,6 +2105,7 @@ const pirateNoticeQuests = [
 for(const q of pirateNoticeQuests){const old=boardQuest(q.id);if(old)Object.assign(old,q);else growth.boardQuests.push(q)}
 let nativeResetSaveBase=null
 try{nativeResetSaveBase=localStorage.getItem(profileKey)}catch{}
+growth.dropNames[4905] = '縮地術－1日（不可交易）'
 const profile = loadProfile()
 let mode = 'loading', stageIndex = 0, run = null, pointer = null, camera = {x: -500, y: -280}
 let freeField = null
@@ -2748,7 +2751,8 @@ function updateMarketWalk(dt){
  if((ix||iy)&&marketWalk.goal){marketWalk.goal=null;syncTownRouteControl()}
  const d=Math.hypot(vx,vy)
  if(d>.01){
-   const step=g&&!(ix||iy)?Math.min(d,dt*225)/d:dt*225/Math.max(1,d)
+   const speed=225*((ix||iy)?windWalkScale():1)
+   const step=g&&!(ix||iy)?Math.min(d,dt*speed)/d:dt*speed/Math.max(1,d)
    p.x=clamp(p.x+vx*step,-370,380);p.y=clamp(p.y+vy*step,-350,355)
    p.direction=directionFor(vx,vy);setAction(p,'move')
  }else setAction(p,'idle')
@@ -4548,6 +4552,10 @@ function useTimedConsumable(slot,item,startKey,lifetime,now){
  slot[startKey]=now
  return true
 }
+const windWalkLifetime = 86400000
+function windWalkScale(slot=profile, now=Date.now()) {
+ return timedConsumableRemaining(slot.windWalkStarted,windWalkLifetime,now)>0 ? 1.5 : 1
+}
 function banditCharmRemaining(now=Date.now()){return timedConsumableRemaining(profile.banditCharmStarted,banditCharmLifetime,now)}
 const banditCharmIsOn=()=>banditCharmUnlocked()&&profile.banditCharmEnabled===true&&banditCharmRemaining()>0
 let banditCharmDeskSerial=0
@@ -6013,7 +6021,9 @@ function nativeMirrorCompare(pair,id,back){
     '本作固定修整：一件未裝備的舊品＋'+pair.cost+'銀兩。此頁只作比較，不會扣除任何物品。'
   ].join('\n'),[{label:'查看另一版本',item:other,click:()=>itemDetail(other,back)},{label:'返回',click:back}],'bagTab')
 }
+let windWalkPanelSerial=0
 function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResult = false, gearPage = 0, gearQuery = ""} = {}) {
+  const windWalkPanel=++windWalkPanelSerial
   const names = {...growth.dropNames, ...fusionItems}
   const gear = growth.equipment[id]
   const name = names[id] ?? gear?.name ?? recipeMaterialName ?? (id==='4990'?'蚩尤天王指環':id)
@@ -6198,7 +6208,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
         if (!inStock() || profile.silver < evilSpiritArmorCost) return
         profile.silver -= evilSpiritArmorCost
         profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-        save(); itemDetail(id, back)
+        save(); returnToItem()
       }})
   }
   if (id === evilSpiritMaskId) {
@@ -6210,7 +6220,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
         if (!inStock() || profile.silver < evilSpiritMaskCost) return
         profile.silver -= evilSpiritMaskCost
         profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-        save(); itemDetail(id, back)
+        save(); returnToItem()
       }})
   }
   if (id === emperorGlovesId && !recipeMaterialName) choices.push({label:'查看黃帝的手套原作配方',
@@ -6224,7 +6234,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       if (!profile.claimed[3] || profile.coast.step < soulGlovesGateStep || profile.silver < soulGlovesCost) return
       profile.silver -= soulGlovesCost
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-      save(); itemDetail(id)
+      save(); returnToItem()
     }})
   if (id === evilSpiritBeltId) choices.push({label:'買入惡靈腰帶',item:id,
     detail:profile.claimed[3] && profile.coast.step >= evilSpiritBeltGateStep ? evilSpiritBeltCost + ' 銀兩 · 放入背包' : '完成第 14 關「漢拏山辨石路」後進貨',
@@ -6233,7 +6243,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       if (!profile.claimed[3] || profile.coast.step < evilSpiritBeltGateStep || profile.silver < evilSpiritBeltCost) return
       profile.silver -= evilSpiritBeltCost
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-      save(); itemDetail(id, back)
+      save(); returnToItem()
     }})
   if (id === evilSpiritBootsId) choices.push({label:'買入惡靈靴',item:id,
     detail:profile.claimed[3] && profile.coast.step >= evilSpiritBootsGateStep ? evilSpiritBootsCost + ' 銀兩 · 放入背包' : '完成第 12 關「稜線重掛引路旗」後進貨',
@@ -6242,7 +6252,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       if (!profile.claimed[3] || profile.coast.step < evilSpiritBootsGateStep || profile.silver < evilSpiritBootsCost) return
       profile.silver -= evilSpiritBootsCost
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-      save(); itemDetail(id, back)
+      save(); returnToItem()
     }})
   if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id==='2271' || id==='2272' || id==='4990' || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId || id==='393' || id==='556')){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
@@ -6258,7 +6268,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       if (!profile.claimed[3] || profile.coast.step < seaKingHelmGateStep || profile.silver < seaKingHelmCost) return
       profile.silver -= seaKingHelmCost
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-      save(); itemDetail(id, back)
+      save(); returnToItem()
     }})
   if (id === seaKingArmorId && !recipeMaterialName) choices.push({label:'查看海王盔甲原作配方',
     detail:'核對五項原作材料、冶具及持有量 · 只供查閱',click:()=>nativeSeaKingArmorRecipe(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -6269,7 +6279,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       if (!profile.claimed[3] || profile.coast.step < seaKingArmorGateStep || profile.silver < seaKingArmorCost) return
       profile.silver -= seaKingArmorCost
       profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-      save(); itemDetail(id, back)
+      save(); returnToItem()
     }})
   if ((gear?.heroJob || sharedHeroGearIds.has(id)) && owned > 0) {
     const current = heroGear.find(item => item.id === profile.equippedGear[gear.slot])
@@ -6292,7 +6302,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     for (const unit of wearing) choices.push({
       label: '從' + growth.units[unit].name + '卸下', unit, detail:'已裝備 · 卸下後可重新分配',
       click: () => {
-        if (profile.troopGear[unit]?.[gear.slot] === id && equipItem(profile,id,unit)) { save();itemDetail(id,back) }
+        if (profile.troopGear[unit]?.[gear.slot] === id && equipItem(profile,id,unit)) { save();returnToItem() }
       }})
     const compatible = spare > 0 ? squadFirst.filter(unit => !wearing.includes(unit) && gearFits(unit,gear)) : []
     const ready = compatible.filter(unit => unitLevel(profile,unit) >= gear.level)
@@ -6340,7 +6350,20 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     const quest = {id: 'item-' + id, title: name, monsters: sources.map(source => ({...source, quantity: 1}))}
     choices.push({label: '去打' + name, detail: '列出有呢啲怪嘅地圖', click: () => expeditionDesk(quest)})
   }
-  if (id==='11476') {
+  if (id==='4905') {
+    const now=Date.now(), start=profile.windWalkStarted
+    const left=timedConsumableRemaining(start,windWalkLifetime,now)
+    const future=Number.isSafeInteger(start)&&start>now
+    lines.push("原作不可交易消耗品；使用後一日內，軍營及商路手動步行速度為 1.5 倍。不傳送，不影響戰鬥。")
+    if(future) lines.push("裝置時間早於上次啟用時間，請先校正時間。")
+    else if(left) lines.push("效果仍有約 "+Math.ceil(left/60000)+" 分鐘，不可疊加。")
+    if((profile.loot[4905]??0)>0) choices.push({label:"使用一張縮地術",disabled:!!left||future,click:()=>{
+      if(windWalkPanel!==windWalkPanelSerial||run||get('scrim').hidden||get('panelTitle').textContent!==name)return
+      if(!useTimedConsumable(profile,4905,'windWalkStarted',windWalkLifetime,Date.now()))return
+      save();returnToItem()
+    }})
+  }
+  else if (id==='11476') {
     lines.push('原作傳送目標是千年湖入口的妙賢。此為教學存錄，不可交易；傳送與消耗功能尚未開放。')
     choices.push({label:'查看千年湖入口指引',detail:'原作目的地與步行入口 · 不會消耗此符',click:()=>thousandLakeFieldNotes(()=>itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery,gearPage}),'lake')})
   }
@@ -6984,7 +7007,7 @@ function addRosterSearch(rows, query) {
   extra.hidden = false
   filter()
 }
-function barracks(view = 'all', returnScroll = 0, query = '', returnUnit = null) {
+function barracks(view = 'all', returnScroll = 0, query = '', returnUnit = null, returnFormation = false) {
   if (!['all','deployed','reserve'].includes(view)) view = 'all'
   mode = 'roster'
   // 先列出戰隊（按出戰次序），再列後備
@@ -7007,7 +7030,10 @@ function barracks(view = 'all', returnScroll = 0, query = '', returnUnit = null)
   }
   rows.unshift({label: '全隊自動裝備', detail: '主角同所有傭兵（出戰優先）裝上背包入面最好又合用嘅裝備',
     click: () => autoEquipAll([null, ...profile.squad, ...Object.keys(profile.roster).filter(id => !profile.squad.includes(id))], barracks)})
-  rows.unshift({label: '出戰編隊', detail: '儲存同切換最多 3 組', click: formationDesk})
+  rows.unshift({label: '出戰編隊', detail: '儲存同切換最多 3 組', cardGroup: 'roster-formation', click: () => {
+    const scroll = get('actions').closest('.sheet').scrollTop, term = get('rosterSearch')?.value ?? ''
+    formationDesk('', () => barracks(view, scroll, term, null, true))
+  }})
   rows.unshift(...[['all','全部傭兵',ordered.length],['deployed','只睇出戰',order.size],['reserve','只睇後備',ordered.length-order.size]].map(([key,label,count]) => ({
     label: (key === view ? '✓ ' : '') + label, detail: count + ' 位', disabled: key === view, click: () => barracks(key, 0, get('rosterSearch')?.value ?? '')
   })))
@@ -7018,6 +7044,9 @@ function barracks(view = 'all', returnScroll = 0, query = '', returnUnit = null)
     (!visible.length ? '\n呢個分類暫時冇傭兵。' : ''), rows, 'squadTab')
   addRosterSearch(rows.filter(row => row.cardGroup === 'roster-unit'), query)
   if (returnScroll > 0) get('actions').closest('.sheet').scrollTop = returnScroll
+  if (returnFormation && panelKeyboardNavigation) {
+    get('actions').querySelector('[data-card-group="roster-formation"]')?.focus({preventScroll:true})
+  }
   if (returnUnit) {
     const cards = [...get('actions').children].filter(el => el.dataset.cardGroup === 'roster-unit')
     const original = cards[visible.indexOf(returnUnit)]
@@ -7033,19 +7062,19 @@ function barracks(view = 'all', returnScroll = 0, query = '', returnUnit = null)
 const formationNames = ['編隊一', '編隊二', '編隊三']
 const formationList = ids => ids.map(id => growth.units[id].name).join('、')
 
-function formationDesk(notice = '') {
+function formationDesk(notice = '', back = barracks) {
   mode = 'roster'
   const rows = formationNames.map((label, index) => {
     const {available, overflow} = previewFormation(profile, index)
     const summary = formationList(available.slice(0, 3)) + (available.length > 3 ? '等 ' + available.length + ' 位' : '')
     return {label, detail: available.length ? summary + (overflow ? ' · ' + overflow + ' 位超出上限' : '') : '未儲存',
-      click: () => formationSlotDesk(index)}
+      click: () => formationSlotDesk(index, back)}
   })
-  rows.push({label:'返回陣容', click:barracks})
+  rows.push({label:'返回陣容', click:back})
   panel('出戰編隊', (notice ? notice + '\n\n' : '') + '一鍵換出戰名單同次序，唔會改裝備、天賦或訓練單。', rows, 'squadTab')
 }
 
-function formationSlotDesk(index) {
+function formationSlotDesk(index, back = barracks) {
   const title = formationNames[index]
   const {available, deployed, overflow} = previewFormation(profile, index)
   const summary = available.length ? available.map((id, i) => (i + 1) + '. ' + growth.units[id].name +
@@ -7054,7 +7083,7 @@ function formationSlotDesk(index) {
   if (deployed.length) rows.push({label:'換成呢組', detail:'今次安排 ' + deployed.length + ' 位出戰', click:() => {
     if (!useFormation(profile, index)) return
     save()
-    formationDesk('已換成' + title + '。' + (overflow ? '今次上限較低，超出嘅 ' + overflow + ' 位留喺後備；原編隊冇改。' : ''))
+    formationDesk('已換成' + title + '。' + (overflow ? '今次上限較低，超出嘅 ' + overflow + ' 位留喺後備；原編隊冇改。' : ''), back)
   }})
   rows.push({label:available.length ? '用而家陣容覆蓋' : '儲存而家陣容',
     detail:formationList(profile.squad) || '而家冇傭兵出戰', disabled: !profile.squad.length,
@@ -7062,13 +7091,13 @@ function formationSlotDesk(index) {
       const write = () => {
         if (!saveFormation(profile, index)) return
         save()
-        formationDesk('已儲存' + title + '。')
+        formationDesk('已儲存' + title + '。', back)
       }
       if (!available.length) return write()
       panel('覆蓋' + title + '？', '現有編隊會改成：\n' + formationList(profile.squad),
-        [{label:'確認覆蓋', click:write}, {label:'取消', click:() => formationSlotDesk(index)}], 'squadTab')
+        [{label:'確認覆蓋', click:write}, {label:'取消', click:() => formationSlotDesk(index, back)}], 'squadTab')
     }})
-  rows.push({label:'返回出戰編隊', click: () => formationDesk()})
+  rows.push({label:'返回出戰編隊', click: () => formationDesk('', back)})
   panel(title, summary, rows, 'squadTab')
 }
 
@@ -9234,6 +9263,8 @@ function blackThrowerHuntBasic(unit) { return unit.enemy&&!unit.boss&&unit.monst
 function kaemaTreeHuntBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E99'&&freeField?.map===93&&!freeField.variant&&!freeField.coast&&!freeField.zone }
 const nativeHuntBasicDamage = Object.freeze({"D178":[171,"magic"],"I10":[306,"magic"],"E91":[97,"magic"],"E87":[94,"magic"],"P97":[395,"magic"],"P98":[396,"magic"],"P99":[397,"magic"],"P100":[398,"magic"],"P101":[399,"physical"],"P102":[399,"physical"],"P103":[399,"physical"],"P104":[399,"magic"]})
 function huntNativeBasicKind(code,field,ordinary=true) {
+  // MonsterBook Maps32/42, CharInfo A1 MAGICIAN, AttackAtbInfo explicitly MAGIC.
+  if(code==='M69'||code==='M87')return ordinary&&field?.map===(code==='M69'?32:42)&&!field.coast&&!field.variant&&!field.zone?'magic':undefined
   // Map7 E56: MonsterBook row 79; CharInfo TOTEM, AttackAtbInfo MAGIC. Existing named hunt only; no totem, effect or mana inference.
   if(code==='E56')return ordinary&&field?.map===7&&field.variant==='creekSnake'&&!field.coast?'magic':undefined
   if (!ordinary&&(code==='D178'||code==='I10'||code==='E91'||code==='E87')) return undefined
@@ -12675,7 +12706,10 @@ function tickTroopEffects() {
   for (const effect of run.troopEffects) {
     if (effect.next >= effect.pulses.length) continue
     if (effect.zaiChannel && !chiyomeChannelActive(effect.zaiChannel)) { effect.next = effect.pulses.length; continue }
-    if (effect.activeSource && (effect.activeSource.until <= run.time || effect.activeSource.summoner?.hp <= 0)) { effect.next = effect.pulses.length; continue }
+    // Clone floor and guardian ring require the emitting summon to remain on the field.
+    const source = effect.activeSource
+    if (source && (source.hp <= 0 || source.until <= run.time || source.summoner?.hp <= 0 ||
+      !run.summons.includes(source))) { effect.next = effect.pulses.length; continue }
     if (effect.kind === 'jigukBurn' || effect.kind === 'awakenedJigukBurn') {
       const enemy = effect.attach, awake=effect.kind==='awakenedJigukBurn'
       if (enemy.hp <= 0 || enemy.airHeight || enemy[effect.kind] !== effect || effect.at > effect.until + 1e-6) {
@@ -16717,7 +16751,7 @@ function updateTown(dt) {
   const speed = 223 + gearBonuses(profile).speed
   if (dx || dy) {
     if (town.goal) stopTownRoute('stopped')
-    const scale = speed * dt / Math.max(1, Math.hypot(dx, dy))
+    const scale = speed * windWalkScale() * dt / Math.max(1, Math.hypot(dx, dy))
     shift(player, dx * scale, dy * scale, townGround)
   } else if (town.goal) {
     const waypoint = town.route[0]
