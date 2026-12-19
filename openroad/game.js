@@ -636,7 +636,8 @@ const monsterLevels = {M90:grade(growth.experience,280),M25: 1, M07: 1, M26: 1, 
   M134: 36, M29: 38, M85: 23, M66: 25, M79: 30, M69: 30, M68: 30, M87: 35, M78: 72, D191: 49, D192: 57, D193: 64, D194: 71, M136: 43, M135: 44, M128: 73, M130: 76, M127: 93,
   ...Object.fromEntries(['E86', 'E88', 'E87', 'E49', 'E92', 'E94', 'E82', 'E96', 'E97', 'E83', 'E89', 'E91', 'E81', 'E99', 'E100', 'E84'].map(code => [code, 120]))}
 // Native MonsterBook and Character List agree on base experience for these five maps.
-const huntNativeExperience = Object.freeze({"E99":18000,"E100":17000,"E84":50000,"E86":15000,"E88":16000,"E87":16500,"E49":40000,"E92":15500,"E94":17500,"E82":50000,"E96":17000,"E97":17500,"E83":50000,"E89":17500,"E91":18000,"E81":50000})
+// MonsterBook Maps47/52 rows 626-629, 634-636 and matching Character List base experience.
+const huntNativeExperience = Object.freeze({"M29":710,"M134":620,"M135":1000,"M136":950,"M128":3700,"M130":4100,"M127":8000,"E99":18000,"E100":17000,"E84":50000,"E86":15000,"E88":16000,"E87":16500,"E49":40000,"E92":15500,"E94":17500,"E82":50000,"E96":17000,"E97":17500,"E83":50000,"E89":17500,"E91":18000,"E81":50000})
 function huntReferenceLevel(code) {
   return Object.hasOwn(huntNativeExperience,code)
     ? grade(growth.experience,huntNativeExperience[code]) : monsterLevels[code] ?? null
@@ -3225,6 +3226,20 @@ function thousandLakePassage(back) {
     const steps=[[0,-1,'北'],[-1,0,'西'],[1,0,'東'],[0,1,'南']]
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
       ...(atGuide?[{label:scrollScene===0?'問候妙賢':scrollScene===1?'再與妙賢交談':'重聽千年湖的傳說',detail:'原作兩次對話 · 不接取任務',click:openLegend}]:[]),
+      ...(atGuide&&scrollScene>=2?[{label:'查閱千年湖傳說獎勵',detail:'原作 #53000 · 限時獎勵僅供查閱',click:()=>{
+        if(!live())return
+        const ticket=++actionRevision,title='妙賢 · 傳說任務獎勵'
+        const notes=[
+          '原作 #53000 可於 1 級接取，無前置任務；目標只是再次與妙賢交談，無須討伐或繳交物品。',
+          '原作獎勵：經驗 100,000、信用度 100、訓練生的火熱劍 #7731 及縮地術 #4905，各一件。',
+          '訓練生的火熱劍：限時 15 日，不可交易。原作為主角 1 級武器，附帶初學者隕石術。',
+          '縮地術：限時 1 日，不可交易。原作為消耗道具，使用期間移動速度為 1.5 倍；它不是裝備或瞬移。',
+          '本頁只供查閱：不接取任務、不發獎、不開始計時，也不改變移動速度。'
+        ]
+        journalPanel(title,notes.join(String.fromCharCode(10,10)),[
+          {label:'返回妙賢位置',click:()=>{if(ticket===actionRevision&&get('panelTitle').textContent===title)show()}}
+        ])
+      }}]:[]),
       ...(atGuide&&scrollScene>=2?[{label:'查閱妙賢兩項試驗',detail:'原作 #53001–#53002 · 主線而非每日公告',click:()=>{
         if(!live())return
         const ticket=++actionRevision,title='妙賢 · 兩項試驗'
@@ -6643,12 +6658,20 @@ function autoEquip(unitId) {
 }
 
 function autoEquipAll(ids, back) {
+  const ordered = [...(ids.includes(null) ? [null] : []), ...new Set(ids.filter(Boolean))]
+  const before = new Map(ordered.map(id => [id, {...equippedLoadout(profile,id)}]))
+  // A later upgrade can free an item for an earlier unit. Passes terminate: an
+  // inactive or empty slot becomes active, then changes only to a higher score.
+  let updated
+  do {
+    updated = false
+    for (const id of ordered) if (autoEquip(id).length) updated = true
+  } while (updated)
   const lines = []
-  const heroChanges = ids.includes(null) ? autoEquip(null) : []
-  if (heroChanges.length) lines.push('主角 · ' + heroChanges.join('、'))
-  for (const id of ids.filter(Boolean)) {
-    const changes = autoEquip(id)
-    if (changes.length) lines.push(growth.units[id].name + ' · ' + changes.join('、'))
+  for (const id of ordered) {
+    const changes = Object.entries(equippedLoadout(profile,id) ?? {}).flatMap(([slot,item]) =>
+      item === before.get(id)[slot] ? [] : [gearSlots[slot] + '\uff1a' + (id ? growth.equipment[item] : heroGear.find(entry => entry.id === item)).name])
+    if (changes.length) lines.push((id ? growth.units[id].name : '\u4e3b\u89d2') + ' \u00b7 ' + changes.join('\u3001'))
   }
   save()
   panel('自動裝備', lines.length ? lines.join('\n') : '背包入面冇更好又合用嘅裝備。', [{label: '返回', click: back}], 'squadTab')
@@ -11859,7 +11882,12 @@ function chargeIceGhost(ghost,lost) {
   run.troopEffects.push({pulses:[center],next:0,at:run.time+.15,interval:0,radius:115,
     damage:ice.power,damageKind:'magic',element:'水',label:'黑鬼・冰爆'})
 }
+// Summons may leave the battlefield at positive HP (expiry or replacement).
+function activeTauntSource(unit) {
+  return !!unit && unit.hp > 0 && (!unit.summoner || (run.time < unit.until && run.summons.includes(unit)))
+}
 function tauntAround(unit, radius, duration, basicOnly = false, airborne = false) {
+  if (!activeTauntSource(unit)) return
   unit.tauntUntil = run.time + duration
   for (const enemy of run.enemies) {
     if (enemy.hp <= 0 || (!airborne && enemy.airHeight) || nativeTauntImmune(enemy) || distance(enemy, unit) > radius) continue
@@ -15020,7 +15048,8 @@ function update(dt) {
     if (enemy===run.storyBoss && (run.riftBeam?.active || run.riftBeam?.recoverUntil>run.time)) continue
     if (enemy===run.storyBoss && (run.riftPulse?.active || run.riftCoil?.active)) continue
     if (enemy===run.storyBoss && run.treatyCharge && (run.treatyCharge.active || run.treatyCharge.recoverUntil>run.time)) continue
-    const basicOnly = enemy.taunter?.hp > 0 && run.time < enemy.tauntBasicUntil
+    const activeTaunter = activeTauntSource(enemy.taunter)
+    const basicOnly = activeTaunter && run.time < enemy.tauntBasicUntil
     if (enemy.practiceDummy || enemy.hp <= 0 || run.time < (enemy.stunnedUntil ?? 0) ||
         (!basicOnly && (tickBossRush(enemy, player, chapter, dt) || tickCaptainSweep(enemy, player))) ||
         tickAttack(enemy, dt)) continue
@@ -15074,7 +15103,7 @@ function update(dt) {
     let prey = player
     // ATB_ATTACKAIR is retained for I10 and P102; their ground-only neighbors skip flying targets.
     const nativeGroundBasic = nativeGroundOnlyBasic(enemy)
-    const taunted = !nativeTauntImmune(enemy) && enemy.taunter && enemy.taunter.hp > 0 && run.time < enemy.tauntUntil && (!nativeGroundBasic || !enemy.taunter.airHeight)
+    const taunted = !nativeTauntImmune(enemy) && activeTaunter && run.time < enemy.tauntUntil && (!nativeGroundBasic || !enemy.taunter.airHeight)
     if (taunted) prey = enemy.taunter
     else if (!enemy.boss) {
       const guard = closest(enemy, [...run.allies, ...run.summons], Math.min(distance(enemy, player), enemy.reach + 70),
@@ -17819,6 +17848,9 @@ window.addEventListener('keydown', event => {
   // Leave browser shortcuts and IME/text entry to the focused control; never arm movement from them.
   if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.isComposing||event.keyCode===229||event.key==='Process') return
   if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return
+  // A market counter can show a modal without changing town mode.
+  // Do not consume dialog arrow keys or let them carry into the resumed walk.
+  if (mode === 'town' && marketWalk && !get('scrim').hidden) return
   const key = event.key.toLowerCase()
   if((key==='x'||key==='escape') && !event.repeat && !event.defaultPrevented && !event.shiftKey && mode==='town' && (marketWalk ? marketWalk.goal : town.goal)){
     event.preventDefault();get('stopTownRoute').click();return
