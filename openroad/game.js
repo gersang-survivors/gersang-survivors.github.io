@@ -4295,6 +4295,18 @@ function walkToNativePeace(page=null){
  visitStation(nativePeaceContact())
  if(!town.goal)town.nativePeaceTravel=null
 }
+// The archive does not start a hunt. Only return to a currently available native main-chain contact.
+function nativePeaceMainHunt(near){
+ const q=growth.quests[profile.journeyStep]
+ const title=q?.id===50012?'#50012 倭寇頭目':q?.id===50013?'#50013 西岸船長':''
+ if(!title)return []
+ const accepted=profile.acceptedQuest
+ if(accepted&&accepted!==q.id)return []
+ return [{label:'步行回盧恩處 · '+title,detail:'原作主線與玄旭每日委託分開；沿營道回到現有主線聯絡人。',click:()=>{
+   if(!near()||growth.quests[profile.journeyStep]!==q||profile.acceptedQuest!==accepted)return
+   goToStation(3)
+ }}]
+}
 function nativePeaceDesk(page=null){
  if(!nativePeaceNearby())return
  const version=++nativePeaceView,near=()=>nativePeaceView===version&&nativePeaceNearby()&&mode==='nativePeace'&&get('panelTitle').textContent===nativePeaceTitle
@@ -4309,6 +4321,7 @@ function nativePeaceDesk(page=null){
  panel(nativePeaceTitle,(lines[page]??'「若你來問軍營每日委託，請分清這兩名首領。這兩件事不是盧恩的主線，也不同於告示板上的改編巡獵。」')+'\n\n'+gate+'\n'+note,[
   {label:page==='second'?'查閱前置 · #50016 倭寇總監督官':'查閱第一項 · #50016 倭寇總監督官',disabled:page==='first',click:()=>{if(near())nativePeaceDesk('first')}},
   {label:'查閱後續 · #50017 海賊王',disabled:page==='second',click:()=>{if(near())nativePeaceDesk('second')}},
+  ...nativePeaceMainHunt(near),
   {label:'返回玄旭告示板',click:()=>{if(near())boardDesk()}},
   {label:'返回軍營道路',click:()=>{if(near())enterTown()}}
  ],'storyTab',nativePeaceContact().portrait)
@@ -6342,9 +6355,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       disabled:!inStock() || profile.silver < evilSpiritArmorCost,
       click:() => {
         if (!inStock() || profile.silver < evilSpiritArmorCost) return
-        profile.silver -= evilSpiritArmorCost
-        profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-        save(); returnToItem()
+        if (commitBackpackGearPurchase(id,evilSpiritArmorCost)) returnToItem()
       }})
   }
   if (id === evilSpiritMaskId) {
@@ -6354,9 +6365,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       disabled:!inStock() || profile.silver < evilSpiritMaskCost,
       click:() => {
         if (!inStock() || profile.silver < evilSpiritMaskCost) return
-        profile.silver -= evilSpiritMaskCost
-        profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-        save(); returnToItem()
+        if (commitBackpackGearPurchase(id,evilSpiritMaskCost)) returnToItem()
       }})
   }
   if (id === emperorGlovesId && !recipeMaterialName) choices.push({label:'查看黃帝的手套原作配方',
@@ -6368,27 +6377,21 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     disabled:!profile.claimed[3] || profile.coast.step < soulGlovesGateStep || profile.silver < soulGlovesCost,
     click:() => {
       if (!profile.claimed[3] || profile.coast.step < soulGlovesGateStep || profile.silver < soulGlovesCost) return
-      profile.silver -= soulGlovesCost
-      profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-      save(); returnToItem()
+      if (commitBackpackGearPurchase(id,soulGlovesCost)) returnToItem()
     }})
   if (id === evilSpiritBeltId) choices.push({label:'買入惡靈腰帶',item:id,
     detail:profile.claimed[3] && profile.coast.step >= evilSpiritBeltGateStep ? evilSpiritBeltCost + ' 銀兩 · 放入背包' : '完成第 14 關「漢拏山辨石路」後進貨',
     disabled:!profile.claimed[3] || profile.coast.step < evilSpiritBeltGateStep || profile.silver < evilSpiritBeltCost,
     click:() => {
       if (!profile.claimed[3] || profile.coast.step < evilSpiritBeltGateStep || profile.silver < evilSpiritBeltCost) return
-      profile.silver -= evilSpiritBeltCost
-      profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-      save(); returnToItem()
+      if (commitBackpackGearPurchase(id,evilSpiritBeltCost)) returnToItem()
     }})
   if (id === evilSpiritBootsId) choices.push({label:'買入惡靈靴',item:id,
     detail:profile.claimed[3] && profile.coast.step >= evilSpiritBootsGateStep ? evilSpiritBootsCost + ' 銀兩 · 放入背包' : '完成第 12 關「稜線重掛引路旗」後進貨',
     disabled:!profile.claimed[3] || profile.coast.step < evilSpiritBootsGateStep || profile.silver < evilSpiritBootsCost,
     click:() => {
       if (!profile.claimed[3] || profile.coast.step < evilSpiritBootsGateStep || profile.silver < evilSpiritBootsCost) return
-      profile.silver -= evilSpiritBootsCost
-      profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-      save(); returnToItem()
+      if (commitBackpackGearPurchase(id,evilSpiritBootsCost)) returnToItem()
     }})
   if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id==='2271' || id==='2272' || id==='4990' || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId || id==='393' || id==='556')){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
@@ -6402,9 +6405,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     disabled:!profile.claimed[3] || profile.coast.step < seaKingHelmGateStep || profile.silver < seaKingHelmCost,
     click:() => {
       if (!profile.claimed[3] || profile.coast.step < seaKingHelmGateStep || profile.silver < seaKingHelmCost) return
-      profile.silver -= seaKingHelmCost
-      profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-      save(); returnToItem()
+      if (commitBackpackGearPurchase(id,seaKingHelmCost)) returnToItem()
     }})
   if (id === seaKingArmorId && !recipeMaterialName) choices.push({label:'查看海王盔甲原作配方',
     detail:'核對五項原作材料、冶具及持有量 · 只供查閱',click:()=>nativeSeaKingArmorRecipe(()=>itemDetail(id,back,{gearPage,gearQuery}))});
@@ -6413,9 +6414,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     disabled:!profile.claimed[3] || profile.coast.step < seaKingArmorGateStep || profile.silver < seaKingArmorCost,
     click:() => {
       if (!profile.claimed[3] || profile.coast.step < seaKingArmorGateStep || profile.silver < seaKingArmorCost) return
-      profile.silver -= seaKingArmorCost
-      profile.gearInventory[id] = (profile.gearInventory[id] ?? 0) + 1
-      save(); returnToItem()
+      if (commitBackpackGearPurchase(id,seaKingArmorCost)) returnToItem()
     }})
   if ((gear?.heroJob || sharedHeroGearIds.has(id)) && owned > 0) {
     const current = heroGear.find(item => item.id === profile.equippedGear[gear.slot])
@@ -6767,6 +6766,28 @@ function equipmentWearerNames(item) {
   return names
 }
 // A failed manual swap must not spend silver or leave a misleading in-memory loadout.
+function commitBackpackGearPurchase(id,cost) {
+  const notice=message=>{get('panelText').textContent+='\n'+message;return false}
+  if(profile.silver<cost)return false
+  let expected
+  try { expected=localStorage.getItem(profileKey) }
+  catch { return notice('未能讀取本機存檔；裝備及銀兩未有改動。') }
+  if(expected!==nativeResetSaveBase)
+    return notice('本機存檔已在其他分頁更新；請重新載入後再購買。')
+  const candidate={...profile,silver:profile.silver-cost,
+    gearInventory:{...profile.gearInventory,[id]:(profile.gearInventory[id]??0)+1}}
+  try {
+    if(localStorage.getItem(profileKey)!==expected)
+      return notice('本機存檔已有更新；請重新載入後再購買。')
+  } catch { return notice('未能讀取本機存檔；裝備及銀兩未有改動。') }
+  if(!writeNativeTraitRecord(candidate))
+    return notice('未能保存購買；裝備及銀兩未有改動。')
+  profile.silver=candidate.silver
+  profile.gearInventory=candidate.gearInventory
+  get('silver').textContent='銀兩 '+profile.silver
+  return true
+}
+
 function commitManualGear(id,unitId) {
   const notice=message=>{get('panelText').textContent+='\n'+message;return false}
   let expected
@@ -9728,13 +9749,13 @@ function originalExpeditionResistanceText(code) {
   const scaled = originalExpeditionResistance(code)
   const stats = bestiaryOriginalResistance(code)
   if (!stats) return '未有可核對的原作抗性數值。'
-  const rules = Object.hasOwn(nativeUnderworldResistanceBook,code) ? '本作只在幽冥界一層一般巡獵套用，先扣除降抗，再將淨抗性除以 8；首領不變。' : scaled ? '本作先扣除減抗，再將淨抗性除以 8 計算傷害。' : '本作沿用既有戰鬥換算，不等同原作減傷率。'
+  const rules = Object.hasOwn(nativeUnderworldResistanceBook,code) ? '本作只在幽冥界一層一般巡獵套用，先扣除降抗，再將淨抗性除以 8；首領不變。' : Object.hasOwn(nativePirateResistanceBook,code) ? '本作只在海底洞窟一般巡獵套用，先扣除降抗，再將淨抗性除以 8；首領不變。' : scaled ? '本作先扣除減抗，再將淨抗性除以 8 計算傷害。' : '本作沿用既有戰鬥換算，不等同原作減傷率。'
   return '原作抗性：物理 ' + stats.physical + '／法術 ' + stats.magic + '。' + rules
 }
 function expeditionResistanceBenchmarkText(code) {
-  if (!originalExpeditionResistance(code) && !Object.hasOwn(nativeUnderworldResistanceBook,code)) return ''
+  if (!originalExpeditionResistance(code) && !Object.hasOwn(nativeUnderworldResistanceBook,code) && !Object.hasOwn(nativePirateResistanceBook,code)) return ''
   const defender = { enemy:true, monsterCode:code }
-  const field = Object.hasOwn(nativeUnderworldResistanceBook,code)?{map:47}:undefined
+  const field = Object.hasOwn(nativeUnderworldResistanceBook,code)?{map:47}:Object.hasOwn(nativePirateResistanceBook,code)?{map:45}:undefined
   const percent = kind => (100 * monsterDamageMultiplier(defender, kind, field)).toFixed(1) + '%'
   return '本作抗性比較（無減抗）：同等基礎傷害，物理保留 ' + percent('physical') + '，法術保留 ' + percent('magic') + '。僅比較抗性，並非原作公式或實際傷害預測。'
 }
@@ -9742,8 +9763,12 @@ function regularUnderworld47Resistance(target, field=freeField) {
   // Apply the verified native numbers only to active regular Map47 hunt enemies.
   return target.enemy&&!target.boss&&field?.map===47&&!field.variant&&!field.coast&&!field.zone&&Object.hasOwn(nativeUnderworldResistanceBook,target.monsterCode)?nativeUnderworldResistanceBook[target.monsterCode]:undefined;
 }
+function regularPirate45Resistance(target, field=freeField) {
+  // MonsterBook rows 240-242: use the existing original catalogue only in this ordinary hunt.
+  return target.enemy&&!target.boss&&field?.map===45&&!field.variant&&!field.coast&&!field.zone&&Object.hasOwn(nativePirateResistanceBook,target.monsterCode)?nativePirateResistanceBook[target.monsterCode]:undefined;
+}
 function monsterDamageMultiplier(target, kind, field=freeField) {
-  const original=originalExpeditionResistance(target.monsterCode)??regularUnderworld47Resistance(target,field)
+  const original=originalExpeditionResistance(target.monsterCode)??regularUnderworld47Resistance(target,field)??regularPirate45Resistance(target,field)
   const usesScaledOriginal=original&&Object.hasOwn(original,kind)
   const base = usesScaledOriginal ? original[kind] : (growth.monsterResists[target.monsterCode]?.[kind] ?? 0)
   let reduction = 0
@@ -9889,7 +9914,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   }
   const weakness = target.rush?.phase === 'recovery' || target.sweep?.phase === 'recovery' ? 1.35 : 1
   const resistance = damageKind === 'magic' ? 'magicGuard' : 'physicalGuard'
-  const guards = target.enemy ? [] : run.allies.filter(ally => ally[resistance] && ally.hp > 0 && distance(ally, target) <= 160)
+  const guards = target.enemy ? [] : run.allies.filter(ally => ally[resistance] && ally.hp > 0 && ally.downedAt == null && distance(ally, target) <= 160)
   const trait = damageKind === 'magic' ? 'AT_JM_RESIST' : 'AT_ENCOURAGE'
   const auraResist = Math.max(0, ...guards.map(ally => ally.nativeTraits?.[trait] ?? 0))
   const membraneResist = target.membrane?.until > run.time ? target.membrane.resist : 0
@@ -18187,7 +18212,7 @@ window.addEventListener('keydown', event => {
   // Drop held keyboard movement before the system shortcut; leave touch and browser actions alone.
   if (['Control','Alt','Meta','AltGraph'].includes(event.key)) return
   // Leave browser shortcuts and IME/text entry to the focused control; never arm movement from them.
-  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.isComposing||event.keyCode===229||event.key==='Process') return
+  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.getModifierState?.('AltGraph')||event.isComposing||event.keyCode===229||event.key==='Process') return
   if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return
   // A market counter can show a modal without changing town mode.
   // Do not consume dialog arrow keys or let them carry into the resumed walk.
