@@ -3128,7 +3128,7 @@ function thousandLakePassage(back) {
   const dailyBoard={x:3,y:55,name:'千年湖副本公告'},approach=[[1,44],[2,44],...Array.from({length:10},(_,i)=>[2,45+i]),[3,54],[3,55]]
   let traceDaily=false,recon=0
   const actor={map:world,x:1119,y:858}
-  let scrollScene=0,sealScene=0,generalScene=0,actionRevision=0,epilogue=0
+  let scrollScene=0,sealScene=0,generalScene=0,actionRevision=0,epilogue=0,traceAscent=false
   const equal=(a,b)=>a.x===b.x&&a.y===b.y
   function move(dx,dy,steps=1){
     const g=actor.map
@@ -3278,7 +3278,8 @@ function thousandLakePassage(back) {
     }
     const atRecon=g===cave&&actor.x===2&&actor.y===45
     const reconGoal=recon===1?(g===world?enter:g===cave?{x:2,y:45,name:'回程記號'}:down):recon===2?(g===peak?down:leave):recon===3?(g===peak?down:g===cave?leave:monk):null
-    const reconMarkerFor=pt=>reconGoal&&equal(pt,reconGoal)
+    const ascentGoal=traceAscent&&generalScene<2?(g===world?enter:g===cave?up:general):null
+    const reconMarkerFor=pt=>reconGoal?equal(pt,reconGoal):ascentGoal&&equal(pt,ascentGoal)
     const steps=[[0,-1,'北'],[-1,0,'西'],[1,0,'東'],[0,1,'南']]
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
       ...(atGuide&&scrollScene>=2&&recon===0?[{label:'演練妙賢試驗往返',detail:'本作備戰演練，不是原作討伐或任務接取。',click:()=>{if(live()){recon=1;show('先由（1112, 856）步行進入土窟，再走到入口旁（2, 45）辨認回程方向。')}}}]:[]),
@@ -3315,6 +3316,7 @@ function thousandLakePassage(back) {
           {label:'返回紫雲妃身旁',click:()=>{if(ticket===actionRevision&&get('panelTitle').textContent===title)show()}}
         ])
       }}]:[]),
+      ...(atResident&&g===cave&&sealScene>=2&&generalScene<2?[{label:traceAscent?'停止最高峰引路':'沿原作入口尋妃下郎',detail:'原作 #53005 的路線走讀；不核發任務或收取石材。',click:()=>{if(live()){traceAscent=!traceAscent;show()}}}]:[]),
       ...(atResident&&g===peak&&generalScene>=2?[{label:'查閱神劍後續走讀',detail:'原作 #53006–#53011 · 四地試驗、最高峰決戰及回報',click:()=>{if(live())bladeNotebook()}}]:[]),
       ...(atBoard?[{label:'查看千年湖副本公告',detail:'原作每日委託，另列於妙賢故事之外',click:()=>{if(live())boardRead()}}]:[]),
       ...(boardApproach?[{label:traceDaily?'隱藏公告步線':'顯示公告步線',detail:'只標出已核對的格序，不會移動角色',click:()=>{if(live()){traceDaily=!traceDaily;show()}}}]:[]),
@@ -3329,6 +3331,11 @@ function thousandLakePassage(back) {
       const east=reconGoal.x-actor.x,south=reconGoal.y-actor.y
       const hint=[east?(east>0?'東':'西')+Math.abs(east)+'格':'',south?(south>0?'南':'北')+Math.abs(south)+'格':''].filter(Boolean).join('、')
       get('panelText').append(document.createTextNode(' 演練路標：'+reconGoal.name+'（'+reconGoal.x+', '+reconGoal.y+'）'+(hint?'，相距'+hint:'，已到達')+'；方位只供走讀，不會代步。'))
+    }
+    if(ascentGoal){
+      const ex=ascentGoal.x-actor.x,sy=ascentGoal.y-actor.y
+      const hint=[ex?(ex>0?'東':'西')+Math.abs(ex)+'格':'',sy?(sy>0?'南':'北')+Math.abs(sy)+'格':''].filter(Boolean).join('、')
+      get('panelText').append(document.createTextNode(' 最高峰引路：'+ascentGoal.name+'（'+ascentGoal.x+', '+ascentGoal.y+'）'+(hint?'，相距'+hint:'，已到達；可與妃下郎交談')+'。原作仍須完成 #53004 並達三十級。'))
     }
     if(epilogue===1&&!atGuide)get('panelText').append(document.createTextNode(' 結局走讀目標：'+(g===peak?'沿最高峰（53, 5）返回土窟。':g===cave?'循土窟（1, 44）出口返回湖外。':'步行至妙賢（1116, 855）。')))
 
@@ -3351,7 +3358,7 @@ function thousandLakePassage(back) {
       tile.title=x+', '+y+(door?' · '+door.name:guide?' · '+resident.name:board?' · '+dailyBoard.name:trace?' · 公告步線':'')
       tile.style.cssText='display:grid;place-items:center;min-height:24px;border-radius:4px;color:#fff2c7;background:'+(at?'#694017':door?'#7d3825':guide?'#493c75':board||trace?'#285e60':'#263d3a')+';font-size:13px'
       if(reconMarkerFor(pt)){
-        tile.title+=' · 演練路標'
+        tile.title+=reconGoal?' · 演練路標':' · 最高峰引路'
         tile.style.outline='2px solid #f5cf79';tile.style.outlineOffset='-2px'
         if(!at&&!door&&!guide)tile.textContent='標'
       }
@@ -5904,8 +5911,9 @@ function troopEquipmentComparison(item, current, unitId, itemId, currentId) {
   const usesContact=nativeSpearContactMode(form.attack,itemId,item?.basicDamageKind)
   const modeHint=usedContact===usesContact ? '' : '普攻方式：'+(usesContact?'改為長槍接觸攻擊（僅對地）':'恢復原有普攻方式')
   const details=[comparison,modeHint].filter(Boolean).join(" · ")
-  if(before===after||!['physical','magic'].includes(before)||!['physical','magic'].includes(after))return details
-  const channel=kind=>kind==='magic'?'法術':'物理'
+  if(!['physical','magic'].includes(before)||!['physical','magic'].includes(after))return details
+  const channel=kind=>kind==='magic'?'\u6cd5\u8853':'\u7269\u7406'
+  if(before===after)return [details,'\u666e\u653b\u50b7\u5bb3\u985e\u578b\uff1a'+channel(after)+'\uff08\u4e0d\u8b8a\uff09'].filter(Boolean).join(' \u00b7 ')
   return [details,'普攻傷害類型：'+channel(before)+' → '+channel(after)+'（技能不變）'].filter(Boolean).join(' · ')
 }
 
@@ -6234,7 +6242,7 @@ function gearTargetSearchControl({query, count, total, apply}) {
     if (restore) get('gearTargetSearch')?.focus({preventScroll: true})
   }
   form.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || imeKey(event) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    if ((event.key !== 'Escape' && !(event.key === 'ArrowDown' && event.target === field)) || event.defaultPrevented || event.repeat || imeKey(event) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
     event.preventDefault()
     event.stopPropagation()
     const first = get('actions').querySelector('button[data-card-group="gear-target"]:not([disabled])')
@@ -7582,6 +7590,7 @@ function nativeTraitDesk(id, notice = '', returnToRoster = barracks) {
       '%；命中時令敵人更易受屬性攻擊 ' + next[1] + ' 點（每點 +1% 屬性傷害，取最高，不疊加）。'
     if (key === 'AT_AKBAR_SAND_BUFF') detail = '阿克巴身邊 25 格內，有屬性嘅友軍獲得 +' + next[0] +
       ' 點（每點 +1% 屬性輸出，取最高，不疊加）。'
+    if (id === 'T87' && key === 'AT_DARKKING_PROTECT_DAMAGE') detail = '保佑暴雪傷害增加 '+next[0]+'%；八秒保佑的所受傷害由 50% 降至 '+(50-next[1]/2)+'%（減免作用於保佑後的傷害）。'
     if (key === 'AT_MADNESS_POWER_UP') detail = '狂氣刀刃傷害 +' + next[0] + '%；命中後 10 秒內，敵人受到地屬性傷害 +' + next[1] + '%。'
     if (key === 'AT_CS_INT') detail = '智慧光環嘅全隊技能冷卻速度額外增加 ' + next[0] / 5 + '%（以原作回魔量換算）。'
     if (key === 'AT_GS_YACHA_WALL_ALL_DAMAGED_DOWN_UP') {
@@ -9650,7 +9659,7 @@ const starterBatHuntA1=Object.freeze([.720,7,8]);
 function starterBatHuntBasic(unit){return unit.enemy&&!unit.boss&&unit.monsterCode==='M20'&&freeField?.map===1&&!freeField.variant&&!freeField.coast&&!freeField.zone?starterBatHuntA1:null;}
 const whiteTigerHuntA1=Object.freeze({E86:[.720,7,8],E87:[.720,7,8]});
 function whiteTigerHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===94&&!freeField.variant&&!freeField.coast&&!freeField.zone&&Object.hasOwn(whiteTigerHuntA1,unit.monsterCode)?whiteTigerHuntA1[unit.monsterCode]:null;}
-function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&!(row[0]===97&&freeField.zone)&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
+function earlyCoastHuntBasic(unit){if(unit.enemy&&!unit.boss&&[5,7].includes(freeField?.map)&&!freeField.variant&&!freeField.coast&&!freeField.zone){if(unit.monsterCode==='M01')return [.720,7,8];if(unit.monsterCode==='M08')return [.960,7,12];}const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&!(row[0]===97&&freeField.zone)&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
 // CharInfo Map170 ordinary hunt A1 only: duration, contact frame, frame count, attack-air.
 const imjin170Basic=Object.freeze({D191:[.960,5,12,false],D192:[1.080,7,12,true],D193:[1.080,8,12,false]})
 function imjinHuntBasic(unit) {
