@@ -3277,6 +3277,8 @@ function thousandLakePassage(back) {
       ])
     }
     const atRecon=g===cave&&actor.x===2&&actor.y===45
+    const reconGoal=recon===1?(g===world?enter:g===cave?{x:2,y:45,name:'回程記號'}:down):recon===2?(g===peak?down:leave):recon===3?(g===peak?down:g===cave?leave:monk):null
+    const reconMarkerFor=pt=>reconGoal&&equal(pt,reconGoal)
     const steps=[[0,-1,'北'],[-1,0,'西'],[1,0,'東'],[0,1,'南']]
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
       ...(atGuide&&scrollScene>=2&&recon===0?[{label:'演練妙賢試驗往返',detail:'本作備戰演練，不是原作討伐或任務接取。',click:()=>{if(live()){recon=1;show('先由（1112, 856）步行進入土窟，再走到入口旁（2, 45）辨認回程方向。')}}}]:[]),
@@ -3323,6 +3325,11 @@ function thousandLakePassage(back) {
     ])
     get('panelText').append(document.createTextNode(' 此為原作座標示意，格線不代表原作地形可通行範圍，也不是實際戰場。'))
     if(recon>0&&recon<4)get('panelText').append(document.createTextNode(' 往返演練：'+(recon===1?'經土窟入口至（2, 45）辨認回程記號。':recon===2?'循土窟出口（1, 44）返回湖外。':'沿湖畔走到妙賢（1116, 855）回報。')))
+    if(reconGoal){
+      const east=reconGoal.x-actor.x,south=reconGoal.y-actor.y
+      const hint=[east?(east>0?'東':'西')+Math.abs(east)+'格':'',south?(south>0?'南':'北')+Math.abs(south)+'格':''].filter(Boolean).join('、')
+      get('panelText').append(document.createTextNode(' 演練路標：'+reconGoal.name+'（'+reconGoal.x+', '+reconGoal.y+'）'+(hint?'，相距'+hint:'，已到達')+'；方位只供走讀，不會代步。'))
+    }
     if(epilogue===1&&!atGuide)get('panelText').append(document.createTextNode(' 結局走讀目標：'+(g===peak?'沿最高峰（53, 5）返回土窟。':g===cave?'循土窟（1, 44）出口返回湖外。':'步行至妙賢（1116, 855）。')))
 
     if(g!==world)get('panelText').append(document.createTextNode(' 路標：'+[...doors,resident,...g===cave?[dailyBoard]:[]].map(m=>m.name+'（'+m.x+', '+m.y+'）').join('；')+'。'))
@@ -3343,6 +3350,11 @@ function thousandLakePassage(back) {
       tile.textContent=at?'行':door?(door===up?'峰':'門'):guide?resident.name[0]:board?'告':trace?'○':'·'
       tile.title=x+', '+y+(door?' · '+door.name:guide?' · '+resident.name:board?' · '+dailyBoard.name:trace?' · 公告步線':'')
       tile.style.cssText='display:grid;place-items:center;min-height:24px;border-radius:4px;color:#fff2c7;background:'+(at?'#694017':door?'#7d3825':guide?'#493c75':board||trace?'#285e60':'#263d3a')+';font-size:13px'
+      if(reconMarkerFor(pt)){
+        tile.title+=' · 演練路標'
+        tile.style.outline='2px solid #f5cf79';tile.style.outlineOffset='-2px'
+        if(!at&&!door&&!guide)tile.textContent='標'
+      }
       field.append(tile)
     }
     get('panelText').append(field)
@@ -6913,8 +6925,8 @@ function commitManualGear(id,unitId) {
 
 function equipmentChoices(unitId, refresh, slot) {
   const loadout = equippedLoadout(profile, unitId)
-  const stock = unitId ? gearStock.filter(item => item.slot === slot && gearFits(unitId, item) &&
-    (item.cost || ownedEquipmentCount(item.id) > 0 || loadout?.[slot] === item.id))
+  const stock = unitId ? gearStock.filter(item => item.slot === slot &&
+    (loadout?.[slot] === item.id || gearFits(unitId,item) && (item.cost || ownedEquipmentCount(item.id) > 0)))
     .sort((a, b) => a.level - b.level) : heroGear.filter(item => (!slot || slot === item.slot) && (loadout?.[item.slot] === item.id ||
       (sharedHeroGearIds.has(item.id) || item.id === oldCatDollId || hwarangGearIds.has(item.id)
         ? ownedEquipmentCount(item.id) > 0 : !item.heroJob || profile.gearInventory[item.id] > 0)))
@@ -9638,7 +9650,7 @@ const starterBatHuntA1=Object.freeze([.720,7,8]);
 function starterBatHuntBasic(unit){return unit.enemy&&!unit.boss&&unit.monsterCode==='M20'&&freeField?.map===1&&!freeField.variant&&!freeField.coast&&!freeField.zone?starterBatHuntA1:null;}
 const whiteTigerHuntA1=Object.freeze({E86:[.720,7,8],E87:[.720,7,8]});
 function whiteTigerHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===94&&!freeField.variant&&!freeField.coast&&!freeField.zone&&Object.hasOwn(whiteTigerHuntA1,unit.monsterCode)?whiteTigerHuntA1[unit.monsterCode]:null;}
-function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
+function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&!(row[0]===97&&freeField.zone)&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
 // CharInfo Map170 ordinary hunt A1 only: duration, contact frame, frame count, attack-air.
 const imjin170Basic=Object.freeze({D191:[.960,5,12,false],D192:[1.080,7,12,true],D193:[1.080,8,12,false]})
 function imjinHuntBasic(unit) {
@@ -12916,7 +12928,7 @@ function castBatchSeven(unit, ability, target, center, power, damageKind) {
         nativeBaseYacha:nativeBase?'baseYachaBlizzard':null})
       pulse({pulses: Array(8).fill(unit), attach: unit, at: run.time + .5, interval: 1, radius: nativeBase ? 3*32 : 110,
         damage: (nativeBase?power:normal*1.2) * (1 + (unit.nativeTraits?.AT_DARKKING_PROTECT_DAMAGE ?? 0) / 100),
-        damageKind: 'magic', kind: 'darkProtect', requireVulnerableContact: true, onHit: freezeChance(.05, 1.5)})
+        damageKind: 'magic', kind: 'darkProtect', activeOwner: unit, requireVulnerableContact: true, onHit: freezeChance(.05, 1.5)})
       return true
     }
     case 'ORDER_GS_YACHA_TRANSFER': {
@@ -16612,8 +16624,11 @@ function drawSkillBurst(burst) {
       frame(k,Math.min(59,Math.floor(progress*60)),x,y,.68)
     } else {
       if (!profile.reducedVfx && art[k]) requestSkillArt(k)
+      const rx = 40 + 86 * progress, ry = 18 + 28 * progress
+      // Cull only the fallback ellipse, retaining stroke and antialiasing margin.
+      if (x + rx + 4 < 0 || x - rx - 4 > canvas.width || y + ry + 4 < 0 || y - ry - 4 > canvas.height) return
       ctx.save();ctx.lineWidth=4;ctx.strokeStyle='#f58139';ctx.globalAlpha=.8*fade
-      ctx.beginPath();ctx.ellipse(x,y,40+86*progress,18+28*progress,0,0,Math.PI*2);ctx.stroke();ctx.restore()
+      ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.stroke();ctx.restore()
     }
     return
   }
