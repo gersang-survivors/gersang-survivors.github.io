@@ -3353,9 +3353,18 @@ function thousandLakeFieldNotes(back = questJournal, page = 'index') {
   if(page==='lake')return journalPanel('千年湖入口 · 原作路線',
     '千年湖位於朝鮮光州一帶。本頁有原作入口資料及局部走讀；目前不能由萬里商途正式前往戰場。',[
       ...(thousandLakeLessonComplete()?[{label:'步行走讀千年湖入口',detail:'循原作門位步行，依次走讀湖外妙賢、土窟紫雲妃和最高峰妃下郎的故事。只供導覽，不消耗道具。',click:()=>thousandLakePassage(()=>thousandLakeFieldNotes(back,'lake'))}]:[]),
+      {label:'查看整條千年湖主線前置',detail:'妙賢兩試、紫雲妃守封、妃下郎接續；不會與玄旭每日任務混合。',click:()=>{if(get('panelTitle').textContent==='千年湖入口 · 原作路線')thousandLakeFieldNotes(back,'chain')}},
       {label:'見守湖人妙賢',detail:'入口外・朝鮮野外（1116, 855）／#53000「千年湖的傳說」',disabled:true},
       {label:'徒步入口與回程',detail:'入口（1112, 856）進入千年湖洞窟；由洞窟原作出口返回（1118, 858）。土窟（58, 5）上最高峰（53, 7）；最高峰（53, 5）回土窟（58, 5）。',disabled:true},
       {label:'傳送符的原作用途',detail:'獎勵 #11476 可將玩家送至入口外（1119, 858），原作使用一次即消失。本作只保留物品，不會扣除。',disabled:true},returnRow])
+  if(page==='chain')return journalPanel('千年湖 · 主線前置一覽',
+    '依原作次序查閱。下列編號是原作前置關係，不代表萬里商途的完成紀錄。走讀與正式討伐分開。',[
+      {label:'#53000 · 妙賢說明傳說',detail:'第 1 級；湖外（1116, 855）與妙賢交談兩次，無需討伐。',disabled:true},
+      {label:'#53001 → #53002 · 妙賢兩試',detail:'第 10 級；先完成 #53000。土窟內先討伐二十名赤賊，另一次討伐二十名巫女。每項均須回湖外向妙賢覆命。',disabled:true},
+      {label:'#53003 → #53004 · 紫雲妃守封',detail:'完成兩試後至土窟（80, 80）見紫雲妃；先討伐二十名司令武女，再提交千年石五個、赤色精氣石兩個。',disabled:true},
+      {label:'#53005 → #53006 · 妃下郎接續',detail:'第 30 級；先完成 #53004，至最高峰（50, 75）與妃下郎交談。完成 #53005 後，再接鬼曲城三種各三十隻的討伐。',disabled:true},
+      ...(thousandLakeLessonComplete()?[{label:'從湖外步行走讀',detail:'依原作門位走到相關人物，不接取任務。',click:()=>{if(get('panelTitle').textContent==='千年湖 · 主線前置一覽'&&thousandLakeLessonComplete())thousandLakePassage(()=>thousandLakeFieldNotes(back,'chain'))}}]:[]),
+      {label:'返回千年湖入口',click:()=>thousandLakeFieldNotes(back,'lake')}])
   if(page==='daily')return journalPanel('玄旭 · 每日村莊的和平',
     '這是軍營教官玄旭負責的兩項原作每日委託，不是妙賢的後續。請到軍營向他查問兩份委託口述。原作的狩獵點尚未在萬里商途開放。',[
       {label:'步行前往教官玄旭',detail:'抵達後可直接向玄旭查閱原作每日委託，不會接取任務。',click:()=>walkToNativePeace()},
@@ -7830,7 +7839,7 @@ function fusionDetails(recipe, back = () => recipeDesk(recipe.section)) {
       detail: blocker || (recipe.awakening ? '先核對會保留同重置嘅資料' : '消耗指定成員同道具'), unit: result,
       disabled: Boolean(blocker), click: () => {
         if (recipe.awakening || recipe.section === 'celestial') return confirmCelestialFusion(recipe, back)
-        if (combine(profile, recipe)) { save(); unitDetail(result) }
+        if (commitRosterFusion(recipe)) unitDetail(result)
       }}
   ]
   const toRecipe = () => fusionDetails(recipe, back)
@@ -7866,7 +7875,7 @@ function fusionDetails(recipe, back = () => recipeDesk(recipe.section)) {
 }
 
 // Keep the original recipe rules; publish the new roster and gear only after storage confirms.
-function commitCelestialFusion(recipe) {
+function commitRosterFusion(recipe) {
   const fail = message => { get('panelText').textContent += '\n' + message; return false }
   let expected
   try { expected=localStorage.getItem(profileKey) }
@@ -7901,7 +7910,7 @@ function confirmCelestialFusion(recipe, back) {
   }
   panel((awakening ? '確認覺醒 · ' : '確認合成') + growth.units[result].name,
     summary + '\n' + materialText(recipe.items).join('\n'),
-    [{label:recipe.awakening ? '確定覺醒' : '確定合成',click:()=>{if(commitCelestialFusion(recipe))unitDetail(recipe.result)}},
+    [{label:recipe.awakening ? '確定覺醒' : '確定合成',click:()=>{if(commitRosterFusion(recipe))unitDetail(recipe.result)}},
       {label:awakening ? '唔覺醒，返回' : '唔合成，返回',click:()=>fusionDetails(recipe,back)}],'fusionTab')
 }
 
@@ -9611,6 +9620,13 @@ function verifiedHuntCaptainBasic(unit){
   const row=verifiedHuntCaptainA1[unit.monsterCode];
   return row&&row[0]===freeField.map?row.slice(1):null;
 }
+// MonsterBook 116/195 and matching CharInfo A1 11817/11867; both captains retain native anti-air.
+const verifiedAirHuntCaptainA1=Object.freeze({E81:[97,.840,7,8],E83:[96,1.200,3,8]});
+function verifiedAirHuntCaptainBasic(unit){
+  if(!unit.enemy||!unit.boss||!freeField||freeField.zone||freeField.variant||freeField.coast||freeField.captain?.code!==unit.monsterCode)return null;
+  const row=verifiedAirHuntCaptainA1[unit.monsterCode];
+  return row&&row[0]===freeField.map?row.slice(1):null;
+}
 const starterBatHuntA1=Object.freeze([.720,7,8]);
 function starterBatHuntBasic(unit){return unit.enemy&&!unit.boss&&unit.monsterCode==='M20'&&freeField?.map===1&&!freeField.variant&&!freeField.coast&&!freeField.zone?starterBatHuntA1:null;}
 const whiteTigerHuntA1=Object.freeze({E86:[.720,7,8],E87:[.720,7,8]});
@@ -10350,7 +10366,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? verifiedHuntCaptainBasic(unit) ?? wildChaosHuntBasic(unit) ?? starterBatHuntBasic(unit) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? northWild61Basic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? verifiedHuntCaptainBasic(unit) ?? verifiedAirHuntCaptainBasic(unit) ?? wildChaosHuntBasic(unit) ?? starterBatHuntBasic(unit) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? northWild61Basic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -12670,7 +12686,7 @@ function chiyomeHealRadius(unit) {
 
 function chiyomeChannelActive(channel) {
   const {origin, unit, burst, until} = channel
-  if (unit.zaiChannel === channel && run.time < until && unit.hp > 0 && unit.downedAt == null &&
+  if (unit.zaiChannel === channel && run.time < until && activeBoundSummonOwner(unit) &&
       !unit.returning && distance(unit, origin) < 1) return true
   if (unit.zaiChannel === channel) unit.zaiChannel = null
   burst.duration = Math.min(burst.duration, Math.max(0, run.time - burst.start))
@@ -12678,6 +12694,7 @@ function chiyomeChannelActive(channel) {
 }
 
 function tickTraitPurification(unit) {
+  if (!activeBoundSummonOwner(unit)) return
   const interval = unit.nativeTraits?.AT_CHIYOME_PURIFICATION
   if (!interval) return
   unit.nextPurification ??= run.time + interval
@@ -12685,7 +12702,7 @@ function tickTraitPurification(unit) {
   unit.nextPurification = run.time + interval
   const radius = 180 + (unit.nativeTraits?.AT_CHIYOME_ACTIVE_AREA ?? 0) * 32
   for (const friend of [run.player, ...run.allies]) {
-    if (friend.hp <= 0 || distance(unit, friend) > radius) continue
+    if (friend.hp <= 0 || friend.downedAt != null || distance(unit, friend) > radius) continue
     if (!(friend.stunnedUntil > run.time || friend.slowedUntil > run.time)) continue
     cleanse(friend)
     run.skillBursts.push({x: friend.x, y: friend.y, attach: friend, kind: 'healSpell', start: run.time, duration: .7})
@@ -18178,9 +18195,21 @@ function drawScene() {
     if (shot.sprite === 'flameSting') {
       // 原圖 16 個方向：0 向上，順時針每格 22.5°
       const index = (Math.round((shot.angle + Math.PI / 2) / (Math.PI / 8)) % 16 + 16) % 16
+      const x = shot.x - camera.x, y = shot.y - camera.y
+      const atlas = art.flameSting, crop = atlas.frames[index]
+      // Skip additive canvas state only when the loaded frame would already be culled.
+      // Unloaded art still runs frame() to keep usage tracking and lazy loading intact.
+      if (crop && atlas.bitmaps && (x || y)) {
+        const [, , , w, h, fx, fy] = crop, [ax, ay] = atlas.anchor
+        const left = x + fx - ax, top = y + fy - ay
+        if (left > canvas.width + 40 || top > canvas.height + 40 || left + w < -40 || top + h < -40) {
+          if (atlas.skillLazy) skillArtUsed.add('flameSting')
+          continue
+        }
+      }
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'  // 原圖外圈係發光，要加亮混色先唔會變黑邊
-      frame('flameSting', index, shot.x - camera.x, shot.y - camera.y)
+      frame('flameSting', index, x, y)
       ctx.restore()
       continue
     }
