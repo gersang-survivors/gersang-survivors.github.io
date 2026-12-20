@@ -3126,7 +3126,7 @@ function thousandLakePassage(back) {
   // MAPNPC193: Map 43 (3,55), NPC 160. Source-native daily sequence #71639–71641, QuestText 7400–7414.
   // Route marker cells all equal attribute 9 in the three year1000_1f.map exports; no collision meaning inferred.
   const dailyBoard={x:3,y:55,name:'千年湖副本公告'},approach=[[1,44],[2,44],...Array.from({length:10},(_,i)=>[2,45+i]),[3,54],[3,55]]
-  let traceDaily=false
+  let traceDaily=false,recon=0
   const actor={map:world,x:1119,y:858}
   let scrollScene=0,sealScene=0,generalScene=0,actionRevision=0,epilogue=0
   const equal=(a,b)=>a.x===b.x&&a.y===b.y
@@ -3141,6 +3141,7 @@ function thousandLakePassage(back) {
       return show('由原作入口抵達洞窟（1, 44）。離開落點後，再走回出口即可返回。')
     }
     if(g===cave&&equal(actor,leave)){
+      if(recon===2)recon=3
       Object.assign(actor,{map:world,x:1118,y:858})
       return show('已沿原作出口回到千年湖入口外（1118, 858）。')
     }
@@ -3275,8 +3276,12 @@ function thousandLakePassage(back) {
         {label:'返回原地走讀',click:()=>{if(current())show()}}
       ])
     }
+    const atRecon=g===cave&&actor.x===2&&actor.y===45
     const steps=[[0,-1,'北'],[-1,0,'西'],[1,0,'東'],[0,1,'南']]
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
+      ...(atGuide&&scrollScene>=2&&recon===0?[{label:'演練妙賢試驗往返',detail:'本作備戰演練，不是原作討伐或任務接取。',click:()=>{if(live()){recon=1;show('先由（1112, 856）步行進入土窟，再走到入口旁（2, 45）辨認回程方向。')}}}]:[]),
+      ...(atRecon&&recon===1?[{label:'辨認土窟回程記號',detail:'回程須踏回（1, 44），每日公告不計入本演練。',click:()=>{if(live()){recon=2;show('已辨認回程。沿原路踏回土窟出口。')}}}]:[]),
+      ...(atGuide&&recon===3?[{label:'向妙賢回報往返演練',click:()=>{if(live()){recon=4;show('已完成本次往返演練。不登記赤賊或巫女討伐，不發獎勵。')}}}]:[]),
       ...(atGuide&&epilogue>0?[{label:epilogue===1?'向妙賢查閱千年湖結局':epilogue===2?'再向妙賢查閱下一站':'重閱妙賢結局',detail:'原作 #53011 · 走讀而非覆命',click:()=>{if(live())lakeEpilogue()}}]:[]),
       ...(atGuide?[{label:scrollScene===0?'問候妙賢':scrollScene===1?'再與妙賢交談':'重聽千年湖的傳說',detail:'原作兩次對話 · 不接取任務',click:openLegend}]:[]),
       ...(atGuide&&scrollScene>=2?[{label:'查閱千年湖傳說獎勵',detail:'原作 #53000 · 限時獎勵僅供查閱',click:()=>{
@@ -3317,6 +3322,7 @@ function thousandLakePassage(back) {
       {label:'離開走讀',detail:'不用傳送符，不影響存檔',click:()=>{if(live()){++actionRevision;back()}}}
     ])
     get('panelText').append(document.createTextNode(' 此為原作座標示意，格線不代表原作地形可通行範圍，也不是實際戰場。'))
+    if(recon>0&&recon<4)get('panelText').append(document.createTextNode(' 往返演練：'+(recon===1?'經土窟入口至（2, 45）辨認回程記號。':recon===2?'循土窟出口（1, 44）返回湖外。':'沿湖畔走到妙賢（1116, 855）回報。')))
     if(epilogue===1&&!atGuide)get('panelText').append(document.createTextNode(' 結局走讀目標：'+(g===peak?'沿最高峰（53, 5）返回土窟。':g===cave?'循土窟（1, 44）出口返回湖外。':'步行至妙賢（1116, 855）。')))
 
     if(g!==world)get('panelText').append(document.createTextNode(' 路標：'+[...doors,resident,...g===cave?[dailyBoard]:[]].map(m=>m.name+'（'+m.x+', '+m.y+'）').join('；')+'。'))
@@ -6815,8 +6821,9 @@ function startHunterTrial() {
   start(true)
 }
 
-function heroGearSlots() {
-  return ['weapon', ...(profile.heroJob === 'hunter' ? ['head'] : []), 'body', 'hands', 'waist', 'feet', 'ring']
+function heroGearSlots(record = profile, includeRetained = true) {
+  const showHead = record.heroJob === 'hunter' || includeRetained && Boolean(record.equippedGear?.head)
+  return ['weapon', ...(showHead ? ['head'] : []), 'body', 'hands', 'waist', 'feet', 'ring']
 }
 
 function equipmentSummary(unitId) {
@@ -6908,9 +6915,9 @@ function equipmentChoices(unitId, refresh, slot) {
   const loadout = equippedLoadout(profile, unitId)
   const stock = unitId ? gearStock.filter(item => item.slot === slot && gearFits(unitId, item) &&
     (item.cost || ownedEquipmentCount(item.id) > 0 || loadout?.[slot] === item.id))
-    .sort((a, b) => a.level - b.level) : heroGear.filter(item => (sharedHeroGearIds.has(item.id) || item.id === oldCatDollId || hwarangGearIds.has(item.id))
-      ? (!slot || slot === item.slot) && ownedEquipmentCount(item.id) > 0
-      : !item.heroJob || profile.gearInventory[item.id] > 0)
+    .sort((a, b) => a.level - b.level) : heroGear.filter(item => (!slot || slot === item.slot) && (loadout?.[item.slot] === item.id ||
+      (sharedHeroGearIds.has(item.id) || item.id === oldCatDollId || hwarangGearIds.has(item.id)
+        ? ownedEquipmentCount(item.id) > 0 : !item.heroJob || profile.gearInventory[item.id] > 0)))
   return stock.map(item => {
     const spare = spareGear(profile, item.id)
     const equipped = loadout?.[item.slot] === item.id
@@ -6958,7 +6965,7 @@ function autoEquip(unitId, record = profile) {
   if (unitId) record.troopGear[unitId] = loadout
   else record.equippedGear = loadout
   const pool = unitId ? gearStock : heroGear
-  const slots = unitId ? Object.keys(gearSlots) : heroGearSlots()
+  const slots = unitId ? Object.keys(gearSlots) : heroGearSlots(record, false)
   const changed = []
   for (const slot of slots) {
     const currentId = loadout[slot]
@@ -9603,7 +9610,7 @@ function swordSoulHuntBasic(unit){return freeField?.map===23&&!freeField.variant
 const earlyCoastGroundHunts=Object.freeze({E89:[97,1.320,7,8],E91:[97,.840,7,8],M13:[1,1.140,3,8],M43:[22,1.380,3,10],M30:[13,1.380,3,10],M33:[19,.720,4,8],M41:[19,1.560,7,8],M85:[31,1.320,5,12],M79:[31,1.200,7,10],M29:[47,1.740,12,13],M134:[47,.720,5,8],M135:[47,.720,5,8],M136:[47,.720,5,8],M128:[52,1.560,4,8],M130:[52,1.320,7,10],M69:[32,1.080,7,10],M68:[32,.720,8,10],M66:[30,.720,6,8],M87:[42,1.080,7,10],M57:[45,.720,4,8],M63:[45,.960,11,12],M26:[366,.720,4,8],M08:[366,.960,7,12]});
 // MonsterBook #192–193 and CharInfo #12192/12199, #12217/12225: Blue Dragon Pond regular A1.
 const blueDragonPondBasic=Object.freeze({E96:[1.320,5,8,true],E97:[1.140,7,8,false]});
-function blueDragonPondHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===96&&!freeField.variant&&!freeField.coast&&Object.hasOwn(blueDragonPondBasic,unit.monsterCode)?blueDragonPondBasic[unit.monsterCode]:null;}
+function blueDragonPondHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===96&&!freeField.variant&&!freeField.coast&&!freeField.zone&&Object.hasOwn(blueDragonPondBasic,unit.monsterCode)?blueDragonPondBasic[unit.monsterCode]:null;}
 // Map94 ordinary A1 only: MonsterBook E86/E87 map and IDs, CharInfo #11958/11964 and #12017/12024.
 // Map1 M20: MonsterBook rows 17/54 (model 100406); CharInfo A1 720ms, contact frame 7/8.
 // MonsterBook 86/376 and 88; exact models 9085/9077. Ordinary A1 only (CharInfo 14233/14029).
@@ -9641,7 +9648,7 @@ function imjinHuntBasic(unit) {
 // Source basic attack damage channels for ordinary Map171/306 and existing erosion hunts.
 // D178: CharInfo ATTACKATB_POISON uses magic; no duration/debuff is inferred.
 // Map95 E94: CharInfo THROWSPEAR attack-air; no minimum-range or special emulation.
-function blackThrowerHuntBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E94'&&freeField?.map===95&&!freeField.variant&&!freeField.coast }
+function blackThrowerHuntBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E94'&&freeField?.map===95&&!freeField.variant&&!freeField.coast&&!freeField.zone }
 // Map94 E87: CharInfo WIDOW, AttackAtbInfo magic on ordinary contacts only; no native mana or poison emulation.
 // Map93 ordinary E99: CharInfo ATB_ATTACKAIR on its physical cactus basic; no poison or scripted recall change.
 function kaemaTreeHuntBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E99'&&freeField?.map===93&&!freeField.variant&&!freeField.coast&&!freeField.zone }
@@ -13143,7 +13150,7 @@ function tickTroopEffects() {
       !run.summons.includes(source))) { effect.next = effect.pulses.length; continue }
     if (effect.kind === 'jigukBurn' || effect.kind === 'awakenedJigukBurn') {
       const enemy = effect.attach, awake=effect.kind==='awakenedJigukBurn'
-      if (enemy.hp <= 0 || enemy.airHeight || enemy[effect.kind] !== effect || effect.at > effect.until + 1e-6) {
+      if (enemy.hp <= 0 || enemy.airHeight || !run.enemies.includes(enemy) || enemy[effect.kind] !== effect || effect.at > effect.until + 1e-6) {
         effect.next = 1
         continue
       }
@@ -16957,13 +16964,27 @@ function drawSkillBurst(burst) {
     return
   }
   if (burst.kind === 'groundFire') {
-    // 對照 ref 火箭圖：一片火苗（火鳥燒地圖）加右下一撮餘燼（manfire），用加亮混色（原作 smoke 混色 2）
+    const age = run.time - burst.start + burst.lag
+    const floorIndex = Math.floor(age / 1.2 * 30) % 30, smokeIndex = Math.floor(age / 1.44 * 24) % 24
+    const floor = art.groundFire, smoke = art.manFire
+    // The outer burst check is deliberately broad. Match frame() for these two loaded layers.
+    function outside(atlas, index, px, py) {
+      const crop = atlas.frames[index]
+      if (!atlas.bitmaps || !crop || !(px || py)) return false
+      const [, , , w, h, fx, fy] = crop, [ax, ay] = atlas.anchor
+      const left = px + fx - ax, top = py + fy - ay
+      return left > canvas.width + 40 || top > canvas.height + 40 || left + w < -40 || top + h < -40
+    }
+    if (outside(floor, floorIndex, x, y) && outside(smoke, smokeIndex, x + 22, y + 16)) {
+      if (floor.skillLazy) skillArtUsed.add('groundFire')
+      if (smoke.skillLazy) skillArtUsed.add('manFire')
+      return
+    }
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.globalAlpha = clamp((burst.start + burst.duration - run.time) / .4, 0, 1)
-    const age = run.time - burst.start + burst.lag
-    frame('groundFire', Math.floor(age / 1.2 * 30) % 30, x, y, 1)
-    frame('manFire', Math.floor(age / 1.44 * 24) % 24, x + 22, y + 16, 1)
+    frame('groundFire', floorIndex, x, y, 1)
+    frame('manFire', smokeIndex, x + 22, y + 16, 1)
     ctx.restore()
     return
   }
