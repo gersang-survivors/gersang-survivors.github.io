@@ -2955,7 +2955,16 @@ function finishJourney(quest, visit=null) {
   if(quest.id===terrainLessonId)actions.unshift({label:'查看妙賢入口指引',detail:'先讀原作路線，也可選擇不消耗傳送符的局部走讀。',click:()=>{if(get('panelTitle').textContent==='已覆命 · '+quest.title&&profile.journeyStep>growth.quests.indexOf(quest))thousandLakeFieldNotes(questJournal,'lake')}})
   if(quest.id===50012)actions.unshift({label:'步行找浩俊 · 查看銅錢價目',detail:'原作備戰建議 · 可略，不會消耗任何資源。',click:()=>goToStation(5)})
   if(quest.id===50007)actions.unshift({label:'查看訓練生的挑釁符',click:()=>banditCharmDesk(enterTown)})
-  if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
+  // Native #50013 → #50014 → #50015: continue with Lu En, without accepting the next lesson.
+  const lessonHandoff=(quest.id===50013&&next?.id===guildLessonId)||(quest.id===guildLessonId&&next?.id===terrainLessonId)
+  if(lessonHandoff){
+    const caption='已覆命 · '+quest.title, step=profile.journeyStep
+    actions.unshift({label:next.id===guildLessonId?'向盧恩聽取商團簡介':'向盧恩聽取千年湖來信',detail:'在原處繼續聽課；須確認後才會開始下一課。',click:()=>{
+      if(mode!=='journey'||get('panelTitle').textContent!==caption||profile.journeyStep!==step||growth.quests[step]!==next||profile.acceptedQuest||!atRestoredBeginnerContact(next)||marketWalk)return
+      goToStation(3)
+    }})
+  }
+  else if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
     ? (quest.id===50011&&next.id===50012
       ? {label:'向盧恩聽取西岸作戰計畫',detail:'先聽取簡報；不會自動接令或出戰。',click:()=>{
           if(mode==='journey'&&get('panelTitle').textContent==='已覆命 · '+quest.title&&growth.quests[profile.journeyStep]===next&&atRestoredBeginnerContact(next))journeyDesk()
@@ -6887,7 +6896,7 @@ function equipmentChoices(unitId, refresh, slot) {
     const worn = unitId ? growth.equipment[currentId] : heroGear.find(entry => entry.id === currentId)
     const current = equipmentApplies(profile,worn,currentId,unitId) ? worn : undefined
     return {label: item.name + ' · ' + action, item: item.id,
-      detail: [requirement, summary, availability, blocker, equipped ? equipmentRemovalPreview(item,item.id,unitId) : unitId ? troopEquipmentComparison(item,current,unitId,item.id,currentId) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
+      detail: [requirement, summary, availability, blocker, !equipped && (current ? '與已生效的「' + current.name + '」比較' : worn ? '現穿「' + worn.name + '」未生效；以空欄比較' : '以空欄比較'), !equipped && (locked || unavailable || missingSilver > 0) ? '達成裝備條件後的預覽' : '', equipped ? equipmentRemovalPreview(item,item.id,unitId) : unitId ? troopEquipmentComparison(item,current,unitId,item.id,currentId) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
       disabled: !equipped && (locked || spare <= 0 && (!item.cost || profile.silver < item.cost)), click: () => {
         // Retired menu choices cannot replace a newer loadout or switch between equipping and purchasing.
         if (equippedLoadout(profile,unitId)?.[item.slot] !== currentId ||
@@ -9548,6 +9557,13 @@ function wildChaosHuntBasic(unit) {
   const valid = unit.monsterCode==='D62' ? freeField.map===23 && freeField.zone==='一層' : unit.monsterCode==='D54' && freeField.map===121 && !freeField.zone;
   return valid ? wildChaosHuntA1[unit.monsterCode] : null;
 }
+// MonsterBook 131/636 and matching CharInfo A1 3634/4855. Normal hunt captains only.
+const verifiedHuntCaptainA1=Object.freeze({M78:[42,.720,7,8],M127:[52,.870,7,12]});
+function verifiedHuntCaptainBasic(unit){
+  if(!unit.enemy||!unit.boss||!freeField||freeField.zone||freeField.variant||freeField.coast||freeField.captain?.code!==unit.monsterCode)return null;
+  const row=verifiedHuntCaptainA1[unit.monsterCode];
+  return row&&row[0]===freeField.map?row.slice(1):null;
+}
 const starterBatHuntA1=Object.freeze([.720,7,8]);
 function starterBatHuntBasic(unit){return unit.enemy&&!unit.boss&&unit.monsterCode==='M20'&&freeField?.map===1&&!freeField.variant&&!freeField.coast&&!freeField.zone?starterBatHuntA1:null;}
 const whiteTigerHuntA1=Object.freeze({E86:[.720,7,8],E87:[.720,7,8]});
@@ -9676,7 +9692,7 @@ function canBasicAttack(unit, target) {
   if(target.airHeight&&!unit.enemy&&(unit.battleId==='T44'||unit.battleId==='T91'))return true
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
   if (target.airHeight) { const source=blueDragonPondHuntBasic(unit); if(source)return source[3] }
-  if (target.airHeight && (whiteTigerHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
+  if (target.airHeight && (verifiedHuntCaptainBasic(unit) || whiteTigerHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
   if (target.airHeight) {
     const imjin = imjinHuntBasic(unit)
     if (imjin) return imjin[3]
@@ -10239,7 +10255,7 @@ const guardianBodyTiming=Object.freeze({
  T50:{basic:[1.100,6,8],ORDER_AVALANCHE:[.240,1,2],ORDER_RECALL_HEUKGWI:[.240,1,2]}
 })
 function startAttack(unit, target, skill = null) {
-  if (!skill && (northIceHydraGroundBasic(unit) || whiteTigerHuntBasic(unit) || blueDragonPondHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
+  if (!skill && (verifiedHuntCaptainBasic(unit) || northIceHydraGroundBasic(unit) || whiteTigerHuntBasic(unit) || blueDragonPondHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
   const actions = unit.sprite === 'hero' ? null : art[unit.sprite].actions
@@ -10287,7 +10303,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? wildChaosHuntBasic(unit) ?? starterBatHuntBasic(unit) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? northWild61Basic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? verifiedHuntCaptainBasic(unit) ?? wildChaosHuntBasic(unit) ?? starterBatHuntBasic(unit) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? northWild61Basic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -12872,13 +12888,14 @@ function absorbFireBeadDamage(god, amount) {
   }
   beads.count = count
   if (count === 3) {
+    if (god.nativePrimalFire && !activeBoundSummonOwner(god.summoner)) { beads.charge=0; beads.count=0; return amount-absorbed }
     const center = {x: god.x, y: god.y}
     const power = god.nativePrimalFire ? (god.damage*20+god.primalVital*10)/32 : battleSkillDamage(god.summoner,'ORDER_GODOFFIRE_ANGER')
     if (god.nativePrimalFire) {
       run.skillBursts.push({...center,kind:'t89BeadMerge',start:run.time,duration:1.796})
       run.skillBursts.push({...center,kind:'t89BeadBlast',start:run.time+.15,duration:.719})
     } else run.skillBursts.push({...center,kind:'flameHit',start:run.time,duration:.55})
-    run.troopEffects.push({pulses: [center], next: 0, at: run.time + .15, interval: 0, radius: 224,
+    run.troopEffects.push({pulses: [center], next: 0, at: run.time + .15, interval: 0, radius: 224, activeOwner: god.nativePrimalFire ? god.summoner : null,
       airborne: 'both', label: '火神之怒', damageKind: 'magic', element:'火',damage: power,
       amountFor: enemy => power * (enemy.airHeight ? .5 : 1)})
     beads.charge = 0
@@ -13053,6 +13070,7 @@ function tickTroopEffects() {
     if (effect.next >= effect.pulses.length) continue
     if (effect.zaiChannel && !chiyomeChannelActive(effect.zaiChannel)) { effect.next = effect.pulses.length; continue }
     // Clone floor and guardian ring require the emitting summon to remain on the field.
+    if (effect.activeOwner && !activeBoundSummonOwner(effect.activeOwner)) { effect.next = effect.pulses.length; continue }
     const source = effect.activeSource
     if (source && (source.hp <= 0 || source.until <= run.time || !activeBoundSummonOwner(source.summoner) ||
       !run.summons.includes(source))) { effect.next = effect.pulses.length; continue }
@@ -13434,7 +13452,7 @@ function tickAttack(unit, dt) {
       }
     } else if (swing.projectile) {
       // D65 can lose its ground target between windup and the arrow launch.
-      if ((!northIceHydraGroundBasic(unit) && !whiteTigerHuntBasic(unit) && !daidunGroundBasic(unit) && !nativeAbyssNightmare(unit)) || canBasicAttack(unit,swing.target)) launchRangedAttack(unit, swing)
+      if ((!verifiedHuntCaptainBasic(unit) && !northIceHydraGroundBasic(unit) && !whiteTigerHuntBasic(unit) && !daidunGroundBasic(unit) && !nativeAbyssNightmare(unit)) || canBasicAttack(unit,swing.target)) launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
       const before = swing.target.hp
       if(unit.frostTiger) frostTigerHit(unit,swing.target)
@@ -18124,11 +18142,15 @@ function drawScene() {
       continue
     }
     const [page, sx, sy, w, h] = art.arrow.frames[4]
+    const x = shot.x - camera.x, y = shot.y - camera.y
+    const length = shot.flight ? Math.min(shot.flight.travel, 46) : 0
+    // Include the rotated sprite, both trail extents, stroke width and antialiasing.
+    const reach = Math.max((w + h) / 2, shot.flight ? Math.max(Math.abs(length), 9) + 2 : 0, shot.hunterTrail ? 24 : 0) + 3
+    if (x < -reach || x > canvas.width + reach || y < -reach || y > canvas.height + reach) continue
     ctx.save()
-    ctx.translate(shot.x - camera.x, shot.y - camera.y)
+    ctx.translate(x, y)
     ctx.rotate(shot.angle)
     if (shot.flight) {
-      const length = Math.min(shot.flight.travel, 46)
       const glow = ctx.createLinearGradient(-Math.max(1, length), 0, 8, 0)
       glow.addColorStop(0, '#ffd07900')
       glow.addColorStop(.7, '#ffd0799c')
