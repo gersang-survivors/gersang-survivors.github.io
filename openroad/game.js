@@ -4540,12 +4540,13 @@ const shoreLessonPending=()=>isShoreLesson(activeHunt())&&!questStatus(activeHun
 // Native #50012 has two independent 30-count targets; first contact selection is an OpenRoad route aid.
 const shoreCrewChoicePending=(q,id)=>q?.id===50012&&['M57','M63'].includes(id)&&
  huntTargets(q).some(t=>t.code===id&&(profile.huntCounts[id]??0)<t.quantity)
+let shoreBriefRevision=0
 function shoreLessonTravel(){
  const q=activeHunt(),near=()=>!run&&distance(town.player,townStops[1])<=39
  if(!near()||!shoreLessonPending())return
  const map=availableHuntFields().find(f=>westShoreField(f)&&['M57','M63'].every(k=>allFieldMonsters(f).includes(k)))
  if(!map)return
- const captain=q.id===50013
+ const captain=q.id===50013,revision=++shoreBriefRevision
  mode='westShoreLesson'
  const shoreTitle='敬辰 · 西岸海賊前哨'
  panel(shoreTitle,captain
@@ -4562,6 +4563,9 @@ function shoreLessonTravel(){
          fieldStart(map,null,null,null,null,null,null,t.code)
      }
    })),
+   {label:'步行返回盧恩處', detail:'沿軍營道路返回接令處，不會出戰或變更任務。',click:()=>{
+     if(revision===shoreBriefRevision&&mode==='westShoreLesson'&&get('panelTitle').textContent===shoreTitle&&near()&&activeHunt()===q&&shoreLessonPending()&&instructorIndex(q)===3)goToStation(3)
+   }},
    {label:'返回軍營道路',click:enterTown}
  ],'travelTab',townStops[1].portrait)
 }
@@ -4917,11 +4921,13 @@ function tickNightmarePass(dt) {
 }
 function drawNightmarePass() {
  const gates=nightmarePassList();if(!gates.length)return
- const checkAdaptedGates=gates.some(p=>p.villageOut||p.ghostCastleUp)
- const openedMaps=checkAdaptedGates?availableHuntFields():null
+ let openedMaps, heroLevel
  for(const p of gates){
-  const x=p.x-camera.x,y=p.y-camera.y,ready=grade(growth.experience,profile.heroExperience)>=(p.minLevel??(p.id===526?0:200))
-  const pending=(p.villageOut||p.ghostCastleUp)&&!openedMaps.some(f=>f.map===p.to&&!f.variant&&!f.coast)
+  const x=p.x-camera.x,y=p.y-camera.y
+  // A 36px progress ring and centered label (including lock/level suffixes) may extend beyond the gate itself.
+  if(x < -640 || x > canvas.width + 640 || y < -42 || y > canvas.height + 64) continue
+  const ready=(heroLevel ??= grade(growth.experience,profile.heroExperience))>=(p.minLevel??(p.id===526?0:200))
+  const pending=(p.villageOut||p.ghostCastleUp)&&!(openedMaps ??= availableHuntFields()).some(f=>f.map===p.to&&!f.variant&&!f.coast)
   ctx.save();ctx.strokeStyle=ready&&!pending?'#e6bb75':'#a17e75';ctx.fillStyle='rgba(151,107,71,.24)';ctx.lineWidth=2
   ctx.beginPath();ctx.arc(x,y,32,0,Math.PI*2);ctx.fill();ctx.stroke()
   if(run.nightPassHold>0&&run.nightPassId===p.id){ctx.beginPath();ctx.lineWidth=5;ctx.arc(x,y,36,-Math.PI*.5,-Math.PI*.5+Math.PI*2*clamp(run.nightPassHold/.82,0,1));ctx.stroke()}
@@ -7633,17 +7639,14 @@ function inactiveTroopSlots(id) {
 }
 function releaseInactiveTroopGear(id, expected) {
   if(JSON.stringify(inactiveTroopSlots(id))!==JSON.stringify(expected)||!expected.length)return false;
-  const before=profile.troopGear[id],after={...before};
+  const after={...profile.troopGear[id]};
   for(const [slot] of expected)delete after[slot];
+  const candidate={...profile,troopGear:{...profile.troopGear,[id]:after}};
   try {
     if(localStorage.getItem(profileKey)!==nativeResetSaveBase)return false;
-    profile.troopGear[id]=after;
-    const raw=JSON.stringify(profile);
-    localStorage.setItem(profileKey,raw);
-    nativeResetSaveBase=raw;
-  } catch {profile.troopGear[id]=before;return false}
-  try{localStorage.setItem(saveTimeKey,String(Date.now()))}catch{}
-  if(window.CloudArt?.enabled&&!cloudPushTimer)cloudPushTimer=setTimeout(pushCloudSave,4000);
+  } catch {return false}
+  if(!writeNativeTraitRecord(candidate))return false;
+  profile.troopGear=candidate.troopGear;
   return true;
 }
 function inactiveTroopGearDesk(id, back){
@@ -9589,6 +9592,8 @@ function nativeAbyssIce(unit) { return unit.enemy && unit.monsterCode === 'P98' 
 // Map311 CharInfo I38/I45: ATB_INEFFECTIVELY_PULL; ordinary movement and pulse damage remain.
 // Native CharInfo Map202 G42/G77 also resist forced pull; do not alter storm damage or authored encounters.
 function nativeWindPullImmune(unit) {
+  // CharInfo 14225/14017: the exact ordinary Chaos A1 contexts resist forced pull.
+  if (wildChaosHuntBasic(unit)) return true;
   return !!(unit.enemy && ((unit.monsterCode==='I38'||unit.monsterCode==='I45') ||
     // CharInfo #12244 / #18664 / #18660: preserve A1, immunity applies to wind displacement only.
     (freeField?.map===170 && !freeField.variant && !freeField.coast && unit.monsterCode==='D191') ||
@@ -9969,7 +9974,7 @@ function damage(target, amount, critical = false, label = '', effect = 'hit', da
   if (!critical && target.enemy && target.criticalMark?.until > run.time) {
     critical = Math.random() * 100 < target.criticalMark.chance
   }
-  if (target.guardian && target.guardian.hp > 0 && run.summons.includes(target.guardian)) {
+  if (activeFireGuardian(target)) {
     // 火武神代主人承受一半傷害
     damage(target.guardian, amount * .5, critical, label, effect, damageKind)
     amount *= .5
