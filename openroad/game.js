@@ -2445,6 +2445,7 @@ function stopTownRoute(result='', restoreFocus=true) {
   if (result === 'stopped' || result === 'blocked') townWalkStatus(town.goal, result)
   else townWalkStatus()
   town.nativePeaceTravel = null
+  town.nativeLakeReturn = null
   town.questTravel = null
   terrainLessonTrail = null
   town.goal = null
@@ -2510,6 +2511,7 @@ function visitStation(station) {
   if (mode !== 'town') return
   if(station!==townStops[1]){town.questTravel=null;terrainLessonTrail=null}
   if(station!==townStops[4])town.nativePeaceTravel=null
+  if(station!==townStops[3])town.nativeLakeReturn=null
   if (distance(town.player, station) > 39) {
     town.route = findTownRoute(town.player, station)
     town.goal = town.route.length ? station : null
@@ -2519,10 +2521,14 @@ function visitStation(station) {
   }
   const quest=town.questTravel
   const peace=town.nativePeaceTravel
+  const lakeReturn=town.nativeLakeReturn
   const terrain=terrainLessonTrail
   stopTownRoute()
   if(station===townStops[1]&&terrain&&terrainLessonActive(terrain)){terrainLessonClerk(terrain);return}
   if(station===townStops[4]&&peace){nativePeaceDesk(peace.page);return}
+  if(station===townStops[3]&&lakeReturn&&lakeReturn.step===profile.journeyStep&&!profile.acceptedQuest&&thousandLakeLessonComplete()){
+    thousandLakeFieldNotes(enterTown,'lake');return
+  }
    if(station===townStops[1]&&raccoonLessonPending())raccoonLessonTravel()
   else if(station===townStops[1]&&beginnerBanditPending())beginnerBanditTravel()
   else if(station===townStops[1]&&wokouLessonPending())wokouLessonTravel()
@@ -4341,7 +4347,7 @@ function nativePeaceMainHunt(near){
 function nativePeaceDesk(page=null){
  if(!nativePeaceNearby())return
  const version=++nativePeaceView,near=()=>nativePeaceView===version&&nativePeaceNearby()&&mode==='nativePeace'&&get('panelTitle').textContent===nativePeaceTitle
- const lv=grade(growth.experience,profile.heroExperience)
+ const step=profile.journeyStep,lv=grade(growth.experience,profile.heroExperience)
  const gate='原作門檻：角色 Lv.150。此角色 Lv.'+lv+(lv>=150?'（已達等級門檻）':'（尚未達標）')+'。'
  const note='原作逐項覆命，每項規格為全隊經驗 7,000,000、信用經驗 2,000、新手物物交換銅錢 ×3。此處只查閱，不可接取、出戰或領賞。'
  const lines={
@@ -4353,6 +4359,10 @@ function nativePeaceDesk(page=null){
   {label:page==='second'?'查閱前置 · #50016 倭寇總監督官':'查閱第一項 · #50016 倭寇總監督官',disabled:page==='first',click:()=>{if(near())nativePeaceDesk('first')}},
   {label:'查閱後續 · #50017 海賊王',disabled:page==='second',click:()=>{if(near())nativePeaceDesk('second')}},
   ...nativePeaceMainHunt(near),
+  ...(thousandLakeLessonComplete()&&!profile.acceptedQuest?[{label:'沿營道步行返回盧恩',detail:'返回地形課的聯絡人，查閱千年湖原作入口；不會接取任務或進入戰場。',click:()=>{
+    if(!near()||profile.journeyStep!==step||profile.acceptedQuest||!thousandLakeLessonComplete())return
+    enterTown();town.nativeLakeReturn={step};visitStation(townStops[3]);if(!town.goal)town.nativeLakeReturn=null
+  }}]:[]),
   {label:'返回玄旭告示板',click:()=>{if(near())boardDesk()}},
   {label:'返回軍營道路',click:()=>{if(near())enterTown()}}
  ],'storyTab',nativePeaceContact().portrait)
@@ -7855,6 +7865,24 @@ function fusionDetails(recipe, back = () => recipeDesk(recipe.section)) {
   panel(growth.units[result].name + (recipe.awakening ? ' · 覺醒' : ' · 合成'), materials.join('\n'), choices, 'fusionTab')
 }
 
+// Keep the original recipe rules; publish the new roster and gear only after storage confirms.
+function commitCelestialFusion(recipe) {
+  const fail = message => { get('panelText').textContent += '\n' + message; return false }
+  let expected
+  try { expected=localStorage.getItem(profileKey) }
+  catch { return fail('\u7121\u6cd5\u8b80\u53d6\u5b58\u6a94\uff0c\u672a\u8b8a\u66f4\u540d\u518a\u6216\u6750\u6599\u3002') }
+  if (expected !== nativeResetSaveBase)
+    return fail('\u5b58\u6a94\u5df2\u5728\u5176\u4ed6\u5206\u9801\u66f4\u65b0\uff0c\u8acb\u91cd\u65b0\u8f09\u5165\u518d\u8a66\u3002')
+  if (fusionBlock(profile,recipe))
+    return fail(fusionBlock(profile,recipe))
+  const draft=structuredClone(profile)
+  if (!combine(draft,recipe)) return false
+  if (!writeNativeTraitRecord(draft))
+    return fail('\u7121\u6cd5\u78ba\u8a8d\u5b58\u6a94\uff0c\u8acb\u91cd\u65b0\u8f09\u5165\u4e26\u6838\u5c0d\u540d\u518a\u3001\u88dd\u5099\u8207\u6750\u6599\u3002')
+  Object.assign(profile,draft)
+  return true
+}
+
 function confirmCelestialFusion(recipe, back) {
   const {result, units, awakening} = recipe
   const names = units.map(id => growth.units[id].name).join('、')
@@ -7873,7 +7901,7 @@ function confirmCelestialFusion(recipe, back) {
   }
   panel((awakening ? '確認覺醒 · ' : '確認合成') + growth.units[result].name,
     summary + '\n' + materialText(recipe.items).join('\n'),
-    [{label:recipe.awakening ? '確定覺醒' : '確定合成',click:()=>{if(combine(profile,recipe)){save();unitDetail(recipe.result)}else fusionDetails(recipe,back)}},
+    [{label:recipe.awakening ? '確定覺醒' : '確定合成',click:()=>{if(commitCelestialFusion(recipe))unitDetail(recipe.result)}},
       {label:awakening ? '唔覺醒，返回' : '唔合成，返回',click:()=>fusionDetails(recipe,back)}],'fusionTab')
 }
 
@@ -9577,7 +9605,7 @@ function wildChaosHuntBasic(unit) {
   return valid ? wildChaosHuntA1[unit.monsterCode] : null;
 }
 // MonsterBook 131/636 and matching CharInfo A1 3634/4855. Normal hunt captains only.
-const verifiedHuntCaptainA1=Object.freeze({M78:[42,.720,7,8],M127:[52,.870,7,12],E49:[94,1.260,7,9],E82:[95,.960,9,12]});
+const verifiedHuntCaptainA1=Object.freeze({M78:[42,.720,7,8],M127:[52,.870,7,12],E49:[94,1.260,7,9],E82:[95,.960,9,12],E84:[93,.720,7,8]});
 function verifiedHuntCaptainBasic(unit){
   if(!unit.enemy||!unit.boss||!freeField||freeField.zone||freeField.variant||freeField.coast||freeField.captain?.code!==unit.monsterCode)return null;
   const row=verifiedHuntCaptainA1[unit.monsterCode];
@@ -12316,10 +12344,9 @@ function tauntAround(unit, radius, duration, basicOnly = false, airborne = false
 }
 
 // 熊貓被打死會分裂：最多分 3 代、同時最多 8 隻
-function splitPanda(panda) {
-  const alive = run.summons.filter(other => other.splits && other.hp > 0).length
-  if (panda.generation >= 3 || alive >= 7) return []
-  return [-1, 1].slice(0, Math.min(2, 8 - alive)).map(side => {
+function splitPanda(panda, slots) {
+  if (panda.generation >= 3 || slots <= 0) return []
+  return [-1, 1].slice(0, slots).map(side => {
     const child = makeActor(panda.sprite, panda.x + side * 16, panda.y + 6, {...panda,
       hp: Math.max(20, Math.round(panda.maxHp * .5)), maxHp: Math.max(20, Math.round(panda.maxHp * .5)),
       scale: panda.scale * .85, generation: panda.generation + 1, attack: null, action: 'idle', clock: 0,
@@ -15390,10 +15417,11 @@ function update(dt) {
     ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * ally.talentRegen * dt)
   }
   const born = []
+  const pandaSurvivors = run.summons.filter(unit => unit.splits && unit.hp > 0 && unit.until > run.time).length
   run.summons = run.summons.filter(clone => {
     const slain = clone.hp != null && clone.hp <= 0
     if (run.time < clone.until && !slain && ((clone.sultanaClone !== true && !clone.nativePrimalFire) || activeBoundSummonOwner(clone.summoner))) return true
-    if (slain && clone.splits) born.push(...splitPanda(clone))
+    if (slain && clone.splits) born.push(...splitPanda(clone, 8 - pandaSurvivors - born.length))
     if (clone.charmedBy?.skillReadyAt) clone.charmedBy.skillReadyAt.ORDER_TEMPTATION_MEESIL = run.time + 20 * (clone.charmedBy.skillRecovery ?? 1)
     run.skillBursts.push(slain&&clone.frostTiger
       ? {x:clone.x,y:clone.y,kind:'damunTigerDown',start:run.time,duration:1.995}
@@ -18157,8 +18185,17 @@ function drawScene() {
       continue
     }
     if (shot.sprite === 'stabFlight') {
+      const x = shot.x - camera.x, y = shot.y - camera.y
+      const atlas = art.stabFlight, crop = atlas.frames[4]
+      // A rotated frame stays within this bound for every angle. Still allow lazy art requests.
+      if (crop && atlas.bitmaps && Number.isFinite(shot.angle)) {
+        const [, , , w, h, fx, fy] = crop, [ax, ay] = atlas.anchor
+        const left = fx - ax, top = fy - ay
+        const pad = Math.max(Math.abs(left), Math.abs(left + w)) + Math.max(Math.abs(top), Math.abs(top + h)) + 2
+        if (x < -pad || x > canvas.width + pad || y < -pad || y > canvas.height + pad) continue
+      }
       ctx.save()
-      ctx.translate(shot.x - camera.x, shot.y - camera.y)
+      ctx.translate(x, y)
       ctx.rotate(shot.angle)
       frame('stabFlight', 4, 0, 0)
       ctx.restore()
