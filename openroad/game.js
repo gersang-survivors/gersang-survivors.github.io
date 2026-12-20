@@ -3106,7 +3106,7 @@ function thousandLakePassage(back) {
   const dailyBoard={x:3,y:55,name:'千年湖副本公告'},approach=[[1,44],[2,44],...Array.from({length:10},(_,i)=>[2,45+i]),[3,54],[3,55]]
   let traceDaily=false
   const actor={map:world,x:1119,y:858}
-  let scrollScene=0,sealScene=0,generalScene=0,actionRevision=0
+  let scrollScene=0,sealScene=0,generalScene=0,actionRevision=0,epilogue=0
   const equal=(a,b)=>a.x===b.x&&a.y===b.y
   function move(dx,dy,steps=1){
     const g=actor.map
@@ -3212,6 +3212,17 @@ function thousandLakePassage(back) {
         {label:'返回鬼曲城戰場勘察',click:()=>{if(current())bladeFieldSurvey()}}
       ])
     }
+    // Native #53011 / QuestText 23577–23586. Only session-local reading, no victory or reward.
+    function lakeEpilogue() {
+      if(!atGuide||epilogue<1)return
+      const step=epilogue,ticket=++actionRevision,title='妙賢 · 新羅的後裔'
+      const current=()=>ticket===actionRevision&&get('panelTitle').textContent===title&&actor.map===world&&equal(actor,monk)
+      const text=step===1?'妙賢聽明妃下郎帶來的消息：阿魯塔再度沉睡，千年湖的危機已暫息。他代新羅後裔致謝，請來訪者稍後再談。':'再談時，妙賢提及咸興的瑞來正在召集義士；若未定下一站，可往咸興一探。'
+      journalPanel(title,'原作 #53011（#53010 後、角色 50 級）。'+text+'\n\n這是沿原作門位走回湖畔後查閱的結局，不判定戰勝、不完成任務、不發獎；咸興只是原作對話中的建議。',[
+        ...(step<3?[{label:step===1?'記下謝意 · 返回湖畔':'記下去向 · 結束口述',click:()=>{if(current()){epilogue=step+1;show(step===1?'可在原地再與妙賢談下一站。':'結局兩段已讀，可重閱。')}}}]:[]),
+        {label:'返回原地走讀',click:()=>{if(current())show()}}
+      ])
+    }
     function bladeNotebook(page=0){
       if(actor.map!==peak||!equal(actor,general)||generalScene<2)return
       const ticket=++actionRevision,[name,place,goal,story]=bladeArchive[page]
@@ -3221,6 +3232,7 @@ function thousandLakePassage(back) {
         ...(page>0?[{label:'上一節 · '+bladeArchive[page-1][0],click:()=>{if(current())bladeNotebook(page-1)}}]:[]),
         ...(next<bladeArchive.length?[{label:'下一節 · '+bladeArchive[next][0],click:()=>{if(current())bladeNotebook(next)}}]:[]),
         ...(page===0?[{label:'勘察鬼曲城的討伐目標',detail:'對照原作目標與本作戰場',click:()=>{if(current())bladeFieldSurvey()}}]:[]),
+        ...(ref===53011&&epilogue===0?[{label:'記下回湖路線',detail:'循最高峰入口下山、走土窟出口到妙賢身旁，結局只供走讀。',click:()=>{if(current()){epilogue=1;show('沿最高峰（53, 5）下山，再由土窟（1, 44）離開，步行到妙賢（1116, 855）。')}}}]:[]),
         {label:'返回最高峰走讀',click:()=>{if(current())show()}}
       ])
     }
@@ -3243,6 +3255,7 @@ function thousandLakePassage(back) {
     }
     const steps=[[0,-1,'北'],[-1,0,'西'],[1,0,'東'],[0,1,'南']]
     journalPanel('千年湖 · 入口走讀',g.name+'（'+actor.x+', '+actor.y+'）'+(note?'。'+note:'。請循圖上的入口標記步行。'),[
+      ...(atGuide&&epilogue>0?[{label:epilogue===1?'向妙賢查閱千年湖結局':epilogue===2?'再向妙賢查閱下一站':'重閱妙賢結局',detail:'原作 #53011 · 走讀而非覆命',click:()=>{if(live())lakeEpilogue()}}]:[]),
       ...(atGuide?[{label:scrollScene===0?'問候妙賢':scrollScene===1?'再與妙賢交談':'重聽千年湖的傳說',detail:'原作兩次對話 · 不接取任務',click:openLegend}]:[]),
       ...(atGuide&&scrollScene>=2?[{label:'查閱千年湖傳說獎勵',detail:'原作 #53000 · 限時獎勵僅供查閱',click:()=>{
         if(!live())return
@@ -3282,6 +3295,8 @@ function thousandLakePassage(back) {
       {label:'離開走讀',detail:'不用傳送符，不影響存檔',click:()=>{if(live()){++actionRevision;back()}}}
     ])
     get('panelText').append(document.createTextNode(' 此為原作座標示意，格線不代表原作地形可通行範圍，也不是實際戰場。'))
+    if(epilogue===1&&!atGuide)get('panelText').append(document.createTextNode(' 結局走讀目標：'+(g===peak?'沿最高峰（53, 5）返回土窟。':g===cave?'循土窟（1, 44）出口返回湖外。':'步行至妙賢（1116, 855）。')))
+
     if(g!==world)get('panelText').append(document.createTextNode(' 路標：'+[...doors,resident,...g===cave?[dailyBoard]:[]].map(m=>m.name+'（'+m.x+', '+m.y+'）').join('；')+'。'))
     if(boardApproach&&traceDaily){
       const hit=approach.findIndex(([x,y])=>equal(actor,{x,y})), next=approach[hit+1]
@@ -6509,23 +6524,42 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       // Recheck at click time: a sold copy must never be one already equipped.
       if (!Number.isInteger(amount) || amount <= 0 ||
           amount > (gear ? spareGear(profile, id) : fusionItemCount(profile, id))) return
-      const fromLoot = Math.min(amount, profile.loot[id] ?? 0)
+      const notice = message => { get('panelText').append(document.createTextNode('\n'+message)) }
+      let expected
+      try { expected=localStorage.getItem(profileKey) }
+      catch { notice('無法讀取本機存檔；物品及銀兩未變動。'); return }
+      if (expected!==nativeResetSaveBase) {
+        notice('本機存檔已在其他分頁更新。請重新載入後再出售。'); return
+      }
+      const stockKey = gear ? 'gearInventory' : 'items'
+      const candidate = {...profile,loot:{...profile.loot},[stockKey]:{...profile[stockKey]},silver:profile.silver+price*amount}
+      const fromLoot = Math.min(amount,candidate.loot[id] ?? 0)
       if (fromLoot) {
-        profile.loot[id] -= fromLoot
-        if (!profile.loot[id]) delete profile.loot[id]
+        candidate.loot[id] -= fromLoot
+        if (!candidate.loot[id]) delete candidate.loot[id]
       }
       if (amount > fromLoot) {
-        const stock = gear ? profile.gearInventory : profile.items
+        const stock = candidate[stockKey]
         stock[id] -= amount - fromLoot
         if (!stock[id]) delete stock[id]
       }
-      profile.silver += price * amount
-      save()
+      try {
+        if (localStorage.getItem(profileKey)!==expected) {
+          notice('本機存檔已更新。請重新載入後再出售。'); return
+        }
+      } catch { notice('無法讀取本機存檔；物品及銀兩未變動。'); return }
+      if (!writeNativeTraitRecord(candidate)) {
+        notice('未能儲存出售；物品及銀兩未變動。'); return
+      }
+      profile.loot=candidate.loot
+      profile[stockKey]=candidate[stockKey]
+      profile.silver=candidate.silver
+      get('silver').textContent='銀兩 '+profile.silver
       const left = gear ? ownedEquipmentCount(id) : fusionItemCount(profile, id)
       left > 0 ? returnToItem() : back()
     }
-    choices.push({label: '賣 1 個', detail: '+' + price + ' 銀兩' + (uses.length ? ' · 留意：合成要用' : ''), click: () => sell(1)})
-    if (spare > 1) choices.push({label: '賣晒（' + spare + ' 個）', detail: '+' + price * spare + ' 銀兩', click: () => {
+    choices.push({label: '出售 1 個', detail: '+' + price + ' 銀兩' + (uses.length ? ' · 留意：可用於合成' : ''), click: () => sell(1)})
+    if (spare > 1) choices.push({label: '出售全部（' + spare + ' 個）', detail: '+' + price * spare + ' 銀兩', click: () => {
       const owner = profile;
       const openItem = () => itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery,gearPage});
       const currentSpare = () => gear ? spareGear(profile,id) : fusionItemCount(profile,id);
@@ -9485,6 +9519,9 @@ const earlyCoastGroundHunts=Object.freeze({E89:[97,1.320,7,8],E91:[97,.840,7,8],
 const blueDragonPondBasic=Object.freeze({E96:[1.320,5,8,true],E97:[1.140,7,8,false]});
 function blueDragonPondHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===96&&!freeField.variant&&!freeField.coast&&Object.hasOwn(blueDragonPondBasic,unit.monsterCode)?blueDragonPondBasic[unit.monsterCode]:null;}
 // Map94 ordinary A1 only: MonsterBook E86/E87 map and IDs, CharInfo #11958/11964 and #12017/12024.
+// Map1 M20: MonsterBook rows 17/54 (model 100406); CharInfo A1 720ms, contact frame 7/8.
+const starterBatHuntA1=Object.freeze([.720,7,8]);
+function starterBatHuntBasic(unit){return unit.enemy&&!unit.boss&&unit.monsterCode==='M20'&&freeField?.map===1&&!freeField.variant&&!freeField.coast&&!freeField.zone?starterBatHuntA1:null;}
 const whiteTigerHuntA1=Object.freeze({E86:[.720,7,8],E87:[.720,7,8]});
 function whiteTigerHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===94&&!freeField.variant&&!freeField.coast&&!freeField.zone&&Object.hasOwn(whiteTigerHuntA1,unit.monsterCode)?whiteTigerHuntA1[unit.monsterCode]:null;}
 function earlyCoastHuntBasic(unit){const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
@@ -10220,7 +10257,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? northWild61Basic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? starterBatHuntBasic(unit) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? northWild61Basic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -15249,7 +15286,7 @@ function tickFasten(unit) {
   }
   if (run.time < cast.at) return
   delete unit.fastenPending
-  if (target.invulnerableUntil > run.time) return
+  if (blocksDamageContact(target)) return
   const duration = target.boss ? 3 : 5
   stopEnemy(target, duration)
   target.invulnerableUntil = run.time + duration
@@ -17020,12 +17057,16 @@ function drawRushWarning(boss) {
   ctx.lineWidth = 2
   ctx.strokeRect(0, -35, rush.length, 70)
   ctx.fillStyle = '#ffddba'
-  for (let x = 26; x < rush.length; x += 40) {
+  // These opaque, separate chevrons share one fill.
+  if (rush.length > 26) {
     ctx.beginPath()
-    ctx.moveTo(x + 7, 0)
-    ctx.lineTo(x - 6, -7)
-    ctx.lineTo(x - 2, 0)
-    ctx.lineTo(x - 6, 7)
+    for (let x = 26; x < rush.length; x += 40) {
+      ctx.moveTo(x + 7, 0)
+      ctx.lineTo(x - 6, -7)
+      ctx.lineTo(x - 2, 0)
+      ctx.lineTo(x - 6, 7)
+      ctx.closePath()
+    }
     ctx.fill()
   }
   ctx.restore()
