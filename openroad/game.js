@@ -2952,7 +2952,14 @@ function finishJourney(quest, visit=null) {
   const next = growth.quests[profile.journeyStep]
   const actions = [{label: '返回村莊', click: enterTown}]
   if(quest.id===50008&&surveyedMarketEntryIds().length)actions.unshift({label:'查閱已抄錄貨簿',click:()=>marketNotebook(questJournal)})
-  if(quest.id===terrainLessonId)actions.unshift({label:'查看妙賢入口指引',detail:'先讀原作路線，也可選擇不消耗傳送符的局部走讀。',click:()=>{if(get('panelTitle').textContent==='已覆命 · '+quest.title&&profile.journeyStep>growth.quests.indexOf(quest))thousandLakeFieldNotes(questJournal,'lake')}})
+  if(quest.id===terrainLessonId){
+    const caption='已覆命 · '+quest.title, step=profile.journeyStep
+    const current=()=>mode==='journey'&&get('panelTitle').textContent===caption&&profile.journeyStep===step&&!profile.acceptedQuest&&thousandLakeLessonComplete()&&atRestoredBeginnerContact(quest)&&!marketWalk
+    actions.unshift(
+      {label:'查看妙賢入口指引',detail:'查閱原作千年湖入口及 #53000；不會使用傳送符。',click:()=>{if(current())thousandLakeFieldNotes(questJournal,'lake')}},
+      {label:'沿營道步行前往玄旭',detail:'另行查閱每日委託 #50016／#50017；不是千年湖主線，也不會接取任務。',click:()=>{if(current())walkToNativePeace()}}
+    )
+  }
   if(quest.id===50012)actions.unshift({label:'步行找浩俊 · 查看銅錢價目',detail:'原作備戰建議 · 可略，不會消耗任何資源。',click:()=>goToStation(5)})
   if(quest.id===50007)actions.unshift({label:'查看訓練生的挑釁符',click:()=>banditCharmDesk(enterTown)})
   // Native #50013 → #50014 → #50015: continue with Lu En, without accepting the next lesson.
@@ -5894,15 +5901,33 @@ function princessMirrorStatus() {
   return ''
 }
 
+// Repair exactly one spare mirror, and only reflect a verified save in the UI.
+function commitMirrorRepair(oldId, newId, cost) {
+  const fail = message => { get('panelText').textContent += '\n' + message; return false }
+  let expected
+  try { expected = localStorage.getItem(profileKey) }
+  catch { return fail('無法讀取存檔，未修復裝備。') }
+  if (expected !== nativeResetSaveBase)
+    return fail('存檔已在其他頁面更新，請重新載入後再修復。')
+  const candidate = {...profile, silver:profile.silver-cost,
+    loot:{...profile.loot}, gearInventory:{...profile.gearInventory}}
+  const stock = candidate.loot[oldId] > 0 ? candidate.loot : candidate.gearInventory
+  if (--stock[oldId] === 0) delete stock[oldId]
+  candidate.gearInventory[newId] = (candidate.gearInventory[newId] ?? 0) + 1
+  try {
+    if (localStorage.getItem(profileKey) !== expected)
+      return fail('存檔已在其他頁面更新，請重新載入後再修復。')
+  } catch { return fail('無法讀取存檔，未修復裝備。') }
+  if (!writeNativeTraitRecord(candidate))
+    return fail('未能確認修復已儲存。請重新載入，確認裝備及銀兩後再試。')
+  Object.assign(profile, {silver:candidate.silver, loot:candidate.loot, gearInventory:candidate.gearInventory})
+  get('silver').textContent='銀兩 '+profile.silver
+  return true
+}
+
 function restorePrincessMirror() {
   if (princessMirrorStatus()) return false
-  const stock = profile.loot[oldPrincessMirrorId] > 0 ? profile.loot : profile.gearInventory
-  stock[oldPrincessMirrorId]--
-  if (!stock[oldPrincessMirrorId]) delete stock[oldPrincessMirrorId]
-  profile.silver -= princessMirrorRepairCost
-  profile.gearInventory[princessMirrorId] = (profile.gearInventory[princessMirrorId] ?? 0) + 1
-  save()
-  return true
+  return commitMirrorRepair(oldPrincessMirrorId, princessMirrorId, princessMirrorRepairCost)
 }
 
 function iltahongMirrorStatus() {
@@ -5914,13 +5939,7 @@ function iltahongMirrorStatus() {
 
 function restoreIltahongMirror() {
   if (iltahongMirrorStatus()) return false
-  const stock = profile.loot[oldIltahongMirrorId] > 0 ? profile.loot : profile.gearInventory
-  stock[oldIltahongMirrorId]--
-  if (!stock[oldIltahongMirrorId]) delete stock[oldIltahongMirrorId]
-  profile.silver -= iltahongMirrorCost
-  profile.gearInventory[iltahongMirrorId] = (profile.gearInventory[iltahongMirrorId] ?? 0) + 1
-  save()
-  return true
+  return commitMirrorRepair(oldIltahongMirrorId, iltahongMirrorId, iltahongMirrorCost)
 }
 
 // 原作 accessary 6527/6526：可製造版本同本作覆命送嘅 Lv.210 版本分開。
@@ -9558,7 +9577,7 @@ function wildChaosHuntBasic(unit) {
   return valid ? wildChaosHuntA1[unit.monsterCode] : null;
 }
 // MonsterBook 131/636 and matching CharInfo A1 3634/4855. Normal hunt captains only.
-const verifiedHuntCaptainA1=Object.freeze({M78:[42,.720,7,8],M127:[52,.870,7,12]});
+const verifiedHuntCaptainA1=Object.freeze({M78:[42,.720,7,8],M127:[52,.870,7,12],E49:[94,1.260,7,9],E82:[95,.960,9,12]});
 function verifiedHuntCaptainBasic(unit){
   if(!unit.enemy||!unit.boss||!freeField||freeField.zone||freeField.variant||freeField.coast||freeField.captain?.code!==unit.monsterCode)return null;
   const row=verifiedHuntCaptainA1[unit.monsterCode];
@@ -12921,14 +12940,17 @@ function tickHangsamRing(god) {
   run.troopEffects.push({kind:'t89FireRing',attach:god,activeSource:god,pulses:[{x:god.x,y:god.y}],next:0,at:run.time+.12,
     interval:0,radius:128,damage:power,damageKind:'physical',element:'火',airborne:'both',label:'火焰之環'})
 }
+function deployedVortexAvatar(avatar) {
+  return avatar.hp > 0 && avatar.until > run.time && run.summons.includes(avatar)
+}
 function tickDochulVortex(avatar) {
-  if (!avatar.dochulAvatar || avatar.hp<=0 || avatar.until<=run.time || avatar.nextVortex>run.time ||
+  if (!avatar.dochulAvatar || !deployedVortexAvatar(avatar) || avatar.nextVortex>run.time ||
       !closest(avatar,run.enemies,96)) return
   avatar.nextVortex=run.time+5
   const at={x:avatar.x,y:avatar.y}
   const burst={...at,kind:'dochulAvatarVortex',attach:avatar,start:run.time,duration:2.156}
   run.skillBursts.push(burst)
-  run.troopEffects.push({kind:'dochulAvatarVortex',pulses:[at],next:0,at:run.time+.5,interval:0,radius:96,
+  run.troopEffects.push({kind:'dochulAvatarVortex',vortexAvatar:avatar,pulses:[at],next:0,at:run.time+.5,interval:0,radius:96,
     damage:(avatar.damage*20+avatar.spiritVital*5)/32,damageKind:'physical',element:'火',airborne:'both',label:'火旋風'})
 }
 function tickFireWolf(god) {
@@ -13071,6 +13093,7 @@ function tickTroopEffects() {
     if (effect.zaiChannel && !chiyomeChannelActive(effect.zaiChannel)) { effect.next = effect.pulses.length; continue }
     // Clone floor and guardian ring require the emitting summon to remain on the field.
     if (effect.activeOwner && !activeBoundSummonOwner(effect.activeOwner)) { effect.next = effect.pulses.length; continue }
+    if (effect.vortexAvatar && !deployedVortexAvatar(effect.vortexAvatar)) { effect.next = effect.pulses.length; continue }
     const source = effect.activeSource
     if (source && (source.hp <= 0 || source.until <= run.time || !activeBoundSummonOwner(source.summoner) ||
       !run.summons.includes(source))) { effect.next = effect.pulses.length; continue }
@@ -17483,14 +17506,18 @@ function drawScene() {
     chapter.riftWind.sites.forEach((site,i)=>{
       const used=run.riftWind.used[i],phase=riftWindPhase(chapter,site)
       const x=site.x-camera.x,y=site.y-camera.y
-      if(!used&&(phase.active||phase.warning)){
+      const top=site.low-camera.y,bottom=site.high-camera.y
+      if(!used&&(phase.active||phase.warning)&&bottom>=-2&&top<=canvas.height+2){
         ctx.fillStyle=phase.active?'rgba(115,193,243,.21)':'rgba(115,193,243,.09)'
-        ctx.fillRect(0,site.low-camera.y,canvas.width,site.high-site.low)
+        ctx.fillRect(0,top,canvas.width,site.high-site.low)
         ctx.strokeStyle=phase.active?'#a4e4ff':'#6f93b0';ctx.lineWidth=2
-        for(let xx=25;xx<canvas.width;xx+=79){
-          const yy=(site.low+site.high)/2-camera.y, end=xx+phase.direction*13
-          ctx.beginPath();ctx.moveTo(xx-phase.direction*12,yy);ctx.lineTo(end,yy)
-          ctx.lineTo(end-phase.direction*7,yy-6);ctx.moveTo(end,yy);ctx.lineTo(end-phase.direction*7,yy+6);ctx.stroke()
+        const yy=(site.low+site.high)/2-camera.y
+        if (canvas.width>25&&yy>=-9&&yy<=canvas.height+9) {
+          for(let xx=25;xx<canvas.width;xx+=79){
+            const end=xx+phase.direction*13
+            ctx.beginPath();ctx.moveTo(xx-phase.direction*12,yy);ctx.lineTo(end,yy)
+            ctx.lineTo(end-phase.direction*7,yy-6);ctx.moveTo(end,yy);ctx.lineTo(end-phase.direction*7,yy+6);ctx.stroke()
+          }
         }
       }
       ctx.fillStyle=used?'#64baad':'#324964';ctx.strokeStyle=used?'#b8fff0':'#b6e4ff';ctx.lineWidth=2
