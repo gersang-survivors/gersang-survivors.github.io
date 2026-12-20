@@ -5390,18 +5390,23 @@ function npcAssignments(npc) {
 const beginnerCurrencyGuideOpen=()=>profile.journeyStep>growth.quests.findIndex(q=>q.id===50012)
 const beginnerCurrencyGuideNear=()=>!run&&distance(town.player,townStops[5])<=39
 const beginnerQuoteRows=Object.freeze(['太皇手套','太皇腰帶','太皇戰鬥靴'])
+let beginnerCurrencyGuideRevision=0
 function beginnerCurrencyGuide(){
  if(!beginnerCurrencyGuideOpen()||!beginnerCurrencyGuideNear())return
  const coins=fusionItemCount(profile,'11385'), silver=profile.silver
  const missingCoins=Math.max(0,10-coins), missingSilver=Math.max(0,1000000-silver)
  mode='hojunPriceGuide'
+ const revision=++beginnerCurrencyGuideRevision,quest=activeHunt(),title='浩俊 · 新手銅錢價目'
+ const current=()=>revision===beginnerCurrencyGuideRevision&&mode==='hojunPriceGuide'&&get('panelTitle').textContent===title&&beginnerCurrencyGuideNear()&&!marketWalk
+ const captainEnRoute=()=>quest?.id===50013&&activeHunt()===quest&&shoreLessonPending()
  const now='身上有 '+coins+' 枚銅錢及 '+silver.toLocaleString('en-CA')+' 銀兩。'
  const entryCost=missingCoins||missingSilver?'如要換取其中一件，尚差 '+missingCoins+' 枚銅錢及 '+missingSilver.toLocaleString('en-CA')+' 銀兩。':'手上資源已達其中一件的原作標價。'
- panel('浩俊 · 新手銅錢價目',
+ panel(title,
   '以下為原作浩俊店內的部分價目。此頁只供對照，三件裝備尚未在本作開放兌換。\n'+now+'\n'+
   beginnerQuoteRows.map(name=>name+'：10 枚銅錢 ＋ 1,000,000 銀兩。').join('\n')+'\n'+entryCost,[
-   {label:'返回浩俊店面',click:()=>{if(mode==='hojunPriceGuide'&&beginnerCurrencyGuideNear())exchangeDesk()}},
-   {label:'步行回盧恩處',detail:'可直接接續主線。',click:()=>{if(mode==='hojunPriceGuide'&&beginnerCurrencyGuideNear())goToStation(3)}}
+   ...(captainEnRoute()?[{label:'步行找敬辰 · 續查西岸船長',detail:'沿軍營道路前往轉送管理員，抵達後才可從原入口出發。',click:()=>{if(current()&&captainEnRoute())walkToOriginalQuest(quest)}}]:[]),
+   {label:'返回浩俊店面',click:()=>{if(current())exchangeDesk()}},
+   {label:'步行回盧恩處',detail:'可直接接續主線。',click:()=>{if(current())goToStation(3)}}
   ],'gearTab',townStops[5].portrait)
 }
 function exchangeDesk(returnTo = null, onlyItem = null) {
@@ -6895,17 +6900,17 @@ function gearScore(item) {
       .reduce((sum, [, value]) => sum + Math.max(0, value), 0)
 }
 
-function autoEquip(unitId) {
-  const loadout = {...(equippedLoadout(profile, unitId) ?? {})}
-  if (unitId) profile.troopGear[unitId] = loadout
-  else profile.equippedGear = loadout
+function autoEquip(unitId, record = profile) {
+  const loadout = {...(equippedLoadout(record, unitId) ?? {})}
+  if (unitId) record.troopGear[unitId] = loadout
+  else record.equippedGear = loadout
   const pool = unitId ? gearStock : heroGear
   const slots = unitId ? Object.keys(gearSlots) : heroGearSlots()
   const changed = []
   for (const slot of slots) {
     const currentId = loadout[slot]
     const worn = currentId && (unitId ? growth.equipment[loadout[slot]] : heroGear.find(entry => entry.id === loadout[slot]))
-    const current = equipmentApplies(profile,worn,currentId,unitId) ? worn : undefined
+    const current = equipmentApplies(record,worn,currentId,unitId) ? worn : undefined
     const weaponFloor = unitId && slot === 'weapon' ? (current ? current.stats.damage ?? 0 : growth.units[unitId]?.weaponDamage) : null
     const baseKind = unitId && slot === 'weapon' ? growth.units[unitId]?.damageKind : null
     const currentKind = current?.basicDamageKind ?? baseKind
@@ -6913,13 +6918,13 @@ function autoEquip(unitId) {
     const currentContact = nativeSpearContactMode(attackType,currentId,current?.basicDamageKind)
     let best = null
     for (const item of pool) {
-      if (item.slot !== slot || item.id === loadout[slot] || spareGear(profile, item.id) <= 0) continue
+      if (item.slot !== slot || item.id === loadout[slot] || spareGear(record, item.id) <= 0) continue
       // Automatic gear selection must not downgrade weapon power. Manual swaps still allow tactical tradeoffs.
       if (Number.isFinite(weaponFloor) && (item.stats.damage ?? 0) < weaponFloor) continue
       // Damage channel is tactical, not a numerical upgrade. Manual equipping still permits a switch.
       if (['physical','magic'].includes(currentKind) && (item.basicDamageKind ?? baseKind) !== currentKind) continue
       if (unitId && slot === 'weapon' && nativeSpearContactMode(attackType,item.id,item.basicDamageKind) !== currentContact) continue
-      if (unitId ? !gearFits(unitId, item) || unitLevel(profile, unitId) < item.level : !heroGearFits(profile, item)) continue
+      if (unitId ? !gearFits(unitId, item) || unitLevel(record, unitId) < item.level : !heroGearFits(record, item)) continue
       if (!best || gearScore(item) > gearScore(best)) best = item
     }
     if (best && (!current || gearScore(best) > gearScore(current))) {
@@ -6927,11 +6932,18 @@ function autoEquip(unitId) {
       changed.push(gearSlots[slot] + '：' + best.name)
     }
   }
-  if (unitId && !Object.keys(loadout).length) delete profile.troopGear[unitId]
+  if (unitId && !Object.keys(loadout).length) delete record.troopGear[unitId]
   return changed
 }
 
 function autoEquipAll(ids, back) {
+  const notice=message=>{get("panelText").textContent+="\n"+message;return false}
+  let expected
+  try { expected=localStorage.getItem(profileKey) }
+  catch { return notice("無法讀取本機存檔；裝備未有變動。") }
+  if(expected!==nativeResetSaveBase)
+    return notice("本機存檔已在其他分頁更新；請重新進入再自動裝備。")
+  const candidate={...profile,equippedGear:{...profile.equippedGear},troopGear:{...profile.troopGear}}
   const ordered = [...(ids.includes(null) ? [null] : []), ...new Set(ids.filter(Boolean))]
   const before = new Map(ordered.map(id => [id, {...equippedLoadout(profile,id)}]))
   // A later upgrade can free an item for an earlier unit. Passes terminate: an
@@ -6939,15 +6951,21 @@ function autoEquipAll(ids, back) {
   let updated
   do {
     updated = false
-    for (const id of ordered) if (autoEquip(id).length) updated = true
+    for (const id of ordered) if (autoEquip(id,candidate).length) updated = true
   } while (updated)
   const lines = []
   for (const id of ordered) {
-    const changes = Object.entries(equippedLoadout(profile,id) ?? {}).flatMap(([slot,item]) =>
+    const changes = Object.entries(equippedLoadout(candidate,id) ?? {}).flatMap(([slot,item]) =>
       item === before.get(id)[slot] ? [] : [gearSlots[slot] + '\uff1a' + (id ? growth.equipment[item] : heroGear.find(entry => entry.id === item)).name])
     if (changes.length) lines.push((id ? growth.units[id].name : '\u4e3b\u89d2') + ' \u00b7 ' + changes.join('\u3001'))
   }
-  save()
+  if(lines.length){
+    try { if(localStorage.getItem(profileKey)!==expected) return notice("本機存檔已更新；請重新進入再自動裝備。") }
+    catch { return notice("無法讀取本機存檔；裝備未有變動。") }
+    if(!writeNativeTraitRecord(candidate))return notice("未能儲存自動裝備；裝備未有變動。")
+    profile.equippedGear=candidate.equippedGear
+    profile.troopGear=candidate.troopGear
+  }
   panel('自動裝備', lines.length ? lines.join('\n') : '背包入面冇更好又合用嘅裝備。', [{label: '返回', click: back}], 'squadTab')
 }
 
@@ -9520,6 +9538,13 @@ const blueDragonPondBasic=Object.freeze({E96:[1.320,5,8,true],E97:[1.140,7,8,fal
 function blueDragonPondHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===96&&!freeField.variant&&!freeField.coast&&Object.hasOwn(blueDragonPondBasic,unit.monsterCode)?blueDragonPondBasic[unit.monsterCode]:null;}
 // Map94 ordinary A1 only: MonsterBook E86/E87 map and IDs, CharInfo #11958/11964 and #12017/12024.
 // Map1 M20: MonsterBook rows 17/54 (model 100406); CharInfo A1 720ms, contact frame 7/8.
+// MonsterBook 86/376 and 88; exact models 9085/9077. Ordinary A1 only (CharInfo 14233/14029).
+const wildChaosHuntA1=Object.freeze({D62:[1.200,2,8],D54:[1.140,2,8]});
+function wildChaosHuntBasic(unit) {
+  if (!unit.enemy || unit.boss || !freeField || freeField.variant || freeField.coast) return null;
+  const valid = unit.monsterCode==='D62' ? freeField.map===23 && freeField.zone==='一層' : unit.monsterCode==='D54' && freeField.map===121 && !freeField.zone;
+  return valid ? wildChaosHuntA1[unit.monsterCode] : null;
+}
 const starterBatHuntA1=Object.freeze([.720,7,8]);
 function starterBatHuntBasic(unit){return unit.enemy&&!unit.boss&&unit.monsterCode==='M20'&&freeField?.map===1&&!freeField.variant&&!freeField.coast&&!freeField.zone?starterBatHuntA1:null;}
 const whiteTigerHuntA1=Object.freeze({E86:[.720,7,8],E87:[.720,7,8]});
@@ -10257,7 +10282,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? starterBatHuntBasic(unit) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? northWild61Basic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? wildChaosHuntBasic(unit) ?? starterBatHuntBasic(unit) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? northWild61Basic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -12857,8 +12882,13 @@ function absorbFireBeadDamage(god, amount) {
   return amount - absorbed
 }
 
+// Clone floor and primal fire remain tied to a deployed, standing owner.
+function activeBoundSummonOwner(owner) {
+  return owner?.hp > 0 && owner.downedAt == null && (owner === run.player || run.allies.includes(owner))
+}
+
 function tickHangsamRing(god) {
-  if (!god.nativePrimalFire || god.hp<=0 || god.until<=run.time || god.summoner.hp<=0 ||
+  if (!god.nativePrimalFire || god.hp<=0 || god.until<=run.time || !activeBoundSummonOwner(god.summoner) ||
       god.nextPrimalRing>run.time || !closest(god,run.enemies,128)) return
   god.nextPrimalRing=run.time+.7
   if ((god.primalRingArtUntil??0)<=run.time) {
@@ -13019,7 +13049,7 @@ function tickTroopEffects() {
     if (effect.zaiChannel && !chiyomeChannelActive(effect.zaiChannel)) { effect.next = effect.pulses.length; continue }
     // Clone floor and guardian ring require the emitting summon to remain on the field.
     const source = effect.activeSource
-    if (source && (source.hp <= 0 || source.until <= run.time || source.summoner?.hp <= 0 ||
+    if (source && (source.hp <= 0 || source.until <= run.time || !activeBoundSummonOwner(source.summoner) ||
       !run.summons.includes(source))) { effect.next = effect.pulses.length; continue }
     if (effect.kind === 'jigukBurn' || effect.kind === 'awakenedJigukBurn') {
       const enemy = effect.attach, awake=effect.kind==='awakenedJigukBurn'
@@ -14182,6 +14212,10 @@ function tickNorthPass(dt) {
   })
   if(p.books===3&&near(northPassDesk)){p.delivered=true;complete(true)}
 }
+// Allow for the entire short route label, 36px ring, stroke, and AA.
+function routeRingOutsideView(x,y) {
+  return x < -128 || x > canvas.width + 128 || y < -40 || y > canvas.height + 80
+}
 function drawNorthPass() {
   const p=run.northPass,target=northPassTarget(p)
   if(run.coastMission?.sumiCross)return drawSumiCross(p)
@@ -14190,6 +14224,7 @@ function drawNorthPass() {
   ctx.save()
   sites.forEach((site,i)=>{
     const [x,y]=[site[0]-camera.x,site[1]-camera.y]
+    if (routeRingOutsideView(x,y)) return
     const locked=site===northPassPortal&&(!p.seal||!northPassLevelReady())
     const done=site!==northPassPortal&&site!==northPassDesk&&(p.floor===60?p.seal:Boolean(p.books&(1<<i)))
     ctx.strokeStyle=ctx.fillStyle=done?'#a3bbb7':locked?'#e6a079':site===target?'#a5efad':'#ebcc8c'
@@ -14233,6 +14268,7 @@ function drawHearingTraffic() {
   }
   sites.forEach(([x,y,label],i)=>{
     x-=camera.x;y-=camera.y
+    if (routeRingOutsideView(x,y)) return
     const current=i===route.step,done=i<route.step
     ctx.strokeStyle=ctx.fillStyle=done?'#b7b8a9':current?'#a5efad':'#ebcc8c'
     ctx.lineWidth=current?4:2;ctx.beginPath();ctx.arc(x,y,36,0,Math.PI*2);ctx.stroke()
@@ -15310,7 +15346,7 @@ function update(dt) {
   const born = []
   run.summons = run.summons.filter(clone => {
     const slain = clone.hp != null && clone.hp <= 0
-    if (run.time < clone.until && !slain && ((clone.sultanaClone !== true && !clone.nativePrimalFire) || clone.summoner.hp > 0)) return true
+    if (run.time < clone.until && !slain && ((clone.sultanaClone !== true && !clone.nativePrimalFire) || activeBoundSummonOwner(clone.summoner))) return true
     if (slain && clone.splits) born.push(...splitPanda(clone))
     if (clone.charmedBy?.skillReadyAt) clone.charmedBy.skillReadyAt.ORDER_TEMPTATION_MEESIL = run.time + 20 * (clone.charmedBy.skillRecovery ?? 1)
     run.skillBursts.push(slain&&clone.frostTiger
