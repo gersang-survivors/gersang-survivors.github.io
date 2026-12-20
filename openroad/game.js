@@ -3227,6 +3227,27 @@ function thousandLakePassage(back) {
         {label:'返回交友以信',click:()=>{if(ticket===actionRevision&&get('panelTitle').textContent===title)bladeNotebook(0)}}
       ])
     }
+    // #53007–53009 keep the archived MonsterBook/QuestText target IDs and counts; field status is OpenRoad-only.
+    const bladeSurveys=[null,
+      {place:'大屯山',maps:[30,31,123],targets:[['毒蠍','M66'],['馬面人','M64'],['狂牛','M72']]},
+      {place:'幽冥界',maps:[47,49,52],targets:[['殭屍','M29'],['幽靈骷髏兵','M134'],['幽靈戰士','M135']]},
+      {place:'武寧王陵',maps:[23,121],targets:[['武官之魂','M39'],['神劍之魂','M40']]}
+    ]
+    function bladeRegionalSurvey(page){
+      const plan=bladeSurveys[page]
+      if(!plan||actor.map!==peak||!equal(actor,general)||generalScene<2)return
+      const ticket=++actionRevision,title=bladeArchive[page][0]+' · 戰場勘察'
+      const current=()=>ticket===actionRevision&&get('panelTitle').textContent===title
+      const fields=expeditionFields.filter(f=>plan.maps.includes(f.map)),available=new Set(availableHuntFields())
+      const coverage=plan.targets.map(([label,code])=>{
+        const configured=fields.filter(f=>allFieldMonsters(f).includes(code)),open=configured.filter(f=>available.has(f))
+        const names=Array.from(new Set((open.length?open:configured).map(fieldName))).join('、')
+        return label+'（'+code+'）三十隻：'+(open.length?'本作已配置在「'+names+'」':configured.length?'已配置在「'+names+'」，目前未達狩獵開放條件':'本作尚未在此區配置此怪')+'。'
+      }).join('\n')
+      journalPanel(title,'原作 #'+(53006+page)+' · '+plan.place+'（前置 #'+(53005+page)+'）\n'+coverage+'\n\n如要熟悉已開放地形，請返回狩獵地圖並按現有路線步行。本頁不會移動隊伍。此委託尚未開放接取；擊殺不計入原作委託，不發放報酬。',[
+        {label:'返回'+bladeArchive[page][0],click:()=>{if(current())bladeNotebook(page)}}
+      ])
+    }
     function bladePrerequisites(){
       if(actor.map!==peak||!equal(actor,general)||generalScene<2)return
       const ticket=++actionRevision,title='妃下郎 · 原作接取條件'
@@ -3255,6 +3276,7 @@ function thousandLakePassage(back) {
         ...(page>0?[{label:'上一節 · '+bladeArchive[page-1][0],click:()=>{if(current())bladeNotebook(page-1)}}]:[]),
         ...(next<bladeArchive.length?[{label:'下一節 · '+bladeArchive[next][0],click:()=>{if(current())bladeNotebook(next)}}]:[]),
         ...(page===0?[{label:'勘察鬼曲城的討伐目標',detail:'對照原作目標與本作戰場',click:()=>{if(current())bladeFieldSurvey()}}]:[]),
+        ...(bladeSurveys[page]?[{label:'勘察'+bladeSurveys[page].place+'的討伐目標',detail:'以原作怪物編號對照本作戰場配置',click:()=>{if(current())bladeRegionalSurvey(page)}}]:[]),
         ...(ref===53011&&epilogue===0?[{label:'記下回湖路線',detail:'循最高峰入口下山、走土窟出口到妙賢身旁，結局只供走讀。',click:()=>{if(current()){epilogue=1;show('沿最高峰（53, 5）下山，再由土窟（1, 44）離開，步行到妙賢（1116, 855）。')}}}]:[]),
         {label:'返回最高峰走讀',click:()=>{if(current())show()}}
       ])
@@ -7081,9 +7103,15 @@ function marketAppraisalDesk(id=null, receipt=''){
    '此處採用本作既有收購價，不是店面售價。原作曾以水原不處理玉米、只能以三分之一價格賣出為例；本作不套用該折價。五鎮任務仍須步行查冊，與交易無關。']
  panel(marketAppraisalTitle,notes.filter(Boolean).join('\n'),rows,'gearTab',townStops[2].portrait)
 }
-function gearShop() {
+function gearShop(restore = null) {
   mode = 'gear'
-  const choices = equipmentChoices(null, gearShop)
+  const sheet = get('actions').closest('.sheet')
+  const shopAction = id => 'hero-shop-gear:' + String(id)
+  const choices = equipmentChoices(null, item => {
+    const actionKey = shopAction(item)
+    const focused = panelKeyboardNavigation && document.activeElement?.dataset.actionKey === actionKey
+    gearShop({actionKey, focused, scrollTop: sheet.scrollTop})
+  }).map(choice => ({...choice, actionKey: shopAction(choice.item)}))
   const delivery = profile.coast
   if (profile.claimed[3] && coastStory[delivery.step] === ridgeLetterMission && delivery.accepted) {
     const received = delivery.cleared
@@ -7144,6 +7172,17 @@ function gearShop() {
   if(hanWelcomePending()&&distance(town.player,townStops[2])<=39)questItems.unshift({label:'查看軍營店面 · 入門巡覽',detail:'只查看，不交易。',click:hanMarketPreview})
   choices.unshift(...questItems)
   panel('商人・元泰', equipmentSummary(), choices, 'gearTab', townStops[2].portrait)
+  if (restore) {
+    sheet.scrollTop = restore.scrollTop
+    if (restore.focused) {
+      const target = [...get('actions').children].find(button => button.dataset.actionKey === restore.actionKey)
+      if (target && !target.disabled) target.focus({preventScroll: true})
+      else {
+        sheet.tabIndex = -1
+        sheet.focus({preventScroll: true})
+      }
+    }
+  }
 }
 
 function readSealContracts(value, roster) {
@@ -9659,7 +9698,7 @@ const starterBatHuntA1=Object.freeze([.720,7,8]);
 function starterBatHuntBasic(unit){return unit.enemy&&!unit.boss&&unit.monsterCode==='M20'&&freeField?.map===1&&!freeField.variant&&!freeField.coast&&!freeField.zone?starterBatHuntA1:null;}
 const whiteTigerHuntA1=Object.freeze({E86:[.720,7,8],E87:[.720,7,8]});
 function whiteTigerHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===94&&!freeField.variant&&!freeField.coast&&!freeField.zone&&Object.hasOwn(whiteTigerHuntA1,unit.monsterCode)?whiteTigerHuntA1[unit.monsterCode]:null;}
-function earlyCoastHuntBasic(unit){if(unit.enemy&&!unit.boss&&[5,7].includes(freeField?.map)&&!freeField.variant&&!freeField.coast&&!freeField.zone){if(unit.monsterCode==='M01')return [.720,7,8];if(unit.monsterCode==='M08')return [.960,7,12];}const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&!(row[0]===97&&freeField.zone)&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
+function earlyCoastHuntBasic(unit){if(unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&!freeField.zone){const m=freeField.map,k=unit.monsterCode;if(m===5&&k==='M02')return [.720,7,8];if(m===6&&k==='M33')return [.720,4,8];}if(unit.enemy&&!unit.boss&&[5,7].includes(freeField?.map)&&!freeField.variant&&!freeField.coast&&!freeField.zone){if(unit.monsterCode==='M01')return [.720,7,8];if(unit.monsterCode==='M08')return [.960,7,12];}const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&!(row[0]===97&&freeField.zone)&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
 // CharInfo Map170 ordinary hunt A1 only: duration, contact frame, frame count, attack-air.
 const imjin170Basic=Object.freeze({D191:[.960,5,12,false],D192:[1.080,7,12,true],D193:[1.080,8,12,false]})
 function imjinHuntBasic(unit) {
@@ -11300,7 +11339,7 @@ function performTroopSkill(unit, target, ability) {
     const duration=4.1, interval=1, radius=7*16, traits=unit.nativeTraits
     run.skillBursts.push({...center,kind:'kundariSpear',start:run.time,duration,radius})
     run.troopEffects.push({pulses:repeatedPulses(center,duration,interval),next:0,at:run.time,interval,radius,airborne:'both',airborneBonus:-50,
-      damage:power*(1+(traits?.AT_DARKKING_SPEAR_RAIN??0)/100),damageKind,element:'雷',kind:'kundariSpear',label:ability.name,
+      damage:power*(1+(traits?.AT_DARKKING_SPEAR_RAIN??0)/100),damageKind,element:'雷',kind:'kundariSpear',label:ability.name,requireVulnerableContact:true,
       onHit:enemy=>{
         if (!enemy.airHeight) return
         // 原作基本減 10 點魔抗、維持 10 秒；特性只延長減抗。
@@ -17480,6 +17519,37 @@ function drawBattleLoot(camera) {
 // One synchronous paint pass at a time. Reuse the painter buffer, not game state.
 const battlePainterBuffer = []
 const byBattleDepth = (a,b) => a.y - b.y
+// Includes the entire compass arrow and both short 14px route labels, not only the ring.
+function drawCompassAndSealPosts(chapter) {
+if (run.compassPosts&&!run.compassPosts.done) {
+  ctx.save()
+  chapter.compassPosts.sites.forEach(([x,y,sx,sy,name],i)=>{
+    x-=camera.x;y-=camera.y
+    if (x < -96 || x > canvas.width + 96 || y < -48 || y > canvas.height + 68) return
+    ctx.strokeStyle=ctx.fillStyle=run.compassPosts.hit[i]?'#83edab':'#ffe189'
+    ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,30,0,Math.PI*2);ctx.stroke()
+    const tx=x+sx*38,ty=y+sy*38
+    ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(x,y)
+    ctx.lineTo(x+sx*9+sy*6,y+sy*9-sx*6)
+    ctx.moveTo(x,y);ctx.lineTo(x+sx*9-sy*6,y+sy*9+sx*6);ctx.stroke()
+    ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(name,x,y-42)
+  })
+  ctx.restore()
+}
+if (run.sealRelay&&!run.sealRelay.done) {
+  const r=run.sealRelay
+  ctx.save()
+  chapter.sealRelay.sites.forEach(([x,y],i)=>{
+    x-=camera.x;y-=camera.y
+    if (x < -96 || x > canvas.width + 96 || y < -48 || y > canvas.height + 68) return
+    ctx.strokeStyle=ctx.fillStyle=i===r.next?'#7cf2bb':i<r.next?'#9eb3b6':'#ffcf7c'
+    ctx.lineWidth=i===r.next?3:1.5
+    ctx.beginPath();ctx.arc(x,y,34,0,Math.PI*2);ctx.stroke()
+    ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(sealRelayNames[i],x,y-8)
+  })
+  ctx.restore()
+}
+}
 function drawScene() {
   const chapter = activeChapter()
   drawGround(chapter)
@@ -17743,32 +17813,7 @@ function drawScene() {
     }
     ctx.restore()
   }
-  if (run.compassPosts&&!run.compassPosts.done) {
-    ctx.save()
-    chapter.compassPosts.sites.forEach(([x,y,sx,sy,name],i)=>{
-      x-=camera.x;y-=camera.y
-      ctx.strokeStyle=ctx.fillStyle=run.compassPosts.hit[i]?'#83edab':'#ffe189'
-      ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,30,0,Math.PI*2);ctx.stroke()
-      const tx=x+sx*38,ty=y+sy*38
-      ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(x,y)
-      ctx.lineTo(x+sx*9+sy*6,y+sy*9-sx*6)
-      ctx.moveTo(x,y);ctx.lineTo(x+sx*9-sy*6,y+sy*9+sx*6);ctx.stroke()
-      ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(name,x,y-42)
-    })
-    ctx.restore()
-  }
-  if (run.sealRelay&&!run.sealRelay.done) {
-    const r=run.sealRelay
-    ctx.save()
-    chapter.sealRelay.sites.forEach(([x,y],i)=>{
-      x-=camera.x;y-=camera.y
-      ctx.strokeStyle=ctx.fillStyle=i===r.next?'#7cf2bb':i<r.next?'#9eb3b6':'#ffcf7c'
-      ctx.lineWidth=i===r.next?3:1.5
-      ctx.beginPath();ctx.arc(x,y,34,0,Math.PI*2);ctx.stroke()
-      ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(sealRelayNames[i],x,y-8)
-    })
-    ctx.restore()
-  }
+  drawCompassAndSealPosts(chapter)
   if (run.sluiceGauge&&!run.sluiceGauge.done) {
     const r=run.sluiceGauge,task=chapter.sluiceGauge
     ctx.save()
