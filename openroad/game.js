@@ -2274,7 +2274,7 @@ function panel(title, text, options = [], tab = null, speaker = null) {
     surface.clearRect(0, 0, 80, 80)
     frame('beginnerNpcPortraits', speaker, 40, 80, 1, false, surface)
   }
-  get('actions').replaceChildren(...options.map(({label, detail, unit, item, glyph, field, cardGroup, actionKey, click, disabled}) => {
+  get('actions').replaceChildren(...options.map(({label, detail, unit, item, glyph, field, cardGroup, actionKey, click, disabled, liveEquipmentAction}) => {
     const button = document.createElement('button')
     button.type = 'button'
     const text = document.createElement('span')
@@ -2301,7 +2301,10 @@ function panel(title, text, options = [], tab = null, speaker = null) {
     if (glyph) button.append(iconCanvas(...glyph))
     button.append(text)
     button.disabled = disabled ?? false
-    button.addEventListener('click', () => { sound('click'); click() })
+    button.addEventListener('click', () => {
+      if (liveEquipmentAction && (button.parentElement !== get('actions') || get('scrim').hidden || button.disabled)) return
+      sound('click'); click()
+    })
     return button
   }))
   get('scrim').hidden = false
@@ -3233,6 +3236,22 @@ function thousandLakePassage(back) {
       {place:'幽冥界',maps:[47,49,52],targets:[['殭屍','M29'],['幽靈骷髏兵','M134'],['幽靈戰士','M135']]},
       {place:'武寧王陵',maps:[23,121],targets:[['武官之魂','M39'],['神劍之魂','M40']]}
     ]
+    function bladeWalkPlan(page){
+      const plan=bladeSurveys[page]
+      if(page!==2||actor.map!==peak||!equal(actor,general)||generalScene<2)return
+      const ticket=++actionRevision,title='臨戰無退 · 地區走讀清單'
+      const current=()=>ticket===actionRevision&&get('panelTitle').textContent===title
+      const rows=availableHuntFields().filter(f=>plan.maps.includes(f.map)).map(f=>{
+        const inhabitants=allFieldMonsters(f)
+        return [f,plan.targets.filter(([,code])=>inhabitants.includes(code))]
+      }).filter(([,targets])=>targets.length)
+      const lines=rows.map(([f,targets])=>'「'+fieldName(f)+'」：'+targets.map(([label,code])=>label+'（'+code+'）').join('、')+'。')
+      const missing=plan.targets.filter(([,code])=>!rows.some(([,targets])=>targets.some(([,id])=>id===code)))
+      if(missing.length)lines.push('目前未有已開放路線的目標：'+missing.map(([label])=>label).join('、')+'。')
+      journalPanel(title,'按目前已開放的狩獵地圖列出各區可遇目標。請由狩獵地圖按既有入口步行；本頁不會傳送隊伍。\n\n'+lines.join('\n')+'\n\n僅供走讀；未開放接取原作 #53008，不會記錄擊殺或發放報酬。',[
+        {label:'返回幽冥界戰場勘察',click:()=>{if(current())bladeRegionalSurvey(page)}}
+      ])
+    }
     function bladeRegionalSurvey(page){
       const plan=bladeSurveys[page]
       if(!plan||actor.map!==peak||!equal(actor,general)||generalScene<2)return
@@ -3245,6 +3264,7 @@ function thousandLakePassage(back) {
         return label+'（'+code+'）三十隻：'+(open.length?'本作已配置在「'+names+'」':configured.length?'已配置在「'+names+'」，目前未達狩獵開放條件':'本作尚未在此區配置此怪')+'。'
       }).join('\n')
       journalPanel(title,'原作 #'+(53006+page)+' · '+plan.place+'（前置 #'+(53005+page)+'）\n'+coverage+'\n\n如要熟悉已開放地形，請返回狩獵地圖並按現有路線步行。本頁不會移動隊伍。此委託尚未開放接取；擊殺不計入原作委託，不發放報酬。',[
+        ...(page===2?[{label:'查看已開放的走讀清單',click:()=>{if(current())bladeWalkPlan(page)}}]:[]),
         {label:'返回'+bladeArchive[page][0],click:()=>{if(current())bladeNotebook(page)}}
       ])
     }
@@ -6984,7 +7004,7 @@ function equipmentChoices(unitId, refresh, slot) {
     const current = equipmentApplies(profile,worn,currentId,unitId) ? worn : undefined
     return {label: item.name + ' · ' + action, item: item.id,
       detail: [requirement, summary, availability, blocker, !equipped && (current ? '與已生效的「' + current.name + '」比較' : worn ? '現穿「' + worn.name + '」未生效；以空欄比較' : '以空欄比較'), !equipped && (locked || unavailable || missingSilver > 0) ? '達成裝備條件後的預覽' : '', equipped ? equipmentRemovalPreview(item,item.id,unitId) : unitId ? troopEquipmentComparison(item,current,unitId,item.id,currentId) : heroEquipmentComparison(item,current)].filter(Boolean).join(' · '),
-      disabled: !equipped && (locked || spare <= 0 && (!item.cost || profile.silver < item.cost)), click: () => {
+      disabled: !equipped && (locked || spare <= 0 && (!item.cost || profile.silver < item.cost)), liveEquipmentAction: true, click: () => {
         // Retired menu choices cannot replace a newer loadout or switch between equipping and purchasing.
         if (equippedLoadout(profile,unitId)?.[item.slot] !== currentId ||
             !equipped && (spareGear(profile,item.id) > 0) !== (spare > 0)) return
@@ -9698,7 +9718,7 @@ const starterBatHuntA1=Object.freeze([.720,7,8]);
 function starterBatHuntBasic(unit){return unit.enemy&&!unit.boss&&unit.monsterCode==='M20'&&freeField?.map===1&&!freeField.variant&&!freeField.coast&&!freeField.zone?starterBatHuntA1:null;}
 const whiteTigerHuntA1=Object.freeze({E86:[.720,7,8],E87:[.720,7,8]});
 function whiteTigerHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===94&&!freeField.variant&&!freeField.coast&&!freeField.zone&&Object.hasOwn(whiteTigerHuntA1,unit.monsterCode)?whiteTigerHuntA1[unit.monsterCode]:null;}
-function earlyCoastHuntBasic(unit){if(unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&!freeField.zone){const m=freeField.map,k=unit.monsterCode;if(m===5&&k==='M02')return [.720,7,8];if(m===6&&k==='M33')return [.720,4,8];}if(unit.enemy&&!unit.boss&&[5,7].includes(freeField?.map)&&!freeField.variant&&!freeField.coast&&!freeField.zone){if(unit.monsterCode==='M01')return [.720,7,8];if(unit.monsterCode==='M08')return [.960,7,12];}const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&!(row[0]===97&&freeField.zone)&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
+function earlyCoastHuntBasic(unit){if(unit.enemy&&!unit.boss&&freeField?.map===366&&freeField.zone&&!freeField.variant&&!freeField.coast){const k=unit.monsterCode;if(k==='M07'||k==='M18'){const card=expeditionFields.find(f=>f.map===366&&f.zone===freeField.zone);if(card?.monsters.includes(k))return k==='M07'?[.840,4,10]:[.960,8,9];}}if(unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&!freeField.zone){const m=freeField.map,k=unit.monsterCode;if(m===5&&k==='M02')return [.720,7,8];if(m===6&&k==='M33')return [.720,4,8];}if(unit.enemy&&!unit.boss&&[5,7].includes(freeField?.map)&&!freeField.variant&&!freeField.coast&&!freeField.zone){if(unit.monsterCode==='M01')return [.720,7,8];if(unit.monsterCode==='M08')return [.960,7,12];}const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&!(row[0]===97&&freeField.zone)&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
 // CharInfo Map170 ordinary hunt A1 only: duration, contact frame, frame count, attack-air.
 const imjin170Basic=Object.freeze({D191:[.960,5,12,false],D192:[1.080,7,12,true],D193:[1.080,8,12,false]})
 function imjinHuntBasic(unit) {
@@ -11281,7 +11301,7 @@ function performTroopSkill(unit, target, ability) {
     for(let i=0;i<3;i++) {
       const start=run.time+i*.18
       run.skillBursts.push({...from,to,angle,start,duration:.9,kind:'dollWindSweep',key:dollWindArt[i]})
-      run.troopEffects.push({kind:'dollWindSweep',ray,pulses:[from],next:0,at:start+.16,interval:.18,
+      run.troopEffects.push({kind:'dollWindSweep',ray,pulses:[from],next:0,at:start+.16,interval:.18,requireVulnerableContact:true,
         radius:length+halfWidth,airborne:'both',airborneBonus:-50,damage:amount,damageKind,element:'風',label:ability.name,
         afterHit:enemy=>{
           applyResistanceShred(enemy,'physical','dollWind',10,15)
@@ -17550,6 +17570,58 @@ if (run.sealRelay&&!run.sealRelay.done) {
   ctx.restore()
 }
 }
+// Cull only markers and wave rings that cannot touch the canvas.
+function drawSluiceAndEchoMarkers(chapter) {
+  if (run.sluiceGauge&&!run.sluiceGauge.done) {
+    const r=run.sluiceGauge,task=chapter.sluiceGauge
+    ctx.save()
+    const ring=([x,y],radius,ready,label)=>{
+      x-=camera.x;y-=camera.y
+      const reach = Math.max(radius + 3, label ? 160 : 0)
+      if (x < -reach || y < -reach || x > canvas.width + reach || y > canvas.height + reach) return
+      ctx.strokeStyle=ctx.fillStyle=ready?'#72e4aa':'#ffd27c'
+      ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke()
+      ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(label,x,y-8)
+    }
+    task.controls.forEach((site,i)=>ring(site,34,r.levels[i]===1,(i?'東閘 ':'西閘 ')+sluicePositions[r.levels[i]]))
+    ring(task.gauge,43,r.levels.every(n=>n===1),'水尺 '+r.read.toFixed(1)+' 秒')
+    ctx.restore()
+  }
+  if (run.echoSurvey && !run.echoSurvey.taken) {
+    const r=run.echoSurvey,task=chapter.echoSurvey
+    ctx.save()
+    const mark=([x,y],radius,color,label)=>{
+      x-=camera.x;y-=camera.y
+      const reach = Math.max(radius + 3, label ? 160 : 0)
+      if (x < -reach || y < -reach || x > canvas.width + reach || y > canvas.height + reach) return
+      ctx.strokeStyle=ctx.fillStyle=color
+      ctx.lineWidth=2
+      ctx.beginPath()
+      ctx.arc(x,y,radius,0,Math.PI*2)
+      ctx.stroke()
+      if (label) {
+        ctx.textAlign='center'
+        ctx.font='bold 14px sans-serif'
+        ctx.fillText(label,x,y-9)
+      }
+    }
+    task.bells.forEach((point,i)=>{
+      const wave=r.waves[i],color=i?'#c6abff':'#8cd5fd'
+      mark(point,34,color,i?'東鐘':'南鐘')
+      if (wave) {
+        ctx.globalAlpha=.45
+        mark(point,Math.min(task.reach,(run.time-wave.started)*task.speed),color,'')
+        ctx.globalAlpha=1
+      }
+    })
+    task.signals.forEach((point,i)=>{
+      const count=r.echoes[i].filter(stamp=>stamp>run.time).length
+      if (count) mark(point,39,count===2?'#a8efb0':'#a6a8ba',count===2?'真封記 · 可以抄':'單邊回聲')
+    })
+    ctx.restore()
+  }
+}
+
 function drawScene() {
   const chapter = activeChapter()
   drawGround(chapter)
@@ -17814,50 +17886,7 @@ function drawScene() {
     ctx.restore()
   }
   drawCompassAndSealPosts(chapter)
-  if (run.sluiceGauge&&!run.sluiceGauge.done) {
-    const r=run.sluiceGauge,task=chapter.sluiceGauge
-    ctx.save()
-    const ring=([x,y],radius,ready,label)=>{
-      x-=camera.x;y-=camera.y
-      ctx.strokeStyle=ctx.fillStyle=ready?'#72e4aa':'#ffd27c'
-      ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke()
-      ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(label,x,y-8)
-    }
-    task.controls.forEach((site,i)=>ring(site,34,r.levels[i]===1,(i?'東閘 ':'西閘 ')+sluicePositions[r.levels[i]]))
-    ring(task.gauge,43,r.levels.every(n=>n===1),'水尺 '+r.read.toFixed(1)+' 秒')
-    ctx.restore()
-  }
-  if (run.echoSurvey && !run.echoSurvey.taken) {
-    const r=run.echoSurvey,task=chapter.echoSurvey
-    ctx.save()
-    const mark=([x,y],radius,color,label)=>{
-      x-=camera.x;y-=camera.y
-      ctx.strokeStyle=ctx.fillStyle=color
-      ctx.lineWidth=2
-      ctx.beginPath()
-      ctx.arc(x,y,radius,0,Math.PI*2)
-      ctx.stroke()
-      if (label) {
-        ctx.textAlign='center'
-        ctx.font='bold 14px sans-serif'
-        ctx.fillText(label,x,y-9)
-      }
-    }
-    task.bells.forEach((point,i)=>{
-      const wave=r.waves[i],color=i?'#c6abff':'#8cd5fd'
-      mark(point,34,color,i?'東鐘':'南鐘')
-      if (wave) {
-        ctx.globalAlpha=.45
-        mark(point,Math.min(task.reach,(run.time-wave.started)*task.speed),color,'')
-        ctx.globalAlpha=1
-      }
-    })
-    task.signals.forEach((point,i)=>{
-      const count=r.echoes[i].filter(stamp=>stamp>run.time).length
-      if (count) mark(point,39,count===2?'#a8efb0':'#a6a8ba',count===2?'真封記 · 可以抄':'單邊回聲')
-    })
-    ctx.restore()
-  }
+  drawSluiceAndEchoMarkers(chapter)
   if (run.realmPuzzle) {
     const task=chapter.realmPuzzle,r=run.realmPuzzle
     const gy=task.wallY-camera.y,gx=task.gate[r.side]-camera.x,w=task.gateWidth
