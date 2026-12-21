@@ -2981,7 +2981,11 @@ function finishJourney(quest, visit=null) {
     }})
   }
   else if (next) actions.unshift(next.npc === quest.npc && !requiresInstructorVisit(next)
-    ? (quest.id===50011&&next.id===50012
+    ? (quest.id===50002&&next.id===50003
+      ? {label:'向韓逸聽取糧秣課程',detail:'在原處繼續；不會自動接取或食用半雞湯。',click:()=>{if(rationHandoffHere(quest,next))rationHandoff(quest,next)}}
+      : quest.id===50003&&next.id===50004
+      ? {label:'向韓逸聽取等級課程',detail:'在原處繼續；不會自動接取或出戰。',click:()=>{if(rationHandoffHere(quest,next))journeyDesk()}}
+      : quest.id===50011&&next.id===50012
       ? {label:'向盧恩聽取西岸作戰計畫',detail:'先聽取簡報；不會自動接令或出戰。',click:()=>{
           if(mode==='journey'&&get('panelTitle').textContent==='已覆命 · '+quest.title&&growth.quests[profile.journeyStep]===next&&atRestoredBeginnerContact(next))journeyDesk()
         }}
@@ -3772,6 +3776,34 @@ function atRestoredBeginnerContact(quest=growth.quests[profile.journeyStep]){ret
 
 // #50003: satiety goal 4,000; native food #3971 restores 50%, #140 restores 50 points.
 // QuestText #24163–64: sum deployed levels, then divide by 10; this local practice rounds down.
+const rationHandoffTitle='韓逸 · 戰後糧秣'
+function rationHandoffHere(previous,next,title='已覆命 · '+previous.title){
+  return mode==='journey'&&get('panelTitle').textContent===title&&growth.quests[profile.journeyStep]===next&&
+    growth.quests[profile.journeyStep-1]===previous&&!profile.acceptedQuest&&!marketWalk&&atRestoredBeginnerContact(next)
+}
+function rationHandoff(previous,next){
+  if(previous.id!==50002||next.id!==50003||!rationHandoffHere(previous,next))return
+  const step=profile.journeyStep
+  let revision=0
+  function render(page){
+    const frame=++revision
+    const current=()=>revision===frame&&profile.journeyStep===step&&rationHandoffHere(previous,next,rationHandoffTitle)
+    const missing=Math.max(0,next.quantity-profile.satiety)
+    const titleRations='韓逸：「你在北郊打了第一仗。別把飽度和體力混為一談；隊伍出戰也要消耗食糧。先看看目前還欠多少，再決定用哪一種。」'
+    const status='目前飽度 '+profile.satiety+'／'+next.quantity+'；半雞湯 '+profile.soup+' 碗，雞肉 '+profile.chicken+' 份。'
+    const lesson={
+      soup:'半雞湯（#3971）補回飽度上限的一半。按此課目標，這一碗實際可補 '+Math.min(next.quantity/2,missing)+'；多出的份量不會累積。',
+      chicken:'雞肉（#140）每份補回 50 點飽度。按此課目標，這一份實際可補 '+Math.min(50,missing)+'；缺糧可沿營道向元泰購買。'
+    }
+    panel(rationHandoffTitle,[titleRations,status,lesson[page]||'選一種食糧比較；這裡只作示範，不會使用存貨。'].join('\\n\\n'),[
+      {label:'比較半雞湯',disabled:page==='soup',click:()=>{if(current())render('soup')}},
+      {label:'比較雞肉',disabled:page==='chicken',click:()=>{if(current())render('chicken')}},
+      {label:'查看補充飽度正課',detail:'由你確認接取，再決定是否食用。',click:()=>{if(current())journeyDesk()}},
+      {label:'返回軍營道路',click:()=>{if(current())enterTown()}}
+    ],'storyTab',townStops[0].portrait)
+  }
+  render('intro')
+}
 const rationPracticeActive=q=>q?.id===50003&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===q.id
 const rationPracticeCost=ids=>Math.floor((grade(growth.experience,profile.heroExperience)+ids.reduce((sum,id)=>sum+unitLevel(profile,id),0))/10)
 function rationPracticeTravel(quest){
@@ -6312,7 +6344,7 @@ function nativeMirrorCompare(pair,id,back){
   ].join('\n'),[{label:'查看另一版本',item:other,click:()=>itemDetail(other,back)},{label:'返回',click:back}],'bagTab')
 }
 let windWalkPanelSerial=0
-function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResult = false, gearPage = 0, gearQuery = ""} = {}) {
+function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResult = false, gearPage = 0, gearQuery = "", backLabel = '返回背包'} = {}) {
   const windWalkPanel=++windWalkPanelSerial
   const names = {...growth.dropNames, ...fusionItems}
   const gear = growth.equipment[id]
@@ -6438,7 +6470,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
   }
   const choices = []
   let targetSearch = null
-  const returnToItem = () => itemDetail(id,back,{recipeMaterialName,fromResult,gearPage,gearQuery})
+  const returnToItem = () => itemDetail(id,back,{backLabel,recipeMaterialName,fromResult,gearPage,gearQuery})
   const namedSource=id===azureDragonRingId?'P100':id===vermilionBirdRingId?'P97':id===blackTortoiseRingId?'P98':null;
   for (const source of sources.filter(entry=>entry.code!==namedSource).slice(0,5)) {
     choices.push({label:'查看掉落來源 · '+source.name,monster:source.code,
@@ -6481,13 +6513,13 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     const blocked = princessMirrorStatus()
     choices.push({label:'修整成善化公主之鏡',item:princessMirrorId,
       detail:blocked || '1 件未裝備舊鏡 + 120 銀兩 · 普攻傷害平均 +2.5',
-      disabled:Boolean(blocked),click:() => { if (restorePrincessMirror()) itemDetail(princessMirrorId, back, {fromResult,gearPage,gearQuery}) }})
+      disabled:Boolean(blocked),click:() => { if (restorePrincessMirror()) itemDetail(princessMirrorId, back, {backLabel,fromResult,gearPage,gearQuery}) }})
   }
   if (id === iltahongMirrorId || id === oldIltahongMirrorId) {
     const blocked = iltahongMirrorStatus()
     choices.push({label:'整修成一朵紅之鏡臺',item:iltahongMirrorId,
       detail:blocked || '消耗 1 件未裝備舊鏡臺 + 450 銀兩 · 武器攻擊 +2',
-      disabled:Boolean(blocked),click:() => { if (restoreIltahongMirror()) itemDetail(iltahongMirrorId, back, {fromResult,gearPage,gearQuery}) }})
+      disabled:Boolean(blocked),click:() => { if (restoreIltahongMirror()) itemDetail(iltahongMirrorId, back, {backLabel,fromResult,gearPage,gearQuery}) }})
   }
   if (id === evilSpiritArmorId) {
     const inStock = () => profile.claimed[3] && profile.coast.step >= evilSpiritArmorGateStep
@@ -6510,9 +6542,9 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       }})
   }
   if (id === emperorGlovesId && !recipeMaterialName) choices.push({label:'查看黃帝的手套原作配方',
-    detail:'核對五項原作材料與持有量 · 不影響掉落',click:()=>nativeEmperorGlovesRecipe(()=>itemDetail(id,back,{gearPage,gearQuery}))});
+    detail:'核對五項原作材料與持有量 · 不影響掉落',click:()=>nativeEmperorGlovesRecipe(()=>itemDetail(id,back,{backLabel,gearPage,gearQuery}))});
   if (id === soulGlovesId && !recipeMaterialName) choices.push({label:'查看魂之手套原作配方',
-    detail:'核對原作四項材料與持有量 · 只供查閱',click:()=>nativeSoulGlovesRecipe(()=>itemDetail(id,back,{gearPage,gearQuery}))});
+    detail:'核對原作四項材料與持有量 · 只供查閱',click:()=>nativeSoulGlovesRecipe(()=>itemDetail(id,back,{backLabel,gearPage,gearQuery}))});
   if (id === soulGlovesId) choices.push({label:'買入魂之手套',item:id,
     detail:profile.claimed[3] && profile.coast.step >= soulGlovesGateStep ? soulGlovesCost + ' 銀兩 · 放入背包' : '完成第 5 關「斷纜嘅運鹽船」後進貨',
     disabled:!profile.claimed[3] || profile.coast.step < soulGlovesGateStep || profile.silver < soulGlovesCost,
@@ -6537,10 +6569,10 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
   if (!recipeMaterialName && (id===evilSpiritMaskId || id===evilSpiritArmorId || id==='2271' || id==='2272' || id==='4990' || id===evilSpiritBeltId || id===evilSpiritBootsId || id===phoenixHelmId || id===amaterasuGlovesId || id===diamondRingId || id===heavenlyBeadsId || id===cowhideArmorId || id==='639' || id===greatPowerBowId || id===greatMoonAxeId || id===altarGunId || id===altarSpearId || id===oldPunishmentAxeId || id===goldenHuntingSlingId || id===oldCatDollId || id==='393' || id==='556')){
     const recipe=nativeArmorRecipeIndex.find(entry=>entry.id===id);
     choices.push({label:'查看'+recipe.name+'原作配方',detail:'核對材料編號、持有量及需求數量 · 只供查閱',
-     click:()=>recipe.open(()=>itemDetail(id,back,{gearPage,gearQuery}))});
+     click:()=>recipe.open(()=>itemDetail(id,back,{backLabel,gearPage,gearQuery}))});
   }
   if (id === seaKingHelmId && !recipeMaterialName) choices.push({label:'查看海王頭盔原作配方',
-    detail:'核對同名銅料編號、持有量同欠缺數量 · 只供查閱',click:()=>nativeSeaKingHelmRecipe(()=>itemDetail(id,back,{gearPage,gearQuery}))});
+    detail:'核對同名銅料編號、持有量同欠缺數量 · 只供查閱',click:()=>nativeSeaKingHelmRecipe(()=>itemDetail(id,back,{backLabel,gearPage,gearQuery}))});
   if (id === seaKingHelmId) choices.push({label:'買入海王頭盔',item:id,
     detail:profile.claimed[3] && profile.coast.step >= seaKingHelmGateStep ? seaKingHelmCost + ' 銀兩 · 放入背包' : '完成第 10 關「大觀嶺失蹤嘅商隊」後進貨',
     disabled:!profile.claimed[3] || profile.coast.step < seaKingHelmGateStep || profile.silver < seaKingHelmCost,
@@ -6549,7 +6581,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       if (commitBackpackGearPurchase(id,seaKingHelmCost)) returnToItem()
     }})
   if (id === seaKingArmorId && !recipeMaterialName) choices.push({label:'查看海王盔甲原作配方',
-    detail:'核對五項原作材料、冶具及持有量 · 只供查閱',click:()=>nativeSeaKingArmorRecipe(()=>itemDetail(id,back,{gearPage,gearQuery}))});
+    detail:'核對五項原作材料、冶具及持有量 · 只供查閱',click:()=>nativeSeaKingArmorRecipe(()=>itemDetail(id,back,{backLabel,gearPage,gearQuery}))});
   if (id === seaKingArmorId) choices.push({label:'買入海王盔甲',item:id,
     detail:profile.claimed[3] && profile.coast.step >= seaKingArmorGateStep ? seaKingArmorCost + ' 銀兩 · 放入背包' : '完成第 9 關「追查假航燈嘅貨單」後進貨',
     disabled:!profile.claimed[3] || profile.coast.step < seaKingArmorGateStep || profile.silver < seaKingArmorCost,
@@ -6566,7 +6598,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       click: () => {
         if (profile.equippedGear[gear.slot] !== renderedSlot ||
             !equipped && (!heroGearFits(profile,gear) || spareGear(profile,id) <= 0)) return
-        if (commitManualGear(id)) { itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery,gearPage}) }
+        if (commitManualGear(id)) { itemDetail(id,back,{backLabel,recipeMaterialName,fromResult,gearQuery,gearPage}) }
       }})
   }
   if (gear && !gear.heroJob && owned > 0) {
@@ -6592,10 +6624,10 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
       return terms.every(term => target.includes(term))
     }) : eligible
     if (eligible.length > 8 || query) targetSearch = {query, count:fits.length, total:eligible.length,
-      apply: next => itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery:next})}
+      apply: next => itemDetail(id,back,{backLabel,recipeMaterialName,fromResult,gearQuery:next})}
     const size = 8, lastPage = Math.max(0,Math.ceil(fits.length/size)-1)
     const page = Number.isSafeInteger(gearPage) ? Math.max(0,Math.min(gearPage,lastPage)) : 0
-    const browse = next => itemDetail(id,back,{recipeMaterialName,fromResult,gearPage:next,gearQuery:query})
+    const browse = next => itemDetail(id,back,{backLabel,recipeMaterialName,fromResult,gearPage:next,gearQuery:query})
     for (const unit of fits.slice(page*size,(page+1)*size)) {
       const level = unitLevel(profile,unit)
       if (level < gear.level) {
@@ -6641,7 +6673,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
   }
   else if (id==='11476') {
     lines.push('原作傳送目標是千年湖入口的妙賢。此為教學存錄，不可交易；傳送與消耗功能尚未開放。')
-    choices.push({label:'查看千年湖入口指引',detail:'原作目的地與步行入口 · 不會消耗此符',click:()=>thousandLakeFieldNotes(()=>itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery,gearPage}),'lake')})
+    choices.push({label:'查看千年湖入口指引',detail:'原作目的地與步行入口 · 不會消耗此符',click:()=>thousandLakeFieldNotes(()=>itemDetail(id,back,{backLabel,recipeMaterialName,fromResult,gearQuery,gearPage}),'lake')})
   }
   else if (Object.hasOwn(guildLessonItemNames,id) && !(id==='8777'&&banditCharmUnlocked())) lines.push('原作任務獎勵・不可交易。此版先保留實物記錄，不開放裝備或兌換。')
   if (!Object.hasOwn(guildLessonItemNames,id) && !recipeMaterialName && spare > 0 && (!gear?.heroJob || id === oldCatDollId || hwarangGearIds.has(id)) && !gear?.nonTrade) {
@@ -6687,7 +6719,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     choices.push({label: '出售 1 個', detail: '+' + price + ' 銀兩' + (uses.length ? ' · 留意：可用於合成' : ''), click: () => sell(1)})
     if (spare > 1) choices.push({label: '出售全部（' + spare + ' 個）', detail: '+' + price * spare + ' 銀兩', click: () => {
       const owner = profile;
-      const openItem = () => itemDetail(id,back,{recipeMaterialName,fromResult,gearQuery,gearPage});
+      const openItem = () => itemDetail(id,back,{backLabel,recipeMaterialName,fromResult,gearQuery,gearPage});
       const currentSpare = () => gear ? spareGear(profile,id) : fusionItemCount(profile,id);
       if (currentSpare() !== spare) { openItem(); return; }
       panel('確認批量出售',name + ' × ' + spare + ' · 可得 ' + price * spare + ' 銀兩。' +
@@ -6701,7 +6733,7 @@ function itemDetail(id, back = lootLedger, {recipeMaterialName = null, fromResul
     }})
   }
   if ([damunRingId,jungjangRingId,gwangmokRingId].includes(id) && owned === 0) choices.push({label:'去雲師・每日神獸訓練',click:divineDesk})
-  choices.push({label: '返回背包', click: back})
+  choices.push({label: backLabel, click: back})
   panel(name, lines.join('\n'), choices, 'bagTab')
   if (targetSearch) gearTargetSearchControl(targetSearch)
   const icon = itemIcon(id)
@@ -7127,6 +7159,14 @@ function gearShop(restore = null) {
   mode = 'gear'
   const sheet = get('actions').closest('.sheet')
   const shopAction = id => 'hero-shop-gear:' + String(id)
+  const shopDetail = id => {
+    const actionKey = 'hero-shop-detail:' + id
+    return {actionKey, click: () => {
+      const restore = {actionKey, scrollTop: sheet.scrollTop,
+        focused: panelKeyboardNavigation && document.activeElement?.dataset.actionKey === actionKey}
+      itemDetail(id, () => gearShop(restore), {backLabel: '返回商店'})
+    }}
+  }
   const choices = equipmentChoices(null, item => {
     const actionKey = shopAction(item)
     const focused = panelKeyboardNavigation && document.activeElement?.dataset.actionKey === actionKey
@@ -7176,15 +7216,15 @@ function gearShop(restore = null) {
   choices.push({label: '返回村莊', click: enterTown})
   choices.unshift({label: '查看背包', click: lootLedger},
     {label:'查閱天王戒指原作配方',item:'7799',detail:'只查材料 · 唔使持有製造書',click:() => nativeHeavenlyRingIndex()},
-    {label:'武器修整 · 善化公主之鏡',item:princessMirrorId,detail:'以閒置的舊鏡修整 · Lv.43 · 法術普攻',click:() => itemDetail(princessMirrorId,gearShop)},
-    {label:'武器整修 · 一朵紅之鏡臺',item:iltahongMirrorId,detail:'第 14 關後 · 使用未裝備嘅舊鏡臺',click:() => itemDetail(iltahongMirrorId,gearShop)},
-    {label:'防具 · 惡靈盔甲',item:evilSpiritArmorId,detail:'Lv.160 · 力量 +85 · 防禦 +200 · 打擊抗性 +50',click:() => itemDetail(evilSpiritArmorId)},
-    {label:'防具 · 惡靈面具',item:evilSpiritMaskId,detail:'Lv.160 · 力量 +50 · 防禦 +100 · 物抗／法抗各 +20',click:() => itemDetail(evilSpiritMaskId)},
-    {label:'防具 · 魂之手套',item:soulGlovesId,detail:'Lv.70 · 智力 +30 · 防禦 +15',click:() => itemDetail(soulGlovesId)},
-    {label:'防具 · 惡靈腰帶',item:evilSpiritBeltId,detail:'Lv.140 · 體力同智力各 +25 · 法術抗性 +30',click:() => itemDetail(evilSpiritBeltId)},
-    {label:'防具 · 惡靈靴',item:evilSpiritBootsId,detail:'Lv.150 · 力量 +75 · 打擊抗性 +10',click:() => itemDetail(evilSpiritBootsId)},
-    {label:'防具 · 海王頭盔',item:seaKingHelmId,detail:'Lv.140 · 打擊同法術抗性各 +10',click:() => itemDetail(seaKingHelmId)},
-    {label:'防具 · 海王盔甲',item:seaKingArmorId,detail:'Lv.140 · 打擊同法術抗性各 +40',click:() => itemDetail(seaKingArmorId)})
+    {label:'武器修整 · 善化公主之鏡',item:princessMirrorId,detail:'以閒置的舊鏡修整 · Lv.43 · 法術普攻',...shopDetail(princessMirrorId)},
+    {label:'武器整修 · 一朵紅之鏡臺',item:iltahongMirrorId,detail:'第 14 關後 · 使用未裝備嘅舊鏡臺',...shopDetail(iltahongMirrorId)},
+    {label:'防具 · 惡靈盔甲',item:evilSpiritArmorId,detail:'Lv.160 · 力量 +85 · 防禦 +200 · 打擊抗性 +50',...shopDetail(evilSpiritArmorId)},
+    {label:'防具 · 惡靈面具',item:evilSpiritMaskId,detail:'Lv.160 · 力量 +50 · 防禦 +100 · 物抗／法抗各 +20',...shopDetail(evilSpiritMaskId)},
+    {label:'防具 · 魂之手套',item:soulGlovesId,detail:'Lv.70 · 智力 +30 · 防禦 +15',...shopDetail(soulGlovesId)},
+    {label:'防具 · 惡靈腰帶',item:evilSpiritBeltId,detail:'Lv.140 · 體力同智力各 +25 · 法術抗性 +30',...shopDetail(evilSpiritBeltId)},
+    {label:'防具 · 惡靈靴',item:evilSpiritBootsId,detail:'Lv.150 · 力量 +75 · 打擊抗性 +10',...shopDetail(evilSpiritBootsId)},
+    {label:'防具 · 海王頭盔',item:seaKingHelmId,detail:'Lv.140 · 打擊同法術抗性各 +10',...shopDetail(seaKingHelmId)},
+    {label:'防具 · 海王盔甲',item:seaKingArmorId,detail:'Lv.140 · 打擊同法術抗性各 +40',...shopDetail(seaKingArmorId)})
   // 背包有未裝嘅裝備先顯示自動裝備
   const spare = [...gearStock, ...heroGear].some(item => spareGear(profile, item.id) > 0)
   if (spare) choices.unshift({label: '全隊自動裝備', detail: '只使用已有裝備，不購買；保留傭兵目前的普攻傷害類型。手動換裝不受此限',
@@ -9717,6 +9757,13 @@ function verifiedAirHuntCaptainBasic(unit){
 const starterBatHuntA1=Object.freeze([.720,7,8]);
 function starterBatHuntBasic(unit){return unit.enemy&&!unit.boss&&unit.monsterCode==='M20'&&freeField?.map===1&&!freeField.variant&&!freeField.coast&&!freeField.zone?starterBatHuntA1:null;}
 const whiteTigerHuntA1=Object.freeze({E86:[.720,7,8],E87:[.720,7,8]});
+// MonsterBook #228/#15 and native CharInfo E88/E100 explicitly specify ground-only A1.
+const northForestGroundHuntA1=Object.freeze({E88:[94,.960,7,8],E100:[93,.840,8,10]});
+function northForestGroundHuntBasic(unit){
+  if(!unit.enemy||unit.boss||!freeField||freeField.zone||freeField.variant||freeField.coast)return null;
+  const row=Object.hasOwn(northForestGroundHuntA1,unit.monsterCode)?northForestGroundHuntA1[unit.monsterCode]:null;
+  return row&&row[0]===freeField.map?row.slice(1):null;
+}
 function whiteTigerHuntBasic(unit){return unit.enemy&&!unit.boss&&freeField?.map===94&&!freeField.variant&&!freeField.coast&&!freeField.zone&&Object.hasOwn(whiteTigerHuntA1,unit.monsterCode)?whiteTigerHuntA1[unit.monsterCode]:null;}
 function earlyCoastHuntBasic(unit){if(unit.enemy&&!unit.boss&&freeField?.map===366&&freeField.zone&&!freeField.variant&&!freeField.coast){const k=unit.monsterCode;if(k==='M07'||k==='M18'){const card=expeditionFields.find(f=>f.map===366&&f.zone===freeField.zone);if(card?.monsters.includes(k))return k==='M07'?[.840,4,10]:[.960,8,9];}}if(unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&!freeField.zone){const m=freeField.map,k=unit.monsterCode;if(m===5&&k==='M02')return [.720,7,8];if(m===6&&k==='M33')return [.720,4,8];}if(unit.enemy&&!unit.boss&&[5,7].includes(freeField?.map)&&!freeField.variant&&!freeField.coast&&!freeField.zone){if(unit.monsterCode==='M01')return [.720,7,8];if(unit.monsterCode==='M08')return [.960,7,12];}const row=unit.enemy&&!unit.boss&&freeField&&!freeField.variant&&!freeField.coast&&Object.hasOwn(earlyCoastGroundHunts,unit.monsterCode)?earlyCoastGroundHunts[unit.monsterCode]:null;return row&&!(row[0]===97&&freeField.zone)&&(row[0]===freeField.map || freeField.map===5&&unit.monsterCode==='M33')?[row[1],row[2],row[3]]:null;}
 // CharInfo Map170 ordinary hunt A1 only: duration, contact frame, frame count, attack-air.
@@ -9810,7 +9857,7 @@ function villageRootGroundHuntBasic(unit) {
 const northIceHydraA1=Object.freeze([.840,7,10]);
 function northIceHydraGroundBasic(unit) { return unit.enemy&&!unit.boss&&unit.monsterCode==='E92'&&freeField?.map===95&&!freeField.variant&&!freeField.coast&&!freeField.zone }
 function nativeGroundOnlyBasic(unit) {
-  if (northIceHydraGroundBasic(unit) || whiteTigerHuntBasic(unit)) return true
+  if (northIceHydraGroundBasic(unit) || whiteTigerHuntBasic(unit) || northForestGroundHuntBasic(unit)) return true
   return imjinHuntBasic(unit)?.[3]===false || !!earlyCoastHuntBasic(unit) || !!swordSoulHuntBasic(unit) || villageRootGroundHuntBasic(unit) || ryungsanGroundHuntBasic(unit) || northWildAirFlag(unit)===false || !!forestGroundHuntBasic(unit) || daidunGroundBasic(unit) || unit.enemy && (unit.monsterCode === 'M90' || unit.monsterCode === 'I09' || unit.monsterCode === 'I35' || unit.monsterCode === 'D176' || unit.monsterCode === 'D178' ||
     unit.monsterCode === 'M131' || unit.monsterCode === 'M132' || nativeAbyssTiger(unit) || nativeAbyssSavageforest(unit) || nativeAbyssOrochi(unit) ||
     (nativeAbyssNightmare(unit) && unit.monsterCode !== 'P102'))
@@ -9842,7 +9889,7 @@ function canBasicAttack(unit, target) {
   if(target.airHeight&&!unit.enemy&&(unit.battleId==='T44'||unit.battleId==='T91'))return true
   if (target.airHeight) { const source = northWildAirFlag(unit); if(source!==undefined)return source }
   if (target.airHeight) { const source=blueDragonPondHuntBasic(unit); if(source)return source[3] }
-  if (target.airHeight && (verifiedHuntCaptainBasic(unit) || whiteTigerHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
+  if (target.airHeight && (verifiedHuntCaptainBasic(unit) || whiteTigerHuntBasic(unit) || northForestGroundHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || forestGroundHuntBasic(unit))) return false
   if (target.airHeight) {
     const imjin = imjinHuntBasic(unit)
     if (imjin) return imjin[3]
@@ -10405,7 +10452,7 @@ const guardianBodyTiming=Object.freeze({
  T50:{basic:[1.100,6,8],ORDER_AVALANCHE:[.240,1,2],ORDER_RECALL_HEUKGWI:[.240,1,2]}
 })
 function startAttack(unit, target, skill = null) {
-  if (!skill && (verifiedHuntCaptainBasic(unit) || northIceHydraGroundBasic(unit) || whiteTigerHuntBasic(unit) || blueDragonPondHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
+  if (!skill && (verifiedHuntCaptainBasic(unit) || northIceHydraGroundBasic(unit) || whiteTigerHuntBasic(unit) || northForestGroundHuntBasic(unit) || blueDragonPondHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
   const actions = unit.sprite === 'hero' ? null : art[unit.sprite].actions
@@ -10453,7 +10500,7 @@ function startAttack(unit, target, skill = null) {
   const nightmareBasic = !skill && unit.enemy && (unit.monsterCode === 'I09' || unit.monsterCode === 'I10')
   // P99 ANI_ATTACK1: 11 frames, contact frame 8, 962ms. The existing original A1 art is reused.
   const abyssTigerBasic = !skill && nativeAbyssTiger(unit)
-  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? verifiedHuntCaptainBasic(unit) ?? verifiedAirHuntCaptainBasic(unit) ?? wildChaosHuntBasic(unit) ?? starterBatHuntBasic(unit) ?? whiteTigerHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? northWild61Basic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
+  const nativeMonsterBasicTiming = !skill ? ((northIceHydraGroundBasic(unit) ? northIceHydraA1 : null) ?? verifiedHuntCaptainBasic(unit) ?? verifiedAirHuntCaptainBasic(unit) ?? wildChaosHuntBasic(unit) ?? starterBatHuntBasic(unit) ?? whiteTigerHuntBasic(unit) ?? northForestGroundHuntBasic(unit) ?? blueDragonPondHuntBasic(unit) ?? northWild61Basic(unit) ?? earlyCoastHuntBasic(unit) ?? swordSoulHuntBasic(unit) ?? forestGroundHuntBasic(unit) ?? ghostHuntBasic(unit) ?? daidunHuntBasic(unit) ?? imjinHuntBasic(unit) ?? sumiHuntBasic(unit) ?? (unit.enemy && Object.hasOwn(originalFieldBasic,unit.monsterCode) ? originalFieldBasic[unit.monsterCode] : null) ?? (nativeAbyssNightmare(unit) ? abyssNightmareBasic[unit.monsterCode] : nativeAbyssIce(unit) ? [.875,8,10] : nativeAbyssOrochi(unit) ? [.787,5,9] : nativeAbyssSavageforest(unit) ? [.962,8,11] : null)) : null
   const attackDuration = nativeMonsterBasicTiming ? nativeMonsterBasicTiming[0] / attackRate : abyssTigerBasic ? .962 / attackRate : nightmareBasic ? 1.2 / attackRate : duration
   const attackContact = nativeMonsterBasicTiming ? attackDuration * nativeMonsterBasicTiming[1] / nativeMonsterBasicTiming[2] : abyssTigerBasic ? attackDuration * 8/11 : nightmareBasic ? attackDuration * (unit.monsterCode === 'I10' ? 6/8 : 0) : contact
   unit.direction = directionFor(target.x - unit.x, target.y - unit.y)
@@ -11728,7 +11775,7 @@ function castBatchThree(unit, ability, target, center, power, damageKind) {
       run.skillBursts.push({...center, kind: 'baguaGround', start: run.time, duration: 1.6})
       run.skillBursts.push({...center, kind: 'baguaCircle', start: run.time, duration: 1.6})
       run.skillBursts.push({...center, kind: 'baguaUpper', start: run.time + .1, duration: 1.5})
-      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 160, kind: 'bagua',
+      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 160, kind: 'bagua', requireVulnerableContact: true,
         magicShred: unit.nativeTraits?.AT_MAJO_MAGIC_RESIST_DOWN, shredGroup: 'legendaryGround'})
       return true
     }
@@ -11743,7 +11790,7 @@ function castBatchThree(unit, ability, target, center, power, damageKind) {
     case 'ORDER_THUNDER_EXPLOSION': {
       // 原作：判定只限空中；範圍 7、1.5 秒、每 0.5 秒
       run.skillBursts.push({x: center.x, y: center.y - (target.airHeight ?? 0), kind: 'thunderExplosion', targetAltitude: target.airHeight ?? 0, start: run.time, duration: 1.94})
-      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 224, airborne: true, kind: 'thunderExplosion',
+      pulse({pulses: repeatedPulses(center, 1.5, .5), at: run.time + .3, interval: .5, radius: 224, airborne: true, kind: 'thunderExplosion', requireVulnerableContact: true,
         magicShred: unit.nativeTraits?.AT_MULAN_MAGIC_RESIST_DOWN})
       return true
     }
@@ -13606,7 +13653,7 @@ function tickAttack(unit, dt) {
       }
     } else if (swing.projectile) {
       // D65 can lose its ground target between windup and the arrow launch.
-      if ((!verifiedHuntCaptainBasic(unit) && !northIceHydraGroundBasic(unit) && !whiteTigerHuntBasic(unit) && !daidunGroundBasic(unit) && !nativeAbyssNightmare(unit)) || canBasicAttack(unit,swing.target)) launchRangedAttack(unit, swing)
+      if ((!verifiedHuntCaptainBasic(unit) && !northIceHydraGroundBasic(unit) && !whiteTigerHuntBasic(unit) && !northForestGroundHuntBasic(unit) && !daidunGroundBasic(unit) && !nativeAbyssNightmare(unit)) || canBasicAttack(unit,swing.target)) launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
       const before = swing.target.hp
       if(unit.frostTiger) frostTigerHit(unit,swing.target)
@@ -17622,6 +17669,90 @@ function drawSluiceAndEchoMarkers(chapter) {
   }
 }
 
+// Bounds include authored labels, not just shape centers; retain warnings at the edge.
+function visibleRiftMarker(x,y,horizontal,top,bottom) {
+  return x >= -horizontal && x <= canvas.width + horizontal && y >= -bottom && y <= canvas.height + top
+}
+
+function drawRiftCoilAndSample(chapter) {
+  let saved=false
+  const begin=()=>{if (!saved) {ctx.save();saved=true}}
+  if(run.riftCoil){
+    const cfg=chapter.riftCoil,s=run.riftCoil
+    if(s.active && visibleRiftMarker(s.active.x-camera.x,s.active.y-camera.y,cfg.radius+4,cfg.radius+4,cfg.radius+4)){
+      begin()
+      ctx.beginPath();ctx.arc(s.active.x-camera.x,s.active.y-camera.y,cfg.radius,0,Math.PI*2)
+      ctx.fillStyle='rgba(243,75,85,.32)';ctx.fill()
+      ctx.strokeStyle='#ff8b86';ctx.lineWidth=3;ctx.stroke()
+    }
+    cfg.sites.forEach((q,i)=>{
+      const x=q.x-camera.x,y=q.y-camera.y,done=s.sealed[i]
+      if (!visibleRiftMarker(x,y,Math.max(cfg.contact+4,96),Math.max(cfg.contact+4,22),Math.max(cfg.contact+4,40))) return
+      begin()
+      ctx.beginPath();ctx.arc(x,y,cfg.contact,0,Math.PI*2)
+      ctx.strokeStyle=done?'#8cf1bb':'#f5ce85';ctx.lineWidth=2;ctx.stroke()
+      ctx.fillStyle=done?'#8cf1bb':'#f5ce85';ctx.fillRect(x-5,y-19,10,25)
+      ctx.textAlign='center';ctx.font='bold 12px sans-serif';ctx.fillStyle='#fff2d8'
+      ctx.fillText(q.name+(done?' · 已封':''),x,y+34)
+    })
+    if (saved) {ctx.restore();saved=false}
+  }
+  if(run.riftSample){
+    const m=chapter.riftSample,s=run.riftSample
+    if(s.stage!==3)for(const q of m.pools){
+      const x=q.x-camera.x,y=q.y-camera.y
+      if (!visibleRiftMarker(x,y,q.r+4,q.r+4,q.r+4)) continue
+      begin()
+      ctx.beginPath();ctx.arc(x,y,q.r,0,Math.PI*2)
+      ctx.fillStyle='rgba(118,68,145,.37)';ctx.fill()
+      ctx.setLineDash([6,5]);ctx.strokeStyle='#d3a7ef';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([])
+      ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fbe6ff';ctx.fillText('污染池',x,y+4)
+    }
+    const target=s.stage===0?m.source:s.stage===2?m.kit:m.bank
+    for(const q of [m.source,m.kit,m.bank]){
+      const x=q.x-camera.x,y=q.y-camera.y,active=q===target&&s.stage!==3
+      if (!visibleRiftMarker(x,y,Math.max(m.radius+4,96),m.radius+4,Math.max(m.radius+4,46))) continue
+      begin()
+      ctx.beginPath();ctx.arc(x,y,m.radius,0,Math.PI*2)
+      ctx.strokeStyle=active?'#ffdc86':'#9e9fa9';ctx.lineWidth=active?3:1;ctx.stroke()
+      ctx.fillStyle=active?'#ffe197':'#e2e1df';ctx.textAlign='center';ctx.font='bold 12px sans-serif'
+      ctx.fillText(q.name,x,y+40);ctx.fillRect(x-5,y-10,10,12)
+      if(q===m.kit&&s.stage===2&&s.clean>0){ctx.fillStyle='#a7ffcc';ctx.fillRect(x-20,y+13,40*Math.min(1,s.clean/m.cleanTime),4)}
+    }
+    if(s.stage===1||s.stage===2){
+      const x=run.player.x-camera.x+14,y=run.player.y-camera.y-22
+      if (x+8 >= -2 && y+12 >= -2 && x <= canvas.width+2 && y <= canvas.height+2) {
+        begin();ctx.fillStyle=s.stage===1?'#b9ffdc':'#edb3fb';ctx.fillRect(x,y,8,12)
+      }
+    }
+  }
+  if (saved) ctx.restore()
+}
+
+function drawRiftEchoMarkers(chapter) {
+  let saved=false
+  const begin=()=>{if (!saved) {ctx.save();saved=true}}
+  if (run.riftEcho) {
+    for (const p of riftEchoPoints(chapter)) {
+      const x=p.x-camera.x,y=p.y-camera.y
+      if (!visibleRiftMarker(x,y,48,30,40)) continue
+      begin()
+      ctx.fillStyle=p.real?'#163e44':'#3b4354';ctx.strokeStyle=p.real?'#a8ffe7':'#a1acbf';ctx.lineWidth=3
+      ctx.beginPath()
+      if (p.real) {ctx.moveTo(x,y-20);ctx.lineTo(x+18,y);ctx.lineTo(x,y+20);ctx.lineTo(x-18,y);ctx.closePath()}
+      else ctx.arc(x,y,14,0,Math.PI*2)
+      ctx.fill();ctx.stroke()
+      ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle=p.real?'#d0fff1':'#b8bdc9'
+      ctx.fillText(p.real?'真印':'假影',x,y+32)
+      if (p.real&&run.riftEcho.held>0) {
+        ctx.strokeStyle='#c9ffe9';ctx.lineWidth=4
+        ctx.beginPath();ctx.arc(x,y,25,-Math.PI/2,-Math.PI/2+2*Math.PI*Math.min(1,run.riftEcho.held/chapter.riftEcho.hold));ctx.stroke()
+      }
+    }
+  }
+  if (saved) ctx.restore()
+}
+
 function drawScene() {
   const chapter = activeChapter()
   drawGround(chapter)
@@ -17691,48 +17822,7 @@ function drawScene() {
     }
     ctx.restore()
   }
-  if(run.riftCoil){
-    const cfg=chapter.riftCoil,s=run.riftCoil
-    ctx.save()
-    if(s.active){
-      ctx.beginPath();ctx.arc(s.active.x-camera.x,s.active.y-camera.y,cfg.radius,0,Math.PI*2)
-      ctx.fillStyle='rgba(243,75,85,.32)';ctx.fill()
-      ctx.strokeStyle='#ff8b86';ctx.lineWidth=3;ctx.stroke()
-    }
-    cfg.sites.forEach((q,i)=>{
-      const x=q.x-camera.x,y=q.y-camera.y,done=s.sealed[i]
-      ctx.beginPath();ctx.arc(x,y,cfg.contact,0,Math.PI*2)
-      ctx.strokeStyle=done?'#8cf1bb':'#f5ce85';ctx.lineWidth=2;ctx.stroke()
-      ctx.fillStyle=done?'#8cf1bb':'#f5ce85';ctx.fillRect(x-5,y-19,10,25)
-      ctx.textAlign='center';ctx.font='bold 12px sans-serif';ctx.fillStyle='#fff2d8'
-      ctx.fillText(q.name+(done?' · 已封':''),x,y+34)
-    })
-    ctx.restore()
-  }
-  if(run.riftSample){
-    const m=chapter.riftSample,s=run.riftSample
-    ctx.save()
-    if(s.stage!==3)for(const q of m.pools){
-      const x=q.x-camera.x,y=q.y-camera.y
-      ctx.beginPath();ctx.arc(x,y,q.r,0,Math.PI*2)
-      ctx.fillStyle='rgba(118,68,145,.37)';ctx.fill()
-      ctx.setLineDash([6,5]);ctx.strokeStyle='#d3a7ef';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([])
-      ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fbe6ff';ctx.fillText('污染池',x,y+4)
-    }
-    const target=s.stage===0?m.source:s.stage===2?m.kit:m.bank
-    for(const q of [m.source,m.kit,m.bank]){
-      const x=q.x-camera.x,y=q.y-camera.y,active=q===target&&s.stage!==3
-      ctx.beginPath();ctx.arc(x,y,m.radius,0,Math.PI*2)
-      ctx.strokeStyle=active?'#ffdc86':'#9e9fa9';ctx.lineWidth=active?3:1;ctx.stroke()
-      ctx.fillStyle=active?'#ffe197':'#e2e1df';ctx.textAlign='center';ctx.font='bold 12px sans-serif'
-      ctx.fillText(q.name,x,y+40);ctx.fillRect(x-5,y-10,10,12)
-      if(q===m.kit&&s.stage===2&&s.clean>0){ctx.fillStyle='#a7ffcc';ctx.fillRect(x-20,y+13,40*Math.min(1,s.clean/m.cleanTime),4)}
-    }
-    if(s.stage===1||s.stage===2){
-      ctx.fillStyle=s.stage===1?'#b9ffdc':'#edb3fb';ctx.fillRect(run.player.x-camera.x+14,run.player.y-camera.y-22,8,12)
-    }
-    ctx.restore()
-  }
+  drawRiftCoilAndSample(chapter)
   if (run.riftWind) {
     ctx.save()
     chapter.riftWind.sites.forEach((site,i)=>{
@@ -17759,24 +17849,7 @@ function drawScene() {
     })
     ctx.restore()
   }
-  if (run.riftEcho) {
-    ctx.save()
-    for (const p of riftEchoPoints(chapter)) {
-      const x=p.x-camera.x,y=p.y-camera.y
-      ctx.fillStyle=p.real?'#163e44':'#3b4354';ctx.strokeStyle=p.real?'#a8ffe7':'#a1acbf';ctx.lineWidth=3
-      ctx.beginPath()
-      if (p.real) {ctx.moveTo(x,y-20);ctx.lineTo(x+18,y);ctx.lineTo(x,y+20);ctx.lineTo(x-18,y);ctx.closePath()}
-      else ctx.arc(x,y,14,0,Math.PI*2)
-      ctx.fill();ctx.stroke()
-      ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle=p.real?'#d0fff1':'#b8bdc9'
-      ctx.fillText(p.real?'真印':'假影',x,y+32)
-      if (p.real&&run.riftEcho.held>0) {
-        ctx.strokeStyle='#c9ffe9';ctx.lineWidth=4
-        ctx.beginPath();ctx.arc(x,y,25,-Math.PI/2,-Math.PI/2+2*Math.PI*Math.min(1,run.riftEcho.held/chapter.riftEcho.hold));ctx.stroke()
-      }
-    }
-    ctx.restore()
-  }
+  drawRiftEchoMarkers(chapter)
   if (run.riftBeam) {
     const b=run.riftBeam,task=chapter.riftBeam
     ctx.save()
