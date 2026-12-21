@@ -3813,7 +3813,7 @@ function bambooHandoff(next){
   const owned=profile.bamboo>=next.quantity
   panel(caption,'韓逸：「下一課談裝備。先核對手上的竹槍，不必多買。」'+
     ' 本課所需：竹槍（#391）×'+next.quantity+'。目前持有 '+profile.bamboo+'。'+
-    (owned?' 已備妥，可在接取後向韓逸繳交。':' 可由野外集合處沿路前往漢陽武器店，或請軍營商人代購。'),[
+    (owned?' 已備妥，可在接取後向韓逸繳交。':' 可找敬辰前往漢陽，再步行至水原兵器店；也可向軍營商人代購。'),[
     {label:'查看竹槍課程',click:()=>{if(current())journeyDesk()}},
     {label:'回到軍營',click:()=>{if(current())enterTown()}}
   ],'storyTab',townStops[0].portrait)
