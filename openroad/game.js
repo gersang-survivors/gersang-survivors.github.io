@@ -2727,10 +2727,20 @@ function marketInteract(station){
      (profile.bamboo?'\n您已有竹槍，請返回漢陽會合處。':'\n可買一把，交予韓逸查驗。'),[
      ...(bambooMarketPending()?[{label:'購買竹槍',detail:bambooMarketPrice+' 銀兩',disabled:profile.silver<bambooMarketPrice,click:()=>{
        if(!current()||!bambooMarketPending()||profile.silver<bambooMarketPrice)return
-       profile.silver-=bambooMarketPrice
-       profile.bamboo+=1
+       const notice=message=>{get('panelText').textContent+='\n'+message}
+       let expected
+       try { expected=localStorage.getItem(profileKey) }
+       catch { return notice('無法讀取本機存檔，未扣除銀兩。') }
+       if(expected!==nativeResetSaveBase)
+         return notice('本機存檔已在其他頁面更新，請重新載入後再購買。')
+       const next={...profile,silver:profile.silver-bambooMarketPrice,bamboo:profile.bamboo+1,bambooMarketReturn:true}
+       if(!writeNativeTraitRecord(next))
+         return notice('未能確認購買已儲存，未變更本頁的銀兩與竹槍。')
+       profile.silver=next.silver
+       profile.bamboo=next.bamboo
        profile.bambooMarketReturn=true
-       save();bamboo124Handoff(walk)
+       get('silver').textContent='銀兩 '+profile.silver
+       bamboo124Handoff(walk)
      }}]:[]),
      ...(bambooMarketReturn()?[{label:'查看竹槍交收及回程',click:()=>{if(current())bamboo124Handoff(walk)}}]:[]),
      {label:'比較三種槍（可略）',detail:'查原作攻擊、重量、距離和所需等級；不會交易。',click:()=>{if(current())compareSuwonSpears(walk,station,'weight')}},
@@ -2987,6 +2997,8 @@ function finishJourney(quest, visit=null) {
       ? {label:'向韓逸聽取等級課程',detail:'在原處繼續；不會自動接取或出戰。',click:()=>{if(rationHandoffHere(quest,next))journeyDesk()}}
       : quest.id===50004&&next.id===50005
       ? {label:'向韓逸詢問竹槍',detail:'查看裝備課程；不會自動接取或購買。',click:()=>{if(rationHandoffHere(quest,next))bambooHandoff(next)}}
+      : quest.id===50005&&next.id===50006
+      ? {label:'向韓逸詢問招募',detail:'查看招募準備；不會自動接取或招募。',click:()=>{if(rationHandoffHere(quest,next))recruitLessonHandoff(quest,next)}}
       : quest.id===50011&&next.id===50012
       ? {label:'向盧恩聽取西岸作戰計畫',detail:'先聽取簡報；不會自動接令或出戰。',click:()=>{
           if(mode==='journey'&&get('panelTitle').textContent==='已覆命 · '+quest.title&&growth.quests[profile.journeyStep]===next&&atRestoredBeginnerContact(next))journeyDesk()
@@ -3817,6 +3829,16 @@ function bambooHandoff(next){
     {label:'查看竹槍課程',click:()=>{if(current())journeyDesk()}},
     {label:'回到軍營',click:()=>{if(current())enterTown()}}
   ],'storyTab',townStops[0].portrait)
+}
+function recruitLessonHandoff(previous,next){
+  const caption='韓逸 · 招募課程前的準備'
+  if(previous?.id!==50005||next?.id!==50006||!rationHandoffHere(previous,next))return
+  const current=()=>rationHandoffHere(previous,next,caption)
+  const count=recruit121MusterCount(profile.roster)
+  panel(caption,'韓逸：「下一課要招募 '+next.quantity+' 位合資格傭兵。先核對名冊；已招募者不必再買。」'+
+    ' 目前 '+count+'／'+next.quantity+' 位。'+(count>=next.quantity?' 人數已足，接取後可向韓逸覆命。':' 接取後可沿既有道路前往漢陽招募，完成後返回軍營。'),
+  [{label:'查看招募課程',click:()=>{if(current())journeyDesk()}},
+   {label:'返回軍營道路',click:()=>{if(current())enterTown()}}],'storyTab',townStops[0].portrait)
 }
 const rationPracticeActive=q=>q?.id===50003&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===q.id
 const rationPracticeCost=ids=>Math.floor((grade(growth.experience,profile.heroExperience)+ids.reduce((sum,id)=>sum+unitLevel(profile,id),0))/10)
@@ -9851,7 +9873,7 @@ function daidunGroundBasic(unit) { return unit.monsterCode === 'D65' && !!daidun
 // Map56 Ghost Castle 3F and the Map7 creek-snake variant only. Both source A1s are ground-only.
 function forestGroundHuntBasic(unit) {
   if (!unit.enemy) return null
-  if (freeField?.map === 56 && unit.monsterCode === 'M81') return [1.080,3,12]
+  if (freeField?.map === 56 && !freeField.zone && !freeField.variant && !freeField.coast && unit.monsterCode === 'M81') return [1.080,3,12]
   if (freeField?.map === 7 && freeField.variant === 'creekSnake' && unit.monsterCode === 'E56') return [1.620,3,8]
   return null
 }
@@ -10475,6 +10497,7 @@ const guardianBodyTiming=Object.freeze({
  T50:{basic:[1.100,6,8],ORDER_AVALANCHE:[.240,1,2],ORDER_RECALL_HEUKGWI:[.240,1,2]}
 })
 function startAttack(unit, target, skill = null) {
+  if (!skill && unit.monsterCode === 'M81' && forestGroundHuntBasic(unit) && !canBasicAttack(unit,target)) return
   if (!skill && (verifiedHuntCaptainBasic(unit) || northIceHydraGroundBasic(unit) || whiteTigerHuntBasic(unit) || northForestGroundHuntBasic(unit) || blueDragonPondHuntBasic(unit) || earlyCoastHuntBasic(unit) || swordSoulHuntBasic(unit) || unit.enemy && (unit.monsterCode === "M90" || unit.monsterCode === "I35" || unit.monsterCode === "D176" || unit.monsterCode === "D178" || unit.monsterCode === "M131" || unit.monsterCode === "M132") || nativeAbyssNightmare(unit) || nativeAbyssOrochi(unit) || nativeAbyssSavageforest(unit)) && !canBasicAttack(unit,target)) return
   if (!skill && (!unit.enemy || unit.boss)) sound(unit.sprite === 'hero' ? 'stone' : attackSounds[unit.attackType], unit.enemy ? .8 : .55)
   const angle = Math.atan2(target.y - unit.y, target.x - unit.x)
@@ -12601,6 +12624,7 @@ function castBatchSix(unit, ability, target, center, power, damageKind) {
         callSummon(unit, 'summonKunoichi', spot, {attackType: 'arrow', reach: 210, damage: Math.round(normal * .9),
           damageKind: 'physical', hp: Math.round(unit.maxHp * .6), until: run.time + 12, attackRate: 1.2,
           onShotHit: enemy => {
+            if (blocksDamageContact(enemy)) return
             for (const other of run.enemies) {
               if (other !== enemy && other.hp > 0 && distance(other, enemy) < 44) damage(other, normal * .4, false, '', 'hit', 'physical')
             }
@@ -13676,7 +13700,7 @@ function tickAttack(unit, dt) {
       }
     } else if (swing.projectile) {
       // D65 can lose its ground target between windup and the arrow launch.
-      if ((!verifiedHuntCaptainBasic(unit) && !northIceHydraGroundBasic(unit) && !whiteTigerHuntBasic(unit) && !northForestGroundHuntBasic(unit) && !daidunGroundBasic(unit) && !nativeAbyssNightmare(unit)) || canBasicAttack(unit,swing.target)) launchRangedAttack(unit, swing)
+      if ((!verifiedHuntCaptainBasic(unit) && !northIceHydraGroundBasic(unit) && !whiteTigerHuntBasic(unit) && !northForestGroundHuntBasic(unit) && !daidunGroundBasic(unit) && !nativeAbyssNightmare(unit) && !(unit.monsterCode === 'M81' && forestGroundHuntBasic(unit))) || canBasicAttack(unit,swing.target)) launchRangedAttack(unit, swing)
     } else if (canBasicAttack(unit, swing.target) && distance(unit, swing.target) <= unit.reach + 13) {
       const before = swing.target.hp
       if(unit.frostTiger) frostTigerHit(unit,swing.target)
@@ -13843,6 +13867,10 @@ function wokouTrailHint(){
 function drawWokouTrail(){
  if(!run.wokouTrail||run.wokouTrail.step>=2)return
  const q=run.wokouTrail.step===0?wokouApproach:wokouLookout,x=q.x-camera.x,y=q.y-camera.y
+ const pad=Math.max(q.r+2,run.wokouTrail.step===1&&!run.wokouTrail.scouted?51:0)
+ const at=run.wokouTrail.step===1&&run.wokouTrail.scouted&&freeField?.captain?.code==="N42"?freeField.captain.at:null
+ if(!visibleRiftMarker(x,y,pad,pad,pad)&&!visibleRiftMarker(x,y-q.r-7,104,24,8)&&
+    !(at&&(visibleRiftMarker(at[0]-camera.x,at[1]-camera.y,16,16,16)||visibleRiftMarker(at[0]-camera.x,at[1]-camera.y-21,104,24,8))))return
  ctx.save();ctx.strokeStyle='#ffe5a0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,q.r,0,Math.PI*2);ctx.stroke()
  ctx.fillStyle='#ffe5a0';ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(run.wokouTrail.step===0?'西岸山徑':'望哨',x,y-q.r-7);
  if(run.wokouTrail.step===1){
