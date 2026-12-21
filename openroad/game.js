@@ -2985,6 +2985,8 @@ function finishJourney(quest, visit=null) {
       ? {label:'向韓逸聽取糧秣課程',detail:'在原處繼續；不會自動接取或食用半雞湯。',click:()=>{if(rationHandoffHere(quest,next))rationHandoff(quest,next)}}
       : quest.id===50003&&next.id===50004
       ? {label:'向韓逸聽取等級課程',detail:'在原處繼續；不會自動接取或出戰。',click:()=>{if(rationHandoffHere(quest,next))journeyDesk()}}
+      : quest.id===50004&&next.id===50005
+      ? {label:'向韓逸詢問竹槍',detail:'查看裝備課程；不會自動接取或購買。',click:()=>{if(rationHandoffHere(quest,next))bambooHandoff(next)}}
       : quest.id===50011&&next.id===50012
       ? {label:'向盧恩聽取西岸作戰計畫',detail:'先聽取簡報；不會自動接令或出戰。',click:()=>{
           if(mode==='journey'&&get('panelTitle').textContent==='已覆命 · '+quest.title&&growth.quests[profile.journeyStep]===next&&atRestoredBeginnerContact(next))journeyDesk()
@@ -3803,6 +3805,18 @@ function rationHandoff(previous,next){
     ],'storyTab',townStops[0].portrait)
   }
   render('intro')
+}
+function bambooHandoff(next){
+  const previous=growth.quests[profile.journeyStep-1],caption='韓逸 · 裝備課程前的準備'
+  if(previous?.id!==50004||next?.id!==50005||!rationHandoffHere(previous,next))return
+  const current=()=>rationHandoffHere(previous,next,caption)
+  const owned=profile.bamboo>=next.quantity
+  panel(caption,'韓逸：「下一課談裝備。先核對手上的竹槍，不必多買。」'+
+    ' 本課所需：竹槍（#391）×'+next.quantity+'。目前持有 '+profile.bamboo+'。'+
+    (owned?' 已備妥，可在接取後向韓逸繳交。':' 可由野外集合處沿路前往漢陽武器店，或請軍營商人代購。'),[
+    {label:'查看竹槍課程',click:()=>{if(current())journeyDesk()}},
+    {label:'回到軍營',click:()=>{if(current())enterTown()}}
+  ],'storyTab',townStops[0].portrait)
 }
 const rationPracticeActive=q=>q?.id===50003&&growth.quests[profile.journeyStep]===q&&profile.acceptedQuest===q.id
 const rationPracticeCost=ids=>Math.floor((grade(growth.experience,profile.heroExperience)+ids.reduce((sum,id)=>sum+unitLevel(profile,id),0))/10)
@@ -7207,9 +7221,18 @@ function gearShop(restore = null) {
       disabled: profile.silver < cost || profile[field] >= quantity, click: () => {
         if (mode!=='gear' || growth.quests[profile.journeyStep]!==current || profile.acceptedQuest!==quest ||
             !atMerchant() || profile.silver < cost || profile[field] >= quantity) return
-        profile.silver -= cost
-        profile[field] += 1
-        save()
+        const notice = message => { get('panelText').textContent += '\n' + message }
+        let expected
+        try { expected = localStorage.getItem(profileKey) }
+        catch { return notice('無法讀取本機存檔，未扣除銀兩。') }
+        if (expected !== nativeResetSaveBase)
+          return notice('本機存檔已在其他頁面更新，請重新載入後再購買。')
+        const next = {...profile, silver: profile.silver - cost, [field]: profile[field] + 1}
+        if (!writeNativeTraitRecord(next))
+          return notice('未能確認購買已儲存，道具與銀兩未在本頁變更。')
+        profile.silver = next.silver
+        profile[field] = next[field]
+        get('silver').textContent = '銀兩 ' + profile.silver
         gearShop()
       }})
   }
@@ -9758,7 +9781,7 @@ const starterBatHuntA1=Object.freeze([.720,7,8]);
 function starterBatHuntBasic(unit){return unit.enemy&&!unit.boss&&unit.monsterCode==='M20'&&freeField?.map===1&&!freeField.variant&&!freeField.coast&&!freeField.zone?starterBatHuntA1:null;}
 const whiteTigerHuntA1=Object.freeze({E86:[.720,7,8],E87:[.720,7,8]});
 // MonsterBook #228/#15 and native CharInfo E88/E100 explicitly specify ground-only A1.
-const northForestGroundHuntA1=Object.freeze({E88:[94,.960,7,8],E100:[93,.840,8,10]});
+const northForestGroundHuntA1=Object.freeze({E88:[94,.960,7,8],E100:[93,.840,8,10],M13:[1,1.140,3,8],M43:[22,1.380,3,10]});
 function northForestGroundHuntBasic(unit){
   if(!unit.enemy||unit.boss||!freeField||freeField.zone||freeField.variant||freeField.coast)return null;
   const row=Object.hasOwn(northForestGroundHuntA1,unit.monsterCode)?northForestGroundHuntA1[unit.monsterCode]:null;
@@ -11148,7 +11171,7 @@ function performTroopSkill(unit, target, ability) {
       run.skillBursts.push({...center, kind: legendaryField, start: run.time + delay, duration})
     }
     run.troopEffects.push({kind: legendaryField, pulses: repeatedPulses(center, duration, interval),
-      next: 0, at: run.time + delay, interval, radius, damage: power, damageKind, label: ability.name,
+      next: 0, at: run.time + delay, interval, radius, damage: power, damageKind, label: ability.name, requireVulnerableContact: legendaryField === 'moosunBlast',
       freezePercent: spec.freezePercent, freezeDuration: legendaryField === 'snowFlower' ? 3 : undefined,
       stunPercent: legendaryField === 'moosunBlast' ? 20 : spec.stunPercent,
       magicShred: legendaryField === 'moosunBlast' ? unit.nativeTraits?.AT_BOMBSHELL_MAGIC_RESIST_DOWN : 0,
@@ -17753,6 +17776,28 @@ function drawRiftEchoMarkers(chapter) {
   if (saved) ctx.restore()
 }
 
+function drawSupplyChoiceMarkers(chapter) {
+  if (run.supplyChoice&&run.supplyChoice.picked<0) {
+    const r=run.supplyChoice,task=chapter.supplyChoice
+    let saved = false
+    task.sites.forEach(([x,y,label],i)=>{
+      x-=camera.x;y-=camera.y
+      // Include the entire ring, its thicker progress stroke and the label above it.
+      const radius=task.radius+4, labelHalf=Math.max(32,String(label).length*24)
+      if (!visibleRiftMarker(x,y,radius,radius,radius) &&
+          !visibleRiftMarker(x,y-task.radius-8,labelHalf,25,10)) return
+      if (!saved) {ctx.save();saved=true}
+      ctx.strokeStyle=ctx.fillStyle=i===0?'#ffd489':'#9be9e0'
+      ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,task.radius,0,Math.PI*2);ctx.stroke()
+      ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(label,x,y-task.radius-8)
+      if (r.hover===i&&r.elapsed>0) {
+        ctx.lineWidth=5;ctx.beginPath();ctx.arc(x,y,task.radius,-Math.PI/2,(-.5+2*r.elapsed/task.seconds)*Math.PI);ctx.stroke()
+      }
+    })
+    if (saved) ctx.restore()
+  }
+}
+
 function drawScene() {
   const chapter = activeChapter()
   drawGround(chapter)
@@ -17926,20 +17971,7 @@ function drawScene() {
     })
     ctx.restore()
   }
-  if (run.supplyChoice&&run.supplyChoice.picked<0) {
-    const r=run.supplyChoice,task=chapter.supplyChoice
-    ctx.save()
-    task.sites.forEach(([x,y,label],i)=>{
-      x-=camera.x;y-=camera.y
-      ctx.strokeStyle=ctx.fillStyle=i===0?'#ffd489':'#9be9e0'
-      ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,task.radius,0,Math.PI*2);ctx.stroke()
-      ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(label,x,y-task.radius-8)
-      if (r.hover===i&&r.elapsed>0) {
-        ctx.lineWidth=5;ctx.beginPath();ctx.arc(x,y,task.radius,-Math.PI/2,(-.5+2*r.elapsed/task.seconds)*Math.PI);ctx.stroke()
-      }
-    })
-    ctx.restore()
-  }
+  drawSupplyChoiceMarkers(chapter)
   if (run.cargoSort&&!run.cargoSort.done) {
     const task=chapter.cargoSort,r=run.cargoSort
     ctx.save()
